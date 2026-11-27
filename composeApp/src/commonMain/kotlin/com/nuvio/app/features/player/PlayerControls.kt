@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VideoLibrary
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -766,7 +767,7 @@ private fun PlayerHeader(
                                 LegacyTopButton.VIDEO_SETTINGS -> {
                                     if (onVideoSettingsClick != null) {
                                         PlayerHeaderIconButton(
-                                            icon = Icons.Rounded.Build,
+                                            icon = Icons.Rounded.Tune,
                                             contentDescription = stringResource(Res.string.player_action_video_settings),
                                             buttonSize = metrics.headerIconSize + 16.dp,
                                             iconSize = metrics.headerIconSize,

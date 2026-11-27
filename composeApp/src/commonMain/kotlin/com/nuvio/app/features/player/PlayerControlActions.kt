@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -290,7 +291,7 @@ internal fun PlayerControlActions(
         onVideoSettingsClick?.let {
             this[PlayerToolbarButton.VIDEO_SETTINGS] = PlayerControlAction(
                 stringResource(Res.string.player_action_video_settings), it,
-                icon = Icons.Rounded.Build,
+                icon = Icons.Rounded.Tune,
             )
         }
         onSubmitIntroClick?.let {
@@ -483,7 +484,7 @@ internal fun playerControlActions(
         onVideoSettingsClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.player_action_video_settings), it,
-                icon = Icons.Rounded.Build,
+                icon = Icons.Rounded.Tune,
             )
         },
         onSubmitIntroClick?.let {
