@@ -54,6 +54,7 @@ actual fun PlatformPlayerSurface(
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
     sourceResponseHeaders: Map<String, String>,
+    clearKeys: String?,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     streamType: String?,
     useYoutubeChunkedPlayback: Boolean,
@@ -457,7 +458,7 @@ actual fun PlatformPlayerSurface(
     }
 
     // Load file and set initial state
-    LaunchedEffect(bridge, sourceUrl, sourceAudioUrl, sourceHeaders, externalSubtitles) {
+    LaunchedEffect(bridge, sourceUrl, sourceAudioUrl, sourceHeaders, clearKeys, externalSubtitles) {
         InAppLogger.info(
             "Player/iOS",
             "load mpv url=${InAppLogger.redactUrl(sourceUrl)} audio=${!sourceAudioUrl.isNullOrBlank()} " +
@@ -472,7 +473,7 @@ actual fun PlatformPlayerSurface(
                 InAppLogger.warn("Player/iOS", "mpv only decrypts ClearKey keys from the playlist; this channel needs a license server")
             }
         }
-        bridge.setDemuxerLavfOptions(playbackDrm.mpvDemuxerLavfOptions())
+        bridge.setDemuxerLavfOptions(mpvDemuxerLavfOptions(playbackDrm, clearKeys))
         bridge.loadFileWithAudio(
             videoUrl = sourceUrl,
             audioUrl = sourceAudioUrl,
