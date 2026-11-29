@@ -16,15 +16,22 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.ui.SubtitleView
 import com.nuvio.app.R
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
+import com.nuvio.app.features.addons.AddonHttpClientProvider
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 import java.lang.ref.WeakReference
 
 private const val SIDECAR_TAG = "NuvioSidecar"
@@ -131,9 +138,7 @@ internal class SidecarSubtitleController(
 
         sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
             try {
-                val rawBody = rawBodyLoader?.invoke() ?: withContext(Dispatchers.IO) {
-                    httpGetTextWithHeaders(url = url, headers = headers)
-                }
+                val rawBody = rawBodyLoader?.invoke() ?: httpGetSubtitleTextUtf8(url, headers)
                 if (!isCurrent()) return@launch
 
                 val resolvedMime = PlayerSubtitleUtils.sniffSubtitleMimeType(rawBody, url)
@@ -349,6 +354,60 @@ internal data class SidecarParseResult(
     val effectiveMime: String,
     val source: String
 )
+
+/**
+ * Downloads an external subtitle file for the sidecar path and always decodes it as UTF-8.
+ *
+ * The generic addon HTTP client decodes bodies with the charset the Content-Type header
+ * declares, and subtitle hosts frequently label UTF-8 SRT files `text/plain;
+ * charset=ISO-8859-1`. Honoring that would mojibake the text before the subtitle parsers
+ * ever see it, so external subtitles are fetched on their own UTF-8-only path here.
+ */
+private suspend fun httpGetSubtitleTextUtf8(url: String, headers: Map<String, String>): String =
+    suspendCancellableCoroutine { continuation ->
+        val sanitizedHeaders = headers.filterKeys { !it.equals("Accept-Encoding", ignoreCase = true) }
+        val builder = Request.Builder().url(url)
+        sanitizedHeaders.forEach { (key, value) -> builder.header(key, value) }
+        val call = AddonHttpClientProvider.get().newCall(builder.build())
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(
+            object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!continuation.isActive) return
+                    val failure = if (call.isCanceled()) {
+                        CancellationException("Cancelled subtitle request", e)
+                    } else {
+                        e
+                    }
+                    continuation.resumeWith(Result.failure(failure))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    if (!continuation.isActive) {
+                        response.close()
+                        return
+                    }
+                    val result = runCatching {
+                        response.use { current ->
+                            if (!current.isSuccessful) {
+                                error("HTTP ${current.code} downloading subtitle")
+                            }
+                            String(current.body?.bytes() ?: ByteArray(0), Charsets.UTF_8)
+                        }
+                    }
+                    if (!continuation.isActive) return
+                    val failure = result.exceptionOrNull()
+                    if (failure != null && call.isCanceled() && failure !is CancellationException) {
+                        continuation.resumeWith(
+                            Result.failure(CancellationException("Cancelled subtitle request", failure))
+                        )
+                    } else {
+                        continuation.resumeWith(result)
+                    }
+                }
+            },
+        )
+    }
 
 internal fun parseSidecarTimedCuesRobust(rawText: String, sourceUrl: String): SidecarParseResult {
     val cleaned = rawText.replace("\uFEFF", "")
