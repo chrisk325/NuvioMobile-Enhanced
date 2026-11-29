@@ -840,6 +840,10 @@ final class MPVPlayerViewController: UIViewController {
         setSetupOption("video-rotate", "no")
         setSetupOption("subs-match-os-language", "yes")
         setSetupOption("subs-fallback", "yes")
+        // Force UTF-8 for text subtitles, external and embedded SRT alike. mpv's default
+        // charset autodetection (sub-codepage=auto) can misclassify valid UTF-8 files as a
+        // legacy codepage and garble the text; SRT files are decoded as UTF-8 deterministically.
+        setSetupOption("sub-codepage", "utf-8")
         configureBundledSubtitleFont()
         setSetupOption("keep-open", "yes")
         setSetupOption("target-colorspace-hint", "yes")
