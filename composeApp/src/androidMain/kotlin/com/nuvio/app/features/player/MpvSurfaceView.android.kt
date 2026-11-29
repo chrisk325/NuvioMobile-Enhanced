@@ -43,6 +43,10 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
         mpv.setOptionString("icc-cache-dir", cacheDir)
         mpv.setOptionString("vo", vo)
         initOptions()
+        // Force UTF-8 for text subtitles, external and embedded SRT alike. mpv's default
+        // charset autodetection (sub-codepage=auto) can misclassify valid UTF-8 files as a
+        // legacy codepage and garble the text; SRT files are decoded as UTF-8 deterministically.
+        mpv.setOptionString("sub-codepage", "utf-8")
         mpv.init()
         mpv.setOptionString("force-window", "no")
         mpv.setOptionString("idle", "once")
