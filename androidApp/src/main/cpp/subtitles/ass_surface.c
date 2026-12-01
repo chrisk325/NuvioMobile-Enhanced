@@ -455,6 +455,12 @@ JNIEXPORT void JNICALL METHOD(queue)(JNIEnv *env, jclass clazz, jlong handle, jl
     }
     surface->last->refs++;
     drop_from(surface, timeMs);
+    if (surface->count == QUEUE_SIZE) {
+        // Full, which room() keeps from happening: the oldest goes.
+        release(surface, surface->queue[surface->first].picture);
+        surface->first = (surface->first + 1) % QUEUE_SIZE;
+        surface->count--;
+    }
     surface->queue[(surface->first + surface->count++) % QUEUE_SIZE] = (Moment) {timeMs, surface->last};
     pthread_cond_broadcast(&surface->queued);
     pthread_mutex_unlock(&surface->lock);

@@ -70,7 +70,7 @@ internal class AiostreamsAssEngine(
     private val context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val fontsDir = File(this.context.cacheDir, "attached-fonts")
-    private val ass = AssSurface(context) { fallbackFont(this.context) }
+    private val ass = AssSurface(context, smallDevice(context.applicationContext)) { fallbackFont(this.context) }
     private val noText = object : TextSink {
         override fun track(track: String, parser: SampleParser) = Unit
 
@@ -145,7 +145,7 @@ internal class AiostreamsAssEngine(
             val player = player ?: return
             if (!tunneling || !player.isPlaying) return
             if (System.nanoTime() - lastFrameAtNs > FRAMES_STOPPED_NS) {
-                ass.render(player.currentPosition * 1000 - delayUs, frameTimeNanos)
+                ass.render(player.currentPosition * 1000, frameTimeNanos)
             }
             Choreographer.getInstance().postFrameCallback(this)
         }
@@ -179,7 +179,7 @@ internal class AiostreamsAssEngine(
             extractors.forEachIndexed { index, extractor ->
                 if (extractor.underlyingImplementation is MatroskaExtractor) {
                     extractors[index] = extractor.replaceInnermostExtractor(
-                        MatroskaReader(SubtitleSink(ass.sink(), noText), { readBack }, uri, events),
+                        MatroskaReader(SubtitleSink(ass.sink(), noText), { readBack }, uri, events, ass.frameTimes),
                     )
                 }
             }
@@ -269,7 +269,7 @@ internal class AiostreamsAssEngine(
         val next = delayMs * 1000L
         if (next == delayUs) return
         delayUs = next
-        ass.invalidate()
+        ass.setDelayUs(next)
     }
 
     suspend fun showExternal(url: String, headers: Map<String, String>): Boolean {
@@ -312,7 +312,7 @@ internal class AiostreamsAssEngine(
         mediaFormat: MediaFormat?,
     ) {
         lastFrameAtNs = System.nanoTime()
-        ass.render(presentationTimeUs - delayUs, releaseTimeNs)
+        ass.render(presentationTimeUs, releaseTimeNs)
         // With video effects the player reports no video size, and the effects draw the bars themselves
         // into a screen-sized surface: the frames' own format is what tells where the video is.
         val key = formatKey(format)
