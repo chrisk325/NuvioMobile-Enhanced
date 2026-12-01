@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.112",
+          "buildVersion": "273",
+          "date": "2026-12-01T13:26:19Z",
+          "localizedDescription": "- [fix .ass subs with libmpv's libass.so (#142)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/142) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.112-beta/nuvio-1.1.112-enhanced-release.ipa",
+          "size": 90648972,
+          "sha256": "ba4cb04a3e9407b21732b552056352cfae90e7a3eb5b770584541771fb2d8587",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.11",
           "buildVersion": "272",
           "date": "2026-12-01T10:57:02Z",
