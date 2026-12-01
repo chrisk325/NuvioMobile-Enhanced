@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import com.nuvio.app.features.player.LibassFontFiles
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
@@ -99,8 +100,8 @@ internal class AttachedFonts(
                 else -> input.skip(size)
             }
         }
-        val font = bytes?.takeIf { name != null && isFont(name, mime) } ?: return null
-        val file = File(dir, "$index-" + name!!.replace(UNSAFE, "_"))
+        val font = bytes?.takeIf { isFont(name, mime) } ?: return null
+        val file = File(dir, "$index-" + (name ?: "attachment").replace(UNSAFE, "_"))
         file.writeBytes(font)
         return FontFile(file, fontNames(font))
     }
@@ -182,8 +183,6 @@ internal class AttachedFonts(
         private const val FILE_MIME_TYPE = 0x4660L
         private const val FILE_DATA = 0x465CL
 
-        fun isFont(name: String, mime: String?) =
-            mime?.let { "font" in it || "truetype" in it || "opentype" in it } == true ||
-                name.substringAfterLast('.').lowercase() in setOf("ttf", "otf", "ttc", "woff", "woff2")
+        fun isFont(name: String?, mime: String?) = LibassFontFiles.isFont(name, mime)
     }
 }

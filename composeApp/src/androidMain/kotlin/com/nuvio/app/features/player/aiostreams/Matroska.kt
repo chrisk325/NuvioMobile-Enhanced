@@ -46,6 +46,8 @@ internal class MatroskaReader(
     private val readBack: () -> String?,
     private val uri: Uri?,
     private val events: MatroskaEvents,
+    /** Where the video frames' times go as they're read, for subtitles rendered ahead of them. */
+    private val frameTimes: VideoFrameTimes? = null,
 ) : Extractor {
     private val matroska = Matroska { position, length -> uri?.let { events.attachments(it, position, length) } }
     private var transcoder: SubtitleTranscodingExtractorOutput? = null
@@ -57,7 +59,8 @@ internal class MatroskaReader(
 
     override fun init(output: ExtractorOutput) {
         val transcoder = SubtitleTranscodingExtractorOutput(output, Silent).also { transcoder = it }
-        val seeking = object : ExtractorOutput by transcoder {
+        val timed = frameTimes?.let { VideoTimesOutput(transcoder, it) } ?: transcoder
+        val seeking = object : ExtractorOutput by timed {
             override fun seekMap(seekMap: SeekMap) {
                 this@MatroskaReader.seekMap = seekMap
                 transcoder.seekMap(ReadBack(seekMap))
