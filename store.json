@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.11",
+          "buildVersion": "272",
+          "date": "2026-12-01T10:57:02Z",
+          "localizedDescription": "- [libass perf (#141)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/141) @chrisk325  \n- [Fix Android build: remove duplicate AnalyticsListener import (#140)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/140) @chrisk325  \n- [Repair double-encoded UTF-8 in subtitles (â€¦ -> …) (#139)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/139) @chrisk325  \n- [upstream (#138)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/138) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.11-beta/nuvio-1.1.11-enhanced-release.ipa",
+          "size": 90648964,
+          "sha256": "b7184cfd5f22c1de09386e36c13c9115413ff76b2797e02a2acbf0c439a5ac44",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.0.52",
           "buildVersion": "269",
           "date": "2026-11-29T10:40:55Z",
