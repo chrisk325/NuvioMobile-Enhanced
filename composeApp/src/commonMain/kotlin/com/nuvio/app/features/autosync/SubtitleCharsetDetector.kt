@@ -1,5 +1,6 @@
 package com.nuvio.app.features.autosync
 
+import com.nuvio.app.features.player.SubtitleMojibakeRepair
 import kotlin.math.min
 
 /**
@@ -66,29 +67,33 @@ internal object SubtitleCharsetDetector {
             (bytes[offset + 2].toInt() and 0xFF) == 0xBF
         ) {
             val utf8 = bytes.decodeToString(offset + 3, offset + length)
-            return repairDoubleEncodedUtf8IfNeeded(utf8, languageHint)
+            return repairText(utf8, languageHint)
         }
         if (length >= 2 && (bytes[offset].toInt() and 0xFF) == 0xFF &&
             (bytes[offset + 1].toInt() and 0xFF) == 0xFE
         ) {
-            return decodeWith(bytes, offset + 2, length - 2, "UTF-16LE")
+            return SubtitleMojibakeRepair.repair(decodeWith(bytes, offset + 2, length - 2, "UTF-16LE"))
         }
         if (length >= 2 && (bytes[offset].toInt() and 0xFF) == 0xFE &&
             (bytes[offset + 1].toInt() and 0xFF) == 0xFF
         ) {
-            return decodeWith(bytes, offset + 2, length - 2, "UTF-16BE")
+            return SubtitleMojibakeRepair.repair(decodeWith(bytes, offset + 2, length - 2, "UTF-16BE"))
         }
 
         if (isFastValidUtf8(bytes, offset, length)) {
             val utf8 = bytes.decodeToString(offset, offset + length)
-            return repairDoubleEncodedUtf8IfNeeded(utf8, languageHint)
+            return repairText(utf8, languageHint)
         }
 
         val hintedCharset = resolveCharsetFromLanguageHint(bytes, offset, length, languageHint)
         val charset = hintedCharset ?: detectUniversalCharset(bytes, offset, length)
         val decoded = decodeWith(bytes, offset, length, charset)
-        return repairDoubleEncodedUtf8IfNeeded(decoded, languageHint)
+        return repairText(decoded, languageHint)
     }
+
+    /** Undoes Hebrew double-encoding, then any UTF-8-read-as-windows-1252 mojibake (`â€¦` → `…`). */
+    private fun repairText(text: String, languageHint: String?): String =
+        SubtitleMojibakeRepair.repair(repairDoubleEncodedUtf8IfNeeded(text, languageHint))
 
     fun normalizeToUtf8(
         bytes: ByteArray,
