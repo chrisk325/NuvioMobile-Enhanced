@@ -51,7 +51,6 @@ import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VideoLibrary
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -783,7 +782,7 @@ private fun PlayerHeader(
                                 LegacyTopButton.CUSTOMIZE_BUTTONS -> {
                                     if (onCustomizeToolbarClick != null && !isLocked) {
                                         PlayerHeaderIconButton(
-                                            icon = Icons.Rounded.Tune,
+                                            icon = Icons.Rounded.Build,
                                             contentDescription = stringResource(Res.string.settings_playback_toolbar_layout),
                                             buttonSize = metrics.headerIconSize + 16.dp,
                                             iconSize = metrics.headerIconSize,
