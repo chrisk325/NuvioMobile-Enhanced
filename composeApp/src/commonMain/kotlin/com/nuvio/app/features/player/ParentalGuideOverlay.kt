@@ -17,13 +17,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.accentBrush
+import com.nuvio.app.core.ui.deferredAlpha
+import com.nuvio.app.core.ui.deferredHeight
 import kotlinx.coroutines.delay
 
 private val ParentalGuideRowHeight = 18.dp
@@ -55,6 +57,8 @@ internal fun ParentalGuideOverlay(
     val lineHeightFraction = remember { Animatable(0f) }
     val itemAlphas = remember(count) { List(count) { Animatable(0f) } }
     var animating by remember { mutableStateOf(false) }
+    // Animated values are read in layout/draw only; composition just tracks shown/hidden.
+    val containerShown by remember { derivedStateOf { containerAlpha.value > 0f } }
 
     LaunchedEffect(isVisible) {
         if (isVisible && !animating) {
@@ -94,18 +98,18 @@ internal fun ParentalGuideOverlay(
         }
     }
 
-    if (containerAlpha.value <= 0f) return
+    if (!containerShown) return
 
     Row(
         modifier = modifier
-            .alpha(containerAlpha.value)
+            .deferredAlpha { containerAlpha.value }
             .padding(contentPadding),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
             modifier = Modifier
                 .width(3.dp)
-                .height((totalLineHeight * lineHeightFraction.value).dp)
+                .deferredHeight { (totalLineHeight * lineHeightFraction.value).dp }
                 .clip(RoundedCornerShape(1.dp))
                 .background(guideAccentBrush),
         )
@@ -118,7 +122,7 @@ internal fun ParentalGuideOverlay(
                 Row(
                     modifier = Modifier
                         .height(ParentalGuideRowHeight)
-                        .alpha(itemAlphas.getOrNull(index)?.value ?: 0f),
+                        .deferredAlpha { itemAlphas.getOrNull(index)?.value ?: 0f },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

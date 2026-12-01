@@ -63,6 +63,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.i18n.localizedShortMonthName
 import com.nuvio.app.core.ui.SkeletonPosterRow
+import com.nuvio.app.core.ui.deferredSize
 import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
@@ -235,11 +236,13 @@ private fun PersonDetailContent(
     val haptic = LocalHapticFeedback.current
 
     // Hero collapse: 0 = fully expanded, 1 = fully collapsed
-    val collapseProgress by remember {
+    // Read only from layout/draw lambdas so scrolling never recomposes the screen.
+    val collapseProgressState = remember {
         derivedStateOf {
             (scrollState.value / HERO_COLLAPSE_SCROLL_RANGE).coerceIn(0f, 1f)
         }
     }
+    val collapseProgress: () -> Float = remember { { collapseProgressState.value } }
 
     val shouldTriggerCatalogHaptic by remember {
         derivedStateOf { scrollState.value >= HAPTIC_TRIGGER_SCROLL_THRESHOLD_PX }
@@ -611,15 +614,12 @@ private fun SidebarLabel(text: String) {
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun HeroSection(
     person: PersonDetail,
-    collapseProgress: Float = 0f,
+    collapseProgress: () -> Float = { 0f },
     fallbackProfilePhoto: String? = null,
     avatarTransitionKey: String,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
-    val avatarSize = lerp(140.dp, 72.dp, collapseProgress)
-    val heroScale = 1f - (collapseProgress * 0.12f)
-    val heroAlpha = 1f - (collapseProgress * 0.35f)
     val avatarUrl = person.profilePhoto?.takeIf { it.isNotBlank() } ?: fallbackProfilePhoto
     val avatarCacheKey = avatarTransitionKey
     val platformContext = LocalPlatformContext.current
@@ -653,10 +653,12 @@ private fun HeroSection(
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .graphicsLayer {
+                val progress = collapseProgress()
+                val heroScale = 1f - (progress * 0.12f)
                 scaleX = heroScale
                 scaleY = heroScale
-                alpha = heroAlpha
-                translationY = -(collapseProgress * 40f)
+                alpha = 1f - (progress * 0.35f)
+                translationY = -(progress * 40f)
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -664,7 +666,7 @@ private fun HeroSection(
         Box(
             modifier = Modifier
                 .then(avatarSharedElementModifier)
-                .size(avatarSize)
+                .deferredSize { lerp(140.dp, 72.dp, collapseProgress()) }
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,

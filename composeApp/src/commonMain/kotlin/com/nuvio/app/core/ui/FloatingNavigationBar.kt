@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -49,6 +47,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
@@ -136,11 +135,14 @@ internal fun FloatingNavigationBar(
             ),
         )
     }
-    val labelFraction by animateFloatAsState(
+    val labelFractionState = animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
         animationSpec = tween(NuvioTokens.Motion.sheetEnterMillis, easing = NuvioTokens.Motion.standard),
         label = "jelly_labels",
     )
+    // Read only from layout/draw lambdas: the label collapse runs while the user scrolls, and
+    // reading it here would recompose the entire glass bar and every tab row each frame.
+    val labelFraction: () -> Float = remember(labelFractionState) { { labelFractionState.value } }
     val layoutDirection = LocalLayoutDirection.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val selectedIndex = items.indexOfFirst { it.selected }
@@ -210,15 +212,21 @@ internal fun FloatingNavigationBar(
     val currentItems by rememberUpdatedState(items)
     val currentIsRtl by rememberUpdatedState(isRtl)
     val density = LocalDensity.current
-    val trackHeight = if (inlineLabels) 48.dp + 4.dp * labelFraction
-    else 48.dp + (if (compactSize) 8.dp else 16.dp) * labelFraction
-    val horizontalPadding = 58.dp - 30.dp * labelFraction
+    val trackHeight: () -> Dp = {
+        if (inlineLabels) 48.dp + 4.dp * labelFraction()
+        else 48.dp + (if (compactSize) 8.dp else 16.dp) * labelFraction()
+    }
     // Inline (tablet) pill: expanded fits icon + label per tab, compact shrinks to icon-only
     // slots instead of keeping most of the expanded width.
-    val inlineMaxWidth = run {
-        val compactWidth = 64.dp * items.size + 8.dp
-        val expandedWidth = 640.dp
-        compactWidth + (expandedWidth - compactWidth) * labelFraction
+    val itemCount = items.size
+    val maxTrackWidth: () -> Dp = {
+        if (inlineLabels) {
+            val compactWidth = 64.dp * itemCount + 8.dp
+            val expandedWidth = 640.dp
+            compactWidth + (expandedWidth - compactWidth) * labelFraction()
+        } else {
+            400.dp
+        }
     }
 
     SideEffect {
@@ -248,14 +256,14 @@ internal fun FloatingNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(contentPadding)
-            .padding(horizontal = horizontalPadding),
+            .deferredHorizontalPadding { 58.dp - 30.dp * labelFraction() },
         contentAlignment = Alignment.BottomCenter,
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .widthIn(max = if (inlineLabels) inlineMaxWidth else 400.dp)
+                .deferredMaxWidth(maxTrackWidth)
                 .fillMaxWidth()
-                .height(trackHeight)
+                .deferredHeight(trackHeight)
                 .onSizeChanged {
                     motion.resize(it.width / density.density, it.height / density.density, items.size)
                 }
@@ -435,7 +443,7 @@ internal fun FloatingNavigationBar(
                                     Box(
                                         Modifier
                                             .width(liquidGlassSelectionTabWidth)
-                                            .height(trackHeight - 8.dp),
+                                            .deferredHeight { trackHeight() - 8.dp },
                                     ) {
                                         LiquidGlassSelectionSurface(
                                             backdrop = liquidGlassSelectionBackdrop,
@@ -488,7 +496,7 @@ internal fun FloatingNavigationBar(
                                 Box(
                                     Modifier
                                         .width(liquidGlassSelectionTabWidth)
-                                        .height(trackHeight - 8.dp),
+                                        .deferredHeight { trackHeight() - 8.dp },
                                 ) {
                                     LiquidGlassIconRefractionSurface(
                                         backdrop = liquidGlassIconsBackdrop,

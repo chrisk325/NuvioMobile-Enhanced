@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -38,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.accentBrush
+import com.nuvio.app.core.ui.deferredAlpha
+import com.nuvio.app.core.ui.deferredHeight
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -49,7 +50,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun JellyTabRow(
     items: List<FloatingNavigationItem>,
-    labelFraction: Float,
+    labelFraction: () -> Float,
     motion: JellyMotion,
     active: Boolean,
     compactSize: Boolean,
@@ -92,13 +93,13 @@ internal fun JellyTabRow(
                     return@Box
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(iconSize).graphicsLayer { translationY = 2.dp.toPx() * labelFraction }) {
+                    Box(Modifier.size(iconSize).graphicsLayer { translationY = 2.dp.toPx() * labelFraction() }) {
                         when {
                             item.icon != null -> Icon(item.icon, null, iconModifier, tint = iconTint)
                             item.drawable != null -> Icon(painterResource(item.drawable), null, iconModifier, tint = iconTint)
                         }
                     }
-                    Box(Modifier.height(labelHeight * labelFraction).fillMaxWidth().clipToBounds().alpha(labelFraction)) {
+                    Box(Modifier.deferredHeight { labelHeight * labelFraction() }.fillMaxWidth().clipToBounds().deferredAlpha(labelFraction)) {
                         Text(
                             text = item.label,
                             color = color,
@@ -122,7 +123,7 @@ internal fun JellyTabRow(
 @Composable
 internal fun JellyTabTargets(
     items: List<FloatingNavigationItem>,
-    labelFraction: Float,
+    labelFraction: () -> Float,
     motion: JellyMotion,
     compactSize: Boolean,
     modifier: Modifier,
@@ -187,11 +188,11 @@ internal fun JellyTabTargets(
                         Box(
                             Modifier
                                 .then(if (compactSize) Modifier.size(24.dp) else Modifier)
-                                .graphicsLayer { translationY = 2.dp.toPx() * labelFraction },
+                                .graphicsLayer { translationY = 2.dp.toPx() * labelFraction() },
                         ) {
                             item.content(onClick, defaultIconColorOverride)
                         }
-                        Spacer(Modifier.height((if (compactSize) 14.dp else 16.dp) * labelFraction))
+                        Spacer(Modifier.deferredHeight { (if (compactSize) 14.dp else 16.dp) * labelFraction() })
                     }
                 }
             }
@@ -200,7 +201,7 @@ internal fun JellyTabTargets(
 }
 
 @Composable
-private fun InlineJellyLabel(label: String, labelFraction: Float, color: Color, active: Boolean) {
+private fun InlineJellyLabel(label: String, labelFraction: () -> Float, color: Color, active: Boolean) {
     Text(
         text = label,
         color = color,
@@ -214,12 +215,13 @@ private fun InlineJellyLabel(label: String, labelFraction: Float, color: Color, 
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .clipToBounds()
-            .alpha(labelFraction)
+            .deferredAlpha(labelFraction)
             .layout { measurable, constraints ->
-                val gap = (6.dp.toPx() * labelFraction).roundToInt()
+                val fraction = labelFraction()
+                val gap = (6.dp.toPx() * fraction).roundToInt()
                 val maxText = (constraints.maxWidth - gap).coerceAtLeast(0)
                 val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxText))
-                val width = gap + (placeable.width * labelFraction).roundToInt()
+                val width = gap + (placeable.width * fraction).roundToInt()
                 layout(width, placeable.height) { placeable.place(gap, 0) }
             },
     )
