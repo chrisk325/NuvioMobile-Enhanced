@@ -1,9 +1,12 @@
 package com.nuvio.app.features.player
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -12,12 +15,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import com.nuvio.app.features.autosync.AutoSyncLibassSubtitles
 import com.nuvio.tv.libass.media.AssHandler
-import com.nuvio.tv.libass.media.extractor.AssMatroskaExtractor
 import com.nuvio.tv.libass.media.parser.AssSubtitleParserFactory
 import com.nuvio.tv.libass.media.render.AssRenderersFactory
 import java.util.Collections
@@ -27,6 +30,7 @@ import java.util.WeakHashMap
 private val assHandlersByPlayer = Collections.synchronizedMap(WeakHashMap<ExoPlayer, AssHandler>())
 private val assMediaSourceFactoriesByPlayer =
     Collections.synchronizedMap(WeakHashMap<ExoPlayer, DefaultMediaSourceFactory>())
+private val assFontSessionsByPlayer = Collections.synchronizedMap(WeakHashMap<ExoPlayer, LibassFontSession>())
 
 @OptIn(UnstableApi::class)
 internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
@@ -37,11 +41,13 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     audioDelayUsProvider: () -> Long = { 0L },
 ): ExoPlayer {
     val assHandler = AssHandler()
+    val fontSession = LibassFontSession(assHandler, dataSourceFactory)
     val assSubtitleParserFactory = CompatAssSubtitleParserFactory(assHandler)
     // The resync goes last: the ASS extractor replaces Media3's, and with it the patched reader.
     val assExtractorsFactory = extractorsFactory.withAssMkvSupportCompat(
         subtitleParserFactory = assSubtitleParserFactory,
-        assHandler = assHandler
+        assHandler = assHandler,
+        fontSession = fontSession,
     ).withMatroskaResync()
 
     val mediaSourceFactory = DefaultMediaSourceFactory(
@@ -60,7 +66,18 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
 
     assHandlersByPlayer[player] = assHandler
     assMediaSourceFactoriesByPlayer[player] = mediaSourceFactory
+    assFontSessionsByPlayer[player] = fontSession
     assHandler.init(player)
+    // After the AssHandler's own listener, which clears the last item's fonts.
+    player.addListener(object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            fontSession.reset()
+        }
+
+        override fun onRenderedFirstFrame() {
+            fontSession.firstFrameShown = true
+        }
+    })
     return player
 }
 
@@ -88,6 +105,7 @@ internal fun ExoPlayer.getAssMediaSourceFactoryCompat(): DefaultMediaSourceFacto
 internal fun ExoPlayer.releaseWithAssSupportCompat() {
     val assHandler = assHandlersByPlayer.remove(this)
     assMediaSourceFactoriesByPlayer.remove(this)
+    assFontSessionsByPlayer.remove(this)?.close()
     try {
         release()
     } finally {
@@ -129,17 +147,31 @@ private class CompatAssSubtitleParserFactory(
 @OptIn(UnstableApi::class)
 private fun ExtractorsFactory.withAssMkvSupportCompat(
     subtitleParserFactory: SubtitleParser.Factory,
-    assHandler: AssHandler
+    assHandler: AssHandler,
+    fontSession: LibassFontSession,
 ): ExtractorsFactory {
-    return ExtractorsFactory {
-        val extractors = createExtractors()
+    val delegate = this
+    fun build(extractors: Array<Extractor>, uri: Uri?): Array<Extractor> {
         extractors.forEachIndexed { index, extractor ->
             if (extractor.underlyingImplementation is MatroskaExtractor) {
                 extractors[index] = extractor.replaceInnermostExtractor(
-                    AssMatroskaExtractor(subtitleParserFactory, assHandler),
+                    NuvioAssMatroskaExtractor(
+                        subtitleParserFactory = subtitleParserFactory,
+                        assHandler = assHandler,
+                        uri = uri,
+                        fontSession = fontSession,
+                    ),
                 )
             }
         }
-        extractors
+        return extractors
+    }
+    // Only the two creators, as before: the configuration calls keep ExtractorsFactory's defaults.
+    return object : ExtractorsFactory {
+        override fun createExtractors(): Array<Extractor> = build(delegate.createExtractors(), uri = null)
+
+        // Media3 asks with the stream's URI, which reading the fonts at the end of the file needs.
+        override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
+            build(delegate.createExtractors(uri, responseHeaders), uri)
     }
 }

@@ -54,6 +54,13 @@
 -keep class com.google.android.exoplayer2.** { *; }
 -keep interface com.google.android.exoplayer2.** { *; }
 
+# nuvio-libass: LibassFontReload reads AssRender's lock and libass pointer to reload fonts.
+-keepclassmembers class com.nuvio.tv.libass.AssRender {
+    java.util.concurrent.locks.ReentrantLock lock;
+    long nativeRender;
+}
+-keep class com.nuvio.app.features.player.LibassFontsNative { native <methods>; }
+
 -keep class is.xyz.mpv.** { *; }
 -keep interface is.xyz.mpv.** { *; }
 

@@ -12,3 +12,8 @@ add_library(nuvio_swvideo SHARED sw_video.c)
 target_include_directories(nuvio_swvideo PRIVATE ffmpeg)
 target_compile_options(nuvio_swvideo PRIVATE -O3 -Wall)
 target_link_libraries(nuvio_swvideo PRIVATE android dl log)
+
+# Font reloading for nuvio-libass's renderer; libass is loaded from libasskt.so, which the AAR ships.
+add_library(nuvio_libass_fonts SHARED subtitles/libass_fonts.c)
+target_compile_options(nuvio_libass_fonts PRIVATE -O2 -Wall -fvisibility=hidden)
+target_link_libraries(nuvio_libass_fonts PRIVATE dl)
