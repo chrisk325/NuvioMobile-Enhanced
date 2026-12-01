@@ -35,6 +35,7 @@ import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -195,6 +196,7 @@ object ProfileRepository {
         StreamBadgeSettingsRepository.onProfileChanged()
         PinnedStreamSourcesRepository.onProfileChanged()
         P2pSettingsRepository.onProfileChanged()
+        UsenetRepository.onProfileChanged()
         HomeCatalogSettingsRepository.onProfileChanged()
         HomeRepository.clear()
         MetaScreenSettingsRepository.onProfileChanged()
@@ -324,6 +326,7 @@ object ProfileRepository {
             }
             ServerRepository.removeProfile(profileIndex)
             SubtitleDevicePreferencesRepository.removeProfile(profileIndex)
+            UsenetRepository.removeProfile(profileIndex)
             _state.value = _state.value.copy(
                 profiles = remaining,
                 activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) {
@@ -356,6 +359,7 @@ object ProfileRepository {
             if (!localLockCleanupSucceeded) {
                 log.w { "Profile $profileIndex was deleted, but local profile-lock cleanup could not be confirmed" }
             }
+            UsenetRepository.removeProfile(profileIndex)
             pullProfiles()
         } catch (e: CancellationException) {
             throw e
