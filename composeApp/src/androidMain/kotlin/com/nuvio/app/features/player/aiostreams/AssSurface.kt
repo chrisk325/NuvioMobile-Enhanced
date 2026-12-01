@@ -5,7 +5,6 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.Process
 import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -60,15 +59,16 @@ internal data class AssStyle(
 
 /**
  * libass, drawing ASS into a surface of its own between the video and the
- * page, which the compositor lays over the video without the app drawing.
+ * page, which the compositor lays over the video without the app drawing. One
+ * thread owns libass and the window; the file's reader only queues what it
+ * finds for it. Each moment's images become a picture of masks, drawn through
+ * GL: by the GPU from the masks, or blended on the CPU into one picture, as
+ * [setGpu] picks.
  *
- * Two threads share the native handle. The rendering thread owns libass: the
- * file's reader only queues what it finds for it, and it renders the moments of
- * the video frames the extractor has read ([frameTimes]) ahead of the player,
- * into a queue of pictures of masks. The showing thread owns the window: as each
- * video frame comes up it takes that frame's moment, rendered ahead or asked for
- * then, and draws it through GL, by the GPU from the masks or blended on the CPU
- * into one picture, as [setGpu] picks.
+ * Between video frames the thread renders the moments of the frames the
+ * extractor has already read ([frameTimes]) into libass's queue, so a frame
+ * whose subtitles are heavy to render finds them ready. A frame whose moment
+ * isn't queued is rendered then, as it always was.
  */
 internal class AssSurface(context: Context, small: Boolean, font: () -> File) : SurfaceHolder.Callback {
     val view = SurfaceView(context).apply {
@@ -79,26 +79,22 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
         holder.addCallback(this@AssSurface)
     }
 
-    /** The video frames read ahead of the player, whose subtitles are rendered before they show. */
-    val frameTimes = VideoFrameTimes()
-
     private val thread = HandlerThread("ass").apply { start() }
     private val worker = Handler(thread.looper)
-    private val showThread = HandlerThread("ass-show", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
-    private val shower = Handler(showThread.looper)
     private val queued = ConcurrentLinkedQueue<Runnable>()
     private val waiting = AtomicInteger()
-    private val stepping = AtomicBoolean(false)
-    private val showScheduled = AtomicBoolean(false)
-    private val asked = AtomicLong(NONE)
+    private val scheduled = AtomicBoolean(false)
     private val frames = AtomicLong()
     private val late = AtomicLong()
-    private val missed = AtomicLong()
-    private val skipped = AtomicLong()
     private val renders = Timings()
     private val blends = Timings()
+    private val aheadHits = AtomicLong()
+    private val aheadMisses = AtomicLong()
     private val aheadMoments = if (small) SMALL_AHEAD_MOMENTS else AHEAD_MOMENTS
     private val aheadBytes = if (small) SMALL_AHEAD_BYTES else AHEAD_BYTES
+
+    /** The video frames read ahead of the player, whose subtitles are rendered before they show. */
+    val frameTimes = VideoFrameTimes()
 
     /** Counts files, so a file's reader can't reach the next one's tracks. */
     @Volatile
@@ -114,14 +110,8 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
     @Volatile
     private var atNanos = 0L
 
-    @Volatile
+    // Touched on the worker only.
     private var native = 0L
-
-    /** Whether a track shows, which the showing thread checks before asking for nothing. */
-    @Volatile
-    private var showing = false
-
-    // The rendering thread's.
     private val tracks = HashMap<String, Long>()
     private val scripts = HashSet<String>()
     private var shown: String? = null
@@ -133,28 +123,29 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
     private var fonts: List<FontFile> = emptyList()
     private val given = HashSet<File>()
     private val wanted = HashMap<String, MutableSet<String>>()
+    private var surface: Surface? = null
     private var width = 0
     private var height = 0
     private var layout = AssLayout()
+    private var drawn = 0L
 
-    /** What's queued no longer holds: the moment showing is rendered again, and ahead starts over. */
-    private var stale = false
-
-    /** The last frame rendered ahead, in the player's time. */
-    private var aheadUs = Long.MIN_VALUE
-    private var renderedDelayUs = 0L
-
-    // The showing thread's.
-    @Volatile
-    private var surface: Surface? = null
+    /** Whether the GPU draws the masks, rather than the CPU blending them into one picture. */
     private var gpu = true
 
     /** A new window, which has nothing on it yet. */
     private var mustDraw = false
 
-    /** The moment taken last, and whether what was drawn last showed anything. */
-    private var shownMs = NONE
-    private var drawnSomething = false
+    /** What's queued ahead no longer holds: the next draw renders afresh, and ahead starts over. */
+    private var stale = false
+
+    /** The last frame rendered ahead, in the player's time, or [NONE]. */
+    private var aheadUs = NONE
+    private var aheadDelayUs = 0L
+    private var aheadScheduled = false
+
+    /** Off for a file whose frames the player shows at times the extractor didn't read them at. */
+    private var aheadOn = true
+    private var mismatches = 0
 
     /** The geometry last written to the app's log. */
     private var lastLogged = ""
@@ -203,6 +194,8 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
         file++
         frameTimes.clear()
         queue {
+            aheadOn = true
+            mismatches = 0
             freeTracks()
             AssNative.clearFonts(native)
             recent.clear()
@@ -211,8 +204,7 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
             wanted.clear()
             applyLayout()
             shown = null
-            showing = false
-            stale = true
+            redraw()
         }
     }
 
@@ -225,13 +217,10 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
     }
 
     fun removeScript(key: String) = queue {
-        if (shown == key) {
-            shown = null
-            showing = false
-        }
+        if (shown == key) shown = null
         tracks.remove(key)?.let(AssNative::freeTrack)
         scripts -= key
-        stale = true
+        redraw()
     }
 
     /** Shows the file's track or the script with `key`, or nothing. */
@@ -241,22 +230,21 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
             tracks[key]?.let { track -> recent[key]?.forEach { AssNative.addLine(track, it.bytes, it.startMs, it.durationMs) } }
         }
         shown = key
-        showing = key != null
         giveFonts()
-        stale = true
+        redraw()
     }
 
     /** Megabytes of drawn subtitles libass keeps, 0 for its own limit. */
     fun setCacheLimit(mb: Int) = queue { AssNative.setCacheLimit(native, mb) }
 
     /** Whether the GPU draws the subtitles' masks, rather than the CPU blending them into one picture. */
-    fun setGpu(on: Boolean) = shower.post {
+    fun setGpu(on: Boolean) = worker.post {
         if (on == gpu) return@post
         gpu = on
         if (native == 0L) return@post
         AssNative.setGpu(native, on)
         atNanos = 0
-        show(force = true)
+        draw(force = true)
     }
 
     /** The subtitles' delay: what shows with a frame is the script `delayUs` before it. */
@@ -267,36 +255,35 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
     }
 
     /**
-     * Shows what shows with the video frame at `frameUs` of the player's time, for the screen to
-     * show at `atNanos`. On the playback thread.
+     * Draws what shows with the video frame at `frameUs` of the player's time, for the screen to
+     * show at `atNanos`.
      */
     fun render(frameUs: Long, atNanos: Long) {
         this.frameUs = frameUs
         this.atNanos = atNanos
         frames.incrementAndGet()
         frameTimes.trim(frameUs - KEPT_FRAMES_US)
-        if (showScheduled.compareAndSet(false, true)) shower.post(showFrame)
-        // The frame moved on, which may leave room ahead.
-        step(front = false)
+        // Before the moments being rendered ahead, which wait for it.
+        if (scheduled.compareAndSet(false, true)) worker.postAtFrontOfQueue(draw)
     }
 
-    /** Draws the moment showing again, as something other than time changed. */
+    /** Draws the last moment again, as something other than time changed. */
     fun invalidate() {
         atNanos = 0
-        queue { stale = true }
+        redraw()
     }
 
-    fun setLayout(layout: AssLayout) = queue {
+    fun setLayout(layout: AssLayout) = worker.post {
         this.layout = layout
         applyLayout()
-        stale = true
+        draw(force = true)
     }
 
     fun stats() = buildJsonObject {
         put("subtitleFrames", frames.get())
         put("latePosts", late.get())
-        put("missedMoments", missed.get())
-        put("skippedMoments", skipped.get())
+        put("aheadHits", aheadHits.get())
+        put("aheadMisses", aheadMisses.get())
         for ((key, value) in renders.stats()) put(key, value)
         for ((key, value) in blends.stats()) put("blend" + key.replaceFirstChar(Char::uppercase), value)
     }
@@ -306,31 +293,24 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         // The compositor scales a smaller buffer up for free.
         val scale = sqrt(MAX_PIXELS.toDouble() / (width.toLong() * height)).coerceAtMost(1.0)
-        val scaledWidth = (width * scale).roundToInt()
-        val scaledHeight = (height * scale).roundToInt()
-        val window = holder.surface
-        // libass lays out at the buffers' size first, then the window takes them, then what shows is rendered for it.
         worker.post {
             if (native == 0L) return@post
-            this.width = scaledWidth
-            this.height = scaledHeight
-            AssNative.setFrameSize(native, scaledWidth, scaledHeight)
+            surface = holder.surface
+            this.width = (width * scale).roundToInt()
+            this.height = (height * scale).roundToInt()
+            AssNative.setGpu(native, gpu)
+            AssNative.setWindow(native, surface, this.width, this.height)
+            AssNative.setFrameSize(native, this.width, this.height)
+            mustDraw = true
             applyLayout()
-            shower.post {
-                surface = window
-                AssNative.setGpu(native, gpu)
-                AssNative.setWindow(native, window, scaledWidth, scaledHeight)
-                mustDraw = true
-                drawnSomething = false
-                queue { stale = true }
-            }
+            draw(force = true)
         }
     }
 
     // The surface is gone once this returns, so the window has to be let go of first.
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         val done = CountDownLatch(1)
-        shower.post {
+        worker.post {
             surface = null
             if (native != 0L) AssNative.setWindow(native, null, 0, 0)
             done.countDown()
@@ -338,29 +318,18 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
         done.await(2, TimeUnit.SECONDS)
     }
 
-    fun release() {
-        // The showing thread lets go of the window first; libass's then frees the handle, once neither uses it.
-        shower.post {
-            surface = null
-            if (native != 0L) AssNative.setWindow(native, null, 0, 0)
-            worker.post {
-                showThread.join(RELEASE_WAIT_MS)
-                freeTracks()
-                if (native != 0L) AssNative.release(native)
-                native = 0L
-                thread.quitSafely()
-            }
-            showThread.quitSafely()
-        }
+    fun release() = worker.post {
+        freeTracks()
+        AssNative.release(native)
+        native = 0L
+        thread.quitSafely()
     }
-
-    private fun nowMs() = Math.floorDiv(frameUs - delayUs, 1000L)
 
     private fun queue(opened: Int, change: () -> Unit) = queue { if (opened == file) change() }
 
     private fun queue(change: Runnable) {
         queued += change
-        if (waiting.getAndIncrement() == 0) step(front = false)
+        if (waiting.getAndIncrement() == 0) worker.post(::apply)
     }
 
     private fun freeTracks() {
@@ -384,17 +353,20 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
         stale = true
     }
 
-    /** The rendering thread's: lines of the shown track from `startMs` on came in, so what's queued from then on is stale. */
+    private fun nowMs() = Math.floorDiv(frameUs - delayUs, 1000L)
+
+    /** Lines of the shown track from `startMs` on came in: what's queued ahead from then on is stale. */
     private fun linesFrom(startMs: Long) {
         if (startMs <= nowMs()) {
             stale = true
             return
         }
         AssNative.dropFrom(native, startMs)
-        if (aheadUs != Long.MIN_VALUE) aheadUs = minOf(aheadUs, startMs * 1000 + delayUs - 1)
+        if (aheadUs != NONE) aheadUs = minOf(aheadUs, startMs * 1000 + delayUs - 1)
     }
 
     private fun apply() {
+        if (native == 0L) return
         while (true) {
             val change = queued.poll() ?: return
             waiting.decrementAndGet()
@@ -402,108 +374,48 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
         }
     }
 
-    private val stepRunnable = Runnable {
-        stepping.set(false)
-        step()
+    private val draw = Runnable {
+        scheduled.set(false)
+        draw(force = false)
     }
 
-    private val askedRunnable = Runnable { step() }
-
-    /** Runs [step] on libass's thread soon, or before its other work when the showing thread waits. */
-    private fun step(front: Boolean) {
-        if (front) {
-            worker.postAtFrontOfQueue(askedRunnable)
-        } else if (stepping.compareAndSet(false, true)) {
-            worker.post(stepRunnable)
-        }
+    private fun redraw() {
+        worker.post { draw(force = true) }
     }
 
-    /**
-     * The rendering thread's: applies what changed, renders the moment showing again when something
-     * other than time changed it, a moment the showing thread asked for, then the next frame's ahead
-     * if the queue has room.
-     */
-    private fun step() {
-        if (native == 0L) return
+    private fun draw(force: Boolean) {
         apply()
-        if (width == 0) return
-        val delay = delayUs
-        if (delay != renderedDelayUs) {
-            // Moments are kept by script time, so those queued still hold; only where ahead starts moves.
-            renderedDelayUs = delay
-            aheadUs = Long.MIN_VALUE
-        }
-        val track = shown?.let(tracks::get) ?: 0L
-        val nowUs = frameUs
-        if (stale) {
-            stale = false
-            AssNative.dropFrom(native, Long.MIN_VALUE)
-            renderMoment(track, nowMs())
-            aheadUs = nowUs
-            shower.post { show(force = true) }
-        }
-
-        val asked = asked.getAndSet(NONE)
-        if (asked != NONE) {
-            // What was rendered ahead was elsewhere, as after a seek.
-            renderMoment(track, asked)
-            aheadUs = nowUs
-            step(front = false)
-            return
-        }
-
-        if (track == 0L || surface == null) return
-        // Past the window, as after a seek back: start again from the frame showing.
-        if (aheadUs > nowUs + AHEAD_US) aheadUs = Long.MIN_VALUE
-        if (!AssNative.room(native, aheadMoments, aheadBytes)) return
-        val next = frameTimes.after(maxOf(aheadUs, nowUs - 1)) ?: return
-        if (next - nowUs > AHEAD_US) return
-        renderMoment(track, Math.floorDiv(next - delay, 1000L))
-        aheadUs = next
-        step(front = false)
-    }
-
-    /** The rendering thread's: queues the moment at `timeMs`. */
-    private fun renderMoment(track: Long, timeMs: Long) {
-        val start = System.nanoTime()
-        AssNative.queue(native, track, timeMs)
-        renders.add(System.nanoTime() - start)
-    }
-
-    private val showFrame = Runnable {
-        showScheduled.set(false)
-        show(force = false)
-    }
-
-    /** The showing thread's: shows the moment of the frame showing, rendered ahead or asked for now. */
-    private fun show(force: Boolean) {
         if (native == 0L || surface == null) return
-        val ms = nowMs()
-        val redraw = force || mustDraw
-        if (ms == shownMs && !redraw) return
+        val track = shown?.let(tracks::get) ?: 0L
+        val redraw = force || mustDraw || stale || track != drawn
         // Nothing shows, nor showed: there's nothing to render or clear.
-        if (!showing && !drawnSomething && !redraw) return
-        var taken = AssNative.take(native, ms, 0)
-        if (taken < 0) {
-            missed.incrementAndGet()
-            asked.set(ms)
-            step(front = true)
-            taken = AssNative.take(native, ms, ASK_WAIT_MS)
-            // Rendered ahead meanwhile, it needn't be again.
-            asked.compareAndSet(ms, NONE)
-            if (taken < 0) {
-                skipped.incrementAndGet()
-                return
-            }
+        if (track == 0L && drawn == 0L && !redraw) return
+        if (redraw || delayUs != aheadDelayUs) {
+            // Something other than time changed: nothing rendered ahead holds.
+            stale = false
+            aheadDelayUs = delayUs
+            aheadUs = NONE
+            AssNative.dropFrom(native, Long.MIN_VALUE)
         }
-        shownMs = ms
-        // Taking it made room ahead.
-        step(front = false)
-        if (taken == 0 && !redraw) return
-        mustDraw = false
-        drawnSomething = showing
+        val ms = nowMs()
         val at = atNanos
         val start = System.nanoTime()
+        var taken = if (redraw) -1 else AssNative.take(native, ms, 0)
+        if (taken >= 0) {
+            aheadHits.incrementAndGet()
+            mismatches = 0
+        } else {
+            if (!redraw) missed()
+            // Rendered now into a picture of masks, which shows at once.
+            AssNative.queue(native, track, ms)
+            taken = AssNative.take(native, ms, 0)
+            renders.add(System.nanoTime() - start)
+        }
+        val rendered = System.nanoTime()
+        drawn = track
+        scheduleAhead()
+        if (taken < 0 || (taken == 0 && !redraw)) return
+        mustDraw = false
         if (!AssNative.draw(native)) return
         val drawnTo = AssNative.surfaceSize(native)
         if (drawnTo != loggedSurface) {
@@ -511,11 +423,11 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
             com.nuvio.app.core.logging.InAppLogger.info(
                 AiostreamsAss.TAG,
                 "drawing to ${if (drawnTo == 0L) "the window without GL" else "a ${drawnTo ushr 32}x${drawnTo and 0xffffffffL} GL surface"} " +
-                    "gpu=$gpu, rendering up to $aheadMoments moments ahead",
+                    "for a ${width}x$height frame, gpu=$gpu",
             )
         }
         val now = System.nanoTime()
-        blends.add(now - start)
+        blends.add(now - rendered)
         if (AssNative.stamped(native)) {
             // The compositor holds it for the video frame's time.
             if (at != 0L && now > at) late.incrementAndGet()
@@ -526,6 +438,51 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
             else if (at != 0L && wait < -REFRESH_NANOS) late.incrementAndGet()
         }
         AssNative.post(native, at)
+    }
+
+    /** A frame's moment wasn't queued: after a seek, or because the player's frame times aren't the extractor's. */
+    private fun missed() {
+        aheadMisses.incrementAndGet()
+        if (aheadUs == NONE || frameTimes.contains(frameUs)) {
+            mismatches = 0
+            return
+        }
+        // Rendered ahead for frames that never show: the work is wasted, so it stops for this file.
+        if (++mismatches >= MAX_MISMATCHES && aheadOn) {
+            aheadOn = false
+            AssNative.dropFrom(native, Long.MIN_VALUE)
+            com.nuvio.app.core.logging.InAppLogger.info(AiostreamsAss.TAG, "frame times don't match the player's; not rendering ahead")
+        }
+    }
+
+    private val ahead = Runnable {
+        aheadScheduled = false
+        renderAhead()
+    }
+
+    private fun scheduleAhead() {
+        if (!aheadOn || aheadScheduled) return
+        aheadScheduled = true
+        worker.post(ahead)
+    }
+
+    /** Renders the next frame's moment ahead, one per message, so a frame's draw never waits long behind them. */
+    private fun renderAhead() {
+        apply()
+        if (native == 0L || surface == null || stale || !aheadOn) return
+        val track = shown?.let(tracks::get) ?: 0L
+        if (track == 0L || track != drawn || delayUs != aheadDelayUs) return
+        val nowUs = frameUs
+        // Past the window, as after a seek back: start again from the frame showing.
+        if (aheadUs != NONE && aheadUs > nowUs + AHEAD_US) aheadUs = NONE
+        if (!AssNative.room(native, aheadMoments, aheadBytes)) return
+        val next = frameTimes.after(maxOf(aheadUs, nowUs)) ?: return
+        if (next - nowUs > AHEAD_US) return
+        val start = System.nanoTime()
+        AssNative.queue(native, track, Math.floorDiv(next - delayUs, 1000L))
+        renders.add(System.nanoTime() - start)
+        aheadUs = next
+        scheduleAhead()
     }
 
     // mpv's configure_ass(): its own options reach ASS only as far as the override allows.
@@ -567,7 +524,6 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
 
     private companion object {
         const val TAG = "ass"
-        const val NONE = Long.MIN_VALUE
 
         /** A 1080p picture: subtitles drawn larger only cost more to blend. */
         const val MAX_PIXELS = 1920 * 1080
@@ -576,6 +532,8 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
         /** Lines a track keeps from before the playhead, for one it shows later; signs can stay up a while. */
         const val KEPT_MS = 30_000L
 
+        const val NONE = Long.MIN_VALUE
+
         /** How far ahead of the frame showing moments are rendered, and how many and how large they may be. */
         const val AHEAD_US = 2_500_000L
         const val AHEAD_MOMENTS = 64
@@ -583,12 +541,11 @@ internal class AssSurface(context: Context, small: Boolean, font: () -> File) : 
         const val SMALL_AHEAD_MOMENTS = 32
         const val SMALL_AHEAD_BYTES = 16L shl 20
 
-        /** How long the showing thread waits for a moment it asked for. */
-        const val ASK_WAIT_MS = 1000
+        /** Misses in a row on frames the extractor never read, after which rendering ahead stops. */
+        const val MAX_MISMATCHES = 24
 
         /** Frames kept from before the one showing, for a short seek back. */
         const val KEPT_FRAMES_US = 5_000_000L
-        const val RELEASE_WAIT_MS = 2500L
     }
 }
 
