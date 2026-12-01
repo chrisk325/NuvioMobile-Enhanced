@@ -392,7 +392,9 @@ private suspend fun httpGetSubtitleTextUtf8(url: String, headers: Map<String, St
                             if (!current.isSuccessful) {
                                 error("HTTP ${current.code} downloading subtitle")
                             }
-                            String(current.body?.bytes() ?: ByteArray(0), Charsets.UTF_8)
+                            SubtitleMojibakeRepair.repair(
+                                String(current.body?.bytes() ?: ByteArray(0), Charsets.UTF_8),
+                            )
                         }
                     }
                     if (!continuation.isActive) return

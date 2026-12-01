@@ -7,6 +7,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.net.Uri
 import android.util.Log
 import android.util.TypedValue
@@ -2480,7 +2481,7 @@ private class NuvioLibmpvView(
             } else {
                 ""
             }
-            val cues = parseMpvSubtitleText(text)
+            val cues = parseMpvSubtitleText(SubtitleMojibakeRepair.repair(text))
             val style = appliedSubtitleStyle
             post {
                 if (!released.get()) {
@@ -4897,7 +4898,7 @@ private class CueNormalizingTextOutput(
     }
 
     private fun processCue(cue: Cue): Cue? {
-        var processed = fixRtlCueText(cue)
+        var processed = fixRtlCueText(repairMojibakeCueText(cue))
         if (shouldStripSdhProvider()) {
             val text = processed.text?.toString() ?: return processed
             val filtered = SubtitleSdhFilter.filter(text) ?: return null
@@ -4946,6 +4947,18 @@ private class CueNormalizingTextOutput(
             .setLine(Cue.DIMEN_UNSET, Cue.TYPE_UNSET)
             .setLineAnchor(Cue.TYPE_UNSET)
             .build()
+    }
+
+    /** Turns double-encoded UTF-8 such as `â€¦` back into `…`, keeping the cue's styling spans. */
+    private fun repairMojibakeCueText(cue: Cue): Cue {
+        val text = cue.text ?: return cue
+        val replacements = SubtitleMojibakeRepair.findReplacements(text)
+        if (replacements.isEmpty()) return cue
+        val repaired = SpannableStringBuilder(text)
+        for (replacement in replacements.asReversed()) {
+            repaired.replace(replacement.start, replacement.end, replacement.text)
+        }
+        return cue.buildUpon().setText(repaired).build()
     }
 
     private fun fixRtlCueText(cue: Cue): Cue {
