@@ -31,6 +31,8 @@ internal class VideoFrameTimes {
     /** The first frame after `timeUs`, or null if none is read yet. */
     fun after(timeUs: Long): Long? = times.higher(timeUs)
 
+    fun contains(timeUs: Long) = times.contains(timeUs)
+
     /** Forgets the frames before `timeUs`. */
     fun trim(timeUs: Long) = times.headSet(timeUs).clear()
 
