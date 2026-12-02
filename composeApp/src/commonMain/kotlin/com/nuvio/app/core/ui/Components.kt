@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -116,6 +115,7 @@ fun NuvioScreen(
     listState: LazyListState = rememberLazyListState(),
     autoHidesNativeTabBar: Boolean = false,
     flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(),
+    onReorder: ((fromKey: Any, toKey: Any) -> Boolean)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     NativeTabBarScrollEffect(listState = listState, enabled = autoHidesNativeTabBar)
@@ -133,8 +133,10 @@ fun NuvioScreen(
         tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
     }
     CompositionLocalProvider(LocalNuvioScreenMetrics provides metrics) {
-        LazyColumn(
+        NuvioReorderableLazyColumn(
             state = listState,
+            onReorder = onReorder,
+            itemSpacing = tokens.spacing.listGap,
             modifier = modifier
                 .fillMaxSize()
                 .background(screenBackground),
@@ -144,7 +146,10 @@ fun NuvioScreen(
                 end = horizontalPadding,
                 bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom),
             ).withVerticalBar(),
-            verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+            scrollThresholdPadding = PaddingValues(
+                top = statusBarTop + nuvioPlatformExtraTopPadding + NuvioTokens.Space.s64,
+                bottom = nuvioSafeBottomPadding(0.dp),
+            ),
             flingBehavior = flingBehavior,
             content = content,
         )
