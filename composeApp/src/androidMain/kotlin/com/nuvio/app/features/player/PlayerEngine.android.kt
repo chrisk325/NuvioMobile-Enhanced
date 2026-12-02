@@ -3369,6 +3369,8 @@ private class NuvioLibmpvView(
 
     private fun applyRequestHeadersNow(headers: Map<String, String>) {
         val userAgent = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+            ?.takeIf { it.isNotBlank() }
+            ?: com.nuvio.app.core.network.AppUserAgentRepository.custom
         if (!userAgent.isNullOrBlank()) {
             InAppLogger.debug("MPV/Android", "Applying User-Agent header")
             mpv.setPropertyString("user-agent", userAgent)

@@ -2,6 +2,11 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.network.AppUserAgentRepository
 import com.nuvio.app.core.network.DnsProvider
+import com.nuvio.app.core.network.isValidAppUserAgent
 import com.nuvio.app.core.network.DnsSettingsRepository
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
@@ -36,6 +43,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.action_save
+import nuvio.composeapp.generated.resources.settings_advanced_user_agent
+import nuvio.composeapp.generated.resources.settings_advanced_user_agent_default
+import nuvio.composeapp.generated.resources.settings_advanced_user_agent_invalid
+import nuvio.composeapp.generated.resources.settings_advanced_user_agent_label
+import nuvio.composeapp.generated.resources.settings_advanced_user_agent_note
 import nuvio.composeapp.generated.resources.settings_advanced_dns
 import nuvio.composeapp.generated.resources.settings_advanced_dns_doh_format
 import nuvio.composeapp.generated.resources.settings_advanced_dns_note
@@ -93,36 +107,54 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
-    if (DnsSettingsRepository.isSupported) {
-        item {
-            val dnsProvider by remember {
-                DnsSettingsRepository.ensureLoaded()
-                DnsSettingsRepository.provider
-            }.collectAsStateWithLifecycle()
-            var showDnsDialog by rememberSaveable { mutableStateOf(false) }
-            SettingsSection(
-                title = stringResource(Res.string.settings_advanced_section_network),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
+    item {
+        val dnsProvider by remember {
+            DnsSettingsRepository.ensureLoaded()
+            DnsSettingsRepository.provider
+        }.collectAsStateWithLifecycle()
+        val userAgent by remember {
+            AppUserAgentRepository.ensureLoaded()
+            AppUserAgentRepository.userAgent
+        }.collectAsStateWithLifecycle()
+        var showDnsDialog by rememberSaveable { mutableStateOf(false) }
+        var showUserAgentDialog by rememberSaveable { mutableStateOf(false) }
+        SettingsSection(
+            title = stringResource(Res.string.settings_advanced_section_network),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                if (DnsSettingsRepository.isSupported) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_advanced_dns),
                         description = dnsProviderLabel(dnsProvider),
                         isTablet = isTablet,
                         onClick = { showDnsDialog = true },
                     )
+                    SettingsGroupDivider(isTablet = isTablet)
                 }
-            }
-            if (showDnsDialog) {
-                DnsProviderDialog(
-                    selected = dnsProvider,
-                    onSelected = { provider ->
-                        DnsSettingsRepository.setProvider(provider)
-                        showDnsDialog = false
-                    },
-                    onDismiss = { showDnsDialog = false },
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_advanced_user_agent),
+                    description = userAgent.ifEmpty { stringResource(Res.string.settings_advanced_user_agent_default) },
+                    isTablet = isTablet,
+                    onClick = { showUserAgentDialog = true },
                 )
             }
+        }
+        if (showDnsDialog) {
+            DnsProviderDialog(
+                selected = dnsProvider,
+                onSelected = { provider ->
+                    DnsSettingsRepository.setProvider(provider)
+                    showDnsDialog = false
+                },
+                onDismiss = { showDnsDialog = false },
+            )
+        }
+        if (showUserAgentDialog) {
+            AppUserAgentDialog(
+                current = userAgent,
+                onDismiss = { showUserAgentDialog = false },
+            )
         }
     }
     if (SentrySettingsRepository.isSupported) {
@@ -381,6 +413,70 @@ private fun DnsProviderDialog(
             DialogButton(
                 text = stringResource(Res.string.action_cancel),
                 onClick = onDismiss,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppUserAgentDialog(
+    current: String,
+    onDismiss: () -> Unit,
+) {
+    var value by rememberSaveable { mutableStateOf(current) }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.settings_advanced_user_agent),
+        message = stringResource(Res.string.settings_advanced_user_agent_note),
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                value = it
+                invalid = false
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(Res.string.settings_advanced_user_agent_label)) },
+            isError = invalid,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+            ),
+            shape = MaterialTheme.nuvio.shapes.button,
+            colors = sheetFieldColors(),
+        )
+        if (invalid) {
+            Text(
+                text = stringResource(Res.string.settings_advanced_user_agent_invalid),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_reset),
+                onClick = {
+                    AppUserAgentRepository.setUserAgent("")
+                    onDismiss()
+                },
+            )
+            DialogButton(
+                text = stringResource(Res.string.action_cancel),
+                onClick = onDismiss,
+            )
+            DialogButton(
+                text = stringResource(Res.string.action_save),
+                style = DialogButtonStyle.Primary,
+                onClick = {
+                    if (isValidAppUserAgent(value.trim())) {
+                        AppUserAgentRepository.setUserAgent(value)
+                        onDismiss()
+                    } else {
+                        invalid = true
+                    }
+                },
             )
         }
     }

@@ -2,6 +2,7 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.AppVersionConfig
+import com.nuvio.app.core.network.AppUserAgentRepository
 import com.nuvio.app.core.network.DnsProvider
 import com.nuvio.app.core.network.DnsSettingsRepository
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
@@ -305,6 +306,7 @@ internal object SettingsConfigTransfer {
         DownloadsSettingsRepository.ensureLoaded()
         SearchHistoryRepository.ensureLoaded()
         DnsSettingsRepository.ensureLoaded()
+        AppUserAgentRepository.ensureLoaded()
         P2pSettingsRepository.ensureLoaded()
         DiscordRpcRepository.ensureLoaded()
         LiveTvRepository.ensureLoaded()
@@ -461,6 +463,7 @@ internal object SettingsConfigTransfer {
         if (DnsSettingsRepository.isSupported) {
             put("dns_provider", DnsSettingsRepository.provider.value.storageId)
         }
+        put("custom_user_agent", AppUserAgentRepository.userAgent.value)
         if (AppUpdaterPlatform.isSupported) {
             put("update_channel", UpdatePreferences.shared.channel.value.storedValue)
         }
@@ -474,6 +477,7 @@ internal object SettingsConfigTransfer {
         if (DnsSettingsRepository.isSupported) {
             payload.string("dns_provider")?.let { DnsSettingsRepository.setProvider(DnsProvider.fromStorage(it)) }
         }
+        payload.string("custom_user_agent")?.let(AppUserAgentRepository::setUserAgent)
         if (AppUpdaterPlatform.isSupported) {
             UpdateChannel.fromStoredValue(payload.string("update_channel"))?.let(UpdatePreferences.shared::setChannel)
         }
