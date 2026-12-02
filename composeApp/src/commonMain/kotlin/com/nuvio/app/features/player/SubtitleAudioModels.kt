@@ -120,10 +120,81 @@ data class SubtitleStyleState(
     val useForcedSubtitles: Boolean = true,
     val showOnlyPreferredLanguages: Boolean = false,
     val appearance: SubtitleAppearance = SubtitleAppearance(),
+    /** Use [hdrTextColor] and dim every subtitle color by [hdrBrightness] on HDR and Dolby Vision video. */
+    val hdrStyleEnabled: Boolean = false,
+    val hdrTextColor: Color = Color.White,
+    /** 0-100, mapped onto 30%-100% of full brightness by [subtitleHdrBrightnessFactor]. */
+    val hdrBrightness: Int = SUBTITLE_HDR_BRIGHTNESS_DEFAULT,
+    /** Also apply the HDR brightness to the player controls and menus drawn over HDR video. */
+    val hdrDimPlayerControls: Boolean = false,
+    /**
+     * Scale for colors that come from the subtitle file itself (inline font colors). Only set on the
+     * style [forVideo] returns; never persisted.
+     */
+    val fileColorBrightness: Float = 1f,
 ) {
+    /**
+     * The style to render with: on HDR/Dolby Vision video with the override enabled, the HDR text
+     * color replaces the text color and every subtitle color is dimmed by the HDR brightness.
+     */
+    fun forVideo(isHdrVideo: Boolean): SubtitleStyleState {
+        if (!isHdrVideo || !hdrStyleEnabled) return this
+        val factor = subtitleHdrBrightnessFactor(hdrBrightness)
+        return copy(
+            textColor = hdrTextColor.scaleBrightness(factor),
+            backgroundColor = backgroundColor.scaleBrightness(factor),
+            outlineColor = outlineColor.scaleBrightness(factor),
+            fileColorBrightness = factor,
+        )
+    }
+
+    /** Whether in-player text color edits go to the HDR override for the current video. */
+    fun isEditingHdrStyle(isHdrVideo: Boolean): Boolean = isHdrVideo && hdrStyleEnabled
+
+    /** The style the in-player editors show: on HDR video with the override enabled, its text color is the HDR one. */
+    fun editableForVideo(isHdrVideo: Boolean): SubtitleStyleState {
+        if (!isEditingHdrStyle(isHdrVideo)) return this
+        return copy(textColor = hdrTextColor)
+    }
+
+    /**
+     * Folds a style edited from [editableForVideo] back into the stored style: while the HDR override
+     * is being edited, a text color change goes to [hdrTextColor] and the SDR text color is kept.
+     */
+    fun withEditsForVideo(edited: SubtitleStyleState, isHdrVideo: Boolean): SubtitleStyleState {
+        if (!isEditingHdrStyle(isHdrVideo)) return edited
+        return edited.copy(textColor = textColor, hdrTextColor = edited.textColor)
+    }
+
+    /**
+     * Brightness factor for the player controls and menus drawn over the video: the HDR brightness
+     * on HDR/Dolby Vision video when both HDR options are enabled, otherwise full brightness.
+     */
+    fun playerControlsBrightness(isHdrVideo: Boolean): Float {
+        if (!isHdrVideo || !hdrStyleEnabled || !hdrDimPlayerControls) return 1f
+        return subtitleHdrBrightnessFactor(hdrBrightness)
+    }
+
     companion object {
         val DEFAULT = SubtitleStyleState()
     }
+}
+
+const val SUBTITLE_HDR_BRIGHTNESS_MIN = 0
+const val SUBTITLE_HDR_BRIGHTNESS_MAX = 100
+const val SUBTITLE_HDR_BRIGHTNESS_DEFAULT = 40
+const val SUBTITLE_HDR_BRIGHTNESS_SETTINGS_STEP = 5
+const val SUBTITLE_HDR_BRIGHTNESS_PLAYER_STEP = 10
+
+/** Maps the 0-100 HDR brightness setting onto 30%-100% of full brightness, so 0 still leaves readable text. */
+internal fun subtitleHdrBrightnessFactor(brightness: Int): Float =
+    (0.7f * brightness.coerceIn(SUBTITLE_HDR_BRIGHTNESS_MIN, SUBTITLE_HDR_BRIGHTNESS_MAX) + 30f) / 100f
+
+/** Scales the RGB channels by [factor] and keeps alpha. */
+internal fun Color.scaleBrightness(factor: Float): Color {
+    if (factor >= 1f) return this
+    val scale = factor.coerceIn(0f, 1f)
+    return Color(red = red * scale, green = green * scale, blue = blue * scale, alpha = alpha)
 }
 
 data class SubtitleSyncCue(
@@ -216,4 +287,13 @@ fun localizedTrackDisplayName(label: String?, language: String?, index: Int): St
     if (!label.isNullOrBlank()) return label
     if (!language.isNullOrBlank()) return languageLabelForCode(language)
     return stringResource(Res.string.compose_player_track_number, index + 1)
+}
+
+/**
+ * Whether mpv's `video-params/gamma` names an HDR transfer (PQ for HDR10/HDR10+/Dolby Vision, or
+ * HLG). mpv only reports it once video params are decoded, so it is re-read with each snapshot.
+ */
+internal fun mpvVideoIsHdr(gamma: String?): Boolean {
+    val normalized = gamma?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
+    return normalized == "pq" || normalized == "hlg"
 }

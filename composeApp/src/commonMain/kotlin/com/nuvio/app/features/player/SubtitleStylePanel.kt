@@ -65,6 +65,7 @@ private const val STEPPER_HOLD_REPEAT_MS = 100L
 @Composable
 fun SubtitleStylePanel(
     style: SubtitleStyleState,
+    isHdrVideo: Boolean = false,
     subtitleDelayMs: Int,
     selectedAddonSubtitle: AddonSubtitle?,
     subtitleAutoSyncState: SubtitleAutoSyncUiState,
@@ -116,10 +117,13 @@ fun SubtitleStylePanel(
             )
         }
 
+        // On HDR video with the HDR override on, the text color edits go to the HDR text color.
+        val isEditingHdrStyle = style.isEditingHdrStyle(isHdrVideo)
         SubtitleAppearanceControls(
-            style = style,
+            style = style.editableForVideo(isHdrVideo),
             spacing = sectionGap,
-            onStyleChanged = onStyleChanged,
+            isEditingHdrStyle = isEditingHdrStyle,
+            onStyleChanged = { edited -> onStyleChanged(style.withEditsForVideo(edited, isHdrVideo)) },
         )
 
         SubtitleAutoSyncSection(
@@ -133,7 +137,7 @@ fun SubtitleStylePanel(
         Text(
             text = stringResource(Res.string.subtitle_reset_appearance),
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                .clickable { onStyleChanged(style.resetAppearance()) }
+                .clickable { onStyleChanged(style.resetAppearance(resetHdrText = isEditingHdrStyle)) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,

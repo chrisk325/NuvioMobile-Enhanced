@@ -60,6 +60,8 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsStorage
 import com.nuvio.app.features.player.SubtitleDevicePreferencesRepository
 import com.nuvio.app.features.player.SubtitleStyleState
+import com.nuvio.app.features.player.SUBTITLE_HDR_BRIGHTNESS_MAX
+import com.nuvio.app.features.player.SUBTITLE_HDR_BRIGHTNESS_MIN
 import com.nuvio.app.features.player.decodeSubtitleAppearance
 import com.nuvio.app.features.player.encode
 import com.nuvio.app.features.player.subtitleColorFromStorage
@@ -824,6 +826,10 @@ internal object SettingsConfigTransfer {
         put("subtitle_strip_sdh", encodeSyncBoolean(style.stripSdh))
         put("subtitle_use_forced_subtitles", encodeSyncBoolean(style.useForcedSubtitles))
         put("subtitle_show_only_preferred_languages", encodeSyncBoolean(style.showOnlyPreferredLanguages))
+        put("subtitle_hdr_style_enabled", encodeSyncBoolean(style.hdrStyleEnabled))
+        put("subtitle_hdr_text_color", encodeSyncString(style.hdrTextColor.toStorageHexString()))
+        put("subtitle_hdr_brightness", encodeSyncInt(style.hdrBrightness))
+        put("subtitle_hdr_dim_player_controls", encodeSyncBoolean(style.hdrDimPlayerControls))
     }
 
     private fun importSubtitleStyle(payload: JsonObject) {
@@ -846,6 +852,14 @@ internal object SettingsConfigTransfer {
             useForcedSubtitles = payload.decodeSyncBoolean("subtitle_use_forced_subtitles") ?: current.useForcedSubtitles,
             showOnlyPreferredLanguages = payload.decodeSyncBoolean("subtitle_show_only_preferred_languages")
                 ?: current.showOnlyPreferredLanguages,
+            hdrStyleEnabled = payload.decodeSyncBoolean("subtitle_hdr_style_enabled") ?: current.hdrStyleEnabled,
+            hdrTextColor = payload.decodeSyncString("subtitle_hdr_text_color")?.let(::subtitleColorFromStorage)
+                ?: current.hdrTextColor,
+            hdrBrightness = payload.decodeSyncInt("subtitle_hdr_brightness")
+                ?.coerceIn(SUBTITLE_HDR_BRIGHTNESS_MIN, SUBTITLE_HDR_BRIGHTNESS_MAX)
+                ?: current.hdrBrightness,
+            hdrDimPlayerControls = payload.decodeSyncBoolean("subtitle_hdr_dim_player_controls")
+                ?: current.hdrDimPlayerControls,
         )
         if (imported != current) SubtitleDevicePreferencesRepository.save(profileId, imported)
     }

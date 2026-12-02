@@ -3,6 +3,14 @@ package com.nuvio.app.features.player
 internal val PlayerScreenRuntime.subtitleStyle: SubtitleStyleState
     get() = playerSettingsUiState.subtitleStyle
 
+/** Subtitle style to render with, after applying the HDR override for the current video. */
+internal val PlayerScreenRuntime.effectiveSubtitleStyle: SubtitleStyleState
+    get() = subtitleStyle.forVideo(isHdrVideo)
+
+/** Brightness factor for the player controls and menus drawn over the video (1 = undimmed). */
+internal val PlayerScreenRuntime.playerControlsBrightness: Float
+    get() = subtitleStyle.playerControlsBrightness(isHdrVideo)
+
 internal val PlayerScreenRuntime.activeAddonSubtitleType: String
     get() = contentType ?: parentMetaType
 

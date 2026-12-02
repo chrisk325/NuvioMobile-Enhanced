@@ -262,8 +262,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         subtitleAutoSyncState = SubtitleAutoSyncUiState()
     }
 
-    LaunchedEffect(playerController, subtitleStyle) {
-        playerController?.applySubtitleStyle(subtitleStyle)
+    val renderedSubtitleStyle = effectiveSubtitleStyle
+    LaunchedEffect(playerController, renderedSubtitleStyle) {
+        playerController?.applySubtitleStyle(renderedSubtitleStyle)
     }
 
     // iOS recognises hardware keys in the mpv view controller, because its UIKit view can hold

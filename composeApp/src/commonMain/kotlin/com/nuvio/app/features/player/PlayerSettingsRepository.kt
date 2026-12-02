@@ -898,6 +898,9 @@ object PlayerSettingsRepository {
             outlineWidth = style.outlineWidth.coerceIn(subtitleOutlineWidthRange),
             bottomOffset = style.bottomOffset.coerceIn(0, 200),
             appearance = style.appearance.normalized(),
+            hdrBrightness = style.hdrBrightness.coerceIn(SUBTITLE_HDR_BRIGHTNESS_MIN, SUBTITLE_HDR_BRIGHTNESS_MAX),
+            // Only the rendered style carries a file color scale; never store one.
+            fileColorBrightness = 1f,
         )
         if (subtitleStyle == normalized) return
         subtitleStyle = normalized

@@ -82,6 +82,6 @@ class StyledSubtitleCuesTest {
 
     @Test
     fun fileColorsFollowTheTextOpacity() {
-        assertEquals(Color.Yellow.copy(alpha = 0.5f), subtitleFileColor(Color.Yellow, textAlpha = 0.5f))
+        assertEquals(Color.Yellow.copy(alpha = 0.5f), subtitleFileColor(Color.Yellow, brightness = 1f, textAlpha = 0.5f))
     }
 }

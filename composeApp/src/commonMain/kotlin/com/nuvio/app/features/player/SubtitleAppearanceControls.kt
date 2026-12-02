@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 internal fun SubtitleAppearanceControls(
     style: SubtitleStyleState,
     spacing: Dp,
+    isEditingHdrStyle: Boolean = false,
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
@@ -71,12 +72,31 @@ internal fun SubtitleAppearanceControls(
         SubtitleToggleControl(stringResource(Res.string.compose_player_bold), style.bold) {
             onStyleChanged(style.copy(bold = it))
         }
-        SubtitleColorControl(stringResource(Res.string.compose_player_color), style.textColor) {
+        val colorTitle = if (isEditingHdrStyle) {
+            stringResource(Res.string.subtitle_style_text_color_hdr)
+        } else {
+            stringResource(Res.string.compose_player_color)
+        }
+        SubtitleColorControl(colorTitle, style.textColor) {
             onStyleChanged(style.copy(textColor = it.copy(alpha = style.textColor.alpha)))
         }
         val textOpacity = (style.textColor.alpha * 100).roundToInt()
-        SubtitleValueControl(stringResource(Res.string.compose_player_text_opacity), textOpacity, 0..100, 5, "$textOpacity%") {
+        val opacityTitle = if (isEditingHdrStyle) {
+            stringResource(Res.string.subtitle_style_text_opacity_hdr)
+        } else {
+            stringResource(Res.string.compose_player_text_opacity)
+        }
+        SubtitleValueControl(opacityTitle, textOpacity, 0..100, 5, "$textOpacity%") {
             onStyleChanged(style.copy(textColor = style.textColor.copy(alpha = it / 100f)))
+        }
+        if (isEditingHdrStyle) {
+            SubtitleValueControl(
+                stringResource(Res.string.subtitle_style_brightness_hdr),
+                style.hdrBrightness,
+                SUBTITLE_HDR_BRIGHTNESS_MIN..SUBTITLE_HDR_BRIGHTNESS_MAX,
+                SUBTITLE_HDR_BRIGHTNESS_PLAYER_STEP,
+                display = "${style.hdrBrightness}%",
+            ) { onStyleChanged(style.copy(hdrBrightness = it)) }
         }
         SubtitleColorControl(stringResource(Res.string.settings_playback_subtitle_background_color), style.backgroundColor) {
             onStyleChanged(style.copy(backgroundColor = it.copy(alpha = style.backgroundColor.alpha)))

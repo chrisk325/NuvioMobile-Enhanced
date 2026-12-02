@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -250,6 +251,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
     BindAutoSyncRuntimeEffects() // AutoSync hook
 
+    // On HDR video with "Dim player controls on HDR", everything drawn over the video (but not the
+    // video or its subtitles) is dimmed by the HDR subtitle brightness.
+    val controlsBrightness = playerControlsBrightness
+    val playerControlsDim = Modifier.playerControlsBrightness(controlsBrightness)
+
+    CompositionLocalProvider(LocalPlayerControlsBrightness provides controlsBrightness) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -411,16 +418,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 providerName = activeProviderName,
                 metrics = metrics,
                 horizontalSafePadding = horizontalSafePadding,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(playerControlsDim),
             )
         }
 
         RenderPlayerControls(
             isEpisode = isEpisode,
             folded = fold != null,
-            modifier = panelModifier,
+            modifier = panelModifier.then(playerControlsDim),
         )
-        Box(modifier = videoModifier) {
+        Box(modifier = videoModifier.then(playerControlsDim)) {
             RenderPlaybackOverlays(
                 runtime = runtime,
                 currentGestureFeedback = currentGestureFeedback,
@@ -448,7 +455,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     // Panels sit outside the clipped video box so the docked party panel can take the freed space.
     if (!isMiniPresentation) {
-        Box(modifier = panelModifier) {
+        Box(modifier = panelModifier.then(playerControlsDim)) {
             RenderParty(
                 runtime = runtime,
                 panelWidth = partyPanelWidth,
@@ -457,6 +464,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
             RenderPlayerModals()
         }
+    }
     }
 }
 
@@ -1079,6 +1087,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         selectedAddonSubtitleId = selectedAddonSubtitleId,
         isLoadingAddonSubtitles = isLoadingAddonSubtitles,
         subtitleStyle = subtitleStyle,
+        isHdrVideo = isHdrVideo,
         subtitleDelayMs = subtitleDelayMs,
         selectedAddonSubtitle = selectedAddonSubtitle,
         subtitleAutoSyncState = subtitleAutoSyncState,
