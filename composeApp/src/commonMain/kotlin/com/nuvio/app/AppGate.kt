@@ -1,6 +1,7 @@
 package com.nuvio.app
 
 import com.nuvio.app.features.settings.PreloadAppBrandWordmark
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -696,6 +697,7 @@ internal fun AppGate(
                             !profileSelectionLoading &&
                             (autoSkipProfileSelection || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
                         ) {
+                            ThemeSettingsRepository.applyProfileTheme(profile.profileIndex)
                             beginProfileTransition(profile, tapCenter)
                             skipProfileSelectionEnterAnimation = false
                             selectProfile(
