@@ -1,5 +1,6 @@
 package com.nuvio.app.features.usenet
 
+import com.nuvio.app.core.network.AppUserAgentRepository
 import kotlinx.serialization.Serializable
 
 /** Device-local engine tuning; never contains provider credentials or NZB URLs. */
@@ -17,9 +18,9 @@ data class UsenetConfiguration(
     val holeFilling: Boolean = false,
     val maxMissingArticles: Int = 5,
     val maxConsecutiveMissing: Int = 2,
-    /** Blank means [NUVIO_USER_AGENT]; only a User-Agent the user chose is stored. */
+    /** Blank means the app-wide User-Agent, else [NUVIO_USER_AGENT]; only a User-Agent the user chose is stored. */
     val searchUserAgent: String = "",
-    /** Blank means [NUVIO_USER_AGENT]; independent of the search User-Agent. */
+    /** Blank means the app-wide User-Agent, else [NUVIO_USER_AGENT]; independent of the search User-Agent. */
     val downloadUserAgent: String = "",
     /** When a Usenet release fails to open or play, try the following Usenet releases. */
     val fallbackEnabled: Boolean = false,
@@ -27,10 +28,10 @@ data class UsenetConfiguration(
     val fallbackMaxAttempts: Int = 5,
 ) {
     /** Sent by built-in indexer searches, capability checks and connection tests. */
-    val searchAgent: String get() = searchUserAgent.trim().ifEmpty { NUVIO_USER_AGENT }
+    val searchAgent: String get() = searchUserAgent.trim().ifEmpty { AppUserAgentRepository.orDefault(NUVIO_USER_AGENT) }
 
     /** Sent by NZB downloads, unless an addon supplies its own User-Agent. */
-    val downloadAgent: String get() = downloadUserAgent.trim().ifEmpty { NUVIO_USER_AGENT }
+    val downloadAgent: String get() = downloadUserAgent.trim().ifEmpty { AppUserAgentRepository.orDefault(NUVIO_USER_AGENT) }
 
     /** Within the ranges the engine accepts; saving Nuvio's own User-Agent keeps the automatic one. */
     fun sanitized(): UsenetConfiguration {

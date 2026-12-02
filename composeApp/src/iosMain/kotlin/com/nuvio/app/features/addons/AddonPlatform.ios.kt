@@ -1,5 +1,6 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.core.network.AppUserAgentPlugin
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.darwin.Darwin
@@ -73,6 +74,7 @@ private fun parseEnabledStateLine(line: String): Pair<String, Boolean>? {
 }
 
 private val addonHttpClient = HttpClient(Darwin) {
+    install(AppUserAgentPlugin)
     install(HttpTimeout) {
         requestTimeoutMillis = 60_000
         connectTimeoutMillis = 60_000

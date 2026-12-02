@@ -5,6 +5,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
+import com.nuvio.app.core.network.AppUserAgentRepository
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import com.nuvio.app.core.network.PlaybackDns
 import okhttp3.Call
@@ -26,13 +27,13 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 internal object PlayerPlaybackNetworking {
-    internal const val DEFAULT_USER_AGENT =
+    private const val BUILT_IN_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
-    private val DEFAULT_STREAM_HEADERS = mapOf(
-        "User-Agent" to DEFAULT_USER_AGENT,
-    )
+    /** Sent when a stream names no User-Agent: the user's app-wide one, else a mobile browser's. */
+    internal val DEFAULT_USER_AGENT: String
+        get() = AppUserAgentRepository.orDefault(BUILT_IN_USER_AGENT)
 
     private val trustAllManager = object : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
@@ -205,7 +206,7 @@ internal object PlayerPlaybackNetworking {
     private fun withDefaultUserAgent(headers: Map<String, String>): Map<String, String> {
         val sanitized = sanitizeHeaders(headers)
         if (sanitized.headerValue("User-Agent") != null) return sanitized
-        return DEFAULT_STREAM_HEADERS + sanitized
+        return mapOf("User-Agent" to DEFAULT_USER_AGENT) + sanitized
     }
 
     private fun Map<String, String>.headerValue(name: String): String? =

@@ -12,6 +12,8 @@ import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
+import com.nuvio.app.core.network.AppUserAgentPlugin
+import com.nuvio.app.core.network.AppUserAgentStorage
 import com.nuvio.app.core.network.DnsPlatform
 import com.nuvio.app.core.network.SharedOkHttpClient
 import com.nuvio.app.core.network.NetworkErrorInterceptor
@@ -35,6 +37,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         DnsPlatform.initialize(this)
+        AppUserAgentStorage.initialize(this)
         CacheSettingsStorage.initialize(this)
     }
 
@@ -43,6 +46,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         KtorNetworkFetcherFactory(
             httpClient = {
                 HttpClient(OkHttp) {
+                    install(AppUserAgentPlugin)
                     engine {
                         preconfigured = SharedOkHttpClient.base
                         addInterceptor(NetworkErrorInterceptor())

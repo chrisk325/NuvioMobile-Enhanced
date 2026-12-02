@@ -84,6 +84,11 @@ internal fun AppEnvironment(
         setSingletonImageLoaderFactory { context ->
             // One network fetcher (and HTTP client) shared by the app loader and the cache loaders.
             val networkFetcherFactory = coil3.network.ktor3.KtorNetworkFetcherFactory(
+                httpClient = {
+                    io.ktor.client.HttpClient {
+                        install(com.nuvio.app.core.network.AppUserAgentPlugin)
+                    }
+                },
                 cacheStrategy = {
                     com.nuvio.app.core.cache.ContentCacheStrategy(
                         coil3.network.cachecontrol.CacheControlCacheStrategy(),

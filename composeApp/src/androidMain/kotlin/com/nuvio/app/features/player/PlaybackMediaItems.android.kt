@@ -302,7 +302,7 @@ internal fun probeMimeType(url: String, headers: Map<String, String>): String? {
             val request = okhttp3.Request.Builder()
                 .url(url)
                 .method(method, null)
-                .header("User-Agent", "Mozilla/5.0")
+                .header("User-Agent", com.nuvio.app.core.network.AppUserAgentRepository.orDefault("Mozilla/5.0"))
                 .header("Accept", "*/*")
                 .apply { headers.forEach { (key, value) -> header(key, value) } }
                 .build()

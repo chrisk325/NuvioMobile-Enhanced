@@ -690,7 +690,14 @@ private fun encodeExternalSubtitlesForBridge(subtitles: List<com.nuvio.app.featu
 }
 
 private fun encodePlaybackHeadersForBridge(headers: Map<String, String>): String? {
-    val sanitized = sanitizePlaybackHeaders(headers)
+    val sanitized = sanitizePlaybackHeaders(headers).let { current ->
+        val agent = com.nuvio.app.core.network.AppUserAgentRepository.custom
+        if (agent == null || current.keys.any { it.equals("User-Agent", ignoreCase = true) }) {
+            current
+        } else {
+            current + ("User-Agent" to agent)
+        }
+    }
     if (sanitized.isEmpty()) {
         return null
     }
