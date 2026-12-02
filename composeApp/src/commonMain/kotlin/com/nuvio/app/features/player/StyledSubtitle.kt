@@ -181,7 +181,7 @@ internal fun StyledSubtitleText(
         )
         val textConstraints = Constraints(maxWidth = availableTextWidth)
         val textAlpha = style.textColor.alpha
-        val fillText = text.mapColors { subtitleFileColor(it, textAlpha) }
+        val fillText = text.mapColors { subtitleFileColor(it, style.fileColorBrightness, textAlpha) }
         val layout = measurer.measure(text = fillText, style = textStyle, constraints = textConstraints)
         // Outline and shadow passes must ignore per-span file colours so they take the pass colour.
         val outlineLayout = if (text.spanStyles.any { it.item.color.isSpecified }) {
@@ -330,8 +330,8 @@ internal fun StyledSubtitleText(
     }
 }
 
-internal fun subtitleFileColor(color: Color, textAlpha: Float): Color =
-    color.copy(alpha = color.alpha * textAlpha)
+internal fun subtitleFileColor(color: Color, brightness: Float, textAlpha: Float): Color =
+    color.scaleBrightness(brightness).copy(alpha = color.alpha * textAlpha)
 
 private fun AnnotatedString.mapColors(transform: (Color) -> Color): AnnotatedString = buildAnnotatedString {
     append(this@mapColors.text)

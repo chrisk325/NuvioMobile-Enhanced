@@ -315,6 +315,8 @@ data class PlayerPlaybackSnapshot(
     val activeDiscTitleIndex: Int = -1,
     val discExtraPlaying: Boolean = false,
     val discFeaturePositionMs: Long = 0L,
+    /** The playing video is HDR (PQ/HLG) or Dolby Vision; selects the HDR subtitle style. */
+    val isHdrVideo: Boolean = false,
 ) {
     val itemPositionMs: Long
         get() = if (discExtraPlaying) discFeaturePositionMs else positionMs

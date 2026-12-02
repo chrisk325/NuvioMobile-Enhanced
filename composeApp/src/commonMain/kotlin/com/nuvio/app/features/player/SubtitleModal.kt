@@ -74,6 +74,8 @@ fun SubtitleModal(
     preferredSubtitleLanguage: String,
     secondaryPreferredSubtitleLanguage: String?,
     subtitleStyle: SubtitleStyleState,
+    /** The playing video is HDR or Dolby Vision, so style edits can target the HDR override. */
+    isHdrVideo: Boolean = false,
     subtitleDelayMs: Int,
     selectedAddonSubtitle: AddonSubtitle?,
     subtitleAutoSyncState: SubtitleAutoSyncUiState,
@@ -304,6 +306,7 @@ fun SubtitleModal(
                             ) {
                                 SubtitleStylePanel(
                                     style = subtitleStyle,
+                                    isHdrVideo = isHdrVideo,
                                     subtitleDelayMs = subtitleDelayMs,
                                     selectedAddonSubtitle = effectiveSelectedAddonSubtitle,
                                     subtitleAutoSyncState = subtitleAutoSyncState,

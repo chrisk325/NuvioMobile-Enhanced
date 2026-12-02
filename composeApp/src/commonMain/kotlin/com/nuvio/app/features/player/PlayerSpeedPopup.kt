@@ -43,6 +43,8 @@ internal fun PlayerSpeedPopup(
     val gapPx = with(LocalDensity.current) { 8.dp.roundToPx() }
     val positionProvider = remember(gapPx) { AboveAnchorPositionProvider(gapPx) }
     val accent = MaterialTheme.nuvio.colors.accent
+    // The popup is its own window, so the player's controls dim does not reach it.
+    val controlsBrightness = LocalPlayerControlsBrightness.current
 
     Popup(
         popupPositionProvider = positionProvider,
@@ -51,6 +53,7 @@ internal fun PlayerSpeedPopup(
     ) {
         Column(
             modifier = Modifier
+                .playerControlsBrightness(controlsBrightness)
                 .width(76.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .ambientLiquidGlass(

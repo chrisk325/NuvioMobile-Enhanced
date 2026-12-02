@@ -28,6 +28,10 @@ private data class SubtitleDevicePreferencesRecord(
     val useForcedSubtitles: Boolean = SubtitleStyleState.DEFAULT.useForcedSubtitles,
     val showOnlyPreferredLanguages: Boolean = SubtitleStyleState.DEFAULT.showOnlyPreferredLanguages,
     val appearance: SubtitleAppearance = SubtitleAppearance(),
+    val hdrStyleEnabled: Boolean = SubtitleStyleState.DEFAULT.hdrStyleEnabled,
+    val hdrTextColor: String = SubtitleStyleState.DEFAULT.hdrTextColor.toStorageHexString(),
+    val hdrBrightness: Int = SubtitleStyleState.DEFAULT.hdrBrightness,
+    val hdrDimPlayerControls: Boolean = SubtitleStyleState.DEFAULT.hdrDimPlayerControls,
 )
 
 private val subtitleDevicePreferencesJson = Json {
@@ -48,6 +52,10 @@ private fun SubtitleStyleState.toDevicePreferencesRecord() = SubtitleDevicePrefe
     useForcedSubtitles = useForcedSubtitles,
     showOnlyPreferredLanguages = showOnlyPreferredLanguages,
     appearance = appearance.normalized(),
+    hdrStyleEnabled = hdrStyleEnabled,
+    hdrTextColor = hdrTextColor.toStorageHexString(),
+    hdrBrightness = hdrBrightness,
+    hdrDimPlayerControls = hdrDimPlayerControls,
 )
 
 private fun SubtitleDevicePreferencesRecord.toSubtitleStyleState(): SubtitleStyleState {
@@ -65,6 +73,10 @@ private fun SubtitleDevicePreferencesRecord.toSubtitleStyleState(): SubtitleStyl
         useForcedSubtitles = useForcedSubtitles,
         showOnlyPreferredLanguages = showOnlyPreferredLanguages,
         appearance = appearance.normalized(),
+        hdrStyleEnabled = hdrStyleEnabled,
+        hdrTextColor = subtitleColorFromStorage(hdrTextColor) ?: defaults.hdrTextColor,
+        hdrBrightness = hdrBrightness.coerceIn(SUBTITLE_HDR_BRIGHTNESS_MIN, SUBTITLE_HDR_BRIGHTNESS_MAX),
+        hdrDimPlayerControls = hdrDimPlayerControls,
     )
 }
 
@@ -127,6 +139,8 @@ internal object SubtitleDevicePreferencesRepository {
         bottomOffset = bottomOffset.coerceIn(0, 200),
         outlineWidth = outlineWidth.coerceAtLeast(0),
         appearance = appearance.normalized(),
+        hdrBrightness = hdrBrightness.coerceIn(SUBTITLE_HDR_BRIGHTNESS_MIN, SUBTITLE_HDR_BRIGHTNESS_MAX),
+        fileColorBrightness = 1f,
     )
 }
 

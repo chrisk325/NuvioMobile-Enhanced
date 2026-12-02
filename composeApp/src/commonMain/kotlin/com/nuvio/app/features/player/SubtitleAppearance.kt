@@ -136,8 +136,21 @@ object SubtitleRendering {
     )
 }
 
-internal fun SubtitleStyleState.resetAppearance(): SubtitleStyleState = SubtitleStyleState.DEFAULT.copy(
-    stripSdh = stripSdh,
-    useForcedSubtitles = useForcedSubtitles,
-    showOnlyPreferredLanguages = showOnlyPreferredLanguages,
-)
+/**
+ * Resets the subtitle appearance. The HDR override keeps its on/off switches; with [resetHdrText]
+ * (editing the HDR style on HDR video) the HDR text color and brightness are reset and the SDR
+ * text color is kept, otherwise the reverse.
+ */
+internal fun SubtitleStyleState.resetAppearance(resetHdrText: Boolean = false): SubtitleStyleState {
+    val defaults = SubtitleStyleState.DEFAULT
+    return defaults.copy(
+        stripSdh = stripSdh,
+        useForcedSubtitles = useForcedSubtitles,
+        showOnlyPreferredLanguages = showOnlyPreferredLanguages,
+        textColor = if (resetHdrText) textColor else defaults.textColor,
+        hdrStyleEnabled = hdrStyleEnabled,
+        hdrDimPlayerControls = hdrDimPlayerControls,
+        hdrTextColor = if (resetHdrText) defaults.hdrTextColor else hdrTextColor,
+        hdrBrightness = if (resetHdrText) defaults.hdrBrightness else hdrBrightness,
+    )
+}

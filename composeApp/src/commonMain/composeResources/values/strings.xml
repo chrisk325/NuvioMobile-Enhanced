@@ -3192,6 +3192,15 @@
     <string name="subtitle_shadow_size">Shadow size</string>
     <string name="subtitle_outline_width">Outline width</string>
     <string name="subtitle_reset_appearance">Reset appearance</string>
+    <string name="subtitle_hdr_style">Separate HDR / Dolby Vision style</string>
+    <string name="subtitle_hdr_style_description">Use a different text color and a dimmer brightness for subtitles on HDR and Dolby Vision video</string>
+    <string name="subtitle_hdr_text_color">HDR Text Color</string>
+    <string name="subtitle_hdr_brightness">HDR Brightness</string>
+    <string name="subtitle_hdr_dim_player_controls">Dim player controls on HDR</string>
+    <string name="subtitle_hdr_dim_player_controls_description">Apply the HDR brightness to the player controls and menus shown over HDR and Dolby Vision video</string>
+    <string name="subtitle_style_text_color_hdr">Color (HDR)</string>
+    <string name="subtitle_style_text_opacity_hdr">Text Opacity (HDR)</string>
+    <string name="subtitle_style_brightness_hdr">Brightness (HDR)</string>
     <string name="settings_glass_ui_section">Glass UI</string>
     <string name="settings_app_background">Background</string>
     <string name="settings_app_background_none">Default</string>

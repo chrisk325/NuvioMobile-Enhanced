@@ -168,6 +168,13 @@ internal fun SubtitleAppearanceSettings(
                 onValueChange = { onStyleChanged(style.copy(bottomOffset = it)) },
             )
         }
+        SubtitleHdrStyleSettings(
+            style = style,
+            isTablet = isTablet,
+            enabled = enabled,
+            onStyleChanged = onStyleChanged,
+            onPickHdrTextColor = { colorTarget = "hdr" },
+        )
         TextButton(onClick = { onStyleChanged(style.resetAppearance()) }, enabled = enabled) {
             Text(stringResource(Res.string.subtitle_reset_appearance))
         }
@@ -183,11 +190,13 @@ internal fun SubtitleAppearanceSettings(
         val color = when (target) {
             "background" -> style.backgroundColor
             "outline" -> style.outlineColor
+            "hdr" -> style.hdrTextColor
             else -> style.textColor
         }
         val title = when (target) {
             "background" -> Res.string.settings_playback_subtitle_background_color
             "outline" -> Res.string.settings_playback_subtitle_outline_color
+            "hdr" -> Res.string.subtitle_hdr_text_color
             else -> Res.string.settings_playback_subtitle_text_color
         }
         SubtitleColorDialog(
@@ -199,11 +208,53 @@ internal fun SubtitleAppearanceSettings(
                 onStyleChanged(when (target) {
                     "background" -> style.copy(backgroundColor = selected)
                     "outline" -> style.copy(outlineColor = selected)
+                    "hdr" -> style.copy(hdrTextColor = selected)
                     else -> style.copy(textColor = selected)
                 })
                 colorTarget = null
             },
             onDismiss = { colorTarget = null },
         )
+    }
+}
+
+/** The HDR / Dolby Vision override: its own text color and a dimmer brightness on HDR video. */
+@Composable
+private fun SubtitleHdrStyleSettings(
+    style: SubtitleStyleState,
+    isTablet: Boolean,
+    enabled: Boolean,
+    onStyleChanged: (SubtitleStyleState) -> Unit,
+    onPickHdrTextColor: () -> Unit,
+) {
+    SettingsGroup(isTablet) {
+        SettingsSwitchRow(
+            title = stringResource(Res.string.subtitle_hdr_style),
+            description = stringResource(Res.string.subtitle_hdr_style_description),
+            checked = style.hdrStyleEnabled, enabled = enabled, isTablet = isTablet,
+            onCheckedChange = { onStyleChanged(style.copy(hdrStyleEnabled = it)) },
+        )
+        if (style.hdrStyleEnabled) {
+            SettingsGroupDivider(isTablet)
+            SettingsNavigationRow(
+                title = stringResource(Res.string.subtitle_hdr_text_color),
+                description = subtitleColorLabel(style.hdrTextColor),
+                enabled = enabled, isTablet = isTablet, onClick = onPickHdrTextColor,
+            )
+            SettingsSliderRow(
+                title = stringResource(Res.string.subtitle_hdr_brightness),
+                value = style.hdrBrightness, valueText = { "$it%" },
+                valueRange = SUBTITLE_HDR_BRIGHTNESS_MIN..SUBTITLE_HDR_BRIGHTNESS_MAX,
+                step = SUBTITLE_HDR_BRIGHTNESS_SETTINGS_STEP, isTablet = isTablet, enabled = enabled,
+                onValueChange = { onStyleChanged(style.copy(hdrBrightness = it)) },
+            )
+            SettingsGroupDivider(isTablet)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.subtitle_hdr_dim_player_controls),
+                description = stringResource(Res.string.subtitle_hdr_dim_player_controls_description),
+                checked = style.hdrDimPlayerControls, enabled = enabled, isTablet = isTablet,
+                onCheckedChange = { onStyleChanged(style.copy(hdrDimPlayerControls = it)) },
+            )
+        }
     }
 }

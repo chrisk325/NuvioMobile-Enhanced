@@ -543,6 +543,7 @@ actual fun PlatformPlayerSurface(
                 videoHeight = bridge.getVideoHeight().coerceAtLeast(0),
                 mediaInfoJson = bridge.getMediaInfoJson(),
                 chapters = chapters,
+                isHdrVideo = mpvVideoIsHdr(bridge.getProperty("video-params/gamma")),
             )
             latestOnSnapshot.value(snapshot)
             val errorMessage = bridge.getErrorMessage().ifBlank { null }

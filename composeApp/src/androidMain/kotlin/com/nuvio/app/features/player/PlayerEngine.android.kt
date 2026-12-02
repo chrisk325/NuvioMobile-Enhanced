@@ -2738,6 +2738,7 @@ private class NuvioLibmpvView(
                 outputWidth = mpv.getPropertyInt("osd-width") ?: width,
                 outputHeight = mpv.getPropertyInt("osd-height") ?: height,
             ),
+            isHdrVideo = mpvVideoIsHdr(runCatching { mpv.getPropertyString("video-params/gamma") }.getOrNull()),
         )
     }
 
@@ -3754,6 +3755,7 @@ private fun ExoPlayer.snapshot(
         mediaInfoJson = mediaInfoCache?.get(this, videoDecoder, audioDecoder)
             ?: buildExoPlayerMediaInfoJson(videoDecoder, audioDecoder),
         chapters = chapters,
+        isHdrVideo = isHdrVideoPlayback(videoFormat, selectedFormatFor(C.TRACK_TYPE_VIDEO)),
     )
 }
 
