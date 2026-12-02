@@ -347,10 +347,10 @@ object AddonRepository {
         pushToServer()
     }
 
-    fun moveAddon(fromIndex: Int, toIndex: Int) {
+    fun moveAddon(fromIndex: Int, toIndex: Int): Boolean {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) {
             InAppLogger.warn("Addons/Repository", "moveAddon blocked because active profile uses primary addons")
-            return
+            return false
         }
         var movedUrl: String? = null
         var changed = false
@@ -378,9 +378,10 @@ object AddonRepository {
         movedUrl?.let { url ->
             InAppLogger.info("Addons/Repository", "moveAddon from=$fromIndex to=$toIndex url=${InAppLogger.redactUrl(url)}")
         }
-        if (!changed) return
+        if (!changed) return false
         persist()
         pushToServer()
+        return true
     }
 
     fun setAddonEnabled(manifestUrl: String, enabled: Boolean) {
