@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.300",
+          "buildVersion": "276",
+          "date": "2026-12-02T05:32:57Z",
+          "localizedDescription": "- [Add an app-wide custom User-Agent setting (#144)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/144) @chrisk325  \n- [perf(ui): stop per-frame recomposition in nav bar, person hero (#143)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/143) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.300-beta/nuvio-1.1.300-enhanced-release.ipa",
+          "size": 90672235,
+          "sha256": "6d21c1499cd82082f67ea771ba20cd065295a2577611678ec7e095f6a0d489c2",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.112",
           "buildVersion": "273",
           "date": "2026-12-01T13:26:19Z",
