@@ -66,6 +66,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ForwardingRenderer
@@ -153,6 +154,7 @@ actual fun PlatformPlayerSurface(
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
     sourceResponseHeaders: Map<String, String>,
+    clearKeys: String?,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     streamType: String?,
     useYoutubeChunkedPlayback: Boolean,
@@ -184,6 +186,7 @@ actual fun PlatformPlayerSurface(
         normalizeStreamType(streamType).orEmpty(),
         useYoutubeChunkedPlayback,
         initialPositionRequestKey.orEmpty(),
+        clearKeys.orEmpty(),
     )
 
     val castBridge = rememberPlayerCastBridge(enabled = !useYoutubeChunkedPlayback)
@@ -210,7 +213,17 @@ actual fun PlatformPlayerSurface(
         if (message == null || castBridge?.isCasting != true) onError(message)
     }
 
-    val requestedEngine = playbackEngine ?: playerSettings.androidPlaybackEngine
+    // libmpv decrypts ClearKey DASH and MP4 through FFmpeg, but FFmpeg's HLS demuxer rejects
+    // SAMPLE-AES-CTR key tags, so an encrypted HLS stream stays on ExoPlayer.
+    val clearKeysNeedExoPlayer = clearKeys != null && remember(sourceUrl, sourceResponseHeaders, streamType) {
+        playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
+            .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
+    }
+    val requestedEngine = if (clearKeysNeedExoPlayer) {
+        AndroidPlaybackEngine.ExoPlayer
+    } else {
+        playbackEngine ?: playerSettings.androidPlaybackEngine
+    }
     val activeEngine by remember(playerSourceKey, requestedEngine) {
         mutableStateOf(requestedEngine.initialAndroidEngine())
     }
@@ -230,6 +243,7 @@ actual fun PlatformPlayerSurface(
             sourceAudioUrl = sourceAudioUrl,
             sourceHeaders = sourceHeaders,
             sourceResponseHeaders = sourceResponseHeaders,
+            clearKeys = clearKeys,
             externalSubtitles = externalSubtitles,
             streamType = streamType,
             useYoutubeChunkedPlayback = useYoutubeChunkedPlayback,
@@ -258,6 +272,7 @@ actual fun PlatformPlayerSurface(
                 sourceUrl = sourceUrl,
                 sourceAudioUrl = sourceAudioUrl,
                 sourceHeaders = sourceHeaders,
+                clearKeys = clearKeys,
                 externalSubtitles = externalSubtitles,
                 modifier = modifier,
                 playWhenReady = playWhenReady && castBridge?.isCasting != true,
@@ -299,6 +314,7 @@ private fun ExoPlayerSurface(
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
     sourceResponseHeaders: Map<String, String>,
+    clearKeys: String?,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     streamType: String?,
     useYoutubeChunkedPlayback: Boolean,
@@ -341,9 +357,6 @@ private fun ExoPlayerSurface(
         normalizeStreamType(streamType)
     }
     val playbackDrm = remember(sourceUrl) { PlaybackDrmRegistry.forUrl(sourceUrl) }
-    val drmSessionManagerProvider = remember(playbackDrm, sanitizedSourceHeaders) {
-        playbackDrm?.exoDrmSessionManagerProvider(sanitizedSourceHeaders)
-    }
     val useLibmpvAss = playerSettings.useLibmpvAss && AiostreamsAss.isAvailable
     val useLibass = playerSettings.useLibass && !useLibmpvAss
     val aiostreamsAss = remember {
@@ -358,7 +371,16 @@ private fun ExoPlayerSurface(
         normalizedStreamType.orEmpty(),
         useYoutubeChunkedPlayback,
         initialPositionRequestKey.orEmpty(),
+        clearKeys.orEmpty(),
     )
+    // DRM registered for this URL wins; otherwise ClearKey answered locally from the stream's
+    // add-on keys. Null for clear streams.
+    val drmSessionManagerProvider = remember(playbackDrm, sanitizedSourceHeaders, clearKeys) {
+        playbackDrm?.exoDrmSessionManagerProvider(sanitizedSourceHeaders) ?: clearKeys?.let { keys ->
+            Log.i(TAG, "DRM: ClearKey with ${keys.count { it == ',' } + 1} key(s)")
+            DrmSessionManagerProvider { ClearKeyDrmSessionManager(keys) }
+        }
+    }
     // Tracks whether an ASS track was actively selected and video effects need activation.
     // When this flips to true, the player remember key changes and player rebuilds with effects.
     var videoEffectsNeeded by remember(playerSourceKey) { mutableStateOf(false) }
@@ -577,7 +599,10 @@ private fun ExoPlayerSurface(
             // addon ASS subtitles render the same way as sources the player builds itself.
             val mediaSourceFactory = aiostreamsAss?.let { ass ->
                 DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
-                    .apply { setSubtitleParserFactory(ass.scripts()) }
+                    .apply {
+                        setSubtitleParserFactory(ass.scripts())
+                        drmSessionManagerProvider?.let(::setDrmSessionManagerProvider)
+                    }
             } ?: getAssMediaSourceFactoryCompat()
                 ?: DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
             val videoSource = mediaSourceFactory.createMediaSource(videoMediaItem)
@@ -607,6 +632,7 @@ private fun ExoPlayerSurface(
         sourceAudioUrl,
         sanitizedSourceHeaders,
         sanitizedSourceResponseHeaders,
+        drmSessionManagerProvider,
         normalizedStreamType,
         useYoutubeChunkedPlayback,
         effectiveDecoderPriority,
@@ -748,6 +774,7 @@ private fun ExoPlayerSurface(
                 extractorsFactory = extractorsFactory,
                 renderersFactory = renderersFactory,
                 audioDelayUsProvider = audioDelayUs::get,
+                drmSessionManagerProvider = drmSessionManagerProvider,
             ).also { builtPlayer ->
                 // Apply video effects only when ASS track was detected as selected.
                 // On first init videoEffectsNeeded is false. When onTracksChanged
@@ -2000,6 +2027,7 @@ private fun LibmpvPlayerSurface(
     sourceUrl: String,
     sourceAudioUrl: String?,
     sourceHeaders: Map<String, String>,
+    clearKeys: String?,
     externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     modifier: Modifier,
     playWhenReady: Boolean,
@@ -2277,7 +2305,7 @@ private fun LibmpvPlayerSurface(
         }
     }
 
-    LaunchedEffect(playerViewRef, sourceUrl, sourceAudioUrl, sanitizedSourceHeaders, externalSubtitles) {
+    LaunchedEffect(playerViewRef, sourceUrl, sourceAudioUrl, sanitizedSourceHeaders, clearKeys, externalSubtitles) {
         val view = playerViewRef ?: return@LaunchedEffect
         playbackDiagnostics.attempt += 1
         playbackDiagnostics.prepareStartedAtMs = SystemClock.elapsedRealtime()
@@ -2293,6 +2321,7 @@ private fun LibmpvPlayerSurface(
             sourceUrl = sourceUrl,
             sourceAudioUrl = sourceAudioUrl,
             requestHeaders = sanitizedSourceHeaders,
+            clearKeys = clearKeys,
             externalSubtitles = externalSubtitles,
             playWhenReady = latestPlayWhenReady.value,
         )
@@ -2435,6 +2464,7 @@ private class NuvioLibmpvView(
     private var currentSourceUrl: String? = null
     private var currentSourceAudioUrl: String? = null
     private var currentRequestHeaders: Map<String, String> = emptyMap()
+    private var currentClearKeys: String? = null
     private var currentExternalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList()
     @Volatile
     private var latestSnapshot = PlayerPlaybackSnapshot()
@@ -2553,6 +2583,7 @@ private class NuvioLibmpvView(
         sourceUrl: String,
         sourceAudioUrl: String?,
         requestHeaders: Map<String, String>,
+        clearKeys: String?,
         externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
         playWhenReady: Boolean,
     ) {
@@ -2563,10 +2594,12 @@ private class NuvioLibmpvView(
                     currentSourceUrl == sourceUrl &&
                         currentSourceAudioUrl == sourceAudioUrl &&
                         currentRequestHeaders == requestHeaders &&
+                        currentClearKeys == clearKeys &&
                         currentExternalSubtitles == externalSubtitles
                 currentSourceUrl = sourceUrl
                 currentSourceAudioUrl = sourceAudioUrl
                 currentRequestHeaders = requestHeaders
+                currentClearKeys = clearKeys
                 currentExternalSubtitles = externalSubtitles
                 if (!sameSource) {
                     InAppLogger.info(
@@ -2601,7 +2634,8 @@ private class NuvioLibmpvView(
         if (drm.isUnsupportedByMpv()) {
             InAppLogger.warn("MPV/Android", "drm=${drm?.logDescription} needs ExoPlayer; libmpv only decrypts ClearKey keys from the playlist")
         }
-        mpv.setPropertyString("demuxer-lavf-o", drm.mpvDemuxerLavfOptions())
+        // Global like the headers, so it is set again (or cleared) before every file.
+        mpv.setPropertyString("demuxer-lavf-o", mpvDemuxerLavfOptions(drm, currentClearKeys))
     }
 
     fun onFileStarted() {

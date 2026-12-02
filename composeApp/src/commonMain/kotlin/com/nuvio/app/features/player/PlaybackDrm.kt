@@ -154,3 +154,14 @@ private fun Char.isHexDigit(): Boolean = this in '0'..'9' || this in 'a'..'f' ||
 private fun String.hexToBytes(): ByteArray = ByteArray(length / 2) { index ->
     substring(index * 2, index * 2 + 2).toInt(16).toByte()
 }
+
+/**
+ * libmpv's `demuxer-lavf-o` for a source: DRM registered for its URL wins, otherwise the ClearKey
+ * `kid:key,kid:key` pairs an add-on gave with the stream are used.
+ */
+internal fun mpvDemuxerLavfOptions(drm: PlaybackDrm?, streamClearKeys: String?): String {
+    if (drm?.hasLocalClearKeys == true || streamClearKeys.isNullOrBlank()) {
+        return drm.mpvDemuxerLavfOptions()
+    }
+    return "$MpvBaseDemuxerLavfOptions,${clearKeyLavfOptions(streamClearKeys)}"
+}
