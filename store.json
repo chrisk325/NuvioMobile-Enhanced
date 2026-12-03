@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.305",
+          "buildVersion": "282",
+          "date": "2026-12-03T08:23:48Z",
+          "localizedDescription": "- [Add an indexer proxy for Usenet searches and NZB downloads (#151)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/151) @chrisk325  \n- [Add an indexer proxy for Usenet searches and NZB downloads (#152)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/152) @chrisk325  \n- [Give Usenet engine streams the native read-ahead so custom buffers fill (#150)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/150) @chrisk325  \n- [Fix missing Surface/heightIn imports in HomescreenSettingsPage (#149)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/149) @chrisk325  \n- [ profile theme on tap, gold supporter app icon, Compose (#148)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/148) @chrisk325  \n- [fixes (#147)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/147) @chrisk325  \n- [fixes (#146)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/146) @chrisk325  \n- [Separate subtitle style for HDR and Dolby Vision video (#145)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/145) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.305-beta/nuvio-1.1.305-enhanced-release.ipa",
+          "size": 91147866,
+          "sha256": "13cf1a3cf7b97e0f5bc9bf1c9f30fd5764e5fc1ebb6b8c65c7d35f569d313511",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.300",
           "buildVersion": "276",
           "date": "2026-12-02T05:32:57Z",
