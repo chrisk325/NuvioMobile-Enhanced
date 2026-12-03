@@ -90,34 +90,53 @@ private fun PlayerSettingsUiState.nativeReadAheadBytes(): Long = when {
     else -> PlaybackMemoryInfo.safeBufferLimitMb() / 2 * MB
 }
 
+/**
+ * [bufferedUrls] get the VOD disk cache and native read-ahead. [readAheadOnlyUrls] get only the
+ * native read-ahead: a local engine (Usenet) already caches what it downloads and gives each
+ * session a new URL, so a disk cache could never be reused, but its own read-ahead is small
+ * (a few tens of MB), so without ours the custom buffer above the Java heap cap never fills.
+ */
 internal fun DataSource.Factory.withPlaybackBuffering(
     context: Context,
     settings: PlayerSettingsUiState,
     bufferedUrls: Set<String>,
+    readAheadOnlyUrls: Set<String> = emptySet(),
 ): DataSource.Factory {
-    if (bufferedUrls.isEmpty() || (!settings.vodDiskCacheEnabled && !settings.exoNativeMemoryEnabled)) return this
+    val readAheadBytes = settings.nativeReadAheadBytes()
+    val fullUrls = if (settings.vodDiskCacheEnabled || readAheadBytes > 0L) bufferedUrls else emptySet()
+    val readAheadUrls = if (readAheadBytes > 0L) readAheadOnlyUrls - bufferedUrls else emptySet()
+    if (fullUrls.isEmpty() && readAheadUrls.isEmpty()) return this
     val plainFactory = this
     val cacheDirectory = context.cacheDir
-    var bufferedFactory: DataSource.Factory = plainFactory
-    if (settings.vodDiskCacheEnabled) {
-        bufferedFactory = CacheDataSource.Factory()
-            .setCache(PlaybackDiskCache.get(context, settings))
-            .setUpstreamDataSourceFactory(plainFactory)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-    }
-    val readAheadBytes = settings.nativeReadAheadBytes()
-    if (readAheadBytes > 0L) {
-        val upstreamFactory = bufferedFactory
-        bufferedFactory = DataSource.Factory {
-            NativeReadAheadDataSource(upstreamFactory.createDataSource(), readAheadBytes, cacheDirectory)
+    fun withReadAhead(upstream: DataSource.Factory): DataSource.Factory =
+        if (readAheadBytes <= 0L) {
+            upstream
+        } else {
+            DataSource.Factory {
+                NativeReadAheadDataSource(upstream.createDataSource(), readAheadBytes, cacheDirectory)
+            }
         }
+    val fullFactory: DataSource.Factory? = if (fullUrls.isEmpty()) {
+        null
+    } else {
+        val cached = if (settings.vodDiskCacheEnabled) {
+            CacheDataSource.Factory()
+                .setCache(PlaybackDiskCache.get(context, settings))
+                .setUpstreamDataSourceFactory(plainFactory)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        } else {
+            plainFactory
+        }
+        withReadAhead(cached)
     }
-    val finalBufferedFactory = bufferedFactory
+    val readAheadFactory: DataSource.Factory? = if (readAheadUrls.isEmpty()) null else withReadAhead(plainFactory)
     return DataSource.Factory {
         SelectiveBufferedDataSource(
             plain = plainFactory.createDataSource(),
-            buffered = finalBufferedFactory.createDataSource(),
-            bufferedUrls = bufferedUrls,
+            routes = buildList {
+                fullFactory?.let { add(fullUrls to it.createDataSource()) }
+                readAheadFactory?.let { add(readAheadUrls to it.createDataSource()) }
+            },
         )
     }
 }
@@ -144,18 +163,18 @@ private object PlaybackDiskCache {
 
 private class SelectiveBufferedDataSource(
     private val plain: DataSource,
-    private val buffered: DataSource,
-    private val bufferedUrls: Set<String>,
+    private val routes: List<Pair<Set<String>, DataSource>>,
 ) : DataSource {
     private var active: DataSource = plain
 
     override fun addTransferListener(transferListener: TransferListener) {
         plain.addTransferListener(transferListener)
-        buffered.addTransferListener(transferListener)
+        routes.forEach { (_, source) -> source.addTransferListener(transferListener) }
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        active = if (dataSpec.uri.toString() in bufferedUrls) buffered else plain
+        val url = dataSpec.uri.toString()
+        active = routes.firstOrNull { (urls, _) -> url in urls }?.second ?: plain
         return active.open(dataSpec)
     }
 
