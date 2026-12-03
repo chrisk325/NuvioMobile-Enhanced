@@ -48,6 +48,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.usenet.DEFAULT_API_PATH
+import com.nuvio.app.features.usenet.IndexerProxy
 import com.nuvio.app.features.usenet.USENET_PRIORITIES
 import com.nuvio.app.features.usenet.UsenetIndexer
 import com.nuvio.app.features.usenet.UsenetPlatform
@@ -102,6 +103,18 @@ import nuvio.composeapp.generated.resources.usenet_provider_tune
 import nuvio.composeapp.generated.resources.usenet_provider_tune_description
 import nuvio.composeapp.generated.resources.usenet_provider_tune_data_warning
 import nuvio.composeapp.generated.resources.usenet_download_user_agent_description
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_address
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_address_hint
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_description
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_invalid
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_password
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_test
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_test_failed
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_test_no_indexer
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_test_success
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_turn_off
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_username
 import nuvio.composeapp.generated.resources.usenet_search_user_agent_description
 import nuvio.composeapp.generated.resources.usenet_user_agent
 import nuvio.composeapp.generated.resources.usenet_user_agent_invalid
@@ -564,6 +577,115 @@ internal fun UsenetUserAgentDialog(
             DialogButton(
                 text = stringResource(Res.string.usenet_save),
                 onClick = { if (isValidUserAgent(value.trim())) save(value) else invalid = true },
+                style = DialogButtonStyle.Primary,
+            )
+        }
+    }
+}
+
+/**
+ * Edits the indexer proxy. The login has fields of its own, so the address shown never carries it;
+ * a login written into the address is kept when the fields are left empty.
+ */
+@Composable
+internal fun UsenetIndexerProxyDialog(
+    current: IndexerProxy?,
+    testIndexer: UsenetIndexer?,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf(current?.displayName().orEmpty()) }
+    var username by remember { mutableStateOf(current?.username.orEmpty()) }
+    var password by remember { mutableStateOf(current?.password.orEmpty()) }
+    var invalid by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var testPassed by remember { mutableStateOf<Boolean?>(null) }
+
+    fun entered(): IndexerProxy? {
+        val parsed = IndexerProxy.parse(address) ?: return null
+        return if (username.isBlank()) parsed else parsed.copy(username = username.trim(), password = password)
+            .let { IndexerProxy.parse(it.url()) }
+    }
+    fun changed() { invalid = false; testPassed = null }
+
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.usenet_indexer_proxy),
+        message = stringResource(Res.string.usenet_indexer_proxy_description),
+    ) {
+        UsenetTextField(address, { address = it; changed() }, stringResource(Res.string.usenet_indexer_proxy_address),
+            keyboardType = KeyboardType.Uri)
+        Text(stringResource(Res.string.usenet_indexer_proxy_address_hint), style = MaterialTheme.typography.bodySmall,
+            color = tokens.colors.textMuted)
+        UsenetTextField(username, { username = it; changed() }, stringResource(Res.string.usenet_indexer_proxy_username))
+        SettingsSecretTextField(
+            value = password,
+            onValueChange = { password = it; changed() },
+            label = stringResource(Res.string.usenet_indexer_proxy_password),
+            modifier = Modifier.fillMaxWidth(),
+            shape = tokens.shapes.button,
+            colors = sheetFieldColors(),
+            imeAction = ImeAction.Done,
+        )
+        val host = testIndexer?.apiUrl?.substringAfter("://")?.substringBefore('/')?.substringBefore('?')?.substringAfter('@')
+        OutlinedButton(
+            onClick = {
+                val proxy = entered()
+                val indexer = testIndexer
+                if (proxy == null) {
+                    invalid = true
+                } else if (indexer != null) {
+                    testing = true
+                    testPassed = null
+                    scope.launch {
+                        try {
+                            testPassed = UsenetPlatform.testIndexerProxy(proxy, indexer)
+                        } finally {
+                            testing = false
+                        }
+                    }
+                }
+            },
+            enabled = !testing && testIndexer != null,
+            modifier = Modifier.fillMaxWidth(),
+            shape = tokens.shapes.button,
+        ) {
+            if (testing) {
+                Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), verticalAlignment = Alignment.CenterVertically) {
+                    NuvioLoadingIndicator(modifier = Modifier.size(tokens.icons.sm))
+                    Text(stringResource(Res.string.usenet_test_running))
+                }
+            } else {
+                Text(stringResource(Res.string.usenet_indexer_proxy_test))
+            }
+        }
+        when {
+            invalid -> Text(stringResource(Res.string.usenet_indexer_proxy_invalid), style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.danger)
+            testIndexer == null -> Text(stringResource(Res.string.usenet_indexer_proxy_test_no_indexer),
+                style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+            testPassed != null -> Text(
+                text = stringResource(
+                    if (testPassed == true) Res.string.usenet_indexer_proxy_test_success else Res.string.usenet_indexer_proxy_test_failed,
+                    host.orEmpty(),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (testPassed == true) tokens.colors.accent else tokens.colors.danger,
+            )
+        }
+        DialogButtons {
+            if (current != null) {
+                DialogButton(text = stringResource(Res.string.usenet_indexer_proxy_turn_off), onClick = { onSave(""); onDismiss() })
+            }
+            DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
+            DialogButton(
+                text = stringResource(Res.string.usenet_save),
+                onClick = {
+                    val proxy = entered()
+                    if (proxy == null) invalid = true else { onSave(proxy.url()); onDismiss() }
+                },
                 style = DialogButtonStyle.Primary,
             )
         }

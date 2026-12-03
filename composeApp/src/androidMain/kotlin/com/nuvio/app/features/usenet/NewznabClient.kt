@@ -36,18 +36,46 @@ internal class IndexerHttpException(val code: Int) : IllegalStateException("Inde
 internal fun isSearchRejection(e: Exception): Boolean = e is NewznabUnsupportedSearchException ||
     (e is IndexerHttpException && e.code in 400..499 && e.code !in setOf(401, 403, 408, 429))
 
+/** How indexer requests leave the device. */
+internal sealed interface IndexerRoute {
+    data object Direct : IndexerRoute
+    data class Via(val proxy: IndexerProxy) : IndexerRoute
+    /** A proxy is set but could not be read: no request is sent. */
+    data object Unavailable : IndexerRoute
+
+    companion object {
+        fun of(settings: UsenetConfiguration): IndexerRoute = when {
+            settings.proxyUnreadable -> Unavailable
+            else -> settings.proxy?.let(::Via) ?: Direct
+        }
+    }
+}
+
 internal class NewznabClient(
     storage: NewznabStateStorage,
     /** Counts every request; null in unit tests that do not look. */
     private val stats: UsenetSourceStats? = null,
     /** The User-Agent of the next request; settings can change it at any time. */
     private val agent: () -> String = { NUVIO_USER_AGENT },
+    /** Where the next request goes; settings can change it at any time. */
+    private val route: () -> IndexerRoute = { IndexerRoute.Direct },
 ) {
 
     // API keys are in query strings: use a dedicated client without URL logging,
     // Sentry breadcrumbs or a disk response cache.
-    private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
+    private val direct = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
+
+    /** The client for the current proxy, built once per proxy; shares the direct client's pool and threads. */
+    @Volatile private var proxied: Pair<IndexerProxy, OkHttpClient>? = null
+
+    private fun client(): OkHttpClient = when (val current = route()) {
+        IndexerRoute.Direct -> direct
+        // Never a direct request instead: the indexer would see the device's address.
+        IndexerRoute.Unavailable -> throw IndexerProxyException("The indexer proxy setting could not be read")
+        is IndexerRoute.Via -> proxied?.takeIf { it.first == current.proxy }?.second
+            ?: direct.newBuilder().indexerProxy(current.proxy).build().also { proxied = current.proxy to it }
+    }
     private val states = NewznabIndexerStates(storage, ::now)
     private val seasons = object : LinkedHashMap<String, Pair<Long, List<UsenetRelease>>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<UsenetRelease>>>) =
@@ -190,7 +218,13 @@ internal class NewznabClient(
         val started = System.nanoTime()
         val response = try { get(url) }
             catch (e: CancellationException) { throw e }
-            catch (e: IOException) { count(RequestOutcome.FAILED); note(indexer, UsenetIndexerProblem.UNREACHABLE); throw e }
+            catch (e: IOException) {
+                count(RequestOutcome.FAILED)
+                // Through a proxy, the proxy is the likelier cause, and the one the user can fix.
+                note(indexer, if (e is IndexerProxyException || route() != IndexerRoute.Direct) UsenetIndexerProblem.PROXY
+                    else UsenetIndexerProblem.UNREACHABLE)
+                throw e
+            }
             catch (e: Exception) { count(RequestOutcome.FAILED); note(indexer, UsenetIndexerProblem.RESPONSE); throw e }
         val elapsedMs = (System.nanoTime() - started) / 1_000_000
         val retryAfter = retryAfterMs(response.headers["Retry-After"])
@@ -263,12 +297,13 @@ internal class NewznabClient(
     private class IndexerResponse(val code: Int, val headers: Headers, val body: String)
 
     private suspend fun get(url: HttpUrl): IndexerResponse = suspendCancellableCoroutine { continuation ->
-        val call = client.newCall(Request.Builder().url(url).header(USER_AGENT, agent())
+        val call = client().newCall(Request.Builder().url(url).header(USER_AGENT, agent())
             .header("Cache-Control", "no-store").build())
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                if (continuation.isActive) continuation.resumeWithException(IOException("Could not reach indexer"))
+                val failure = if (e is IndexerProxyException) e else IOException("Could not reach indexer")
+                if (continuation.isActive) continuation.resumeWithException(failure)
             }
             override fun onResponse(call: Call, response: Response) {
                 try {

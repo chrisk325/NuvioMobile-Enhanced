@@ -33,6 +33,8 @@ internal actual object UsenetPlatform {
 
     actual suspend fun testIndexer(indexer: UsenetIndexer): Boolean = false
 
+    actual suspend fun testIndexerProxy(proxy: IndexerProxy, indexer: UsenetIndexer): Boolean = false
+
     actual suspend fun tuneProvider(
         provider: UsenetProvider,
         allowPrivateNetwork: Boolean,

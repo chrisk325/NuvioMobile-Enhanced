@@ -4,6 +4,8 @@ import android.content.Context
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,9 @@ import nuvio.composeapp.generated.resources.usenet_size_pack
 import nuvio.composeapp.generated.resources.usenet_size_pack_share
 import nuvio.composeapp.generated.resources.usenet_size_season
 import nuvio.composeapp.generated.resources.usenet_size_season_share
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.jetbrains.compose.resources.getString
 
 /** Android runs the engine as a child process, launched from the APK's native library directory. */
@@ -35,7 +40,9 @@ internal actual object UsenetPlatform {
     private val statsStorage by lazy { SharedPreferencesUsenetStatsStorage(appContext) }
     private val sourceStats by lazy { UsenetSourceStats(statsStorage) }
     private val noStats = MutableStateFlow(0)
-    private val client by lazy { NewznabClient(indexerStateStorage, sourceStats) { UsenetRepository.engineSettings().searchAgent } }
+    private val client by lazy { NewznabClient(indexerStateStorage, sourceStats,
+        agent = { UsenetRepository.engineSettings().searchAgent },
+        route = { IndexerRoute.of(UsenetRepository.engineSettings()) }) }
     private val tester by lazy { NntpProviderTester() }
     private val tuner by lazy { NntpProviderTuner(tester) }
     private val service by lazy {
@@ -95,6 +102,23 @@ internal actual object UsenetPlatform {
             throw e
         } catch (_: Exception) {
             false
+        }
+    }
+
+    actual suspend fun testIndexerProxy(proxy: IndexerProxy, indexer: UsenetIndexer): Boolean = withContext(Dispatchers.IO) {
+        val root = indexer.apiUrl.trim().toHttpUrlOrNull()?.newBuilder()?.encodedPath("/")?.query(null)?.fragment(null)
+            ?.username("")?.password("")?.build() ?: return@withContext false
+        val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false)
+            .indexerProxy(proxy).build()
+        try {
+            client.newCall(Request.Builder().url(root).head().header("User-Agent", UsenetRepository.engineSettings().searchAgent).build())
+                .execute().use { true }
+        } catch (e: IOException) {
+            false
+        } finally {
+            client.dispatcher.executorService.shutdown()
+            client.connectionPool.evictAll()
         }
     }
 
