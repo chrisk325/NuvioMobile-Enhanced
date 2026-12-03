@@ -137,6 +137,10 @@ import nuvio.composeapp.generated.resources.usenet_fallback_description
 import nuvio.composeapp.generated.resources.usenet_fallback_max_attempts
 import nuvio.composeapp.generated.resources.usenet_fallback_max_attempts_description
 import nuvio.composeapp.generated.resources.usenet_download_user_agent
+import nuvio.composeapp.generated.resources.usenet_indexer_problem_proxy
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_off
+import nuvio.composeapp.generated.resources.usenet_indexer_proxy_unreadable
 import nuvio.composeapp.generated.resources.usenet_max_consecutive_missing
 import nuvio.composeapp.generated.resources.usenet_max_consecutive_missing_description
 import nuvio.composeapp.generated.resources.usenet_max_missing_articles
@@ -167,7 +171,7 @@ private fun rankingPresets(sources: UsenetSourceConfiguration): List<StreamRanki
 /** One of the page's choice dialogs. */
 private enum class UsenetChoice {
     RANKING, LANGUAGE, SORT, MIN_RESOLUTION, MAX_SIZE, MAX_AGE, RESULTS, FETCH, PROFILE, CONNECTIONS,
-    READ_AHEAD, MISSING_ARTICLES, CONSECUTIVE_MISSING, SEARCH_AGENT, DOWNLOAD_AGENT, FALLBACK_ATTEMPTS,
+    READ_AHEAD, MISSING_ARTICLES, CONSECUTIVE_MISSING, SEARCH_AGENT, DOWNLOAD_AGENT, FALLBACK_ATTEMPTS, INDEXER_PROXY,
 }
 
 internal fun LazyListScope.usenetSettingsContent(
@@ -348,6 +352,14 @@ internal fun LazyListScope.usenetSettingsContent(
                         choice = UsenetChoice.CONSECUTIVE_MISSING
                     }
                 }
+                ChoiceRow(
+                    stringResource(Res.string.usenet_indexer_proxy),
+                    when {
+                        engine.proxyUnreadable -> stringResource(Res.string.usenet_indexer_proxy_unreadable)
+                        else -> engine.proxy?.displayName() ?: stringResource(Res.string.usenet_indexer_proxy_off)
+                    },
+                    isTablet,
+                ) { choice = UsenetChoice.INDEXER_PROXY }
                 ChoiceRow(stringResource(Res.string.usenet_search_user_agent), userAgentLabel(engine.searchUserAgent, engine.searchAgent), isTablet) {
                     choice = UsenetChoice.SEARCH_AGENT
                 }
@@ -556,6 +568,12 @@ private fun UsenetChoiceDialog(
             onSave = { agent -> UsenetRepository.updateEngineSettings { it.copy(searchUserAgent = agent) } },
             onDismiss = onDismiss,
         )
+        UsenetChoice.INDEXER_PROXY -> UsenetIndexerProxyDialog(
+            current = engine.proxy,
+            testIndexer = sources.indexers.firstOrNull { it.enabled } ?: sources.indexers.firstOrNull(),
+            onSave = { url -> UsenetRepository.updateEngineSettings { it.copy(indexerProxy = url, proxyUnreadable = false) } },
+            onDismiss = onDismiss,
+        )
         UsenetChoice.DOWNLOAD_AGENT -> UsenetUserAgentDialog(
             title = stringResource(Res.string.usenet_download_user_agent),
             agent = engine.downloadAgent,
@@ -638,6 +656,7 @@ private fun indexerStatusText(status: UsenetIndexerStatus): String? {
     when (status.problem) {
         UsenetIndexerProblem.AUTH -> return stringResource(Res.string.usenet_indexer_problem_auth)
         UsenetIndexerProblem.UNREACHABLE -> return stringResource(Res.string.usenet_indexer_problem_unreachable)
+        UsenetIndexerProblem.PROXY -> return stringResource(Res.string.usenet_indexer_problem_proxy)
         UsenetIndexerProblem.RESPONSE -> return stringResource(Res.string.usenet_indexer_problem_response)
         null -> Unit
     }

@@ -2,8 +2,12 @@ package com.nuvio.app.features.usenet
 
 import com.nuvio.app.core.network.AppUserAgentRepository
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
-/** Device-local engine tuning; never contains provider credentials or NZB URLs. */
+/**
+ * Device-local engine tuning; never contains provider credentials or NZB URLs. The indexer
+ * proxy may carry a login, so storage keeps it encrypted, apart from the rest.
+ */
 @Serializable
 data class UsenetConfiguration(
     val profile: String = PROFILE_BALANCED,
@@ -26,7 +30,14 @@ data class UsenetConfiguration(
     val fallbackEnabled: Boolean = false,
     /** How many following releases automatic fallback tries for one selection. */
     val fallbackMaxAttempts: Int = 5,
+    /** Blank for none; otherwise an [IndexerProxy] URL for indexer searches and NZB downloads. */
+    val indexerProxy: String = "",
+    /** A proxy is stored but could not be decrypted; indexer traffic waits until it is set again. */
+    @Transient val proxyUnreadable: Boolean = false,
 ) {
+    /** The proxy indexer traffic must use, or null to connect directly. */
+    val proxy: IndexerProxy? get() = IndexerProxy.parse(indexerProxy)
+
     /** Sent by built-in indexer searches, capability checks and connection tests. */
     val searchAgent: String get() = searchUserAgent.trim().ifEmpty { AppUserAgentRepository.orDefault(NUVIO_USER_AGENT) }
 
@@ -47,6 +58,9 @@ data class UsenetConfiguration(
             searchUserAgent = customAgent(searchUserAgent),
             downloadUserAgent = customAgent(downloadUserAgent),
             fallbackMaxAttempts = fallbackMaxAttempts.coerceIn(1, 50),
+            indexerProxy = IndexerProxy.parse(indexerProxy)?.url().orEmpty(),
+            // Setting a proxy, or clearing it, replaces the one that could not be read.
+            proxyUnreadable = proxyUnreadable && indexerProxy.isBlank(),
         )
     }
 

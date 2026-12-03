@@ -1,7 +1,8 @@
 # Nuvio Usenet engine dependency
 
-The Go engine is maintained in https://github.com/NuvioMedia/nuvio-usenet-engine,
-the same engine and release that NuvioTV uses. This directory contains only the
+The Go engine is built from https://github.com/chrisk325/nuvio-usenet-engine, a
+fork of https://github.com/NuvioMedia/nuvio-usenet-engine (the engine NuvioTV
+uses) that adds the indexer proxy for NZB downloads. This directory contains only the
 Android adapter, the pinned release metadata and the license notices. No Go
 engine source is embedded.
 
