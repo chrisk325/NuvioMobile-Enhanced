@@ -61,6 +61,8 @@ internal class UsenetSidecar(
     private var processProfile: String? = null
     private var endpoint: String? = null
     private var token: String? = null
+    /** What the running engine named in its readiness record beyond protocol 1. */
+    private var engineFeatures: Set<String> = emptySet()
     private var sessionId: String? = null
     @Volatile private var playbackUrl: String? = null
     private var idleStop: Job? = null
@@ -278,6 +280,19 @@ internal class UsenetSidecar(
         else headers + (USER_AGENT to configuration.downloadAgent)
     }
 
+    /**
+     * The proxy the engine downloads the NZB through, or null for a direct download. A proxy
+     * that cannot be read, or an engine that would ignore it, stops the open: a direct download
+     * would show the indexer the device's address.
+     */
+    private fun nzbProxy(configuration: UsenetConfiguration): String? = when (val route = IndexerRoute.of(configuration)) {
+        IndexerRoute.Direct -> null
+        IndexerRoute.Unavailable -> throw UsenetPreparationException(
+            "The indexer proxy could not be read. Set it again in Usenet settings.", UsenetPreparationException.Scope.ENGINE, "proxy")
+        is IndexerRoute.Via -> if (NZB_PROXY_FEATURE in engineFeatures) route.proxy.url() else throw UsenetPreparationException(
+            "This Usenet engine cannot use the indexer proxy.", UsenetPreparationException.Scope.ENGINE, "proxy")
+    }
+
     private suspend fun openLocked(stream: StreamItem, season: Int?, episode: Int?, profileId: Int?): StreamItem {
         val configuration = settings()
         val trace = Trace(configuration.fastMkvStartup, configuration.fastNzbFetch)
@@ -288,6 +303,7 @@ internal class UsenetSidecar(
             start(trace)
             previousId = sessionId
             trace.mark("engine_ready")
+            val nzbProxy = nzbProxy(configuration)
             val request = JSONObject().apply {
                 put("keepSessionId", previousId ?: "")
                 // The NZB URL carries the indexer key, so profiles of one account share its cache
@@ -314,6 +330,7 @@ internal class UsenetSidecar(
                     put("holeFilling", configuration.holeFilling)
                     put("maxMissingArticles", configuration.maxMissingArticles)
                     put("maxConsecutiveMissing", configuration.maxConsecutiveMissing)
+                    nzbProxy?.let { put("nzbProxy", it) }
                 })
             }
             trace.mark("session_request")
@@ -578,6 +595,9 @@ internal class UsenetSidecar(
             require(record.getInt("protocol") == 1)
             val port = record.getInt("port"); require(port in 1..65535)
             endpoint = "http://127.0.0.1:$port"; token = secret
+            engineFeatures = record.optJSONArray("features")
+                ?.let { features -> (0 until features.length()).mapNotNull { features.optString(it).takeIf(String::isNotEmpty) } }
+                .orEmpty().toSet()
             UsenetEngineUrls.remember(port)
             trace?.mark("sidecar_ready")
         } catch (_: Exception) {
@@ -612,6 +632,8 @@ internal class UsenetSidecar(
                                 val scope = when (failure) {
                                     "configuration" -> UsenetPreparationException.Scope.ENGINE
                                     "provider" -> UsenetPreparationException.Scope.PROVIDER
+                                    // Every release would fail the same way until the proxy is fixed.
+                                    "proxy" -> UsenetPreparationException.Scope.ENGINE
                                     // Busy can be the previous cancelled open still unwinding.
                                     else -> UsenetPreparationException.Scope.SOURCE
                                 }
@@ -637,7 +659,7 @@ internal class UsenetSidecar(
         sessionStats.clear()
         idleStop?.cancel(); idleStop = null
         val child = process
-        process = null; processProfile = null; endpoint = null; token = null; sessionId = null; playbackUrl = null
+        process = null; processProfile = null; endpoint = null; token = null; engineFeatures = emptySet(); sessionId = null; playbackUrl = null
         if (child != null) {
             runCatching { child.outputStream.close() }
             // Process.isAlive and timed waitFor require API 26; Android destroy sends SIGKILL.
@@ -652,6 +674,7 @@ internal class UsenetSidecar(
 
     companion object {
         const val NZB_CACHE_DIR = "usenet-nzb"
+        const val NZB_PROXY_FEATURE = "nzbProxy"
         private const val PREPARED_LIFETIME_MS = 120_000L
 
         /** [message] with each URL cut to its scheme and host: no path, query, key or login reaches the log. */

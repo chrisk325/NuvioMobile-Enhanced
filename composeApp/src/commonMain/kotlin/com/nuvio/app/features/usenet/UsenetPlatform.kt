@@ -9,7 +9,7 @@ enum class UsenetProviderTestResult { SUCCESS, UNREACHABLE, TLS, AUTH, REFUSED, 
 
 /** Why the last request to an indexer failed. Categories only: raw errors could echo keys. */
 @kotlinx.serialization.Serializable
-enum class UsenetIndexerProblem { AUTH, UNREACHABLE, RESPONSE }
+enum class UsenetIndexerProblem { AUTH, UNREACHABLE, RESPONSE, PROXY }
 
 /**
  * What settings show for an indexer: a limit pause, the last failure, and the API hits and
@@ -74,6 +74,12 @@ internal expect object UsenetPlatform {
 
     /** Live capabilities request and a one-result search; false on any failure. */
     suspend fun testIndexer(indexer: UsenetIndexer): Boolean
+
+    /**
+     * Opens a connection to [indexer]'s host through [proxy] and asks for its front page: no API
+     * key, path or third-party service is involved. True when the host answered at all.
+     */
+    suspend fun testIndexerProxy(proxy: IndexerProxy, indexer: UsenetIndexer): Boolean
 
     /**
      * Measures [provider]'s connection limit and the port and connection allowance that download
