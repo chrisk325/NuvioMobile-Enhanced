@@ -14,6 +14,8 @@ data class IndexerProxy(
 ) {
     enum class Type(val scheme: String, val defaultPort: Int) {
         HTTP("http", 80),
+        /** An HTTP proxy reached over TLS, so the link to it, login included, is encrypted. */
+        HTTPS("https", 443),
         /** The proxy resolves names, so lookups never leave the device either. */
         SOCKS5("socks5h", 1080),
     }
@@ -36,7 +38,7 @@ data class IndexerProxy(
 
     companion object {
         /**
-         * Reads `http://host:port`, `socks5://host:port` or `socks5h://...`, optionally with
+         * Reads `http://host:port`, `https://host:port`, `socks5://host:port` or `socks5h://...`, optionally with
          * `user:password@`; null for anything else. `socks5` is read as `socks5h`: the proxy
          * resolves names, so the indexer's name is not looked up from the device.
          */
@@ -46,6 +48,7 @@ data class IndexerProxy(
             val schemeEnd = text.indexOf("://").takeIf { it > 0 } ?: return null
             val type = when (text.substring(0, schemeEnd).lowercase()) {
                 "http" -> Type.HTTP
+                "https" -> Type.HTTPS
                 "socks5", "socks5h" -> Type.SOCKS5
                 else -> return null
             }
