@@ -40,7 +40,14 @@ internal class ParallelRangeDataSource(
     private val consumeBootstrapCache: (DataSpec) -> BootstrapCacheEntry? = { null },
     private val updateBootstrapCache: (BootstrapCacheEntry?) -> Unit = {},
 
-    private val allowContinuationReopen: Boolean = true
+    private val allowContinuationReopen: Boolean = true,
+    /**
+     * Restart a chunk that reads too slowly on a fresh connection, and race a second download
+     * of a chunk the reader is stuck on. Off for the local Usenet engine: a new request asks the
+     * same engine for the same articles, and abandoning the old one only discards work it has
+     * already queued.
+     */
+    private val allowStallRestarts: Boolean = true
 ) : DataSource {
 
     companion object {
@@ -1059,6 +1066,10 @@ internal class ParallelRangeDataSource(
             Log.i(TAG, "RS_ESCALATE skip chunk=$chunkIndex reason=clamp")
             return
         }
+        if (!allowStallRestarts) {
+            Log.i(TAG, "RS_ESCALATE skip chunk=$chunkIndex reason=no-restarts")
+            return
+        }
         val typed = activeSession.futures[chunkIndex]
         if (typed == null || typed !== future) {
             Log.i(TAG, "RS_ESCALATE skip chunk=$chunkIndex reason=stale")
@@ -1498,9 +1509,9 @@ internal class ParallelRangeDataSource(
                         "rateBps=$hedgeRateBps stalled=$hedgeStalled " +
                         "consec=$hedgeConsecutiveStalled/$hedgeWindowsRequired " +
                         "usenet=$hedgeIsUsenet clamp=$hudClampLatched " +
-                        "restartable=$allowStallRestart")
+                        "restartable=${allowStallRestart && allowStallRestarts}")
                     if (hedgeConsecutiveStalled >= hedgeWindowsRequired &&
-                        allowStallRestart && !hudClampLatched) {
+                        allowStallRestart && allowStallRestarts && !hudClampLatched) {
 
                         throw StalledChunkException(chunkIndex, totalRead, hedgeRateBps)
                     }
@@ -1644,7 +1655,8 @@ internal class ParallelRangeDataSource(
         private val prefetchDepthChunks: Int = parallelConnections + 1,
         private val shouldAllowBackgroundPrefetch: () -> Boolean = { true },
         private val onResolvedUri: (Uri?) -> Unit = {},
-        private val allowContinuationReopen: Boolean = true
+        private val allowContinuationReopen: Boolean = true,
+        private val allowStallRestarts: Boolean = true
     ) : DataSource.Factory {
         @Volatile
         private var startupBootstrapCache: BootstrapCacheEntry? = null
@@ -1662,6 +1674,7 @@ internal class ParallelRangeDataSource(
                 shouldAllowBackgroundPrefetch = shouldAllowBackgroundPrefetch,
                 onResolvedUri = onResolvedUri,
                 allowContinuationReopen = allowContinuationReopen,
+                allowStallRestarts = allowStallRestarts,
                 consumeBootstrapCache = { dataSpec ->
                     val cached = startupBootstrapCache ?: return@ParallelRangeDataSource null
                     val isFresh = SystemClock.uptimeMillis() - cached.createdAtUptimeMs <= 15_000L

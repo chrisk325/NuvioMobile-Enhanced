@@ -26,11 +26,14 @@ class ParallelPlaybackPolicyTest {
         url: String = debridUrl,
         requestHeaders: Map<String, String> = emptyMap(),
         fileSizeBytes: Long? = remux,
+        usenetEngine: Boolean = false,
     ) = ParallelPlaybackPolicy.plan(
         manualEnabled, manualConnections, manualChunkSizeMb, autoEnabled, connectionCap, supported,
         deviceMemoryMb, progressive, liveStream, youtubeChunked, hasResponseHeaderOverrides, url,
-        requestHeaders, fileSizeBytes,
+        requestHeaders, fileSizeBytes, usenetEngine,
     )
+
+    private val engineUrl = "http://127.0.0.1:41234/stream/" + "a".repeat(48) + "/Movie.2160p.mkv"
 
     @Test
     fun `large remote file gets four automatic connections`() {
@@ -106,5 +109,40 @@ class ParallelPlaybackPolicyTest {
         assertTrue(ParallelPlaybackPolicy.isRemoteHttps("https://172.32.0.1/movie.mkv"))
         assertFalse(ParallelPlaybackPolicy.isRemoteHttps("https://172.20.0.1/movie.mkv"))
         assertFalse(ParallelPlaybackPolicy.isRemoteHttps("https://[::1]/movie.mkv"))
+    }
+
+    @Test
+    fun `the Usenet engine gets automatic parallel ranges at any size`() {
+        assertEquals(
+            ParallelPlaybackPlan(4, 16 * 1024, automatic = true, usenetEngine = true),
+            plan(url = engineUrl, usenetEngine = true, fileSizeBytes = null),
+        )
+        assertEquals(4, plan(url = engineUrl, usenetEngine = true, fileSizeBytes = 1L shl 30)?.connections)
+    }
+
+    @Test
+    fun `the Usenet engine follows the manual switch and the automatic gates`() {
+        assertEquals(
+            ParallelPlaybackPlan(3, 8 * 1024, automatic = false, usenetEngine = true),
+            plan(url = engineUrl, usenetEngine = true, manualEnabled = true, manualConnections = 3, manualChunkSizeMb = 8),
+        )
+        assertNull(plan(url = engineUrl, usenetEngine = true, autoEnabled = false))
+        assertNull(plan(url = engineUrl, usenetEngine = true, deviceMemoryMb = 2 * 1024))
+        assertEquals(2, plan(url = engineUrl, usenetEngine = true, connectionCap = 2)?.connections)
+        assertNull(plan(url = engineUrl, usenetEngine = true, connectionCap = 1))
+        assertNull(plan(url = engineUrl, usenetEngine = true, supported = false))
+        assertNull(plan(url = engineUrl, usenetEngine = true, liveStream = true))
+        assertNull(plan(url = engineUrl, usenetEngine = true, progressive = false))
+    }
+
+    @Test
+    fun `other loopback servers and remote urls are not treated as the engine`() {
+        // A loopback url that is not an engine session keeps the single connection.
+        assertNull(plan(url = engineUrl, manualEnabled = true))
+        assertNull(plan(url = "http://127.0.0.1:11470/stream.mkv", manualEnabled = true))
+        // The engine flag never applies to a remote host.
+        assertNull(plan(url = debridUrl, usenetEngine = true))
+        // Remote plans are unchanged and never carry the engine flag.
+        assertEquals(ParallelPlaybackPlan(4, 16 * 1024, automatic = true), plan())
     }
 }

@@ -499,10 +499,12 @@ private fun ExoPlayerSurface(
             url = sourceUrl,
             requestHeaders = sanitizedSourceHeaders,
             fileSizeBytes = sourceFileSizeBytes,
+            usenetEngine = UsenetPlayback.isEngineUrl(sourceUrl),
         ).also { plan ->
             InAppLogger.info(
                 "ExoPlayer/Android",
                 "parallel connections=${plan?.connections ?: 1} automatic=${plan?.automatic ?: false} " +
+                    "usenetEngine=${plan?.usenetEngine ?: false} " +
                     "chunkKb=${plan?.chunkSizeKb ?: 0} cap=${parallelConnectionCap ?: "none"} " +
                     "fileSize=${sourceFileSizeBytes ?: "unknown"}",
             )

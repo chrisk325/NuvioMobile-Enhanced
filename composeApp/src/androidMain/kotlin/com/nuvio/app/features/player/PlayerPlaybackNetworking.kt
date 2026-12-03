@@ -105,6 +105,13 @@ internal object PlayerPlaybackNetworking {
             .build()
     }
 
+    /** [parallelPlaybackHttpClient] with the loopback read timeout, for the local Usenet engine. */
+    private val parallelLoopbackPlaybackHttpClient: OkHttpClient by lazy {
+        loopbackPlaybackHttpClient.newBuilder()
+            .protocols(listOf(Protocol.HTTP_1_1))
+            .build()
+    }
+
     fun createHttpDataSourceFactory(
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
@@ -116,7 +123,11 @@ internal object PlayerPlaybackNetworking {
     /** The upstream for [ParallelRangeDataSource]: the playback client and headers, on HTTP/1.1. */
     fun createParallelHttpDataSourceFactory(
         defaultHeaders: Map<String, String> = emptyMap(),
-    ): OkHttpDataSource.Factory = createOkHttpDataSourceFactory(defaultHeaders, parallelPlaybackHttpClient)
+        useLongReadTimeout: Boolean = false,
+    ): OkHttpDataSource.Factory = createOkHttpDataSourceFactory(
+        defaultHeaders,
+        if (useLongReadTimeout) parallelLoopbackPlaybackHttpClient else parallelPlaybackHttpClient,
+    )
 
     private fun createOkHttpDataSourceFactory(
         defaultHeaders: Map<String, String>,
