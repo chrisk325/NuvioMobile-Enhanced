@@ -7,8 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IndexerProxyTest {
-    @Test fun `reads http and socks proxies with default ports`() {
+    @Test fun `reads http, https and socks proxies with default ports`() {
         assertEquals(IndexerProxy(IndexerProxy.Type.HTTP, "proxy.example", 3128), IndexerProxy.parse("http://proxy.example:3128"))
+        assertEquals(IndexerProxy(IndexerProxy.Type.HTTPS, "proxy.example", 443), IndexerProxy.parse("HTTPS://proxy.example"))
+        assertEquals(IndexerProxy(IndexerProxy.Type.HTTPS, "proxy.example", 8443), IndexerProxy.parse("https://proxy.example:8443/"))
         assertEquals(IndexerProxy(IndexerProxy.Type.HTTP, "proxy.example", 80), IndexerProxy.parse(" HTTP://Proxy.Example/ "))
         assertEquals(IndexerProxy(IndexerProxy.Type.SOCKS5, "100.64.1.2", 1080), IndexerProxy.parse("socks5://100.64.1.2"))
         assertEquals(IndexerProxy(IndexerProxy.Type.SOCKS5, "fd00::1", 9050), IndexerProxy.parse("socks5h://[fd00::1]:9050"))
@@ -24,11 +26,15 @@ class IndexerProxyTest {
         assertFalse("p:ss" in proxy.displayName())
         val unicode = IndexerProxy(IndexerProxy.Type.HTTP, "p.example", 8080, "ünï", "pä:ss@/")
         assertEquals(unicode, IndexerProxy.parse(unicode.url()))
+        val secure = IndexerProxy.parse("https://me:p%40ss@proxy.example")!!
+        assertEquals("https://me:p%40ss@proxy.example:443", secure.url())
+        assertEquals("https://proxy.example:443", secure.displayName())
+        assertEquals(secure, IndexerProxy.parse(secure.url()))
     }
 
     @Test fun `rejects what neither the app nor the engine can use`() {
         listOf(
-            "", "proxy.example:3128", "https://proxy.example", "socks4://proxy.example", "ftp://proxy.example",
+            "", "proxy.example:3128", "httpss://proxy.example", "https://", "socks4://proxy.example", "ftp://proxy.example",
             "http://", "http://:3128", "http://proxy.example:0", "http://proxy.example:65536", "http://proxy.example:x",
             "http://proxy.example/path", "http://proxy.example?x=1", "http://proxy.example#x", "http://pro xy.example",
             "http://-proxy.example", "http://[::1", "http://[nothost]:1", "http://:pw@proxy.example", "http://u:%zz@proxy.example",

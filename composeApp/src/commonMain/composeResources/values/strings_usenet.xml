@@ -175,10 +175,10 @@
     <string name="usenet_indexer_proxy_unreadable">Could not be read. Set it again; indexer requests are paused until then.</string>
     <string name="usenet_indexer_proxy_description">Indexer searches and NZB downloads go through this proxy, so indexers always see its address, as with a hosted addon. Usenet providers are still reached directly. If the proxy cannot be reached, indexer requests fail rather than going direct.</string>
     <string name="usenet_indexer_proxy_address">Proxy address</string>
-    <string name="usenet_indexer_proxy_address_hint">socks5://host:1080 or http://host:3128</string>
+    <string name="usenet_indexer_proxy_address_hint">socks5://host:1080, http://host:3128 or https://host:443</string>
     <string name="usenet_indexer_proxy_username">Username (optional)</string>
     <string name="usenet_indexer_proxy_password">Password (optional)</string>
-    <string name="usenet_indexer_proxy_invalid">Enter an http:// or socks5:// address with a host name or IP address.</string>
+    <string name="usenet_indexer_proxy_invalid">Enter an http://, https:// or socks5:// address with a host name or IP address.</string>
     <string name="usenet_indexer_proxy_test">Test proxy</string>
     <string name="usenet_indexer_proxy_test_success">Reached %1$s through the proxy</string>
     <string name="usenet_indexer_proxy_test_failed">Could not reach %1$s through the proxy</string>
