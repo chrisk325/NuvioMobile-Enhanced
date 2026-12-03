@@ -649,7 +649,7 @@ private fun DebridPrepareCountDialog(
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun DebridTemplateDialog(
+internal fun DebridTemplateDialog(
     title: String,
     description: String,
     currentValue: String,

@@ -36,9 +36,17 @@ import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.usenet.UsenetStartupReport
 import com.nuvio.app.features.usenet.UsenetSort
+import com.nuvio.app.features.usenet.UsenetStreamFormat
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.usenet_add_indexer
+import nuvio.composeapp.generated.resources.usenet_custom_format
+import nuvio.composeapp.generated.resources.usenet_custom_format_description
+import nuvio.composeapp.generated.resources.usenet_name_template
+import nuvio.composeapp.generated.resources.usenet_name_template_description
+import nuvio.composeapp.generated.resources.usenet_description_template
+import nuvio.composeapp.generated.resources.usenet_description_template_description
+import nuvio.composeapp.generated.resources.usenet_template_builtin
 import nuvio.composeapp.generated.resources.usenet_add_provider
 import nuvio.composeapp.generated.resources.usenet_automatic
 import nuvio.composeapp.generated.resources.usenet_available_first
@@ -172,6 +180,7 @@ private fun rankingPresets(sources: UsenetSourceConfiguration): List<StreamRanki
 private enum class UsenetChoice {
     RANKING, LANGUAGE, SORT, MIN_RESOLUTION, MAX_SIZE, MAX_AGE, RESULTS, FETCH, PROFILE, CONNECTIONS,
     READ_AHEAD, MISSING_ARTICLES, CONSECUTIVE_MISSING, SEARCH_AGENT, DOWNLOAD_AGENT, FALLBACK_ATTEMPTS, INDEXER_PROXY,
+    NAME_TEMPLATE, DESCRIPTION_TEMPLATE,
 }
 
 internal fun LazyListScope.usenetSettingsContent(
@@ -306,6 +315,26 @@ internal fun LazyListScope.usenetSettingsContent(
                     sources.hideDuplicates, isTablet) { value -> updateSources { it.copy(hideDuplicates = value) } }
                 Switch(stringResource(Res.string.usenet_show_release_names), stringResource(Res.string.usenet_show_release_names_description),
                     sources.showReleaseNames, isTablet) { value -> updateSources { it.copy(showReleaseNames = value) } }
+                Switch(stringResource(Res.string.usenet_custom_format), stringResource(Res.string.usenet_custom_format_description),
+                    sources.customFormat, isTablet) { value ->
+                    updateSources {
+                        // The first switch-on starts from the example templates rather than empty fields.
+                        if (value && it.nameTemplate.isBlank() && it.descriptionTemplate.isBlank()) {
+                            it.copy(customFormat = true, nameTemplate = UsenetStreamFormat.NAME_TEMPLATE,
+                                descriptionTemplate = UsenetStreamFormat.DESCRIPTION_TEMPLATE)
+                        } else {
+                            it.copy(customFormat = value)
+                        }
+                    }
+                }
+                if (sources.customFormat) {
+                    ChoiceRow(stringResource(Res.string.usenet_name_template), templateLabel(sources.nameTemplate), isTablet) {
+                        choice = UsenetChoice.NAME_TEMPLATE
+                    }
+                    ChoiceRow(stringResource(Res.string.usenet_description_template), templateLabel(sources.descriptionTemplate), isTablet) {
+                        choice = UsenetChoice.DESCRIPTION_TEMPLATE
+                    }
+                }
                 Switch(stringResource(Res.string.usenet_available_first), stringResource(Res.string.usenet_available_first_description),
                     sources.availableFirst, isTablet) { value -> updateSources { it.copy(availableFirst = value) } }
                 Switch(stringResource(Res.string.usenet_progressive_results), stringResource(Res.string.usenet_progressive_results_description),
@@ -574,6 +603,22 @@ private fun UsenetChoiceDialog(
             onSave = { url -> UsenetRepository.updateEngineSettings { it.copy(indexerProxy = url, proxyUnreadable = false) } },
             onDismiss = onDismiss,
         )
+        UsenetChoice.NAME_TEMPLATE -> DebridTemplateDialog(
+            title = stringResource(Res.string.usenet_name_template),
+            description = stringResource(Res.string.usenet_name_template_description, templateFields()),
+            currentValue = sources.nameTemplate,
+            defaultValue = UsenetStreamFormat.NAME_TEMPLATE,
+            onSave = { template -> onSources { it.copy(nameTemplate = template.trim()) } },
+            onDismiss = onDismiss,
+        )
+        UsenetChoice.DESCRIPTION_TEMPLATE -> DebridTemplateDialog(
+            title = stringResource(Res.string.usenet_description_template),
+            description = stringResource(Res.string.usenet_description_template_description, templateFields()),
+            currentValue = sources.descriptionTemplate,
+            defaultValue = UsenetStreamFormat.DESCRIPTION_TEMPLATE,
+            onSave = { template -> onSources { it.copy(descriptionTemplate = template.trim()) } },
+            onDismiss = onDismiss,
+        )
         UsenetChoice.DOWNLOAD_AGENT -> UsenetUserAgentDialog(
             title = stringResource(Res.string.usenet_download_user_agent),
             agent = engine.downloadAgent,
@@ -583,6 +628,16 @@ private fun UsenetChoiceDialog(
         )
         null -> Unit
     }
+}
+
+private fun templateFields(): String = UsenetStreamFormat.FIELDS.joinToString(", ") { "{$it}" }
+
+/** The template's first line, shortened; "Built-in" when it is blank. */
+@Composable
+private fun templateLabel(template: String): String {
+    val line = template.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+        ?: return stringResource(Res.string.usenet_template_builtin)
+    return if (line.length > 60) line.take(57) + "…" else line
 }
 
 /** Heads the providers or the indexers inside the sources group. */

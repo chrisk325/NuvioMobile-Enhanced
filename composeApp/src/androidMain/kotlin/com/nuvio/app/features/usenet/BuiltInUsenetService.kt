@@ -1,6 +1,7 @@
 package com.nuvio.app.features.usenet
 
 import android.util.Log
+import com.nuvio.app.features.debrid.DebridTemplateBytes
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.parseRuntimeMinutes
@@ -461,10 +462,49 @@ internal class BuiltInUsenetService(
         val details = listOfNotNull(named.audio, UsenetReleaseLabels.languages(named.languages), sizeLabel, bitrate, age,
             indexerName.takeIf { it.isNotBlank() }, named.group.takeIf { !config.showReleaseNames })
             .joinToString(" • ")
+        var description = listOfNotNull(title.takeIf { config.showReleaseNames }, details.ifEmpty { null }).joinToString("\n")
+        var shownName = name
+        if (config.customFormat) {
+            val values = linkedMapOf<String, Any?>(
+                "stream.title" to title,
+                "stream.filename" to title,
+                "stream.resolution" to resolutionLabel,
+                "stream.quality" to UsenetReleaseLabels.quality(facts.quality),
+                "stream.service" to named.service,
+                "stream.network" to named.service,
+                "stream.visual" to UsenetReleaseLabels.visual(facts.visual),
+                "stream.visualTags" to UsenetReleaseLabels.visual(facts.visual)?.split(' ').orEmpty(),
+                "stream.encode" to UsenetReleaseLabels.codec(facts.codec),
+                "stream.tier" to tier,
+                "stream.audio" to named.audio,
+                "stream.audioTags" to listOfNotNull(named.audio),
+                "stream.languages" to named.languages,
+                "stream.size" to (episodeShare ?: size).takeIf { it > 0 }?.let(::DebridTemplateBytes),
+                "stream.packSize" to size.takeIf { pack && it > 0 }?.let(::DebridTemplateBytes),
+                "stream.sizeLabel" to (if (size <= 0) null else sizeLabel ?: gb(size)),
+                "stream.bitrate" to bitrate,
+                "stream.age" to age,
+                "stream.ageDays" to publishedAt.takeIf { it > 0 }
+                    ?.let { ((System.currentTimeMillis() - it) / 86400000).coerceAtLeast(0) },
+                "stream.indexer" to indexerName.takeIf { it.isNotBlank() },
+                "stream.releaseGroup" to named.group,
+                "stream.seasonPack" to pack,
+                "stream.available" to (played && !failed),
+                "stream.unavailable" to failed,
+                "stream.type" to "Usenet",
+                "service.name" to "Usenet",
+                "service.shortName" to "NZB",
+                "addon.name" to groupName,
+                "default.name" to name,
+                "default.description" to description,
+            )
+            UsenetStreamFormat.name(config.nameTemplate, values)?.let { shownName = it }
+            UsenetStreamFormat.description(config.descriptionTemplate, values)?.let { description = it }
+        }
         return StreamItem(
-            name = name,
+            name = shownName,
             title = title,
-            description = listOfNotNull(title.takeIf { config.showReleaseNames }, details.ifEmpty { null }).joinToString("\n"),
+            description = description,
             sourceName = groupName,
             addonName = groupName,
             addonId = groupId,
