@@ -553,6 +553,14 @@ private fun ExoPlayerSurface(
                     }
                     .toSet()
             },
+            // The Usenet engine is a loopback server, so it gets no disk cache, but its own
+            // read-ahead is only a few tens of MB: the native read-ahead is what fills a
+            // custom buffer larger than the Java heap allows.
+            readAheadOnlyUrls = if (!liveStream && UsenetPlayback.isEngineUrl(sourceUrl)) {
+                setOf(sourceUrl)
+            } else {
+                emptySet()
+            },
         ).countingNetworkBytes(networkBytesRead)
     }
     val bluraySession = remember(playerSourceKey, discPlaybackEnabled) {
