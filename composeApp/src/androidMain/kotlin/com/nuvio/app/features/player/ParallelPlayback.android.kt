@@ -16,6 +16,8 @@ internal data class ParallelPlaybackPlan(
     val chunkSizeKb: Int,
     /** True when automatic mode chose this, false when the user turned Parallel connections on. */
     val automatic: Boolean,
+    /** The local Usenet engine serves this url: a loopback server with long first-byte waits. */
+    val usenetEngine: Boolean = false,
 )
 
 /**
@@ -26,6 +28,10 @@ internal data class ParallelPlaybackPlan(
  * several connections each get their own window. The user's Parallel connections switch applies it
  * to every progressive stream. With it off, automatic mode applies it only to large remote HTTPS
  * files without addon headers, on devices with at least [LOW_RAM_DEVICE_MB] of RAM.
+ *
+ * The local Usenet engine is the one loopback server that takes it, in both modes and at any file
+ * size: it downloads articles over many provider connections, and concurrent chunk requests keep
+ * more of them busy than one sequential read, which only pulls as fast as the player consumes.
  */
 internal object ParallelPlaybackPolicy {
     /** Roughly 25 Mbps over two hours: below this one connection already keeps up. */
@@ -66,11 +72,32 @@ internal object ParallelPlaybackPolicy {
         url: String,
         requestHeaders: Map<String, String>,
         fileSizeBytes: Long?,
+        /** [url] is a session of the local Usenet engine. */
+        usenetEngine: Boolean = false,
     ): ParallelPlaybackPlan? {
         if (!supported || !progressive || liveStream || youtubeChunked || hasResponseHeaderOverrides) return null
         val cap = connectionCap ?: Int.MAX_VALUE
         if (cap <= 1) return null
         val parsed = url.toHttpUrlOrNull() ?: return null
+        if (usenetEngine) {
+            if (!isLoopbackHost(parsed.host)) return null
+            if (!manualEnabled && (!autoEnabled || deviceMemoryMb < LOW_RAM_DEVICE_MB)) return null
+            val connections = if (manualEnabled) {
+                manualConnections.coerceIn(ParallelConnectionDefaults.MIN_CONNECTIONS, ParallelConnectionDefaults.MAX_CONNECTIONS)
+            } else {
+                AUTO_CONNECTIONS
+            }.coerceAtMost(cap)
+            if (connections < 2) return null
+            val chunkKb = if (manualEnabled) {
+                manualChunkSizeMb.coerceIn(
+                    ParallelConnectionDefaults.MIN_CHUNK_SIZE_MB,
+                    ParallelConnectionDefaults.MAX_CHUNK_SIZE_MB,
+                ) * 1024
+            } else {
+                AUTO_CHUNK_SIZE_KB
+            }
+            return ParallelPlaybackPlan(connections, chunkKb, automatic = !manualEnabled, usenetEngine = true)
+        }
         if (isLoopbackHost(parsed.host)) return null
 
         if (manualEnabled) {
@@ -148,9 +175,13 @@ internal fun DataSource.Factory.withParallelConnections(
     val plainFactory = this
     // One factory per playback: it carries the startup cache that lets the first reopen skip a request.
     val parallelFactory = ParallelRangeDataSource.Factory(
-        upstreamFactory = PlayerPlaybackNetworking.createParallelHttpDataSourceFactory(requestHeaders),
+        upstreamFactory = PlayerPlaybackNetworking.createParallelHttpDataSourceFactory(
+            requestHeaders,
+            useLongReadTimeout = plan.usenetEngine,
+        ),
         parallelConnections = plan.connections,
         chunkSize = plan.chunkSizeKb.toLong() * 1024L,
+        allowStallRestarts = !plan.usenetEngine,
     )
     return DataSource.Factory {
         SourceUrlRoutingDataSource(plainFactory.createDataSource(), parallelFactory, sourceUrl)
