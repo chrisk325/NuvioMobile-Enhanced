@@ -1,5 +1,6 @@
 package com.nuvio.app.features.usenet
 
+import com.nuvio.app.features.player.PlaybackMemoryInfo
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamSubtitle
 import io.ktor.client.HttpClient
@@ -615,11 +616,7 @@ internal class UsenetEngineController(
         val bootstrap = buildJsonObject {
             put("token", secret)
             put("nzbCacheDir", launcher.nzbCacheDir)
-            put("memoryMiB", when (cfg.profile) {
-                UsenetConfiguration.PROFILE_LOW_MEMORY -> 96
-                UsenetConfiguration.PROFILE_THROUGHPUT -> 224
-                else -> 144
-            })
+            put("memoryMiB", UsenetEngineMemory.memoryMiB(cfg.profile, PlaybackMemoryInfo.deviceMemoryMb()))
             // The engine trusts the system's roots on iOS.
             put("certificates", JsonArray(emptyList()))
         }
