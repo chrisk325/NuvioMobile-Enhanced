@@ -563,6 +563,8 @@
 					LocalAuthentication,
 					"-framework",
 					CoreFoundation,
+					"-lresolv",
+					"-lc++",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.media;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -612,6 +614,8 @@
 					LocalAuthentication,
 					"-framework",
 					CoreFoundation,
+					"-lresolv",
+					"-lc++",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.app;
 				SWIFT_EMIT_LOC_STRINGS = YES;

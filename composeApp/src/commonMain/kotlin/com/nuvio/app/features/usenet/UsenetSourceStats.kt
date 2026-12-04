@@ -1,19 +1,16 @@
 package com.nuvio.app.features.usenet
 
-import android.content.Context
-import java.net.URI
-import java.net.URLDecoder
-import java.time.Instant
-import java.time.ZoneId
-import java.util.concurrent.Executors
 import kotlin.math.roundToLong
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Where [UsenetSourceStats] persists; the app uses private SharedPreferences. */
+/** Where [UsenetSourceStats] persists; Android uses private SharedPreferences, iOS the user defaults. */
 internal interface UsenetStatsStorage {
     fun load(): String?
     fun save(value: String)
@@ -23,26 +20,6 @@ internal interface UsenetStatsStorage {
     fun savePreference(name: String, value: String)
     /** Changes when the stored counts are cleared from outside, so a loaded copy is dropped. */
     val generation: Int get() = 0
-}
-
-internal class SharedPreferencesUsenetStatsStorage(context: Context) : UsenetStatsStorage {
-    private val preferences = context.getSharedPreferences("usenet_source_stats", Context.MODE_PRIVATE)
-
-    override fun load(): String? = preferences.getString(KEY, null)
-    override fun save(value: String) { preferences.edit().putString(KEY, value).apply() }
-    override fun clear() { preferences.edit().remove(KEY).commit() }
-    override fun loadPreference(name: String): String? = preferences.getString(name, null)
-    override fun savePreference(name: String, value: String) { preferences.edit().putString(name, value).apply() }
-    @Volatile override var generation = 0
-        private set
-
-    /** An account reset: the counts and the chosen filters go. They hold no credential and are shared by profiles. */
-    fun clearAll() {
-        preferences.edit().clear().commit()
-        generation += 1
-    }
-
-    private companion object { const val KEY = "stats" }
 }
 
 /** Counts split by what they were for; only the parts with events exist. */
@@ -96,11 +73,11 @@ private data class ProviderReport(
  * left out, so a server listed with another password is still the same account.
  */
 internal fun providerAccount(serverUrl: String?): String? {
-    val uri = runCatching { URI(serverUrl ?: return null) }.getOrNull() ?: return null
+    val uri = parseServerUri(serverUrl ?: return null) ?: return null
     val host = uri.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
     val port = if (uri.port > 0) uri.port else if (uri.scheme.equals("nntps", ignoreCase = true)) 563 else 119
     val username = uri.rawUserInfo?.substringBefore(':')
-        ?.let { runCatching { URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }.getOrDefault(it) }.orEmpty()
+        ?.let { runCatching { decodeServerUserInfo(it) }.getOrDefault(it) }.orEmpty()
     return "$host:$port\n$username"
 }
 
@@ -116,11 +93,12 @@ internal fun providerAccount(serverUrl: String?): String? {
  */
 internal class UsenetSourceStats(
     private val storage: UsenetStatsStorage,
-    private val now: () -> Long = System::currentTimeMillis,
-    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val now: () -> Long = ::usenetNowMs,
+    private val zone: () -> UsenetTimeZone = ::systemUsenetTimeZone,
     /** Runs saves in order, off the calling thread. */
-    private val background: (Runnable) -> Unit = WRITER::execute,
+    private val background: (Runnable) -> Unit = ::runUsenetStatsWrite,
 ) {
+    private val lock = SynchronizedObject()
     private val json = Json { ignoreUnknownKeys = true }
     private val changes = MutableStateFlow(0)
 
@@ -149,21 +127,15 @@ internal class UsenetSourceStats(
      */
     private class Attribution(val indexer: String, val kind: ContentKind?, var outcomeAt: Long = Long.MIN_VALUE / 2)
 
-    private val attributions = object : LinkedHashMap<String, Attribution>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Attribution>) = size > MAX_ATTRIBUTIONS
-    }
+    private val attributions = UsenetLruMap<String, Attribution>(MAX_ATTRIBUTIONS)
 
     /**
      * Configured providers' ids by server URL and by account, from [knowProviders]. The engine
      * names a session's providers by the URLs it was opened with, which may predate an edit; those
      * stay here, so the session still counts for the edited provider. Memory only: URLs hold passwords.
      */
-    private val providerIds = object : LinkedHashMap<String, String>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > MAX_PROVIDER_LINKS
-    }
-    private val accountIds = object : LinkedHashMap<String, String>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > MAX_PROVIDER_LINKS
-    }
+    private val providerIds = UsenetLruMap<String, String>(MAX_PROVIDER_LINKS)
+    private val accountIds = UsenetLruMap<String, String>(MAX_PROVIDER_LINKS)
 
     /** Loaded on first use, and again after an account reset cleared the storage. */
     private val records: Records
@@ -182,13 +154,11 @@ internal class UsenetSourceStats(
         storage.loadPreference(name)?.let { value -> enumValues<E>().firstOrNull { it.name == value } } ?: default
 
     /** Loads the counts and the chosen filters; settings call it off the main thread before reading. */
-    @Synchronized
     fun load() {
-        records
+        synchronized(lock) { records }
     }
 
-    @Synchronized
-    fun indexerRequest(key: String, kind: ContentKind?, outcome: RequestOutcome, elapsedMs: Long = 0) = countIndexer(key, kind) {
+    fun indexerRequest(key: String, kind: ContentKind?, outcome: RequestOutcome, elapsedMs: Long = 0) = synchronized(lock) { countIndexer(key, kind) {
         when (outcome) {
             RequestOutcome.ANSWERED -> it.copy(
                 requests = it.requests + 1, answered = it.answered + 1,
@@ -197,10 +167,9 @@ internal class UsenetSourceStats(
             RequestOutcome.FAILED -> it.copy(requests = it.requests + 1, failedRequests = it.failedRequests + 1)
             RequestOutcome.LIMITED -> it.copy(requests = it.requests + 1, limitedRequests = it.limitedRequests + 1)
         }
-    }
+    } }
 
-    @Synchronized
-    fun indexerSearch(key: String, kind: ContentKind, outcome: SearchOutcome, releases: Int = 0) = countIndexer(key, kind) {
+    fun indexerSearch(key: String, kind: ContentKind, outcome: SearchOutcome, releases: Int = 0) = synchronized(lock) { countIndexer(key, kind) {
         when (outcome) {
             SearchOutcome.ANSWERED -> it.copy(
                 searches = it.searches + 1, releases = it.releases + releases.coerceAtLeast(0),
@@ -209,11 +178,10 @@ internal class UsenetSourceStats(
             SearchOutcome.FAILED -> it.copy(searches = it.searches + 1, failedSearches = it.failedSearches + 1)
             SearchOutcome.PAUSED -> it.copy(searches = it.searches + 1, pausedSearches = it.pausedSearches + 1)
         }
-    }
+    } }
 
     /** The providers as configured, so engine reports, which name servers by URL, count for them. */
-    @Synchronized
-    fun knowProviders(providers: Collection<UsenetProvider>) {
+    fun knowProviders(providers: Collection<UsenetProvider>) = synchronized(lock) {
         providers.forEach { provider ->
             val url = provider.serverUrl()
             providerIds[url] = provider.id
@@ -223,11 +191,10 @@ internal class UsenetSourceStats(
 
     /** A configured provider's id: by its exact URL, else by account, such as for an addon's release. */
     private fun providerId(server: String?): String? =
-        server?.let { providerIds[it] ?: providerAccount(it)?.let(accountIds::get) }
+        server?.let { providerIds[it] ?: providerAccount(it)?.let { account -> accountIds[account] } }
 
     /** Remembers that [indexerKey] listed these releases, so their downloads and playback count for it. */
-    @Synchronized
-    fun remember(nzbUrls: Collection<String>, indexerKey: String, kind: ContentKind?) {
+    fun remember(nzbUrls: Collection<String>, indexerKey: String, kind: ContentKind?) = synchronized(lock) {
         nzbUrls.forEach { url ->
             if (url.isBlank()) return@forEach
             val known = attributions[url]
@@ -237,19 +204,18 @@ internal class UsenetSourceStats(
     }
 
     /** An NZB was downloaded from the release's indexer. Ignored for a release no search listed. */
-    @Synchronized
     fun grabbed(nzbUrl: String?) {
-        val attribution = nzbUrl?.let { attributions[it] } ?: return
-        countIndexer(attribution.indexer, attribution.kind) { it.copy(grabs = it.grabs + 1) }
+        synchronized(lock) {
+            val attribution = nzbUrl?.let { attributions[it] } ?: return
+            countIndexer(attribution.indexer, attribution.kind) { it.copy(grabs = it.grabs + 1) }
+        }
     }
 
     /** The release showed its first frame. Counted once per release every [OUTCOME_INTERVAL_MS]. */
-    @Synchronized
-    fun played(nzbUrl: String?) = outcome(nzbUrl) { it.copy(played = it.played + 1) }
+    fun played(nzbUrl: String?) = synchronized(lock) { outcome(nzbUrl) { it.copy(played = it.played + 1) } }
 
     /** The release failed for good. Counted once per release every [OUTCOME_INTERVAL_MS]. */
-    @Synchronized
-    fun unavailable(nzbUrl: String?) = outcome(nzbUrl) { it.copy(unavailable = it.unavailable + 1) }
+    fun unavailable(nzbUrl: String?) = synchronized(lock) { outcome(nzbUrl) { it.copy(unavailable = it.unavailable + 1) } }
 
     private fun outcome(nzbUrl: String?, change: (IndexerCounts) -> IndexerCounts) {
         val attribution = nzbUrl?.let { attributions[it] } ?: return
@@ -270,8 +236,11 @@ internal class UsenetSourceStats(
      * compressed archive or a blank release is no provider's failure; a provider that served
      * articles for it still counts them and the session.
      */
-    @Synchronized
     fun providerSession(servers: List<String>, kind: ContentKind?, body: String, refused: Boolean = false, failure: String? = null) {
+        synchronized(lock) { providerSessionLocked(servers, kind, body, refused, failure) }
+    }
+
+    private fun providerSessionLocked(servers: List<String>, kind: ContentKind?, body: String, refused: Boolean, failure: String?) {
         if (body.isBlank()) return
         val providerFailure = refused && failure in PROVIDER_FAILURES
         val reports = runCatching { json.decodeFromString<ProviderReports>(body) }.getOrNull()?.providers ?: return
@@ -306,24 +275,22 @@ internal class UsenetSourceStats(
         changed()
     }
 
-    @Synchronized
-    fun indexer(key: String, period: StatsPeriod, content: StatsContent): IndexerCounts? =
+    fun indexer(key: String, period: StatsPeriod, content: StatsContent): IndexerCounts? = synchronized(lock) {
         records.indexers[key]?.counts(period, content, IndexerCounts::plus)
+    }
 
-    @Synchronized
-    fun indexerToday(key: String, content: StatsContent): IndexerCounts? =
+    fun indexerToday(key: String, content: StatsContent): IndexerCounts? = synchronized(lock) {
         records.indexers[key]?.days?.get(today())?.select(content, IndexerCounts::plus)
+    }
 
     /** When the indexer was first counted, or since the last reset. */
-    @Synchronized
-    fun indexerSince(key: String): Long? = records.indexers[key]?.since
+    fun indexerSince(key: String): Long? = synchronized(lock) { records.indexers[key]?.since }
 
-    @Synchronized
-    fun provider(key: String, period: StatsPeriod, content: StatsContent): ProviderCounts? =
+    fun provider(key: String, period: StatsPeriod, content: StatsContent): ProviderCounts? = synchronized(lock) {
         records.providers[key]?.counts(period, content, ProviderCounts::plus)
+    }
 
-    @Synchronized
-    fun providerSince(key: String): Long? = records.providers[key]?.since
+    fun providerSince(key: String): Long? = synchronized(lock) { records.providers[key]?.since }
 
     private fun <T> SourceRecord<T>.counts(period: StatsPeriod, content: StatsContent, plus: (T, T) -> T): T? {
         if (period == StatsPeriod.ALL_TIME) return total.select(content, plus)
@@ -331,38 +298,38 @@ internal class UsenetSourceStats(
         return days.filterKeys { it >= first }.values.mapNotNull { it.select(content, plus) }.reduceOrNull(plus)
     }
 
-    @Synchronized
     fun setPeriod(period: StatsPeriod) {
-        records
-        if (periodState.value == period) return
-        periodState.value = period
-        storage.savePreference(PERIOD, period.name)
-        changes.value += 1
+        synchronized(lock) {
+            records
+            if (periodState.value == period) return
+            periodState.value = period
+            storage.savePreference(PERIOD, period.name)
+            changes.value += 1
+        }
     }
 
-    @Synchronized
     fun setContent(content: StatsContent) {
-        records
-        if (contentState.value == content) return
-        contentState.value = content
-        storage.savePreference(CONTENT, content.name)
-        changes.value += 1
+        synchronized(lock) {
+            records
+            if (contentState.value == content) return
+            contentState.value = content
+            storage.savePreference(CONTENT, content.name)
+            changes.value += 1
+        }
     }
 
     /** Forgets every count at once; the chosen period and content stay. */
-    @Synchronized
-    fun reset() {
+    fun reset() = synchronized(lock) {
         records.indexers.clear()
         records.providers.clear()
         dirty = false
         // After any save already queued, so an older copy cannot come back.
-        background(Runnable { storage.clear() })
+        background(task { storage.clear() })
         changes.value += 1
     }
 
     /** Saves counts that were held back. */
-    @Synchronized
-    fun flush() {
+    fun flush() = synchronized(lock) {
         if (dirty) save()
     }
 
@@ -395,19 +362,24 @@ internal class UsenetSourceStats(
         val snapshot = StoredUsenetStats(records.indexers.toMap(), records.providers.toMap())
         dirty = false
         savedAt = at
-        background(Runnable { storage.save(json.encodeToString(StoredUsenetStats.serializer(), snapshot)) })
+        background(task { storage.save(json.encodeToString(StoredUsenetStats.serializer(), snapshot)) })
     }
 
     /** Deleted sources stop being counted: forget them, bound the size, and drop days past the month. */
     private fun <T> MutableMap<String, SourceRecord<T>>.prune(at: Long, firstDay: Long) {
         entries.removeAll { at - it.value.touchedAt > RETENTION_MS }
         while (size > MAX_SOURCES) remove(minBy { it.value.touchedAt }.key)
-        replaceAll { _, record ->
-            if (record.days.keys.all { it >= firstDay }) record else record.copy(days = record.days.filterKeys { it >= firstDay })
+        for (entry in entries) {
+            val record = entry.value
+            if (record.days.keys.any { it < firstDay }) entry.setValue(record.copy(days = record.days.filterKeys { it >= firstDay }))
         }
     }
 
-    private fun today(): Long = Instant.ofEpochMilli(now()).atZone(zone()).toLocalDate().toEpochDay()
+    private fun today(): Long = localEpochDay(now(), zone())
+
+    private inline fun task(crossinline block: () -> Unit) = object : Runnable {
+        override fun run() = block()
+    }
 
     companion object {
         /** How many days are kept per day. */
@@ -425,8 +397,5 @@ internal class UsenetSourceStats(
         internal val PROVIDER_FAILURES = setOf("missing-article", "hole-limit", "invalid-article")
         private const val PERIOD = "period"
         private const val CONTENT = "content"
-        private val WRITER = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "usenet-stats").apply { isDaemon = true }
-        }
     }
 }

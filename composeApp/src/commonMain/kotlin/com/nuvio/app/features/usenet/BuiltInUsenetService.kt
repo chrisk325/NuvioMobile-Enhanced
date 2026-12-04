@@ -1,6 +1,5 @@
 package com.nuvio.app.features.usenet
 
-import android.util.Log
 import com.nuvio.app.features.debrid.DebridTemplateBytes
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
@@ -10,10 +9,7 @@ import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBadge
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +81,9 @@ internal data class UsenetLabels(
     val sizeSeason: String = "%1\$s (whole season)",
     val sizePack: String = "%1\$s (whole pack)",
 )
+
+/** A value one search's coroutines share: set by one, read by the others. */
+private class Shared<T>(@Volatile var value: T)
 
 /** How a listed release, and its upload's other episodes, last went. */
 private class ListedOutcome(val failed: Boolean, val played: Boolean, val sibling: SiblingOutcome?)
@@ -167,25 +166,25 @@ internal class BuiltInUsenetService(
             // A series' metadata, once it came within a few seconds: it tells the series' releases from
             // another series' of its name. Like the episode counts, the list never waits for it, and is
             // arranged again when it comes.
-            val seriesFacts = AtomicReference<UsenetSearchRequest?>(null)
+            val seriesFacts = Shared<UsenetSearchRequest?>(null)
             val factsLookup = if (!series) null else launch {
-                withTimeoutOrNull(ID_CHECK_WAIT_MS) { titleLookup.await() }?.let { seriesFacts.set(it) }
+                withTimeoutOrNull(ID_CHECK_WAIT_MS) { titleLookup.await() }?.let { seriesFacts.value = it }
             }
             val releases = mutableListOf<UsenetRelease>()
             val servers = config.servers()
             // Each season's episode count lets season packs be filtered and sorted by their size per
             // episode. The show's seasons are read once the first pack shows up, and the list never
             // waits for them.
-            val seasonEpisodes = AtomicReference<Map<Int, Int>?>(null)
+            val seasonEpisodes = Shared<Map<Int, Int>?>(null)
             val seasonLookup = if (seriesLookup == null) null else launch(start = CoroutineStart.LAZY) {
                 val counts = withTimeoutOrNull(SEASON_LOOKUP_TIMEOUT_MS) { seriesLookup.await()?.episodeCounts }
-                seasonEpisodes.set(counts)
+                seasonEpisodes.value = counts
             }
             // A series' releases its names leave to it, once its metadata is known.
-            fun ofSeries(found: List<UsenetRelease>): List<UsenetRelease> = seriesFacts.get()?.let {
+            fun ofSeries(found: List<UsenetRelease>): List<UsenetRelease> = seriesFacts.value?.let {
                 NewznabProtocol.withoutNamesakeReleases(it, NewznabProtocol.seriesResultsOf(it, found))
             } ?: found
-            fun seasonCounts(): Map<Int, Int>? = seasonEpisodes.get()
+            fun seasonCounts(): Map<Int, Int>? = seasonEpisodes.value
             fun posted(release: UsenetRelease) = release.publishedAt.takeIf { it > 0 }
             // Each release's outcome is looked up once per list, by nzbUrl.
             fun outcomes(): Map<String, ListedOutcome> = releases.associate {
@@ -232,7 +231,7 @@ internal class BuiltInUsenetService(
                             // asked again by title; a movie's title results were checked by the search,
                             // which had its year.
                             val seriesCheck: suspend (List<UsenetRelease>) -> List<UsenetRelease> = {
-                                seriesChecked(indexer, it, seriesFacts.get() ?: titleLookup.takeIf { m -> m.isCompleted }?.await())
+                                seriesChecked(indexer, it, seriesFacts.value ?: titleLookup.takeIf { m -> m.isCompleted }?.await())
                             }
                             val found = client.search(indexer, search, caps, fetchLimit).let {
                                 when {
@@ -254,10 +253,8 @@ internal class BuiltInUsenetService(
                     }
                 }
                 launch { jobs.joinAll(); results.close() }
-                val tierStarted = System.currentTimeMillis()
-                fun log(message: String) = runCatching {
-                    Log.i("UsenetSearch", "${System.currentTimeMillis() - tierStarted}ms $message")
-                }
+                val tierStarted = usenetNowMs()
+                fun log(message: String) = usenetLog("UsenetSearch", "${usenetNowMs() - tierStarted}ms $message")
                 suspend fun show(loading: Boolean) {
                     val outcomes = outcomes()
                     val arranged = arranged(outcomes)
@@ -297,7 +294,7 @@ internal class BuiltInUsenetService(
                     }
                     if (event === SEASON_COUNTED) {
                         lookupShown = true
-                        if (!waiting && seasonEpisodes.get() != null) show(loading = true)
+                        if (!waiting && seasonEpisodes.value != null) show(loading = true)
                         continue
                     }
                     if (event === SERIES_KNOWN) {
@@ -313,10 +310,9 @@ internal class BuiltInUsenetService(
                         // Never display raw exception messages: network/parser errors can contain keys.
                         val cooldown = result.exceptionOrNull() as? IndexerCooldownException
                         emit(UsenetSearchUpdate(failure = if (cooldown != null) {
-                            text.indexerPaused.format(indexer.name,
-                                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(cooldown.until)))
+                            usenetFormat(text.indexerPaused, indexer.name, usenetClockTime(cooldown.until))
                         } else {
-                            text.indexerFailed.format(indexer.name)
+                            usenetFormat(text.indexerFailed, indexer.name)
                         }))
                     } else {
                         releases += result.getOrThrow()
@@ -384,7 +380,7 @@ internal class BuiltInUsenetService(
         if (releases.isEmpty() || series == null) return releases
         return NewznabProtocol.seriesResultsOf(series, releases).also { kept ->
             if (kept.size < releases.size) runCatching {
-                Log.i("UsenetSearch", "${indexer.name}: ${releases.size - kept.size} results of another series")
+                usenetLog("UsenetSearch", "${indexer.name}: ${releases.size - kept.size} results of another series")
             }
         }
     }
@@ -408,7 +404,7 @@ internal class BuiltInUsenetService(
         val movie = withTimeoutOrNull(ID_CHECK_WAIT_MS) { metadata() } ?: return releases
         return NewznabProtocol.idResultsOf(movie, releases).also { kept ->
             if (kept.size < releases.size) runCatching {
-                Log.i("UsenetSearch", "${indexer.name}: ${releases.size - kept.size} ID results of another film")
+                usenetLog("UsenetSearch", "${indexer.name}: ${releases.size - kept.size} ID results of another film")
             }
         }
     }
@@ -423,26 +419,26 @@ internal class BuiltInUsenetService(
         groupId: String, text: UsenetLabels, failed: Boolean = false, played: Boolean = false, pack: Boolean = false,
         seasonEpisodes: Map<Int, Int>? = null, sibling: SiblingOutcome? = null, searched: Pair<Int, Int>? = null,
         runtimeMinutes: Int? = null, profile: StreamRankingProfile? = null, sizeBadge: Boolean = false): StreamItem {
-        fun gb(bytes: Long) = "%.2f GB".format(Locale.ROOT, bytes / (1024.0 * 1024 * 1024))
+        fun gb(bytes: Long) = usenetDecimal(bytes / (1024.0 * 1024 * 1024), 2) + " GB"
         // A pack's size is its seasons', not the episode's that plays: with their episode counts, the
         // size badge shows an episode's share and the details keep the whole size.
         val episodeShare = episodeSize(seasonEpisodes).takeIf { pack && it != size }
         val season = packSeasons.size == 1
         val sizeLabel = if (size <= 0) null else when {
             !pack -> gb(size).takeUnless { sizeBadge }
-            episodeShare != null && season -> text.sizeSeasonShare.format(gb(size), gb(episodeShare))
-            episodeShare != null -> text.sizePackShare.format(gb(size), gb(episodeShare))
-            season -> text.sizeSeason.format(gb(size))
-            else -> text.sizePack.format(gb(size))
+            episodeShare != null && season -> usenetFormat(text.sizeSeasonShare, gb(size), gb(episodeShare))
+            episodeShare != null -> usenetFormat(text.sizePackShare, gb(size), gb(episodeShare))
+            season -> usenetFormat(text.sizeSeason, gb(size))
+            else -> usenetFormat(text.sizePack, gb(size))
         }
-        val age = if (publishedAt > 0) "${((System.currentTimeMillis() - publishedAt) / 86400000).coerceAtLeast(0)}d" else null
+        val age = if (publishedAt > 0) "${((usenetNowMs() - publishedAt) / 86400000).coerceAtLeast(0)}d" else null
         // A pack's bitrate is its episode share's, an estimate; unknown until its episodes are counted.
         val bitrate = (if (pack) episodeShare else size)?.takeIf { it > 0 }?.let { bytes ->
             val minutes = runtimeMinutes?.takeIf { it > 0 } ?: return@let null
             val mbps = bytes * 8.0 / (minutes * 60) / 1_000_000
             // Whole megabits from 10 on, so the details stay short.
             if (mbps < 0.1 || mbps > MAX_LISTED_MBPS) null
-            else (if (mbps < 10) "%s%.1f Mbps" else "%s%.0f Mbps").format(Locale.ROOT, if (pack) "~" else "", mbps)
+            else (if (pack) "~" else "") + usenetDecimal(mbps, if (mbps < 10) 1 else 0) + " Mbps"
         }
         val facts = rankingFacts
         val named = this.labels
@@ -485,7 +481,7 @@ internal class BuiltInUsenetService(
                 "stream.bitrate" to bitrate,
                 "stream.age" to age,
                 "stream.ageDays" to publishedAt.takeIf { it > 0 }
-                    ?.let { ((System.currentTimeMillis() - it) / 86400000).coerceAtLeast(0) },
+                    ?.let { ((usenetNowMs() - it) / 86400000).coerceAtLeast(0) },
                 "stream.indexer" to indexerName.takeIf { it.isNotBlank() },
                 "stream.releaseGroup" to named.group,
                 "stream.seasonPack" to pack,
@@ -547,7 +543,7 @@ internal class BuiltInUsenetService(
                 meta?.let { imdbEquivalent(it, videoId, series) } ?: simklEquivalent(videoId, series,
                     metaImdb = meta?.let { m -> m.videos.firstOrNull { it.id == videoId.trim() }?.imdbId ?: m.imdbId })
             }
-        runCatching { Log.i("UsenetSearch", "$videoId on IMDb: ${equivalent ?: "unknown"}") }
+        usenetLog("UsenetSearch", "$videoId on IMDb: ${equivalent ?: "unknown"}")
         return equivalent
     }
 
@@ -585,7 +581,7 @@ internal class BuiltInUsenetService(
     private suspend fun simklEquivalent(videoId: String, series: Boolean, metaImdb: String?): ImdbEquivalent? {
         val catalog = catalog ?: return null
         val parts = videoId.trim().split(':')
-        val source = parts.getOrNull(0)?.lowercase(Locale.ROOT) ?: return null
+        val source = parts.getOrNull(0)?.lowercase() ?: return null
         val id = parts.getOrNull(1)?.takeIf { it.toLongOrNull() != null } ?: return null
         return try {
             withTimeoutOrNull(SIMKL_LOOKUP_TIMEOUT_MS) {
@@ -641,7 +637,7 @@ internal class BuiltInUsenetService(
          * binge group opens the same release again.
          */
         fun bingeGroup(title: String?, series: Boolean = true): String? {
-            val name = title?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
+            val name = title?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
             if (!series) return "$BINGE_PREFIX|$name"
             val upload = NewznabProtocol.episodeTemplate(name)?.first
                 ?: name.takeIf { NewznabProtocol.packSeasons(it).isNotEmpty() } ?: return null
@@ -694,7 +690,7 @@ internal class BuiltInUsenetService(
         private const val SIBLING_PLAYED_COLOR = "#0AA2C0"
 
         fun siblingBadge(outcome: SiblingOutcome): StreamBadge =
-            label("E%02d %s".format(Locale.ROOT, outcome.episode, if (outcome.failed) "FAILED" else "PLAYED"),
+            label("E${outcome.episode.twoDigits()} ${if (outcome.failed) "FAILED" else "PLAYED"}",
                 if (outcome.failed) SIBLING_FAILED_COLOR else SIBLING_PLAYED_COLOR)
 
         /** Available releases first when chosen, unplayable ones last; the sort applies within each. */

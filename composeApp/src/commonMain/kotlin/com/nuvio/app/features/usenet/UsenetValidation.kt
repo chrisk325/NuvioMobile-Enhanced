@@ -1,35 +1,32 @@
 package com.nuvio.app.features.usenet
 
-import java.net.URI
-import java.security.MessageDigest
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-
 /**
  * The Newznab endpoint: [UsenetIndexer.apiUrl] with [UsenetIndexer.apiPath] appended, keeping the
  * URL's query parameters. A URL that already ends with the path is used as is, so a pasted
  * complete endpoint still works.
  */
-internal fun UsenetIndexer.endpointUrl(): HttpUrl? {
-    val url = apiUrl.trim().toHttpUrlOrNull() ?: return null
+internal fun UsenetIndexer.endpointUrl(): UsenetHttpUrl? {
+    val url = apiUrl.trim().toUsenetHttpUrlOrNull() ?: return null
     val path = apiPath.trim().trim('/')
     if (path.isEmpty()) return url
     val segments = path.split('/')
-    if (url.pathSegments.filter { it.isNotEmpty() }.takeLast(segments.size) == segments) return url
-    return url.newBuilder().addPathSegments(path).build()
+    if (url.nonEmptyPathSegments.takeLast(segments.size) == segments) return url
+    return url.withPathSegments(path)
 }
 
 /** [endpointUrl] as text; the URL as entered while it is invalid or has no path to add. */
 internal val UsenetIndexer.endpoint: String
     get() = if (apiPath.isBlank()) apiUrl else endpointUrl()?.toString() ?: apiUrl
 
+/** [endpoint] as a URL; throws [IllegalArgumentException] while it is no valid http(s) URL. */
+internal fun UsenetIndexer.endpointHttpUrl(): UsenetHttpUrl =
+    requireNotNull(endpoint.toUsenetHttpUrlOrNull()) { "Invalid indexer URL" }
+
 /**
  * What an indexer's state is kept under: a hash of its endpoint and key, so no secret is stored
  * and an edited indexer starts fresh.
  */
-internal fun UsenetIndexer.stateKey(): String = MessageDigest.getInstance("SHA-256")
-    .digest("$endpoint\n$apiKey".toByteArray())
-    .joinToString("") { "%02x".format(it) }
+internal fun UsenetIndexer.stateKey(): String = usenetSha256("$endpoint\n$apiKey".encodeToByteArray()).toHex()
 
 internal fun UsenetProvider.validate() {
     require(name.isNotBlank() && host.isNotBlank()) { "Name and server host are required" }
@@ -39,7 +36,7 @@ internal fun UsenetProvider.validate() {
     require(!username.contains(':') && !(username + password).contains(Regex("[\\r\\n\\u0000]"))) {
         "Invalid provider credentials"
     }
-    URI(serverUrl()) // Also validates IPv6 and host syntax.
+    requireValidServerUrl(serverUrl()) // Also validates IPv6 and host syntax.
 }
 
 internal fun UsenetIndexer.validate() {

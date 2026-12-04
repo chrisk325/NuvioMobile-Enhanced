@@ -1,6 +1,7 @@
 package com.nuvio.app.features.usenet
 
 import java.time.ZoneId
+import kotlinx.datetime.toKotlinTimeZone
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +31,7 @@ class UsenetSourceStatsTest {
     private var clock = 20_000L * day + 12 * 3600 * 1000
     private var zone: ZoneId = ZoneOffset.UTC
     private val storage = MemoryStatsStorage()
-    private fun stats(storage: UsenetStatsStorage = this.storage) = UsenetSourceStats(storage, { clock }, { zone }) { it.run() }
+    private fun stats(storage: UsenetStatsStorage = this.storage) = UsenetSourceStats(storage, { clock }, { zone.toKotlinTimeZone() }) { it.run() }
     private val ALL = StatsContent.ALL
 
     @Test fun `requests and searches add up in the day and in total`() {
@@ -203,7 +204,7 @@ class UsenetSourceStatsTest {
 
     @Test fun `a reset writes after any save already queued`() {
         val queued = mutableListOf<Runnable>()
-        val stats = UsenetSourceStats(storage, { clock }, { zone }) { queued += it }
+        val stats = UsenetSourceStats(storage, { clock }, { zone.toKotlinTimeZone() }) { queued += it }
         stats.indexerSearch("a", ContentKind.MOVIE, SearchOutcome.ANSWERED, 1)
         stats.reset()
         queued.forEach { it.run() }
