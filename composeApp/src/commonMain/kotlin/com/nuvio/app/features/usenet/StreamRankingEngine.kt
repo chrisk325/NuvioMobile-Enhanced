@@ -229,7 +229,7 @@ internal class StreamRankingEngine(val profile: StreamRankingProfile) {
         val overflow = mutableListOf<StreamRankingResult<T>>()
         ranked.forEach {
             val key = Triple(it.candidate.reliability, it.candidate.facts.resolution, it.candidate.facts.quality)
-            val count = counts.getOrDefault(key, 0)
+            val count = counts[key] ?: 0
             counts[key] = count + 1
             if (count < profile.topPerBucket) leaders += it else overflow += it.copy(overflow = true)
         }
