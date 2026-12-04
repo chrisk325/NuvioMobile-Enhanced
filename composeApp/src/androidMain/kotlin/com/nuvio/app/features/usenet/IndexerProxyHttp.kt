@@ -25,9 +25,6 @@ import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.internal.tls.OkHostnameVerifier
 
-/** The indexer proxy could not be used. Requests never fall back to a direct connection. */
-internal class IndexerProxyException(message: String) : IOException(message)
-
 /**
  * Sends every request of this client through [proxy]; with none, the client is unchanged.
  * Nothing here falls back to a direct connection: a proxy that cannot be reached fails the request.

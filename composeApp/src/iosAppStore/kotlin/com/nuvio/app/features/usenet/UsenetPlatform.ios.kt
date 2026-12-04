@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
-/** iOS cannot launch the Usenet engine as a child process: the feature stays hidden. */
+/** The App Store build does not include the Usenet engine: the feature stays hidden. */
 internal actual object UsenetPlatform {
     private val unchanged = MutableStateFlow(0).asStateFlow()
 
@@ -103,6 +103,3 @@ internal actual object UsenetPlatform {
 
     actual fun clockTime(epochMs: Long): String = ""
 }
-
-internal actual fun isValidRankingPattern(value: String): Boolean =
-    runCatching { Regex(value, RegexOption.IGNORE_CASE) }.isSuccess

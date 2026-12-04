@@ -343,6 +343,34 @@ jobs:
           } >> "${gradle_user_home}/gradle.properties"
           cat "${gradle_user_home}/gradle.properties"
 
+      - name: Read the Usenet engine pin
+        run: cat scripts/usenet-engine-ios.env >> "${GITHUB_ENV}"
+
+      - name: Check out the Usenet engine
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.USENET_ENGINE_REPOSITORY }}
+          ref: ${{ env.USENET_ENGINE_COMMIT }}
+          path: .usenet-engine
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: .usenet-engine/go.mod
+          cache-dependency-path: .usenet-engine/go.sum
+
+      - name: Build the Usenet engine for iOS
+        run: |
+          command -v cmake >/dev/null || brew install cmake
+          go version
+          cmake --version | head -n 1
+          bash .usenet-engine/scripts/build_ios.sh
+          rm -rf ../nuvio-usenet/NuvioUsenet.xcframework
+          mkdir -p ../nuvio-usenet
+          ditto .usenet-engine/build/ios/NuvioUsenet.xcframework ../nuvio-usenet/NuvioUsenet.xcframework
+          rm -rf .usenet-engine
+
       - name: Prepare iOS dependencies
         run: ./scripts/prepare-ios-dependencies.sh
 

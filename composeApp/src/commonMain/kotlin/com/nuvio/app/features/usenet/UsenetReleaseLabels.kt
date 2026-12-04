@@ -1,6 +1,5 @@
 package com.nuvio.app.features.usenet
 
-import java.util.Locale
 
 /**
  * What a release's name says for its result's text, beyond its ranking facts: the streaming
@@ -24,7 +23,7 @@ internal data class UsenetReleaseLabels(
             val service = ITUNES.find(tags)?.let { "iTunes" }
                 ?: SERVICES.firstNotNullOfOrNull { (name, pattern) -> name.takeIf { pattern.containsMatchIn(tags) } }
             return UsenetReleaseLabels(service, audio(tags),
-                StreamRankingFacts.languagesOf(ITUNES.replace(tags, " ")).map { it.uppercase(Locale.ROOT) },
+                StreamRankingFacts.languagesOf(ITUNES.replace(tags, " ")).map { it.uppercase() },
                 group(title.take(2048)))
         }
 

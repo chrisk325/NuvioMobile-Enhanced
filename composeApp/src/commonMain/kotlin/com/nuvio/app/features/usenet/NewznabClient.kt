@@ -1,26 +1,15 @@
 package com.nuvio.app.features.usenet
 
-import java.io.IOException
-import java.security.MessageDigest
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
+import kotlin.time.TimeSource
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.suspendCancellableCoroutine
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.Headers
-import okhttp3.HttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import kotlinx.io.IOException
 
 /** Requests to an indexer are paused until [until] because it reported a limit. */
 internal class IndexerCooldownException(val until: Long) : IllegalStateException("Indexer limit reached")
@@ -51,6 +40,26 @@ internal sealed interface IndexerRoute {
     }
 }
 
+/** The indexer proxy could not be used. Requests never fall back to a direct connection. */
+internal class IndexerProxyException(message: String) : IOException(message)
+
+/** An indexer's answer: its status, its headers by name (any case) and its body, at most [MAX_INDEXER_XML_BYTES]. */
+internal class IndexerResponse(val code: Int, val header: (String) -> String?, val body: String)
+
+/**
+ * Sends an indexer request the way [route] says, with no URL logging, breadcrumbs or response
+ * cache: API keys are in query strings. Throws [IOException] when the indexer cannot be reached,
+ * [IndexerProxyException] when the proxy cannot be used.
+ */
+internal fun interface IndexerTransport {
+    suspend fun get(url: UsenetHttpUrl, agent: String): IndexerResponse
+}
+
+/** The platform's indexer transport: OkHttp on Android, URLSession on iOS. */
+internal expect fun indexerTransport(route: () -> IndexerRoute): IndexerTransport
+
+internal const val MAX_INDEXER_XML_BYTES = 4L * 1024 * 1024
+
 internal class NewznabClient(
     storage: NewznabStateStorage,
     /** Counts every request; null in unit tests that do not look. */
@@ -59,35 +68,18 @@ internal class NewznabClient(
     private val agent: () -> String = { NUVIO_USER_AGENT },
     /** Where the next request goes; settings can change it at any time. */
     private val route: () -> IndexerRoute = { IndexerRoute.Direct },
+    private val transport: IndexerTransport = indexerTransport(route),
 ) {
-
-    // API keys are in query strings: use a dedicated client without URL logging,
-    // Sentry breadcrumbs or a disk response cache.
-    private val direct = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
-
-    /** The client for the current proxy, built once per proxy; shares the direct client's pool and threads. */
-    @Volatile private var proxied: Pair<IndexerProxy, OkHttpClient>? = null
-
-    private fun client(): OkHttpClient = when (val current = route()) {
-        IndexerRoute.Direct -> direct
-        // Never a direct request instead: the indexer would see the device's address.
-        IndexerRoute.Unavailable -> throw IndexerProxyException("The indexer proxy setting could not be read")
-        is IndexerRoute.Via -> proxied?.takeIf { it.first == current.proxy }?.second
-            ?: direct.newBuilder().indexerProxy(current.proxy).build().also { proxied = current.proxy to it }
-    }
     private val states = NewznabIndexerStates(storage, ::now)
-    private val seasons = object : LinkedHashMap<String, Pair<Long, List<UsenetRelease>>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<UsenetRelease>>>) =
-            size > MAX_SEASONS
-    }
+    private val seasonsLock = SynchronizedObject()
+    private val seasons = UsenetLruMap<String, Pair<Long, List<UsenetRelease>>>(MAX_SEASONS)
 
     /** Caps cost an API hit on most indexers and rarely change; [live] skips the cache and any cooldown. */
     suspend fun capabilities(indexer: UsenetIndexer, live: Boolean = false): NewznabCapabilities {
         val cached = states.get(indexer)?.takeIf { it.caps != null }
         if (!live && cached != null && now() - cached.capsFetchedAt < CAPS_TTL_MS) return cached.caps!!
         val caps = try {
-            request(indexer, NewznabProtocol.apiUrl(indexer, "caps").build(), live, parse = NewznabProtocol::capabilities)
+            request(indexer, NewznabProtocol.apiUrl(indexer, "caps"), live, parse = NewznabProtocol::capabilities)
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             // An expired copy still describes the indexer better than failing the search.
@@ -130,7 +122,7 @@ internal class NewznabClient(
      */
     suspend fun verify(indexer: UsenetIndexer) {
         capabilities(indexer, live = true)
-        val latest = NewznabProtocol.apiUrl(indexer, "search").setQueryParameter("limit", "1").build()
+        val latest = NewznabProtocol.apiUrl(indexer, "search").withQueryParameter("limit", "1")
         // A search refused for its parameters still means the key was accepted; a page that is
         // no Newznab answer (a login page served with the public caps) does not.
         request(indexer, latest, ignoreCooldown = true, parse = NewznabProtocol::requireSearchAnswer)
@@ -148,7 +140,7 @@ internal class NewznabClient(
         val key = "$url#$results"
         // Keyed by the endpoint and key, which another profile or a renamed indexer can share:
         // reused releases take the asking indexer's id and name, which ordering and deduplication use.
-        synchronized(seasons) { seasons[key] }?.takeIf { now() - it.first < SEASON_TTL_MS }?.let { cached ->
+        synchronized(seasonsLock) { seasons[key] }?.takeIf { now() - it.first < SEASON_TTL_MS }?.let { cached ->
             return cached.second.map { it.copy(indexerId = indexer.id, indexerName = indexer.name) }
         }
         val releases = try {
@@ -157,7 +149,7 @@ internal class NewznabClient(
         // Some indexers reject season-only searches; remember it so each episode does not retry.
         // Any other failure may pass, so it is not remembered: the next episode asks again.
         catch (e: Exception) { if (isSearchRejection(e)) emptyList() else throw e }
-        synchronized(seasons) { seasons[key] = now() to releases }
+        synchronized(seasonsLock) { seasons[key] = now() to releases }
         return releases
     }
 
@@ -166,7 +158,7 @@ internal class NewznabClient(
      * leave items out of a page while more follow, so the total they report says whether to ask for
      * the next; without one, a full page does. An empty page ends the search.
      */
-    private suspend fun pages(indexer: UsenetIndexer, url: HttpUrl, request: UsenetSearchRequest,
+    private suspend fun pages(indexer: UsenetIndexer, url: UsenetHttpUrl, request: UsenetSearchRequest,
         caps: NewznabCapabilities, results: Int, wholeSeason: Boolean = false): List<UsenetRelease> {
         require(results >= 0) { "Invalid fetch limit" }
         val limit = caps.limit.coerceIn(1, 100)
@@ -180,11 +172,11 @@ internal class NewznabClient(
             val pageSize = if (results == 0) limit else minOf(limit, results - offset)
             val next = (if (offset == 0) url else
                 NewznabProtocol.searchUrl(indexer, request, caps, offset, wholeSeason) ?: break)
-                .newBuilder().setQueryParameter("limit", pageSize.toString()).build()
+                .withQueryParameter("limit", pageSize.toString())
             val answer = try {
                 request(indexer, next, kind = kind) { xml ->
                     NewznabProtocol.releases(xml, indexer) to
-                        MessageDigest.getInstance("SHA-256").digest(xml.toByteArray()).toList()
+                        usenetSha256(xml.encodeToByteArray()).toList()
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -210,13 +202,13 @@ internal class NewznabClient(
      * spend requests that can only fail. Every request sent counts in the indexer's statistics,
      * for [kind] when it searched for one.
      */
-    private suspend fun <T> request(indexer: UsenetIndexer, url: HttpUrl, ignoreCooldown: Boolean = false,
+    private suspend fun <T> request(indexer: UsenetIndexer, url: UsenetHttpUrl, ignoreCooldown: Boolean = false,
         kind: ContentKind? = null, parse: (String) -> T): T {
         val blockedUntil = states.get(indexer)?.blockedUntil ?: 0
         if (!ignoreCooldown && blockedUntil > now()) throw IndexerCooldownException(blockedUntil)
         fun count(outcome: RequestOutcome, elapsedMs: Long = 0) = stats?.indexerRequest(indexer.id, kind, outcome, elapsedMs)
-        val started = System.nanoTime()
-        val response = try { get(url) }
+        val started = TimeSource.Monotonic.markNow()
+        val response = try { transport.get(url, agent()) }
             catch (e: CancellationException) { throw e }
             catch (e: IOException) {
                 count(RequestOutcome.FAILED)
@@ -226,8 +218,8 @@ internal class NewznabClient(
                 throw e
             }
             catch (e: Exception) { count(RequestOutcome.FAILED); note(indexer, UsenetIndexerProblem.RESPONSE); throw e }
-        val elapsedMs = (System.nanoTime() - started) / 1_000_000
-        val retryAfter = retryAfterMs(response.headers["Retry-After"])
+        val elapsedMs = started.elapsedNow().inWholeMilliseconds
+        val retryAfter = retryAfterMs(response.header("Retry-After"))
         if (response.code == 429) {
             count(RequestOutcome.LIMITED)
             throw cooldown(indexer, retryAfter?.coerceAtMost(MAX_THROTTLE_MS) ?: THROTTLE_MS)
@@ -239,8 +231,8 @@ internal class NewznabClient(
                 throw IndexerHttpException(response.code)
             }
             parse(response.body).also {
-                val apiHitsLeft = left(response.headers, API_LEFT_HEADERS)
-                val grabsLeft = left(response.headers, GRABS_LEFT_HEADERS)
+                val apiHitsLeft = left(response.header, API_LEFT_HEADERS)
+                val grabsLeft = left(response.header, GRABS_LEFT_HEADERS)
                 // Indexers announce a spent daily quota before they start refusing requests.
                 if (apiHitsLeft == 0 || grabsLeft == 0) cooldown(indexer, EXHAUSTED_MS)
                 if (apiHitsLeft != null || grabsLeft != null) states.update(indexer) {
@@ -275,8 +267,8 @@ internal class NewznabClient(
             state?.grabsLeft?.takeIf { fresh }, state?.leftAt?.takeIf { fresh } ?: 0)
     }
 
-    private fun left(headers: Headers, names: List<String>) =
-        names.firstNotNullOfOrNull { headers[it]?.trim()?.toIntOrNull() }?.coerceAtLeast(0)
+    private fun left(header: (String) -> String?, names: List<String>) =
+        names.firstNotNullOfOrNull { header(it)?.trim()?.toIntOrNull() }?.coerceAtLeast(0)
 
     /** Extends, never shortens, the cooldown: concurrent refusals must not undercut each other. */
     private fun cooldown(indexer: UsenetIndexer, durationMs: Long): IndexerCooldownException {
@@ -287,42 +279,12 @@ internal class NewznabClient(
     private fun retryAfterMs(value: String?): Long? {
         val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         text.toLongOrNull()?.let { return if (it > 0) it * 1000 else null }
-        return runCatching {
-            ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - now()
-        }.getOrNull()?.takeIf { it > 0 }
+        return parseRfc1123Date(text)?.let { it - now() }?.takeIf { it > 0 }
     }
 
-    private fun now() = System.currentTimeMillis()
-
-    private class IndexerResponse(val code: Int, val headers: Headers, val body: String)
-
-    private suspend fun get(url: HttpUrl): IndexerResponse = suspendCancellableCoroutine { continuation ->
-        val call = client().newCall(Request.Builder().url(url).header(USER_AGENT, agent())
-            .header("Cache-Control", "no-store").build())
-        continuation.invokeOnCancellation { call.cancel() }
-        call.enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                val failure = if (e is IndexerProxyException) e else IOException("Could not reach indexer")
-                if (continuation.isActive) continuation.resumeWithException(failure)
-            }
-            override fun onResponse(call: Call, response: Response) {
-                try {
-                    val result = response.use {
-                        val source = it.body?.source() ?: error("Empty indexer response")
-                        source.request(MAX_XML_BYTES + 1)
-                        check(source.buffer.size <= MAX_XML_BYTES) { "Indexer response is too large" }
-                        IndexerResponse(it.code, it.headers, source.readByteArray().toString(Charsets.UTF_8))
-                    }
-                    if (continuation.isActive) continuation.resume(result)
-                } catch (e: Exception) {
-                    if (continuation.isActive) continuation.resumeWithException(e)
-                }
-            }
-        })
-    }
+    private fun now() = usenetNowMs()
 
     private companion object {
-        const val MAX_XML_BYTES = 4L * 1024 * 1024
         const val CAPS_TTL_MS = 7L * 24 * 3600 * 1000
         const val THROTTLE_MS = 60_000L
         const val MAX_THROTTLE_MS = 15 * 60_000L
