@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.nuvio.app.features.usenet
 
 import kotlin.concurrent.Volatile
@@ -87,7 +89,8 @@ private fun indexerSession(proxy: IndexerProxy?, timeoutSeconds: Double = 25.0):
     configuration.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
     configuration.HTTPShouldSetCookies = false
     configuration.HTTPCookieStorage = null
-    if (proxy != null) configuration.proxyConfigurations = listOf(proxyConfiguration(proxy))
+    // proxyConfigurations (iOS 17) is set by key: Kotlin's bindings do not name it.
+    if (proxy != null) configuration.setValue(listOf(proxyConfiguration(proxy)), forKey = "proxyConfigurations")
     return NSURLSession.sessionWithConfiguration(configuration)
 }
 
@@ -126,7 +129,7 @@ private suspend fun send(session: NSURLSession, url: String, agent: String, head
     if (head) request.setHTTPMethod("HEAD")
     request.setValue(agent, forHTTPHeaderField = USER_AGENT)
     request.setValue("no-store", forHTTPHeaderField = "Cache-Control")
-    request.cachePolicy = NSURLRequestReloadIgnoringLocalCacheData
+    request.setCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
     return suspendCancellableCoroutine { continuation ->
         val task = session.dataTaskWithRequest(request) { data, response, error ->
             if (!continuation.isActive) return@dataTaskWithRequest
