@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.312",
+          "buildVersion": "289",
+          "date": "2026-12-04T07:10:05Z",
+          "localizedDescription": "- [bump usenet engine (#161)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/161) @chrisk325  \n- [Fix the iOS compile of the Usenet port (#160)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/160) @chrisk325  \n- [Port the built-in Usenet engine to iOS Full (#159)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/159) @chrisk325  \n- [Use the Usenet engine that stops read-ahead at a range's end (#158)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/158) @chrisk325  \n- [Use parallel range downloads for the local Usenet engine (#157)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/157) @chrisk325  \n- [Use the Usenet engine that drains abandoned articles on seek (#156)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/156) @chrisk325  \n- [Use the Usenet engine that reads ahead with every connection (#155)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/155) @chrisk325  \n- [Add a custom formatter for built-in Usenet results (#154)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/154) @chrisk325  \n- [Accept https:// indexer proxies (#153)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/153) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.312-beta/nuvio-1.1.312-enhanced-release.ipa",
+          "size": 96103686,
+          "sha256": "d738e56995a319d31cfc2718196ea37db2ca57be188a26545d7db8e5f99692fe",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.305",
           "buildVersion": "282",
           "date": "2026-12-03T08:23:48Z",
