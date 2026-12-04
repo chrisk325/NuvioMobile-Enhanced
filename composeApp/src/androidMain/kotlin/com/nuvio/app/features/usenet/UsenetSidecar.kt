@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
+import com.nuvio.app.features.player.PlaybackMemoryInfo
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamSubtitle
 import java.io.File
@@ -568,11 +569,7 @@ internal class UsenetSidecar(
         val bootstrap = JSONObject().apply {
             put("token", secret)
             put("nzbCacheDir", File(context.cacheDir, NZB_CACHE_DIR).absolutePath)
-            put("memoryMiB", when (cfg.profile) {
-                UsenetConfiguration.PROFILE_LOW_MEMORY -> 96
-                UsenetConfiguration.PROFILE_THROUGHPUT -> 224
-                else -> 144
-            })
+            put("memoryMiB", UsenetEngineMemory.memoryMiB(cfg.profile, PlaybackMemoryInfo.deviceMemoryMb()))
             // Go cannot consistently locate Android's APEX trust store across OS versions.
             // Export the system trust manager's public CA certificates.
             val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
