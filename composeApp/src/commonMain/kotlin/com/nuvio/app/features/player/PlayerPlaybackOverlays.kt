@@ -117,6 +117,18 @@ internal fun BoxScope.PlayerPlaybackOverlays(
             .padding(top = 58.dp),
     )
 
+    // A rebuffer mid-playback on a link slower than the file: say why, and what a pause buys.
+    val slowLinkMessage = slowLinkHintMessage()
+    P2pLoadingStatus(
+        visible = slowLinkMessage != null && initialLoadCompleted && playbackSnapshot.isLoading &&
+            !showOpeningOverlay && !showP2pRebufferStats && errorMessage == null,
+        message = slowLinkMessage,
+        progress = null,
+        modifier = Modifier
+            .align(Alignment.Center)
+            .padding(top = 58.dp),
+    )
+
     PlayerGestureOverlay(
         currentFeedback = currentGestureFeedback,
         renderedFeedback = renderedGestureFeedback,
