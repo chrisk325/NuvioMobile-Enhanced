@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.SharedMemory
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -16,7 +17,14 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.Allocator
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -101,6 +109,7 @@ internal fun DataSource.Factory.withPlaybackBuffering(
     settings: PlayerSettingsUiState,
     bufferedUrls: Set<String>,
     readAheadOnlyUrls: Set<String> = emptySet(),
+    diskReadAheadUrl: String? = null,
 ): DataSource.Factory {
     val readAheadBytes = settings.nativeReadAheadBytes()
     val fullUrls = if (settings.vodDiskCacheEnabled || readAheadBytes > 0L) bufferedUrls else emptySet()
@@ -116,6 +125,17 @@ internal fun DataSource.Factory.withPlaybackBuffering(
                 NativeReadAheadDataSource(upstream.createDataSource(), readAheadBytes, cacheDirectory)
             }
         }
+    // The disk read-ahead writes the cache for this URL, so the player's source for it only reads
+    // it (see VodReadAhead); every other URL keeps the plain write-through cache.
+    val diskReadAheadRoute = diskReadAheadUrl?.takeIf { it in fullUrls && diskReadAheadEnabled(context, settings) }
+    val diskReadAheadFactory: DataSource.Factory? = diskReadAheadRoute?.let {
+        val readOnlyCache = CacheDataSource.Factory()
+            .setCache(PlaybackDiskCache.get(context, settings))
+            .setCacheWriteDataSinkFactory(null)
+            .setUpstreamDataSourceFactory(plainFactory)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        withReadAhead(DataSource.Factory { ReadFrontierDataSource(readOnlyCache.createDataSource()) })
+    }
     val fullFactory: DataSource.Factory? = if (fullUrls.isEmpty()) {
         null
     } else {
@@ -134,6 +154,9 @@ internal fun DataSource.Factory.withPlaybackBuffering(
         SelectiveBufferedDataSource(
             plain = plainFactory.createDataSource(),
             routes = buildList {
+                if (diskReadAheadRoute != null && diskReadAheadFactory != null) {
+                    add(setOf(diskReadAheadRoute) to diskReadAheadFactory.createDataSource())
+                }
                 fullFactory?.let { add(fullUrls to it.createDataSource()) }
                 readAheadFactory?.let { add(readAheadUrls to it.createDataSource()) }
             },
@@ -141,24 +164,147 @@ internal fun DataSource.Factory.withPlaybackBuffering(
     }
 }
 
+/**
+ * Whether the disk read-ahead can run: the disk cache is on and large enough to hold a useful lead
+ * once what is kept behind the playhead is set aside.
+ */
+internal fun diskReadAheadEnabled(context: Context, settings: PlayerSettingsUiState): Boolean =
+    settings.vodDiskCacheEnabled &&
+        diskReadAheadLeadCapBytes(PlaybackDiskCache.maxBytes(context, settings)) >= VodReadAhead.MIN_LEAD_CAP_BYTES
+
+/** Starts the disk read-ahead for [url]; the caller stops it with [VodReadAhead.stop]. */
+internal fun startDiskReadAhead(
+    owner: Any,
+    context: Context,
+    settings: PlayerSettingsUiState,
+    upstreamFactory: DataSource.Factory,
+    url: String,
+) {
+    val maxBytes = PlaybackDiskCache.maxBytes(context, settings)
+    VodReadAhead.start(
+        sessionOwner = owner,
+        cache = PlaybackDiskCache.get(context, settings),
+        upstreamFactory = upstreamFactory,
+        uri = Uri.parse(url),
+        key = url,
+        leadCapBytes = diskReadAheadLeadCapBytes(maxBytes),
+        retainBehindBytes = diskReadAheadRetainBehindBytes(maxBytes),
+    )
+}
+
+// A small cache would otherwise spend half of itself on what is behind the playhead.
+private fun diskReadAheadRetainBehindBytes(cacheMaxBytes: Long): Long =
+    (cacheMaxBytes / 4L).coerceIn(128L * MB, 1_024L * MB)
+
+// What the read-ahead may hold ahead of the player: the cache, less what is kept behind the
+// playhead and a margin for the trim to lag. Beyond that the LRU evictor would drop the oldest
+// writes, which are the ones nearest the playhead.
+private fun diskReadAheadLeadCapBytes(cacheMaxBytes: Long): Long =
+    (cacheMaxBytes - diskReadAheadRetainBehindBytes(cacheMaxBytes) - 64L * MB - 256L * MB)
+        .coerceIn(0L, 24_576L * MB)
+
 private object PlaybackDiskCache {
     private var cache: SimpleCache? = null
+    private var cacheMaxBytes = 0L
 
     @Synchronized
     fun get(context: Context, settings: PlayerSettingsUiState): SimpleCache =
         cache ?: run {
-            val directory = File(context.cacheDir, "vod_playback_cache").apply { mkdirs() }
-            val maxBytes = if (settings.vodDiskCacheAutoSize) {
-                (directory.usableSpace / 5L).coerceIn(256L * MB, 10_240L * MB)
-            } else {
-                settings.vodDiskCacheSizeMb * MB
-            }
+            val maxBytes = maxBytes(context, settings)
             SimpleCache(
-                directory,
+                directory(context),
                 LeastRecentlyUsedCacheEvictor(maxBytes),
                 StandaloneDatabaseProvider(context.applicationContext),
-            )
+            ).also { cacheMaxBytes = maxBytes }
         }.also { cache = it }
+
+    /** The cap of the live cache, or the one it would be created with. */
+    @Synchronized
+    fun maxBytes(context: Context, settings: PlayerSettingsUiState): Long {
+        if (cache != null) return cacheMaxBytes
+        return if (settings.vodDiskCacheAutoSize) {
+            (directory(context).usableSpace / 5L).coerceIn(256L * MB, 10_240L * MB)
+        } else {
+            settings.vodDiskCacheSizeMb * MB
+        }
+    }
+
+    private fun directory(context: Context): File =
+        File(context.cacheDir, "vod_playback_cache").apply { mkdirs() }
+}
+
+/**
+ * Stock [LoadControl] with fewer, longer pauses on a link that cannot keep up. After the first stall
+ * in a while, each further stall refills for 10, 20, then 30 seconds before resuming, instead of
+ * the stock few seconds that play briefly and stall again. The refill also ends as soon as the
+ * delegate stops loading, since the buffer is then as full as its time and memory limits allow.
+ */
+internal class RebufferEscalationLoadControl(private val delegate: LoadControl) : LoadControl {
+
+    // All of it runs on the playback thread.
+    private val rebufferStartsMs = ArrayDeque<Long>()
+    private var inRebuffer = false
+    private var delegateWantsMore = true
+
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        val stockSays = delegate.shouldStartPlayback(parameters)
+        if (!parameters.rebuffering) return stockSays
+        val now = SystemClock.elapsedRealtime()
+        if (!inRebuffer) {
+            inRebuffer = true
+            rebufferStartsMs.addLast(now)
+        }
+        while (rebufferStartsMs.isNotEmpty() && now - rebufferStartsMs.first() > REBUFFER_WINDOW_MS) {
+            rebufferStartsMs.removeFirst()
+        }
+        if (!stockSays) return false
+        val requiredUs = when (rebufferStartsMs.size) {
+            0, 1 -> return true
+            2 -> 10_000_000L
+            3 -> 20_000_000L
+            else -> 30_000_000L
+        }
+        return parameters.bufferedDurationUs >= requiredUs || !delegateWantsMore
+    }
+
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean {
+        // Playback has resumed since the last stall (stall starts are told apart by this flag).
+        if (!parameters.rebuffering) inRebuffer = false
+        return delegate.shouldContinueLoading(parameters).also { delegateWantsMore = it }
+    }
+
+    override fun onPrepared(playerId: PlayerId) = delegate.onPrepared(playerId)
+
+    override fun onTracksSelected(
+        parameters: LoadControl.Parameters,
+        trackGroups: TrackGroupArray,
+        trackSelections: Array<out ExoTrackSelection?>,
+    ) = delegate.onTracksSelected(parameters, trackGroups, trackSelections)
+
+    override fun onStopped(playerId: PlayerId) {
+        delegateWantsMore = true
+        delegate.onStopped(playerId)
+    }
+
+    override fun onReleased(playerId: PlayerId) = delegate.onReleased(playerId)
+
+    override fun getAllocator(): Allocator = delegate.allocator
+
+    override fun getBackBufferDurationUs(playerId: PlayerId): Long = delegate.getBackBufferDurationUs(playerId)
+
+    override fun retainBackBufferFromKeyframe(playerId: PlayerId): Boolean =
+        delegate.retainBackBufferFromKeyframe(playerId)
+
+    override fun shouldContinuePreloading(
+        timeline: Timeline,
+        mediaPeriodId: MediaSource.MediaPeriodId,
+        bufferedDurationUs: Long,
+    ): Boolean = delegate.shouldContinuePreloading(timeline, mediaPeriodId, bufferedDurationUs)
+
+    private companion object {
+        // Stalls further apart than this are unrelated, so the next one starts the count again.
+        const val REBUFFER_WINDOW_MS = 3L * 60L * 1000L
+    }
 }
 
 private class SelectiveBufferedDataSource(

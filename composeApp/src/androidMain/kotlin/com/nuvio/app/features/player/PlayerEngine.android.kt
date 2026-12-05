@@ -510,6 +510,59 @@ private fun ExoPlayerSurface(
             )
         }
     }
+    // A live channel never ends and never repeats: the VOD disk cache would replay an old
+    // session's bytes and then ask the server for a byte range, and read-ahead only adds delay.
+    // The Usenet engine gives each session a new URL, so its bytes are cached only for the disk
+    // read-ahead, which uses them within the session.
+    val usenetEngineSource = UsenetPlayback.isEngineUrl(sourceUrl)
+    val playbackBufferedUrls: Set<String> = remember(
+        sourceUrl,
+        sourceAudioUrl,
+        sanitizedSourceResponseHeaders,
+        normalizedStreamType,
+        liveStream,
+        useYoutubeChunkedPlayback,
+        playerSettings.vodDiskCacheEnabled,
+    ) { when {
+        liveStream || useYoutubeChunkedPlayback -> emptySet()
+        isLoopbackPlaybackSource(sourceUrl) ->
+            if (usenetEngineSource && playerSettings.vodDiskCacheEnabled) setOf(sourceUrl) else emptySet()
+        else -> listOfNotNull(sourceUrl, sourceAudioUrl?.takeIf { it.isNotBlank() })
+            .filter {
+                isProgressivePlaybackSource(it, sanitizedSourceResponseHeaders, normalizedStreamType)
+            }
+            .toSet()
+    } }
+    // The disk read-ahead (VodReadAhead) downloads ahead of the player into the disk cache, so a
+    // high-bitrate stretch longer than the RAM buffer plays from disk instead of stalling.
+    val diskReadAheadUrl: String? = remember(
+        sourceUrl,
+        playbackBufferedUrls,
+        playerSettings.vodDiskCacheEnabled,
+        playerSettings.vodDiskCacheAutoSize,
+        playerSettings.vodDiskCacheSizeMb,
+    ) {
+        sourceUrl.takeIf { it in playbackBufferedUrls && diskReadAheadEnabled(context, playerSettings) }
+    }
+    DisposableEffect(diskReadAheadUrl, sanitizedSourceHeaders, sanitizedSourceResponseHeaders) {
+        val owner = Any()
+        if (diskReadAheadUrl != null) {
+            startDiskReadAhead(
+                owner = owner,
+                context = context,
+                settings = playerSettings,
+                upstreamFactory = PlatformPlaybackDataSourceFactory.create(
+                    context = context,
+                    defaultRequestHeaders = sanitizedSourceHeaders,
+                    defaultResponseHeaders = sanitizedSourceResponseHeaders,
+                    useYoutubeChunkedPlayback = false,
+                    useLongReadTimeout = isLoopbackPlaybackSource(diskReadAheadUrl),
+                ),
+                url = diskReadAheadUrl,
+            )
+        }
+        onDispose { VodReadAhead.stop(owner) }
+    }
     val networkBytesRead = remember(playerSourceKey) { AtomicLong(0L) }
     val networkSpeedSampler = remember(playerSourceKey) { ByteRateSampler() }
     val dataSourceFactory = remember(
@@ -544,17 +597,8 @@ private fun ExoPlayerSurface(
         ).withPlaybackBuffering(
             context = context,
             settings = playerSettings,
-            // A live channel never ends and never repeats: the VOD disk cache would replay an old
-            // session's bytes and then ask the server for a byte range, and read-ahead only adds delay.
-            bufferedUrls = if (liveStream || useYoutubeChunkedPlayback || isLoopbackPlaybackSource(sourceUrl)) {
-                emptySet()
-            } else {
-                listOfNotNull(sourceUrl, sourceAudioUrl?.takeIf { it.isNotBlank() })
-                    .filter {
-                        isProgressivePlaybackSource(it, sanitizedSourceResponseHeaders, normalizedStreamType)
-                    }
-                    .toSet()
-            },
+            bufferedUrls = playbackBufferedUrls,
+            diskReadAheadUrl = diskReadAheadUrl,
             // The Usenet engine is a loopback server, so it gets no disk cache, but its own
             // read-ahead is only a few tens of MB: the native read-ahead is what fills a
             // custom buffer larger than the Java heap allows.
@@ -735,7 +779,7 @@ private fun ExoPlayerSurface(
         }
 
         val loadControl = playerSettings.buildPlaybackLoadControl(localFileSource = isLocalFileSource)
-            .let { control -> if (liveStream) LiveStartLoadControl(control) else control }
+            .let { control -> if (liveStream) LiveStartLoadControl(control) else RebufferEscalationLoadControl(control) }
 
         val liveAnimeSettings = PlayerSettingsRepository.uiState.value
         val animeUpscaleEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeUpscaleEnabled
@@ -893,6 +937,14 @@ private fun ExoPlayerSurface(
             }
         latestOnSnapshot.value(snapshot)
         nowPlayingController.syncPlayback(snapshot)
+        VodReadAhead.playbackState = VodReadAhead.PlaybackState(
+            positionMs = snapshot.positionMs,
+            bufferedPositionMs = snapshot.bufferedPositionMs,
+            durationMs = snapshot.durationMs,
+            isPlaying = snapshot.isPlaying,
+            // Buffering while paused is the user's pause, not a stall.
+            isBuffering = snapshot.isLoading && exoPlayer.playWhenReady,
+        )
     }
 
     LaunchedEffect(exoPlayer, playerSourceKey) {
