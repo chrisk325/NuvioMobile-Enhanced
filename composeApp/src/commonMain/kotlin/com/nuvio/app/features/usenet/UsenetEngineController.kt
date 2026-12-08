@@ -1,5 +1,7 @@
 package com.nuvio.app.features.usenet
 
+import com.nuvio.app.core.network.DnsProvider
+import com.nuvio.app.core.network.DnsSettingsRepository
 import com.nuvio.app.features.player.PlaybackMemoryInfo
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamSubtitle
@@ -325,6 +327,13 @@ internal class UsenetEngineController(
             "This Usenet engine cannot use the indexer proxy.", UsenetPreparationException.Scope.ENGINE, "proxy")
     }
 
+    /** The app's DNS-over-HTTPS provider, or null for the system resolver. */
+    private fun engineDnsProvider(): String? {
+        if (!DnsSettingsRepository.isSupported) return null
+        DnsSettingsRepository.ensureLoaded()
+        return DnsSettingsRepository.provider.value.takeIf { it != DnsProvider.SYSTEM }?.storageId
+    }
+
     private suspend fun openLocked(stream: StreamItem, season: Int?, episode: Int?, profileId: Int?): StreamItem {
         val configuration = settings()
         val trace = Trace(configuration.fastMkvStartup, configuration.fastNzbFetch)
@@ -363,6 +372,9 @@ internal class UsenetEngineController(
                     put("maxMissingArticles", configuration.maxMissingArticles)
                     put("maxConsecutiveMissing", configuration.maxConsecutiveMissing)
                     nzbProxy?.let { put("nzbProxy", it) }
+                    // NZB hosts are looked up as the app looks up addon hosts, so a name the
+                    // network's DNS blocks is still found. Engines without it ignore the field.
+                    engineDnsProvider()?.let { put("dnsOverHttps", it) }
                 }
             }
             trace.mark("session_request")
