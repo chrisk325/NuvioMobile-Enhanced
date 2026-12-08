@@ -50,6 +50,11 @@ data class StreamItem(
      */
     val usenetSeason: Int? = null,
     val usenetEpisode: Int? = null,
+    /**
+     * A built-in Usenet release's place in the search's order across its groups, which split
+     * the results by indexer; null for every other stream.
+     */
+    val builtInUsenetRank: Int? = null,
 ) {
     val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"

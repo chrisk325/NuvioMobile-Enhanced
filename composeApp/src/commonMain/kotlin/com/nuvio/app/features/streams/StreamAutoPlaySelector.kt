@@ -3,6 +3,8 @@ package com.nuvio.app.features.streams
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.autoPlaySourceName
+import com.nuvio.app.features.usenet.sourceOrderName
 
 object StreamAutoPlaySelector {
 
@@ -30,11 +32,12 @@ object StreamAutoPlaySelector {
         }
         if (installedOrder.isEmpty()) return directDebridEntries + remainingEntries
 
+        // Every built-in Usenet group takes built-in Usenet's place among the sources.
         val (addonEntries, pluginEntries) = remainingEntries.partition { group ->
-            group.addonName in addonRankByName
+            group.sourceOrderName in addonRankByName
         }
         val orderedAddons = addonEntries.sortedBy { group ->
-            addonRankByName.getValue(group.addonName)
+            addonRankByName.getValue(group.sourceOrderName)
         }
         return directDebridEntries + orderedAddons + pluginEntries
     }
@@ -86,15 +89,16 @@ object StreamAutoPlaySelector {
 
         val sourceScopedStreams = when (source) {
             StreamAutoPlaySource.ALL_SOURCES -> streams
-            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> streams.filter { it.serverTarget != null || it.addonName in installedAddonNames }
-            StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> streams.filter { it.addonName !in installedAddonNames }
+            StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> streams.filter { it.serverTarget != null || it.autoPlaySourceName in installedAddonNames }
+            StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> streams.filter { it.autoPlaySourceName !in installedAddonNames }
         }
+        // Built-in Usenet's groups, one per indexer, count as the one source it is.
         val candidateStreams = sourceScopedStreams.filter { stream ->
-            val isAddonStream = stream.addonName in installedAddonNames
+            val isAddonStream = stream.autoPlaySourceName in installedAddonNames
             if (stream.serverTarget != null) {
                 true
             } else if (isAddonStream) {
-                selectedAddons.isEmpty() || stream.addonName in selectedAddons
+                selectedAddons.isEmpty() || stream.autoPlaySourceName in selectedAddons
             } else {
                 selectedPlugins.isEmpty() || stream.addonName in selectedPlugins
             }

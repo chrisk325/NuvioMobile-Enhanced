@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -55,6 +56,7 @@ import com.nuvio.app.features.usenet.UsenetPlatform
 import com.nuvio.app.features.usenet.UsenetProvider
 import com.nuvio.app.features.usenet.UsenetProviderTestResult
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetSearchMode
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
 import com.nuvio.app.features.usenet.isValidUserAgent
 import com.nuvio.app.features.usenet.replaceOrAdd
@@ -72,6 +74,7 @@ import nuvio.composeapp.generated.resources.usenet_fetch_default
 import nuvio.composeapp.generated.resources.usenet_fetch_limit
 import nuvio.composeapp.generated.resources.usenet_fetch_limit_description
 import nuvio.composeapp.generated.resources.usenet_fetch_unlimited
+import nuvio.composeapp.generated.resources.usenet_indexer_advanced
 import nuvio.composeapp.generated.resources.usenet_indexer_api_path
 import nuvio.composeapp.generated.resources.usenet_indexer_hint
 import nuvio.composeapp.generated.resources.usenet_indexer_invalid
@@ -98,6 +101,8 @@ import nuvio.composeapp.generated.resources.usenet_provider_test_tls
 import nuvio.composeapp.generated.resources.usenet_provider_test_unreachable
 import nuvio.composeapp.generated.resources.usenet_provider_tls
 import nuvio.composeapp.generated.resources.usenet_provider_username
+import nuvio.composeapp.generated.resources.usenet_reject_conflicting_ids
+import nuvio.composeapp.generated.resources.usenet_reject_conflicting_ids_hint
 import nuvio.composeapp.generated.resources.usenet_save
 import nuvio.composeapp.generated.resources.usenet_provider_tune
 import nuvio.composeapp.generated.resources.usenet_provider_tune_description
@@ -115,7 +120,15 @@ import nuvio.composeapp.generated.resources.usenet_indexer_proxy_test_no_indexer
 import nuvio.composeapp.generated.resources.usenet_indexer_proxy_test_success
 import nuvio.composeapp.generated.resources.usenet_indexer_proxy_turn_off
 import nuvio.composeapp.generated.resources.usenet_indexer_proxy_username
+import nuvio.composeapp.generated.resources.usenet_search_auto
+import nuvio.composeapp.generated.resources.usenet_search_both
+import nuvio.composeapp.generated.resources.usenet_search_forced_query
+import nuvio.composeapp.generated.resources.usenet_search_mode
+import nuvio.composeapp.generated.resources.usenet_search_mode_hint
 import nuvio.composeapp.generated.resources.usenet_search_user_agent_description
+import nuvio.composeapp.generated.resources.usenet_strict_title_matching
+import nuvio.composeapp.generated.resources.usenet_strict_title_matching_hint
+import nuvio.composeapp.generated.resources.usenet_title_search_filters
 import nuvio.composeapp.generated.resources.usenet_user_agent
 import nuvio.composeapp.generated.resources.usenet_user_agent_invalid
 import nuvio.composeapp.generated.resources.usenet_user_agent_reset
@@ -357,6 +370,10 @@ internal fun UsenetIndexerSheet(
     var priority by remember { mutableStateOf(initial.priority) }
     var fetchLimit by remember { mutableStateOf(initial.fetchResultsLimit) }
     var enabled by remember { mutableStateOf(initial.enabled) }
+    var searchMode by remember { mutableStateOf(initial.searchMode) }
+    var rejectConflictingIds by remember { mutableStateOf(initial.rejectConflictingIds) }
+    var strictTitleMatching by remember { mutableStateOf(initial.strictTitleMatching) }
+    var advanced by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var testPassed by remember { mutableStateOf<Boolean?>(null) }
@@ -364,7 +381,8 @@ internal fun UsenetIndexerSheet(
 
     fun entered() = initial.copy(
         name = name.trim(), apiUrl = url.trim(), apiPath = apiPath.trim(), apiKey = apiKey.trim(),
-        priority = priority, fetchResultsLimit = fetchLimit, enabled = enabled,
+        priority = priority, fetchResultsLimit = fetchLimit, enabled = enabled, searchMode = searchMode,
+        rejectConflictingIds = rejectConflictingIds, strictTitleMatching = strictTitleMatching,
     )
 
     fun close() = scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss() } }
@@ -427,7 +445,37 @@ internal fun UsenetIndexerSheet(
                     ) { fetchLimit = choice }
                 }
             }
+            Text(stringResource(Res.string.usenet_search_mode), style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
+            Text(stringResource(Res.string.usenet_search_mode_hint), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
+                UsenetSearchMode.entries.forEach { mode ->
+                    UsenetChip(
+                        label = stringResource(when (mode) {
+                            UsenetSearchMode.AUTO -> Res.string.usenet_search_auto
+                            UsenetSearchMode.FORCED_QUERY -> Res.string.usenet_search_forced_query
+                            UsenetSearchMode.BOTH -> Res.string.usenet_search_both
+                        }),
+                        selected = searchMode == mode,
+                    ) { searchMode = mode }
+                }
+            }
             UsenetSwitchLine(stringResource(Res.string.usenet_source_enabled), enabled) { enabled = it }
+            Text(
+                text = stringResource(Res.string.usenet_indexer_advanced) + if (advanced) "  ▴" else "  ▾",
+                style = MaterialTheme.typography.titleSmall,
+                color = tokens.colors.textPrimary,
+                modifier = Modifier.fillMaxWidth().clickable { advanced = !advanced },
+            )
+            if (advanced) {
+                Text(stringResource(Res.string.usenet_title_search_filters), style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted)
+                UsenetSwitchLine(stringResource(Res.string.usenet_reject_conflicting_ids), rejectConflictingIds) { rejectConflictingIds = it }
+                Text(stringResource(Res.string.usenet_reject_conflicting_ids_hint), style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted)
+                UsenetSwitchLine(stringResource(Res.string.usenet_strict_title_matching), strictTitleMatching) { strictTitleMatching = it }
+                Text(stringResource(Res.string.usenet_strict_title_matching_hint), style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted)
+            }
 
             OutlinedButton(
                 onClick = {

@@ -12,6 +12,7 @@ import com.nuvio.app.features.streams.StreamItem
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -30,7 +31,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal interface UsenetMetadataSource {
     /** [details], a series', give its names and years; a movie's are looked up here. */
     suspend fun title(imdbId: String?, tmdbId: String?, videoId: String, series: Boolean,
-        details: UsenetSeriesDetails? = null): UsenetTitleMetadata
+        details: UsenetSeriesDetails? = null, lookupIds: Boolean = true): UsenetTitleMetadata
 
     /** A series' TMDB id and details, read once for its metadata and its seasons' episode counts. */
     suspend fun series(tmdbId: String?, videoId: String): UsenetSeriesDetails?
@@ -38,7 +39,8 @@ internal interface UsenetMetadataSource {
 
 internal object TmdbUsenetMetadataSource : UsenetMetadataSource {
     override suspend fun title(imdbId: String?, tmdbId: String?, videoId: String, series: Boolean,
-        details: UsenetSeriesDetails?) = UsenetMetadata.title(imdbId, tmdbId, videoId, series, details)
+        details: UsenetSeriesDetails?, lookupIds: Boolean) =
+        UsenetMetadata.title(imdbId, tmdbId, videoId, series, details, lookupIds)
 
     override suspend fun series(tmdbId: String?, videoId: String) = UsenetMetadata.series(tmdbId, videoId)
 }
@@ -135,6 +137,11 @@ internal class BuiltInUsenetService(
             }
             return runtime
         }
+        // An "original" language rule needs the title's original language on each release.
+        val needsOriginal = config.audioRules.needsOriginal(UsenetCriterion.AUDIO_LANGUAGE in config.effectivePriority) ||
+            config.subtitleRules.needsOriginal(UsenetCriterion.SUBTITLE_LANGUAGE in config.effectivePriority)
+        // Indexers that only search by title need no IMDb or TVDB id.
+        val lookupIds = config.indexers.any { it.enabled && it.searchMode != UsenetSearchMode.FORCED_QUERY }
         val profile = config.ranking.profile()
         val sizeBadge = try { sizeBadges() }
             catch (e: CancellationException) { throw e }
@@ -152,12 +159,13 @@ internal class BuiltInUsenetService(
             val titleLookup = async {
                 try {
                     val details = seriesLookup?.await()
-                    metadata.title(request.imdbId, request.tmdbId, lookupId, series, details).let { found ->
+                    metadata.title(request.imdbId, request.tmdbId, lookupId, series, details, lookupIds).let { found ->
                         request.copy(imdbId = found.imdbId, tmdbId = found.tmdbId, tvdbId = found.tvdbId,
                             title = found.title, originalTitle = found.originalTitle,
                             otherTitles = found.otherTitles, year = found.year,
                             seasonYear = details?.seasonYear(request.season), lastYear = found.lastYear,
                             countries = found.countries, votes = found.votes,
+                            originalLanguage = found.originalLanguage,
                             namesakes = found.title?.let { title -> namesakes(found.sameTitleSeries, title, found.tmdbId) })
                     }
                 } catch (e: CancellationException) { throw e }
@@ -214,10 +222,18 @@ internal class BuiltInUsenetService(
                 }
                 // Across indexers: one indexer's release named with a newer series' year tells another's bare names apart.
                 val ofSeries = ofSeries(releases)
+                // An indexer searched both by ID and by title finds some releases twice: kept once.
+                val searchedTwice = config.indexers.filter { it.searchMode == UsenetSearchMode.BOTH }.map { it.id }.toSet()
+                val matches = if (config.hideDuplicates || searchedTwice.isEmpty()) ofSeries
+                    else ofSeries.groupBy { it.indexerId }.flatMap { (id, copies) ->
+                        if (id in searchedTwice) {
+                            NewznabProtocol.withoutDuplicates(copies, config, seasonEpisodes = seasonCounts(), series = series)
+                        } else copies
+                    }
                 val listed = if (config.hideDuplicates) {
-                    NewznabProtocol.withoutDuplicates(ofSeries, config, seasonEpisodes = seasonCounts(), series = series)
+                    NewznabProtocol.withoutDuplicates(matches, config, seasonEpisodes = seasonCounts(), series = series)
                 } else {
-                    ofSeries
+                    matches
                 }
                 return NewznabProtocol.arrange(listed, config, seasonEpisodes = seasonCounts(), series = series) {
                     ranks[it.nzbUrl] ?: 1
@@ -233,35 +249,17 @@ internal class BuiltInUsenetService(
                     launch {
                         val result = try {
                             val caps = client.capabilities(indexer)
-                            val canSearchId = NewznabProtocol.searchUrl(indexer, request, caps) != null
-                            val search = if (canSearchId) request else titleSearch.await() ?: error("Metadata unavailable")
-                            // Without the ids or title TMDB gives, such an indexer cannot be asked at all:
-                            // that is a failure to show, not a search that found nothing.
-                            if (!canSearchId && NewznabProtocol.searchUrl(indexer, search, caps) == null) {
-                                error("Metadata unavailable")
-                            }
-                            val fetchLimit = config.indexerResults(indexer)
                             // A series' results, found by ID or by title, are checked as found when its
                             // metadata is already known, so that results of another series alone are
                             // asked again by title; a movie's title results were checked by the search,
                             // which had its year.
-                            val seriesCheck: suspend (List<UsenetRelease>) -> List<UsenetRelease> = {
-                                seriesChecked(indexer, it, titleSearch.takeIf { m -> m.isCompleted }?.await() ?: seriesFacts.value
-                                    ?: titleLookup.takeIf { m -> m.isCompleted }?.await())
+                            val found = searchIndexer(indexer, request, caps, config.indexerResults(indexer),
+                                titleLookup, titleSearch) { releases ->
+                                seriesChecked(indexer, releases, titleSearch.takeIf { it.isCompleted }?.await()
+                                    ?: seriesFacts.value ?: titleLookup.takeIf { it.isCompleted }?.await())
                             }
-                            val found = client.search(indexer, search, caps, fetchLimit).let {
-                                when {
-                                    series -> seriesCheck(it)
-                                    canSearchId -> confirmed(indexer, it) { titleLookup.await() }
-                                    else -> it
-                                }
-                            }
-                            Result.success(
-                                if (found.isEmpty()) {
-                                    askAgain(indexer, search, caps, fetchLimit, seriesCheck.takeIf { series }) { titleSearch.await() }
-                                        ?: found
-                                } else found,
-                            )
+                            val original = if (needsOriginal) titleLookup.await()?.originalLanguage else null
+                            Result.success(if (original == null) found else found.map { it.copy(originalLanguage = original) })
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { Result.failure(e) }
                         countSearch(indexer, if (series) ContentKind.SHOW else ContentKind.MOVIE, result)
@@ -276,14 +274,18 @@ internal class BuiltInUsenetService(
                     val arranged = arranged(outcomes)
                     log("show ${arranged.size} results")
                     val minutes = if (arranged.any { it.size > 0 }) runtime() else null
-                    emit(UsenetSearchUpdate(group = AddonStreamGroup(groupName, groupId,
-                        arranged.map {
-                            val outcome = outcomes.getValue(it.nzbUrl)
-                            it.toStream(config, series, groupName, groupId, text, outcome.failed, outcome.played,
-                                pack = series && it.packSeasons.isNotEmpty(), seasonEpisodes = seasonCounts(),
-                                sibling = outcome.sibling, searched = searched, runtimeMinutes = minutes,
-                                profile = profile, sizeBadge = sizeBadge)
-                        }, isLoading = loading)))
+                    val streams = arranged.mapIndexed { rank, release ->
+                        val outcome = outcomes.getValue(release.nzbUrl)
+                        release.toStream(config, series, groupName, groupId, text, outcome.failed, outcome.played,
+                            pack = series && release.packSeasons.isNotEmpty(), seasonEpisodes = seasonCounts(),
+                            sibling = outcome.sibling, searched = searched, runtimeMinutes = minutes,
+                            profile = profile, sizeBadge = sizeBadge, rank = rank)
+                    }
+                    // A group per result label, the indexer's name by default; one when the user named the source.
+                    val groups = streams.groupBy { it.addonId }.map { (id, listed) ->
+                        AddonStreamGroup(listed.first().addonName, id, listed, isLoading = loading)
+                    }.ifEmpty { listOf(AddonStreamGroup(groupName, groupId, emptyList(), isLoading = loading)) }
+                    emit(UsenetSearchUpdate(groups = groups))
                 }
                 // The list appears whole once every indexer answered, unless one is slow: after a short
                 // wait it shows what came and fills in from there. Progressive results show each answer.
@@ -331,7 +333,7 @@ internal class BuiltInUsenetService(
                             usenetFormat(text.indexerFailed, indexer.name)
                         }))
                     } else {
-                        releases += result.getOrThrow()
+                        releases += result.getOrThrow().map { it.copy(indexerId = indexer.id, indexerName = indexer.name) }
                         if (releases.any { it.packSeasons.isNotEmpty() }) seasonLookup?.start()
                         if (!waiting) show(loading = true)
                     }
@@ -361,24 +363,77 @@ internal class BuiltInUsenetService(
     }
 
     /**
+     * Searches [indexer] as its search mode says: by ID when it can (the title's own, or the ones
+     * [metadata] gives), else by title; both with [UsenetSearchMode.BOTH]. A search that found
+     * nothing asks again, as [askAgain] does.
+     */
+    private suspend fun searchIndexer(indexer: UsenetIndexer, request: UsenetSearchRequest, caps: NewznabCapabilities,
+        limit: Int, metadata: Deferred<UsenetSearchRequest?>, titleMetadata: Deferred<UsenetSearchRequest?>,
+        seriesCheck: suspend (List<UsenetRelease>) -> List<UsenetRelease>): List<UsenetRelease> {
+        val mode = indexer.searchMode
+        fun supportsId(candidate: UsenetSearchRequest) =
+            NewznabProtocol.searchUrl(indexer, candidate, caps)?.let(NewznabProtocol::isIdSearch) == true
+        val idRequest = when {
+            mode == UsenetSearchMode.FORCED_QUERY -> null
+            supportsId(request) -> request
+            else -> metadata.await()?.takeIf(::supportsId)
+        }
+        val check = seriesCheck.takeIf { request.series }
+        suspend fun retry() = askAgain(indexer, idRequest != null, caps, limit, check) { titleMetadata.await() }.orEmpty()
+        val found = try {
+            val releases = if (idRequest != null) {
+                client.search(indexer, idRequest, caps, limit)
+            } else {
+                // Without the title TMDB or the catalog gives, such an indexer cannot be asked at all:
+                // that is a failure to show, not a search that found nothing.
+                val title = titleMetadata.await()?.takeIf { !it.title.isNullOrBlank() } ?: error("Metadata unavailable")
+                searchByTitle(indexer, title, caps, limit) ?: error("Metadata unavailable")
+            }
+            when {
+                check != null -> check(releases)
+                idRequest != null -> confirmed(indexer, releases) { metadata.await() }
+                else -> releases
+            }
+        } catch (e: CancellationException) { throw e }
+        catch (e: IndexerCooldownException) { throw e }
+        catch (e: NewznabAuthException) { throw e }
+        catch (e: Exception) {
+            if (mode != UsenetSearchMode.BOTH || idRequest == null) throw e
+            return retry().ifEmpty { throw e }
+        }
+        if (found.isEmpty()) return retry()
+        if (mode != UsenetSearchMode.BOTH || idRequest == null) return found
+        return try { found + retry() }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { found }
+    }
+
+    /** [metadata]'s title results that its names, year and ids leave to it; null when the indexer cannot search by title. */
+    private suspend fun searchByTitle(indexer: UsenetIndexer, metadata: UsenetSearchRequest,
+        caps: NewznabCapabilities, limit: Int): List<UsenetRelease>? {
+        val query = metadata.copy(imdbId = null, tmdbId = null, tvdbId = null)
+        if (NewznabProtocol.searchUrl(indexer, query, caps) == null) return null
+        val found = client.search(indexer, query, caps, limit)
+        return NewznabProtocol.filterQueryResults(metadata, found, indexer.rejectConflictingIds, indexer.strictTitleMatching)
+    }
+
+    /**
      * Asks again when a search found nothing: by title after an ID search (some indexers have thin
      * ID coverage), then by the original title, under which foreign releases are often posted.
      * Each attempt is made only when the ones before it found nothing, after [check]. Null when none found anything.
      */
-    private suspend fun askAgain(indexer: UsenetIndexer, searched: UsenetSearchRequest, caps: NewznabCapabilities,
+    private suspend fun askAgain(indexer: UsenetIndexer, searchedById: Boolean, caps: NewznabCapabilities,
         results: Int, check: (suspend (List<UsenetRelease>) -> List<UsenetRelease>)? = null,
         metadata: suspend () -> UsenetSearchRequest?): List<UsenetRelease>? {
-        val url = NewznabProtocol.searchUrl(indexer, searched, caps) ?: return null
-        val byTitle = (metadata() ?: return null).copy(imdbId = null, tmdbId = null, tvdbId = null)
+        val byTitle = metadata()?.takeIf { !it.title.isNullOrBlank() } ?: return null
         val attempts = listOfNotNull(
-            byTitle.takeIf { NewznabProtocol.isIdSearch(url) },
+            byTitle.takeIf { searchedById },
             // Indexers search Latin text; an original title in another script would find nothing.
             byTitle.originalTitle?.takeIf { NewznabProtocol.hasLatinLetter(it) }
                 ?.let { byTitle.copy(title = it, originalTitle = byTitle.title) },
         )
         for (attempt in attempts) {
-            if (NewznabProtocol.searchUrl(indexer, attempt, caps) == null) continue
-            val found = try { client.search(indexer, attempt, caps, results).let { check?.invoke(it) ?: it } }
+            val found = try { searchByTitle(indexer, attempt, caps, results)?.let { check?.invoke(it) ?: it } ?: continue }
             catch (e: CancellationException) { throw e }
             catch (e: IndexerCooldownException) { throw e }
             // The first search succeeded; a failed later attempt only means nothing more was found.
@@ -435,7 +490,13 @@ internal class BuiltInUsenetService(
     private fun UsenetRelease.toStream(config: UsenetSourceConfiguration, series: Boolean, groupName: String,
         groupId: String, text: UsenetLabels, failed: Boolean = false, played: Boolean = false, pack: Boolean = false,
         seasonEpisodes: Map<Int, Int>? = null, sibling: SiblingOutcome? = null, searched: Pair<Int, Int>? = null,
-        runtimeMinutes: Int? = null, profile: StreamRankingProfile? = null, sizeBadge: Boolean = false): StreamItem {
+        runtimeMinutes: Int? = null, profile: StreamRankingProfile? = null, sizeBadge: Boolean = false,
+        rank: Int = 0): StreamItem {
+        // The result's label, the indexer's name by default, names its group; the source's own name,
+        // when the user gave one, names a single group.
+        val custom = config.customAddonName.trim()
+        val label = if (custom.isNotEmpty()) custom
+            else formatUsenetAddonName(config.addonNameFormat, indexerName, indexerMetadata).ifBlank { groupName }
         fun gb(bytes: Long) = usenetDecimal(bytes / (1024.0 * 1024 * 1024), 2) + " GB"
         // A pack's size is its seasons', not the episode's that plays: with their episode counts, the
         // size badge shows an episode's share and the details keep the whole size.
@@ -507,7 +568,7 @@ internal class BuiltInUsenetService(
                 "stream.type" to "Usenet",
                 "service.name" to "Usenet",
                 "service.shortName" to "NZB",
-                "addon.name" to groupName,
+                "addon.name" to label,
                 "default.name" to name,
                 "default.description" to description,
             )
@@ -518,9 +579,9 @@ internal class BuiltInUsenetService(
             name = shownName,
             title = title,
             description = description,
-            sourceName = groupName,
-            addonName = groupName,
-            addonId = groupId,
+            sourceName = label,
+            addonName = label,
+            addonId = if (custom.isNotEmpty() || label == groupName) groupId else builtInUsenetGroupId(label),
             // The size badge, as other sources show it, and the upload's binge group.
             behaviorHints = StreamBehaviorHints(
                 bingeGroup = bingeGroup(title, series),
@@ -538,6 +599,7 @@ internal class BuiltInUsenetService(
             publishedAt = publishedAt.takeIf { it > 0 },
             usenetSeason = searched?.first,
             usenetEpisode = searched?.second,
+            builtInUsenetRank = rank,
         )
     }
 
@@ -683,17 +745,24 @@ internal class BuiltInUsenetService(
             if (!config.ready) return null
             val servers = config.servers().ifEmpty { return null }
             val download = UsenetKeptLinks.withApiKeys(nzbUrl, config) ?: return null
+            // Listed under its indexer's group, as a search would list it.
+            val custom = config.customAddonName.trim()
+            val indexerName = UsenetKeptLinks.indexerOf(nzbUrl, config)?.name
+            val label = if (custom.isNotEmpty()) custom else indexerName
+                ?.let { formatUsenetAddonName(config.addonNameFormat, it, UsenetIndexerMetadata()).ifBlank { null } }
+                ?: groupName
             return StreamItem(
                 name = name,
                 title = title,
                 description = title,
-                sourceName = groupName,
-                addonName = groupName,
-                addonId = groupId,
+                sourceName = label,
+                addonName = label,
+                addonId = if (custom.isNotEmpty() || label == groupName) groupId else builtInUsenetGroupId(label),
                 behaviorHints = StreamBehaviorHints(bingeGroup = bingeGroup(title, series), videoSize = size?.takeIf { it > 0 }),
                 nzbUrl = download,
                 nzbServers = servers,
                 publishedAt = publishedAt,
+                builtInUsenetRank = 0,
             )
         }
 
@@ -719,35 +788,48 @@ internal class BuiltInUsenetService(
 
         /**
          * Labels results already listed, cached or shown, by how their releases last went, and orders
-         * the built-in group as a fresh search would: unplayable releases last, available ones first
-         * when [availableFirst]. An untried release says how its upload's other episode went; one
-         * whose other episode was blank goes last too. Other groups are unchanged.
+         * the built-in releases as a fresh search would, across their groups: unplayable releases
+         * last, available ones first when [availableFirst]. An untried release says how its upload's
+         * other episode went; one whose other episode was blank goes last too. Each release keeps
+         * its group; other groups and streams are unchanged.
          */
-        fun arrangeOutcomes(groups: List<AddonStreamGroup>, groupId: String, unplayable: (StreamItem) -> Boolean,
+        fun arrangeOutcomes(groups: List<AddonStreamGroup>, unplayable: (StreamItem) -> Boolean,
             available: (StreamItem) -> Boolean = { false }, availableFirst: Boolean = false,
-            sibling: (StreamItem) -> SiblingOutcome? = { null }): List<AddonStreamGroup> =
-            groups.map { group ->
-                if (group.addonId != groupId) return@map group
-                val marked = group.streams.map { stream ->
-                    if (!stream.isUsenet) return@map stream to 1
-                    val failed = unplayable(stream)
-                    val good = !failed && available(stream)
-                    val other = if (failed || good) null else sibling(stream)
-                    val others = stream.badges.filterNot {
-                        it.name == USENET_BADGE_UNAVAILABLE || it.name == USENET_BADGE_AVAILABLE ||
-                            USENET_SIBLING_BADGE.matches(it.name)
-                    }
-                    val badges = when {
-                        failed -> listOf(UNAVAILABLE_BADGE) + others
-                        good -> listOf(AVAILABLE_BADGE) + others
-                        other != null -> listOf(siblingBadge(other)) + others
-                        else -> others
-                    }
-                    (if (badges == stream.badges) stream else stream.copy(badges = badges)) to
-                        outcomeRank(failed || other?.blank == true, good, availableFirst)
+            sibling: (StreamItem) -> SiblingOutcome? = { null }): List<AddonStreamGroup> {
+            fun arranges(group: AddonStreamGroup, stream: StreamItem) = isBuiltInUsenetGroup(group.addonId) && stream.isUsenet
+            // In the search's order, each with the index of its group; unranked ones keep theirs, after.
+            val listed = groups.withIndex().flatMap { (index, group) ->
+                group.streams.filter { arranges(group, it) }.map { index to it }
+            }.sortedBy { it.second.builtInUsenetRank ?: Int.MAX_VALUE }
+            if (listed.isEmpty()) return groups
+            // The ranks they hold, given out again in their new order: arranging some of the groups
+            // keeps their places among the others'.
+            val slots = listed.mapNotNull { it.second.builtInUsenetRank }.iterator()
+            val ranked = listed.map { (index, stream) ->
+                val failed = unplayable(stream)
+                val good = !failed && available(stream)
+                val other = if (failed || good) null else sibling(stream)
+                val others = stream.badges.filterNot {
+                    it.name == USENET_BADGE_UNAVAILABLE || it.name == USENET_BADGE_AVAILABLE ||
+                        USENET_SIBLING_BADGE.matches(it.name)
                 }
-                val streams = marked.sortedBy { it.second }.map { it.first }
+                val badges = when {
+                    failed -> listOf(UNAVAILABLE_BADGE) + others
+                    good -> listOf(AVAILABLE_BADGE) + others
+                    other != null -> listOf(siblingBadge(other)) + others
+                    else -> others
+                }
+                Triple(index, if (badges == stream.badges) stream else stream.copy(badges = badges),
+                    outcomeRank(failed || other?.blank == true, good, availableFirst))
+            }.sortedBy { it.third }.map { (index, stream, _) ->
+                val rank = if (stream.builtInUsenetRank == null) null else slots.next()
+                index to if (stream.builtInUsenetRank == rank) stream else stream.copy(builtInUsenetRank = rank)
+            }.groupBy({ it.first }, { it.second })
+            return groups.mapIndexed { index, group ->
+                val replacements = ranked[index]?.iterator() ?: return@mapIndexed group
+                val streams = group.streams.map { if (arranges(group, it)) replacements.next() else it }
                 if (streams == group.streams) group else group.copy(streams = streams)
             }
+        }
     }
 }

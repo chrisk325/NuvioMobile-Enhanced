@@ -19,6 +19,7 @@ import com.nuvio.app.features.usenet.BuiltInUsenetOrder
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.usenet.UsenetStreamSource
+import com.nuvio.app.features.usenet.flattenInSearchOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -313,7 +314,7 @@ object StreamsRepository {
             var timeoutElapsed = false
             fun smartRanking(): SmartAutoPlayRanking? = smartDevice?.let { device ->
                 SmartStreamRanking.rankForAutoPlay(
-                    streams = _uiState.value.groups.flatMap { it.streams },
+                    streams = _uiState.value.groups.flattenInSearchOrder(),
                     settings = smartSettings,
                     device = device,
                     debridEnabled = debridSettings.canResolvePlayableLinks,
@@ -331,7 +332,7 @@ object StreamsRepository {
                 if (smartAutoPlay && !bingeGroupOnly) {
                     smartRanking()?.let(::smartEvaluation) ?: StreamAutoPlayEvaluation()
                 } else StreamAutoPlaySelector.evaluateAutoPlayStream(
-                    streams = _uiState.value.groups.flatMap { it.streams },
+                    streams = _uiState.value.groups.flattenInSearchOrder(),
                     mode = autoPlayMode,
                     regexPattern = playerSettings.streamAutoPlayRegex,
                     source = playerSettings.streamAutoPlaySource,
@@ -370,7 +371,7 @@ object StreamsRepository {
 
                 // Try binge group + filename first (most precise), then infoHash
                 if (persistedBingeGroup != null && !timeoutElapsed) {
-                    val allStreams = _uiState.value.groups.flatMap { it.streams }
+                    val allStreams = _uiState.value.groups.flattenInSearchOrder()
                     // Filename match
                     if (persistedFilename != null) {
                         val nextFilename = run {
@@ -477,6 +478,24 @@ object StreamsRepository {
                 updateAutoPlayAfterStreamsChanged()
             }
 
+            fun publishUsenetGroups(groups: List<AddonStreamGroup>) {
+                warmUpStreamHosts(groups.flattenInSearchOrder().mapNotNull { it.playableDirectUrl })
+                _uiState.update { current ->
+                    val updated = StreamAutoPlaySelector.orderAddonStreams(
+                        groups = current.groups.withUsenetGroups(groups),
+                        installedOrder = installedAddonOrder,
+                        preferredGroupIds = preferredGroupIds,
+                    )
+                    val anyLoading = updated.any { it.isLoading }
+                    current.copy(
+                        groups = updated,
+                        isAnyLoading = anyLoading,
+                        emptyStateReason = updated.toEmptyStateReason(anyLoading),
+                    )
+                }
+                updateAutoPlayAfterStreamsChanged()
+            }
+
             updateAutoPlayAfterStreamsChanged()
 
             val timeoutJob = if (smartAutoPlay) {
@@ -518,7 +537,7 @@ object StreamsRepository {
                         delay(timeoutSeconds * 1_000L)
                         timeoutElapsed = true
                         if (!autoSelectTriggered) {
-                            val allStreams = _uiState.value.groups.flatMap { it.streams }
+                            val allStreams = _uiState.value.groups.flattenInSearchOrder()
                             if (allStreams.isNotEmpty()) {
                                 val evaluation = evaluateAutoPlay()
                                 if (evaluation.stream != null || !evaluation.hasPendingDebridCandidate) {
@@ -541,6 +560,11 @@ object StreamsRepository {
                     is StreamLoadCompletion.Addon -> {
                         val result = completion.group
                         publishAddonGroup(presentStreamGroup(result))
+                    }
+
+                    is StreamLoadCompletion.Usenet -> {
+                        // Arranged across its groups before each group is presented.
+                        publishUsenetGroups(UsenetPlayback.arrangeOutcomes(completion.groups).map(::presentStreamGroup))
                     }
 
                     is StreamLoadCompletion.PluginScraper -> {

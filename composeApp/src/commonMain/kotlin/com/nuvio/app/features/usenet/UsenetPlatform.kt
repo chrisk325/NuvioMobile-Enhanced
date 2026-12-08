@@ -24,9 +24,12 @@ data class UsenetIndexerStatus(
     val leftAt: Long = 0,
 )
 
-/** One delivery of a built-in search: the group as it stands now, or an indexer's failure. */
+/**
+ * One delivery of a built-in search: every group as it stands now, a complete snapshot that
+ * replaces the last, or an indexer's failure.
+ */
 data class UsenetSearchUpdate(
-    val group: AddonStreamGroup? = null,
+    val groups: List<AddonStreamGroup>? = null,
     val failure: String? = null,
 )
 
@@ -116,7 +119,7 @@ internal expect object UsenetPlatform {
     /** Increments when a release's outcome is remembered, so shown results can be arranged again. */
     val outcomeChanges: StateFlow<Int>
 
-    /** Labels and orders the built-in group by how its releases last went; other groups are unchanged. */
+    /** Labels and orders the built-in groups' releases by how they last went; other groups are unchanged. */
     fun arrangeOutcomes(groups: List<AddonStreamGroup>, availableFirst: Boolean): List<AddonStreamGroup>
 
     /** Opens [stream] in the engine; the returned stream plays from the engine's local URL. */

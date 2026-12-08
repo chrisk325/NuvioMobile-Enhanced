@@ -3,6 +3,7 @@ package com.nuvio.app.features.usenet
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
@@ -611,6 +612,45 @@ class NewznabClientTest {
             } catch (_: IndexerProxyException) {
             }
             assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test fun `Hydra results use the upstream indexer name and the Hydra endpoint metadata`() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""
+                <caps><server title="NZBHydra 2" url="https://hydra.example/site" strapline="Combined search"/>
+                <searching><movie-search available="yes" supportedParams="imdbid"/></searching></caps>
+            """.trimIndent()))
+            server.enqueue(MockResponse().setBody("""
+                <rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+                <channel><title>NZBHydra 2</title><generator>NZBHydra2</generator>
+                <item><title>Movie.1080p</title><link>/get?id=1</link>
+                <newznab:attr name="hydraIndexerName" value="altHUB"/>
+                <newznab:attr name="hydraIndexerHost" value="althub.example"/></item>
+                <item><title>Movie.720p</title><link>/get?id=2</link>
+                <newznab:attr name="hydraIndexerName" value="Another Indexer"/></item>
+                </channel></rss>
+            """.trimIndent()))
+            val indexer = server.indexer().copy(name = "My Hydra")
+            val config = UsenetSourceConfiguration(
+                enabled = true,
+                providers = listOf(UsenetProvider(name = "News", host = "news.test")),
+                indexers = listOf(indexer),
+                addonNameFormat = "{indexer.name} via {indexer.aggregator} ({indexer.customName}) {indexer.host} {indexer.url} {indexer.tagline}",
+            )
+            // No TMDB: the ID results are trusted as the indexer tags them.
+            val metadata = object : UsenetMetadataSource {
+                override suspend fun title(imdbId: String?, tmdbId: String?, videoId: String, series: Boolean,
+                    details: UsenetSeriesDetails?, lookupIds: Boolean): UsenetTitleMetadata = error("offline")
+                override suspend fun series(tmdbId: String?, videoId: String): UsenetSeriesDetails? = null
+            }
+            val service = BuiltInUsenetService(NewznabClient(MemoryStorage()), metadata)
+            val groups = service.search(config, "movie", "tt1", null, null).toList().mapNotNull { it.groups }.last()
+            val endpointHost = server.url("/").host
+            val suffix = "via NZBHydra2 (My Hydra) $endpointHost https://hydra.example/site Combined search"
+            assertEquals(listOf("altHUB $suffix", "Another Indexer $suffix"), groups.map { it.addonName })
+            assertTrue(groups.all { group -> group.streams.single().addonName == group.addonName })
+            assertEquals(2, server.requestCount)
         }
     }
 }

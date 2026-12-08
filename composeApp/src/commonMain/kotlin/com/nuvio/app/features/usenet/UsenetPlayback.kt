@@ -35,18 +35,22 @@ object UsenetPlayback {
     /** Increments when a release failed for good or played, so shown lists can be arranged again. */
     val outcomeChanges: StateFlow<Int> get() = UsenetPlatform.outcomeChanges
 
-    /** [groups] with the built-in group arranged again; the same list when nothing changed. */
+    /**
+     * [groups] with the built-in groups' releases labelled and ordered again by how they last went,
+     * across those groups; the same list when nothing changed.
+     */
     fun arrangeOutcomes(groups: List<AddonStreamGroup>): List<AddonStreamGroup> {
-        val arranged = groups.map(::arrangeOutcomes)
-        return if (arranged.indices.all { arranged[it] === groups[it] }) groups else arranged
+        if (!UsenetRepository.isSupported || groups.none { isBuiltInUsenetGroup(it.addonId) && it.streams.isNotEmpty() }) {
+            return groups
+        }
+        val availableFirst = UsenetRepository.sources().availableFirst
+        val arranged = UsenetPlatform.arrangeOutcomes(groups, availableFirst)
+        return if (arranged.size == groups.size && arranged.indices.all { arranged[it] === groups[it] }) groups else arranged
     }
 
-    /** Labels and orders the built-in group by how its releases last went; other groups are returned as they are. */
-    fun arrangeOutcomes(group: AddonStreamGroup): AddonStreamGroup {
-        if (group.addonId != BUILT_IN_USENET_GROUP_ID || group.streams.isEmpty() || !UsenetRepository.isSupported) return group
-        val availableFirst = UsenetRepository.sources().availableFirst
-        return UsenetPlatform.arrangeOutcomes(listOf(group), availableFirst).firstOrNull() ?: group
-    }
+    /** Labels and orders a built-in group by how its releases last went; other groups are returned as they are. */
+    fun arrangeOutcomes(group: AddonStreamGroup): AddonStreamGroup =
+        if (!isBuiltInUsenetGroup(group.addonId)) group else arrangeOutcomes(listOf(group)).firstOrNull() ?: group
 
     /**
      * Opens [stream] in the engine. The result plays from the engine's local URL, which lives as
@@ -75,7 +79,7 @@ object UsenetPlayback {
      * kept, since their providers come from the addon.
      */
     fun rememberForReuse(contentKey: String, listed: StreamItem, contentLanguage: String?) {
-        if (!UsenetRepository.isSupported || listed.addonId != BUILT_IN_USENET_GROUP_ID) return
+        if (!UsenetRepository.isSupported || !isBuiltInUsenetGroup(listed.addonId)) return
         val nzbUrl = listed.nzbUrl?.takeIf { it.isNotBlank() } ?: return
         StreamLinkCacheRepository.save(
             contentKey = contentKey,

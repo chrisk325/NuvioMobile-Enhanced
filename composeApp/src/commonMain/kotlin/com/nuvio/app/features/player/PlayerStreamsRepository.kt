@@ -21,6 +21,7 @@ import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamLoadCompletion
 import com.nuvio.app.features.streams.StreamSearchSessions
 import com.nuvio.app.features.streams.StreamSearchTargets
+import com.nuvio.app.features.streams.withUsenetGroups
 import com.nuvio.app.features.streams.withoutPendingGroups
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.sortedForGroupedDisplay
@@ -390,6 +391,22 @@ object PlayerStreamsRepository {
                 }
             }
 
+            fun publishUsenetGroups(groups: List<AddonStreamGroup>) {
+                stateFlow.update { current ->
+                    val updated = StreamAutoPlaySelector.orderAddonStreams(
+                        groups = current.groups.withUsenetGroups(groups),
+                        installedOrder = installedAddonOrder,
+                        preferredGroupIds = preferredGroupIds,
+                    )
+                    val anyLoading = updated.any { it.isLoading }
+                    current.copy(
+                        groups = updated,
+                        isAnyLoading = anyLoading,
+                        emptyStateReason = updated.toEmptyStateReason(anyLoading),
+                    )
+                }
+            }
+
             StreamSearchSessions.search(
                 profileId = ProfileRepository.activeProfileId,
                 targets = searchTargets,
@@ -398,6 +415,11 @@ object PlayerStreamsRepository {
                 when (completion) {
                     is StreamLoadCompletion.Addon -> {
                         publishStreamGroup(presentStreamGroup(completion.group))
+                    }
+
+                    is StreamLoadCompletion.Usenet -> {
+                        // Arranged across its groups before each group is presented.
+                        publishUsenetGroups(UsenetPlayback.arrangeOutcomes(completion.groups).map(::presentStreamGroup))
                     }
 
                     is StreamLoadCompletion.PluginScraper -> {

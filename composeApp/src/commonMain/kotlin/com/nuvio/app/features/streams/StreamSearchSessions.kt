@@ -213,6 +213,7 @@ internal object StreamSearchSessions {
             val hasResults = session.progress.value.completions.any { completion ->
                 when (completion) {
                     is StreamLoadCompletion.Addon -> completion.group.streams.isNotEmpty()
+                    is StreamLoadCompletion.Usenet -> completion.groups.any { it.streams.isNotEmpty() }
                     is StreamLoadCompletion.PluginScraper -> completion.streams.isNotEmpty()
                 }
             }
@@ -316,8 +317,8 @@ private fun CoroutineScope.launchStreamSearchTasks(
     }
 
     targets.usenetSource?.let { source ->
-        // Each update replaces the group; it stays loading until every indexer answered.
-        launch { source.search().collect { group -> onCompletion(StreamLoadCompletion.Addon(group)) } }
+        // Each update replaces every built-in group; they stay loading until every indexer answered.
+        launch { source.search().collect { groups -> onCompletion(StreamLoadCompletion.Usenet(groups)) } }
     }
 
     targets.pluginProviderGroups.forEach { providerGroup ->

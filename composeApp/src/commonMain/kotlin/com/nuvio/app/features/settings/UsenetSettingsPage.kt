@@ -40,6 +40,14 @@ import com.nuvio.app.features.usenet.UsenetStreamFormat
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.usenet_add_indexer
+import nuvio.composeapp.generated.resources.usenet_indexer_example_custom_name
+import nuvio.composeapp.generated.resources.usenet_sort_priority_hint
+import nuvio.composeapp.generated.resources.usenet_sort_priority
+import nuvio.composeapp.generated.resources.usenet_filters_hint
+import nuvio.composeapp.generated.resources.usenet_filters
+import nuvio.composeapp.generated.resources.usenet_addon_name_format
+import nuvio.composeapp.generated.resources.usenet_custom_addon_name_hint
+import nuvio.composeapp.generated.resources.usenet_custom_addon_name
 import nuvio.composeapp.generated.resources.usenet_custom_format
 import nuvio.composeapp.generated.resources.usenet_custom_format_description
 import nuvio.composeapp.generated.resources.usenet_name_template
@@ -180,7 +188,7 @@ private fun rankingPresets(sources: UsenetSourceConfiguration): List<StreamRanki
 private enum class UsenetChoice {
     RANKING, LANGUAGE, SORT, MIN_RESOLUTION, MAX_SIZE, MAX_AGE, RESULTS, FETCH, PROFILE, CONNECTIONS,
     READ_AHEAD, MISSING_ARTICLES, CONSECUTIVE_MISSING, SEARCH_AGENT, DOWNLOAD_AGENT, FALLBACK_ATTEMPTS, INDEXER_PROXY,
-    NAME_TEMPLATE, DESCRIPTION_TEMPLATE,
+    NAME_TEMPLATE, DESCRIPTION_TEMPLATE, CUSTOM_ADDON_NAME, ADDON_NAME_FORMAT, FILTERS, SORT_PRIORITY,
 }
 
 internal fun LazyListScope.usenetSettingsContent(
@@ -295,6 +303,19 @@ internal fun LazyListScope.usenetSettingsContent(
                 }
                 ChoiceRow(stringResource(Res.string.usenet_ranking_customize), stringResource(Res.string.usenet_ranking_customize_desc), isTablet,
                     onClick = onSortingClick)
+                ChoiceRow(stringResource(Res.string.usenet_custom_addon_name),
+                    sources.customAddonName.ifBlank { stringResource(Res.string.usenet_custom_addon_name_hint) }, isTablet) {
+                    choice = UsenetChoice.CUSTOM_ADDON_NAME
+                }
+                ChoiceRow(stringResource(Res.string.usenet_addon_name_format), sources.addonNameFormat, isTablet) {
+                    choice = UsenetChoice.ADDON_NAME_FORMAT
+                }
+                ChoiceRow(stringResource(Res.string.usenet_filters), stringResource(Res.string.usenet_filters_hint), isTablet) {
+                    choice = UsenetChoice.FILTERS
+                }
+                ChoiceRow(stringResource(Res.string.usenet_sort_priority), stringResource(Res.string.usenet_sort_priority_hint), isTablet) {
+                    choice = UsenetChoice.SORT_PRIORITY
+                }
                 ChoiceRow(stringResource(Res.string.usenet_min_resolution), resolutionLabel(sources.minResolution), isTablet) {
                     choice = UsenetChoice.MIN_RESOLUTION
                 }
@@ -619,6 +640,20 @@ private fun UsenetChoiceDialog(
             onSave = { template -> onSources { it.copy(descriptionTemplate = template.trim()) } },
             onDismiss = onDismiss,
         )
+        UsenetChoice.CUSTOM_ADDON_NAME -> UsenetCustomAddonNameDialog(
+            current = sources.customAddonName,
+            onSave = { name -> onSources { it.copy(customAddonName = name) } },
+            onDismiss = onDismiss,
+        )
+        UsenetChoice.ADDON_NAME_FORMAT -> UsenetAddonNameFormatDialog(
+            format = sources.addonNameFormat,
+            exampleCustomName = sources.indexers.firstOrNull { it.enabled }?.name
+                ?: stringResource(Res.string.usenet_indexer_example_custom_name),
+            onSave = { format -> onSources { it.copy(addonNameFormat = format) } },
+            onDismiss = onDismiss,
+        )
+        UsenetChoice.FILTERS -> UsenetFiltersDialog(sources, onSources, onDismiss)
+        UsenetChoice.SORT_PRIORITY -> UsenetSortPriorityDialog(sources, onSources, onDismiss)
         UsenetChoice.DOWNLOAD_AGENT -> UsenetUserAgentDialog(
             title = stringResource(Res.string.usenet_download_user_agent),
             agent = engine.downloadAgent,

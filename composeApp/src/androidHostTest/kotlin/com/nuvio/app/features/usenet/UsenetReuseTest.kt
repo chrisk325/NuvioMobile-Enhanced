@@ -59,7 +59,10 @@ class UsenetReuseTest {
         )
         assertEquals("https://indexer.test/getnzb/1.nzb?r=secretkey1234", restored.nzbUrl)
         assertEquals(config.servers(), restored.nzbServers)
-        assertEquals(BUILT_IN_USENET_GROUP_ID, restored.addonId)
+        // Listed under its indexer's group, as a search lists it.
+        assertTrue(isBuiltInUsenetGroup(restored.addonId))
+        assertEquals(config.indexers.single().name, restored.addonName)
+        assertEquals(0, restored.builtInUsenetRank)
         assertEquals(1_500_000_000, restored.behaviorHints.videoSize)
         assertTrue(restored.needsUsenetPreparation)
         // The next episode of the upload shares its binge group.
