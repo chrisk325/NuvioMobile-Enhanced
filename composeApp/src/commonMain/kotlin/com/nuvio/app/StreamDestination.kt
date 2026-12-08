@@ -38,7 +38,6 @@ import com.nuvio.app.features.player.sanitizePlaybackHeaders
 import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
-import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
@@ -50,6 +49,7 @@ import com.nuvio.app.features.streams.shouldShowAutoPlayLoading
 import com.nuvio.app.features.streams.shouldUseLandscapeAutoPlayLoading
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.YouTubeStreamResolver
+import com.nuvio.app.features.usenet.isBuiltInUsenetGroup
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.navigation.*
 import kotlinx.coroutines.CancellationException
@@ -520,7 +520,7 @@ internal fun StreamDestination(
     val screenStarted = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.STARTED)
     val canPrefetchUsenet = screenStarted && !showLoadingScreen && !streamsUiState.isDirectAutoPlayFlow &&
         streamsUiState.requestToken == expectedStreamsRequestToken &&
-        streamsUiState.groups.none { it.addonId == BUILT_IN_USENET_GROUP_ID && it.isLoading }
+        streamsUiState.groups.none { isBuiltInUsenetGroup(it.addonId) && it.isLoading }
     LaunchedEffect(canPrefetchUsenet, streamsUiState.requestToken) {
         val token = streamsUiState.requestToken
         if (!canPrefetchUsenet || token == null || token == usenetPrefetchToken) return@LaunchedEffect

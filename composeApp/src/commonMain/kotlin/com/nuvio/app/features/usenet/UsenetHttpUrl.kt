@@ -16,12 +16,20 @@ internal expect class UsenetHttpUrl {
     val password: String
     /** Null when the URL has no fragment at all. */
     val fragment: String?
+    /** The host, without a port. */
+    val host: String
 
     /** The first value of the query parameter [name], decoded; null when there is none. */
     fun queryParameter(name: String): String?
 
     /** This URL with every value of [name] replaced by [value]. */
     fun withQueryParameter(name: String, value: String): UsenetHttpUrl
+
+    /** This URL without any value of the query parameter [name]. */
+    fun withoutQueryParameter(name: String): UsenetHttpUrl
+
+    /** This URL without credentials, query or fragment: what may be shown of an advertised link. */
+    fun publicUrl(): UsenetHttpUrl
 
     /** This URL with the slash-separated [path] appended to its path. */
     fun withPathSegments(path: String): UsenetHttpUrl
@@ -39,8 +47,19 @@ internal class PortableHttpUrl private constructor(private val url: Url, private
     val username: String get() = url.user.orEmpty()
     val password: String get() = url.password.orEmpty()
     val fragment: String? get() = if (hasFragment) url.fragment else null
+    val host: String get() = url.host
 
     fun queryParameter(name: String): String? = url.parameters[name]
+
+    fun withoutQueryParameter(name: String): PortableHttpUrl =
+        PortableHttpUrl(URLBuilder(url).apply { parameters.remove(name) }.build(), hasFragment)
+
+    fun publicUrl(): PortableHttpUrl = PortableHttpUrl(URLBuilder(url).apply {
+        user = null
+        password = null
+        parameters.clear()
+        fragment = ""
+    }.build(), hasFragment = false)
 
     fun withQueryParameter(name: String, value: String): PortableHttpUrl =
         PortableHttpUrl(URLBuilder(url).apply { parameters[name] = value }.build(), hasFragment)

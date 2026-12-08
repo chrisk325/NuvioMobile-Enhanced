@@ -13,6 +13,7 @@ import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.flattenInSearchOrder
 import com.nuvio.app.isIos
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -149,7 +150,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
             while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
                 val state = PlayerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
-                    streams = state.groups.flatMap { it.streams },
+                    streams = state.groups.flattenInSearchOrder(),
                     settings = playerSettingsUiState,
                     triedKeys = sourceFallbackTriedKeys,
                     failedAddonId = failedAddonId,

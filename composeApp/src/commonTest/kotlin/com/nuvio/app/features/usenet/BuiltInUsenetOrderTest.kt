@@ -2,6 +2,7 @@ package com.nuvio.app.features.usenet
 
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
+import com.nuvio.app.features.streams.StreamItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -88,5 +89,22 @@ class BuiltInUsenetOrderTest {
         // Never placed, or with no search, it follows the addons as before.
         assertEquals(names + BUILT_IN_USENET_GROUP_NAME, BuiltInUsenetOrder.sourceOrder(names, urls, BUILT_IN_USENET_GROUP_NAME, null))
         assertEquals(names, BuiltInUsenetOrder.sourceOrder(names, urls, null, emptyList()))
+    }
+
+    @Test
+    fun indexerGroupsShareBuiltInUsenetsPlaceAndSearchOrder() {
+        fun release(name: String, rank: Int) = StreamItem(title = "Release $rank", addonName = name,
+            addonId = builtInUsenetGroupId(name), nzbUrl = "https://example.test/$rank", builtInUsenetRank = rank)
+        val names = listOf("Addon 0", "Addon 1")
+        val groups = listOf(
+            AddonStreamGroup("Addon 0", "Addon 0", emptyList()),
+            AddonStreamGroup("Addon 1", "Addon 1", emptyList()),
+            AddonStreamGroup("altHUB", builtInUsenetGroupId("altHUB"), listOf(release("altHUB", 0), release("altHUB", 2))),
+            AddonStreamGroup("Another Indexer", builtInUsenetGroupId("Another Indexer"), listOf(release("Another Indexer", 1))),
+        )
+        val order = BuiltInUsenetOrder.sourceOrder(names, urls.take(2), BUILT_IN_USENET_GROUP_NAME, listOf(urls.first()))
+        val ordered = StreamAutoPlaySelector.orderAddonStreams(groups, order)
+        assertEquals(listOf("Addon 0", "altHUB", "Another Indexer", "Addon 1"), ordered.map { it.addonName })
+        assertEquals(listOf("Release 0", "Release 1", "Release 2"), ordered.flattenInSearchOrder().map { it.title })
     }
 }

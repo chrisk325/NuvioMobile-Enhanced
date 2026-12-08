@@ -34,7 +34,7 @@ private class FakeMetadata(
     var seasonLookups = 0
 
     override suspend fun title(imdbId: String?, tmdbId: String?, videoId: String, series: Boolean,
-        details: UsenetSeriesDetails?): UsenetTitleMetadata {
+        details: UsenetSeriesDetails?, lookupIds: Boolean): UsenetTitleMetadata {
         titleLookups++
         return title(details).let { it.copy(imdbId = it.imdbId ?: imdbId, tmdbId = it.tmdbId ?: tmdbId) }
     }
@@ -60,6 +60,16 @@ private class FakeCatalog(
     override suspend fun simklIds(source: String, id: String) = simkl["$source:$id"].also { asked += "simkl $source:$id" }
     override suspend fun simklEpisodes(simklId: Long, type: String) = episodes[simklId].orEmpty()
 }
+
+/**
+ * Every built-in group of an update as one, its releases in the search's order: what tests that do
+ * not look at the per-indexer groups compare.
+ */
+private val UsenetSearchUpdate.group: AddonStreamGroup?
+    get() = groups?.let { shown ->
+        AddonStreamGroup(BUILT_IN_USENET_GROUP_NAME, BUILT_IN_USENET_GROUP_ID, shown.flattenInSearchOrder(),
+            isLoading = shown.any { it.isLoading })
+    }
 
 class BuiltInUsenetServiceTest {
     private val provider = UsenetProvider(name = "News", host = "news.test")
@@ -681,5 +691,76 @@ class BuiltInUsenetServiceTest {
             .toList().lastGroup().streams
         assertEquals(listOf("Suits.2018.S01E02.1080p.NF.WEB-DL-TSRG"), streams.map { it.title })
         coVerify { client.search(indexer, match { it.imdbId == null && it.title == "Suits" && it.episode == 2 }, any(), any()) }
+    }
+
+    @Test fun `results are grouped by their label unless the source is named`() = runTest {
+        val first = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api", priority = 1)
+        val backup = UsenetIndexer(id = "c", name = "C", apiUrl = "https://c.test/api", priority = 2)
+        val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(first, backup))
+        val client = mockk<NewznabClient>()
+        coEvery { client.capabilities(any()) } returns NewznabCapabilities()
+        coEvery { client.search(first, any(), any(), any()) } returns
+            listOf(release(first, "Movie.2020.1080p-GRP"), release(first, "Movie.2020.480p-GRP"))
+        coEvery { client.search(backup, any(), any(), any()) } returns listOf(release(backup, "Movie.2020.720p-GRP"))
+        val service = BuiltInUsenetService(client, FakeMetadata())
+        suspend fun groups(config: UsenetSourceConfiguration) =
+            service.search(config, "movie", "tt1", null, null).toList().mapNotNull { it.groups }.last()
+        val defaults = groups(config)
+        assertEquals(listOf("A", "C"), defaults.map { it.addonName })
+        assertEquals(listOf(builtInUsenetGroupId("A"), builtInUsenetGroupId("C")), defaults.map { it.addonId })
+        assertTrue(defaults.all { isBuiltInUsenetGroup(it.addonId) })
+        // The groups keep the search's order across them.
+        assertEquals(listOf("Movie.2020.1080p-GRP", "Movie.2020.720p-GRP", "Movie.2020.480p-GRP"),
+            defaults.flattenInSearchOrder().map { it.title })
+        assertEquals(listOf("usenet A", "usenet C"), groups(config.copy(addonNameFormat = "usenet {indexer}")).map { it.addonName })
+        val named = groups(config.copy(customAddonName = "Nuvio Usenet")).single()
+        assertEquals("Nuvio Usenet", named.addonName)
+        assertEquals(BUILT_IN_USENET_GROUP_ID, named.addonId)
+        assertEquals(3, named.streams.size)
+        // Arranging the shown groups again keeps each release in its group and the order across them.
+        val arranged = BuiltInUsenetService.arrangeOutcomes(defaults, unplayable = { it.title == "Movie.2020.1080p-GRP" })
+        assertEquals(listOf("A", "C"), arranged.map { it.addonName })
+        assertEquals(listOf("Movie.2020.480p-GRP", "Movie.2020.1080p-GRP"), arranged.first().streams.map { it.title })
+        assertEquals(listOf("Movie.2020.720p-GRP", "Movie.2020.480p-GRP", "Movie.2020.1080p-GRP"),
+            arranged.flattenInSearchOrder().map { it.title })
+    }
+
+    @Test fun `forced query indexers search by title and both mode lists each release once`() = runTest {
+        val titled = UsenetIndexer(id = "t", name = "Titles", apiUrl = "https://t.test/api", searchMode = UsenetSearchMode.FORCED_QUERY)
+        val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(titled))
+        val client = mockk<NewznabClient>()
+        coEvery { client.capabilities(any()) } returns NewznabCapabilities()
+        coEvery { client.search(any(), match { it.imdbId == null && it.title == "The Movie" }, any(), any()) } answers {
+            listOf(release(firstArg(), "The.Movie.2020.1080p"), release(firstArg(), "The.Movie.2020.720p"))
+        }
+        coEvery { client.search(any(), match { it.imdbId != null }, any(), any()) } answers {
+            listOf(release(firstArg(), "The.Movie.2020.1080p"))
+        }
+        val metadata = FakeMetadata(title = { UsenetTitleMetadata(title = "The Movie", year = 2020) })
+        val service = BuiltInUsenetService(client, metadata)
+        suspend fun titles(config: UsenetSourceConfiguration) = service.search(config, "movie", "tt1", null, null).toList()
+            .mapNotNull { it.groups }.last().flattenInSearchOrder().map { it.title }
+        assertEquals(listOf("The.Movie.2020.1080p", "The.Movie.2020.720p"), titles(config))
+        coVerify(exactly = 0) { client.search(titled, match { it.imdbId != null }, any(), any()) }
+
+        val both = titled.copy(id = "b", name = "Both", searchMode = UsenetSearchMode.BOTH)
+        assertEquals(listOf("The.Movie.2020.1080p", "The.Movie.2020.720p"), titles(config.copy(indexers = listOf(both))))
+        coVerify { client.search(both, match { it.imdbId == "tt1" }, any(), any()) }
+        coVerify { client.search(both, match { it.imdbId == null && it.title == "The Movie" }, any(), any()) }
+    }
+
+    @Test fun `original language rules give each release the title's original language`() = runTest {
+        val indexer = UsenetIndexer(id = "one", name = "One", apiUrl = "https://one.test/api")
+        val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer),
+            audioLanguageFilters = UsenetFilterRules(required = listOf("original")))
+        val client = mockk<NewznabClient>()
+        coEvery { client.capabilities(indexer) } returns NewznabCapabilities()
+        coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
+            release(indexer, "Movie.2020.French"), release(indexer, "Movie.2020.English"))
+        val metadata = FakeMetadata(title = { UsenetTitleMetadata(title = "Movie", originalLanguage = "fr") })
+        val found = BuiltInUsenetService(client, metadata).search(config, "movie", "tt1", null, null)
+            .toList().mapNotNull { it.groups }.last().flattenInSearchOrder()
+        assertEquals(listOf("Movie.2020.French"), found.map { it.title })
+        assertEquals(1, metadata.titleLookups)
     }
 }

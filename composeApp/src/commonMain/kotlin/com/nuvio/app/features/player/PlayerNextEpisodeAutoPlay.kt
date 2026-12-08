@@ -20,6 +20,7 @@ import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.flattenInSearchOrder
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -260,7 +261,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             PlayerStreamsRepository.episodeStreamsState.collectLatest { state ->
                 if (state.groups.isEmpty() && state.isAnyLoading) return@collectLatest
 
-                val allStreams = state.groups.flatMap { it.streams }
+                val allStreams = state.groups.flattenInSearchOrder()
 
                 if (autoSelectTriggered) {
                     // Already resolved.
@@ -305,7 +306,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             if (settled == null) {
                 timeoutElapsed = true
                 if (!autoSelectTriggered) {
-                    val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
+                    val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flattenInSearchOrder()
                     if (allStreams.isNotEmpty()) {
                         val candidate = trySelectStream(allStreams)
                         if (candidate != null) {
@@ -321,7 +322,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         } else {
             timeoutElapsed = true
             if (!autoSelectTriggered) {
-                val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
+                val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flattenInSearchOrder()
                 if (allStreams.isNotEmpty()) {
                     trySelectStream(allStreams)?.let(::selectStream)
                 }
@@ -329,7 +330,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             val completed = withTimeoutOrNull(NEXT_EPISODE_HARD_TIMEOUT_MS) { autoSelectSettled.await() }
             innerJob.cancel()
             if (completed == null && !autoSelectTriggered) {
-                val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
+                val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flattenInSearchOrder()
                 if (allStreams.isNotEmpty()) {
                     selectedStream = trySelectStream(allStreams)
                 }
@@ -358,7 +359,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 },
                 nextCandidate = { failed, triedKeys ->
                     nextSourceFallbackCandidate(
-                        streams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams },
+                        streams = PlayerStreamsRepository.episodeStreamsState.value.groups.flattenInSearchOrder(),
                         settings = settings,
                         triedKeys = triedKeys,
                         failedAddonId = failed.addonId,

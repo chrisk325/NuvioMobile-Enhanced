@@ -2,6 +2,7 @@ package com.nuvio.app.features.usenet
 
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBadge
+import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -11,6 +12,37 @@ const val BUILT_IN_USENET_GROUP_ID = "builtin:usenet"
 
 /** The group's name; like an addon's name, it is not translated. */
 const val BUILT_IN_USENET_GROUP_NAME = "Built-in Usenet"
+
+/**
+ * Whether [addonId] is one of the built-in Usenet groups: the one group, or one of those that
+ * split its results by their label, the indexer's name by default.
+ */
+fun isBuiltInUsenetGroup(addonId: String?): Boolean =
+    addonId == BUILT_IN_USENET_GROUP_ID || addonId?.startsWith("$BUILT_IN_USENET_GROUP_ID:") == true
+
+/** The id of the built-in group of results labelled [label]; the one group's id for none. */
+internal fun builtInUsenetGroupId(label: String?): String =
+    if (label.isNullOrEmpty()) BUILT_IN_USENET_GROUP_ID else "$BUILT_IN_USENET_GROUP_ID:$label"
+
+/** The source a stream counts as for auto-play and source order: built-in Usenet for every one of its groups. */
+internal val StreamItem.autoPlaySourceName: String
+    get() = if (isBuiltInUsenetGroup(addonId)) BUILT_IN_USENET_GROUP_NAME else addonName
+
+/** The name a group is ordered by among the installed sources: built-in Usenet for every one of its groups. */
+internal val AddonStreamGroup.sourceOrderName: String
+    get() = if (isBuiltInUsenetGroup(addonId)) BUILT_IN_USENET_GROUP_NAME else addonName
+
+/** The id a group is counted by among the auto-play sources: the built-in one for every Usenet group. */
+internal val AddonStreamGroup.sourceId: String
+    get() = if (isBuiltInUsenetGroup(addonId)) BUILT_IN_USENET_GROUP_ID else addonId
+
+/** The streams of these groups, the built-in Usenet ones in the search's order across their groups. */
+internal fun List<AddonStreamGroup>.flattenInSearchOrder(): List<StreamItem> {
+    val streams = flatMap { it.streams }
+    val usenet = streams.filter { it.builtInUsenetRank != null }.sortedBy { it.builtInUsenetRank }.iterator()
+    if (!usenet.hasNext()) return streams
+    return streams.map { if (it.builtInUsenetRank != null) usenet.next() else it }
+}
 
 /** A badge drawn as its name in its colours rather than as an image. */
 const val USENET_BADGE_STYLE_LABEL = "label"
@@ -31,11 +63,12 @@ internal val USENET_SIBLING_BADGE = Regex("E(\\d+) (FAILED|PLAYED)")
 fun StreamBadge.isLabelBadge(): Boolean = imageURL.isBlank() && tagStyle == USENET_BADGE_STYLE_LABEL
 
 /** The content types the built-in Usenet search covers. */
-private val SEARCHED_TYPES = setOf("movie", "series", "tv", "show")
+private val SEARCHED_TYPES = BUILT_IN_USENET_TYPES
 
 /**
- * The built-in Usenet search as one source of a stream search: each update replaces the group,
- * which stays loading until every indexer answered.
+ * The built-in Usenet search as one source of a stream search. Each update is every built-in
+ * group as it stands, replacing those shown before: sorting, duplicates and the result limit can
+ * take releases, and with them groups, off the list. They stay loading until every indexer answered.
  */
 internal class UsenetStreamSource(
     private val config: UsenetSourceConfiguration,
@@ -49,21 +82,29 @@ internal class UsenetStreamSource(
     val addonId: String get() = BUILT_IN_USENET_GROUP_ID
     val addonName: String get() = BUILT_IN_USENET_GROUP_NAME
 
+    /** The name failures and the loading group show: the custom one when the user gave one. */
+    val displayName: String get() = config.customAddonName.trim().ifBlank { BUILT_IN_USENET_GROUP_NAME }
+
     /** Changes with any source setting, so a held search for an older setup is not reused. */
     val configurationKey: String get() = config.hashCode().toString(16)
 
     fun loadingGroup(): AddonStreamGroup =
-        AddonStreamGroup(addonName = addonName, addonId = addonId, streams = emptyList(), isLoading = true)
+        AddonStreamGroup(addonName = displayName, addonId = addonId, streams = emptyList(), isLoading = true)
 
-    fun search(): Flow<AddonStreamGroup> = flow {
-        var last: AddonStreamGroup? = null
+    /** Never empty: with no results, the one group, loading, or done with the first failure if any. */
+    fun search(): Flow<List<AddonStreamGroup>> = flow {
+        var last: List<AddonStreamGroup>? = null
         val failures = mutableListOf<String>()
+        fun placeholder(loading: Boolean) = AddonStreamGroup(displayName, addonId, emptyList(), isLoading = loading,
+            error = failures.firstOrNull().takeIf { !loading })
         try {
-            UsenetPlatform.search(config, type, videoId, season, episode, addonName, contentId).collect { update ->
+            UsenetPlatform.search(config, type, videoId, season, episode, displayName, contentId).collect { update ->
                 update.failure?.let { failures += it }
-                update.group?.let { group ->
-                    last = group
-                    emit(group.copy(error = failures.firstOrNull().takeIf { group.streams.isEmpty() && !group.isLoading }))
+                update.groups?.let { groups ->
+                    val shown = groups.filter { it.streams.isNotEmpty() }
+                        .ifEmpty { listOf(placeholder(groups.any { it.isLoading })) }
+                    last = shown
+                    emit(shown)
                 }
             }
         } catch (e: CancellationException) {
@@ -72,16 +113,9 @@ internal class UsenetStreamSource(
             // Like an addon that failed: the other sources keep going.
         }
         val final = last
-        if (final == null || final.isLoading) {
-            emit(
-                AddonStreamGroup(
-                    addonName = addonName,
-                    addonId = addonId,
-                    streams = final?.streams.orEmpty(),
-                    isLoading = false,
-                    error = failures.firstOrNull().takeIf { final?.streams.isNullOrEmpty() },
-                ),
-            )
+        if (final == null || final.any { it.isLoading }) {
+            val found = final.orEmpty().filter { it.streams.isNotEmpty() }
+            emit(found.map { it.copy(isLoading = false) }.ifEmpty { listOf(placeholder(loading = false)) })
         }
     }
 

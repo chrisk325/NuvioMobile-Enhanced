@@ -87,11 +87,16 @@ internal actual class UsenetHttpUrl(private val url: PortableHttpUrl) {
     actual val username: String get() = url.username
     actual val password: String get() = url.password
     actual val fragment: String? get() = url.fragment
+    actual val host: String get() = url.host
 
     actual fun queryParameter(name: String): String? = url.queryParameter(name)
 
     actual fun withQueryParameter(name: String, value: String): UsenetHttpUrl =
         UsenetHttpUrl(url.withQueryParameter(name, value))
+
+    actual fun withoutQueryParameter(name: String): UsenetHttpUrl = UsenetHttpUrl(url.withoutQueryParameter(name))
+
+    actual fun publicUrl(): UsenetHttpUrl = UsenetHttpUrl(url.publicUrl())
 
     actual fun withPathSegments(path: String): UsenetHttpUrl = UsenetHttpUrl(url.withPathSegments(path))
 

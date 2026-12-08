@@ -87,11 +87,11 @@ class UnplayableReleasesTest {
             addonName = BUILT_IN_USENET_GROUP_NAME, addonId = BUILT_IN_USENET_GROUP_ID, nzbUrl = "https://a.test/$title", nzbServers = provider)
         record(url = "https://a.test/dead")
         val group = com.nuvio.app.features.streams.AddonStreamGroup(BUILT_IN_USENET_GROUP_NAME, BUILT_IN_USENET_GROUP_ID, listOf(stream("dead"), stream("good")))
-        val arranged = BuiltInUsenetService.arrangeOutcomes(listOf(group), BUILT_IN_USENET_GROUP_ID, releases::contains).single().streams
+        val arranged = BuiltInUsenetService.arrangeOutcomes(listOf(group), releases::contains).single().streams
         assertEquals(listOf("good", "dead"), arranged.map { it.title })
         assertEquals(listOf(USENET_BADGE_UNAVAILABLE), arranged.last().badges.map { it.name })
         // Arranging again changes nothing.
-        assertEquals(arranged, BuiltInUsenetService.arrangeOutcomes(listOf(group.copy(streams = arranged)), BUILT_IN_USENET_GROUP_ID, releases::contains).single().streams)
+        assertEquals(arranged, BuiltInUsenetService.arrangeOutcomes(listOf(group.copy(streams = arranged)), releases::contains).single().streams)
     }
 
     @Test fun `a release that played is available until it fails or two weeks pass`() {
@@ -131,7 +131,7 @@ class UnplayableReleasesTest {
         record(url = "https://a.test/dead")
         releases.recordPlayed("https://a.test/good", null, null, provider)
         val group = com.nuvio.app.features.streams.AddonStreamGroup(BUILT_IN_USENET_GROUP_NAME, BUILT_IN_USENET_GROUP_ID, listOf(stream("dead"), stream("untried"), stream("good")))
-        fun arranged(availableFirst: Boolean) = BuiltInUsenetService.arrangeOutcomes(listOf(group), BUILT_IN_USENET_GROUP_ID, releases::contains,
+        fun arranged(availableFirst: Boolean) = BuiltInUsenetService.arrangeOutcomes(listOf(group), releases::contains,
             releases::played, availableFirst).single().streams
         assertEquals(listOf("good", "untried", "dead"), arranged(true).map { it.title })
         assertEquals(listOf("untried", "good", "dead"), arranged(false).map { it.title })
@@ -216,13 +216,13 @@ class UnplayableReleasesTest {
             addonName = BUILT_IN_USENET_GROUP_NAME, addonId = BUILT_IN_USENET_GROUP_ID, nzbUrl = "https://a.test/$title", nzbServers = provider,
             publishedAt = posted)
         val group = com.nuvio.app.features.streams.AddonStreamGroup(BUILT_IN_USENET_GROUP_NAME, BUILT_IN_USENET_GROUP_ID, listOf(stream("Show.S01E03.2160p-FAKE"), stream("Show.S01E03.2160p-GRP")))
-        val arranged = BuiltInUsenetService.arrangeOutcomes(listOf(group), BUILT_IN_USENET_GROUP_ID, releases::contains, releases::played,
+        val arranged = BuiltInUsenetService.arrangeOutcomes(listOf(group), releases::contains, releases::played,
             sibling = releases::sibling).single().streams
         assertEquals(listOf("Show.S01E03.2160p-GRP", "Show.S01E03.2160p-FAKE"), arranged.map { it.title })
         assertEquals(listOf("E02 FAILED"), arranged.last().badges.map { it.name })
         // Once tried, the release's own outcome replaces the other episode's.
         releases.record(arranged.last(), "blank-content")
-        val again = BuiltInUsenetService.arrangeOutcomes(listOf(group.copy(streams = arranged)), BUILT_IN_USENET_GROUP_ID, releases::contains,
+        val again = BuiltInUsenetService.arrangeOutcomes(listOf(group.copy(streams = arranged)), releases::contains,
             releases::played, sibling = releases::sibling).single().streams
         assertEquals(listOf(USENET_BADGE_UNAVAILABLE), again.last().badges.map { it.name })
     }

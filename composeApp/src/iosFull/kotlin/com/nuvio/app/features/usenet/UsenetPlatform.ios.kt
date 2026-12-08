@@ -190,8 +190,8 @@ internal actual object UsenetPlatform {
     actual val outcomeChanges: StateFlow<Int> = outcomeRevision.asStateFlow()
 
     actual fun arrangeOutcomes(groups: List<AddonStreamGroup>, availableFirst: Boolean): List<AddonStreamGroup> {
-        if (groups.none { it.addonId == BUILT_IN_USENET_GROUP_ID }) return groups
-        return BuiltInUsenetService.arrangeOutcomes(groups, BUILT_IN_USENET_GROUP_ID, unplayable::contains,
+        if (groups.none { isBuiltInUsenetGroup(it.addonId) }) return groups
+        return BuiltInUsenetService.arrangeOutcomes(groups, unplayable::contains,
             unplayable::played, availableFirst, unplayable::sibling)
     }
 

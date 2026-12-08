@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.features.player.PlayerSettingsUiState
+import com.nuvio.app.features.usenet.sourceId
 
 internal fun StreamsUiState.shouldShowAutoPlayLoading(
     expectedRequestToken: String,
@@ -31,7 +32,7 @@ internal fun List<AddonStreamGroup>.areAutoPlaySourcesLoaded(
 ): Boolean = none { group ->
     group.isLoading && when (source) {
         StreamAutoPlaySource.ALL_SOURCES -> true
-        StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> group.addonId in installedAddonIds
-        StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> group.addonId !in installedAddonIds
+        StreamAutoPlaySource.INSTALLED_ADDONS_ONLY -> group.sourceId in installedAddonIds
+        StreamAutoPlaySource.ENABLED_PLUGINS_ONLY -> group.sourceId !in installedAddonIds
     }
 }

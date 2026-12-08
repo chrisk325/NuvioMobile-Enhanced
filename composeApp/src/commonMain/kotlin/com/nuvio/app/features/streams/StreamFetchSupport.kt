@@ -5,6 +5,7 @@ import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.plugins.PluginRepositoryItem
 import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.plugins.PluginScraper
+import com.nuvio.app.features.usenet.isBuiltInUsenetGroup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
@@ -30,6 +31,9 @@ internal data class PluginProviderGroup(
 
 internal sealed interface StreamLoadCompletion {
     data class Addon(val group: AddonStreamGroup) : StreamLoadCompletion
+
+    /** Every built-in Usenet group as it stands, replacing those shown before. */
+    data class Usenet(val groups: List<AddonStreamGroup>) : StreamLoadCompletion
     data class PluginScraper(
         val addonId: String,
         val streams: List<StreamItem>,
@@ -156,4 +160,14 @@ private fun String.fallbackRepositoryLabel(): String {
             runBlocking { getString(Res.string.streams_plugin_repository_fallback) }
         }
     }
+}
+
+/**
+ * These groups with the built-in Usenet ones replaced by [usenet], where the first of them stood,
+ * else at the end.
+ */
+internal fun List<AddonStreamGroup>.withUsenetGroups(usenet: List<AddonStreamGroup>): List<AddonStreamGroup> {
+    val at = indexOfFirst { isBuiltInUsenetGroup(it.addonId) }.takeIf { it >= 0 } ?: size
+    val others = filterNot { isBuiltInUsenetGroup(it.addonId) }
+    return others.take(at) + usenet + others.drop(at)
 }
