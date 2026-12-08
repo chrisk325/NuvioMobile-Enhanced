@@ -60,8 +60,10 @@ internal class UsenetSidecar(
         .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
     private var process: Process? = null
     private var processProfile: String? = null
-    private var endpoint: String? = null
-    private var token: String? = null
+    @Volatile private var endpoint: String? = null
+    @Volatile private var token: String? = null
+    /** The PAR2 repair key of each session the engine named one for, by playback URL. */
+    private val sessionRepairs = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** What the running engine named in its readiness record beyond protocol 1. */
     private var engineFeatures: Set<String> = emptySet()
     private var sessionId: String? = null
@@ -165,10 +167,7 @@ internal class UsenetSidecar(
                 start()
                 if (!appForeground) { stopLocked(); return@withLock }
                 if (!settings().prewarmOnLaunch) {
-                    idleStop = cleanup.launch {
-                        delay(120_000)
-                        mutex.withLock { if (sessionId == null) stopLocked() }
-                    }
+                    idleStop = cleanup.launch { stopWhenIdle(120_000) }
                 }
             } catch (_: Exception) { stopLocked() }
         }
@@ -331,6 +330,12 @@ internal class UsenetSidecar(
                     put("holeFilling", configuration.holeFilling)
                     put("maxMissingArticles", configuration.maxMissingArticles)
                     put("maxConsecutiveMissing", configuration.maxConsecutiveMissing)
+                    // Engines without PAR2 repair ignore these. With them, playback that reaches
+                    // articles the repair will rebuild waits for it instead of failing or filling zeros.
+                    if (configuration.par2Repair) {
+                        put("par2Repair", true)
+                        put("par2RepairWait", true)
+                    }
                     nzbProxy?.let { put("nzbProxy", it) }
                 })
             }
@@ -376,6 +381,7 @@ internal class UsenetSidecar(
             coroutineContext.ensureActive()
             sessionId = newId
             playbackUrl = url
+            result.optString("repair").takeIf { it.isNotBlank() }?.let { sessionRepairs[url] = it }
             sessionStats[newId] = SessionStats(stream.nzbServers, if (episode != null) ContentKind.SHOW else ContentKind.MOVIE)
             synchronized(playing) { playing[url] = stream }
             trace.engine = result.optJSONObject("startup") ?: JSONObject()
@@ -387,13 +393,14 @@ internal class UsenetSidecar(
             resolved
         } catch (e: Exception) {
             // Prefetches open here too, so a release found unplayable before it was chosen counts.
-            (e as? UsenetPreparationException)?.failure?.let {
+            val repairing = (e as? UsenetPreparationException)?.failure == UsenetRepairs.REPAIRING
+            (e as? UsenetPreparationException)?.failure?.takeUnless { repairing }?.let {
                 unplayable.record(stream, it)
                 if (it in UnplayableReleases.KINDS) stats?.unavailable(stream.nzbUrl)
             }
             // An open the engine refused never becomes a session to close: what its providers did,
             // such as the articles they lacked, came with the refusal.
-            (e as? UsenetPreparationException)?.providers?.let { report ->
+            (e as? UsenetPreparationException)?.providers?.takeUnless { repairing }?.let { report ->
                 runCatching {
                     stats?.providerSession(stream.nzbServers, if (episode != null) ContentKind.SHOW else ContentKind.MOVIE,
                         report, refused = true, failure = e.failure)
@@ -406,6 +413,9 @@ internal class UsenetSidecar(
             }
             if (previousId != null && sessionId == previousId && process?.let(::isRunning) == true) {
                 openedId?.let(::retireSessionLocked)
+            } else if (repairing && process?.let(::isRunning) == true) {
+                // The engine is rebuilding the release: keep it for the open that follows the repair.
+                if (sessionId == null) { idleStop?.cancel(); idleStop = cleanup.launch { stopWhenIdle(REPAIR_POLL_MS) } }
             } else {
                 stopLocked()
             }
@@ -507,7 +517,7 @@ internal class UsenetSidecar(
         if (settings().prewarmOnLaunch) { idleStop = null; return }
         // Keep the initialized Go runtime and trust roots across episode changes, while dropping
         // all provider sockets, credentials and article buffers.
-        idleStop = cleanup.launch { delay(30_000); mutex.withLock { if (sessionId == null) stopLocked() } }
+        idleStop = cleanup.launch { stopWhenIdle(30_000) }
     }
 
     /** Adds what a closed session's providers did, as the engine answered its close, to their statistics. */
@@ -518,7 +528,59 @@ internal class UsenetSidecar(
 
     fun onAppBackgrounded() {
         cancelPrefetch()
-        cleanup.launch { mutex.withLock { if (sessionId == null) stopLocked() } }
+        cleanup.launch {
+            mutex.withLock {
+                if (sessionId != null) return@withLock
+                // A PAR2 repair keeps the engine until it is done; the next play reads what it rebuilt.
+                if (repairingLocked()) { idleStop?.cancel(); idleStop = cleanup.launch { stopWhenIdle(REPAIR_POLL_MS) } }
+                else stopLocked()
+            }
+        }
+    }
+
+    /**
+     * Stops the engine once no session owns it, [delayMs] from now, unless it is rebuilding a
+     * release from PAR2: then it is asked again every [REPAIR_POLL_MS] until the repair is done.
+     */
+    private suspend fun stopWhenIdle(delayMs: Long) {
+        delay(delayMs)
+        while (true) {
+            mutex.withLock {
+                if (sessionId != null) return
+                if (!repairingLocked()) { stopLocked(); return }
+            }
+            delay(REPAIR_POLL_MS)
+        }
+    }
+
+    /** Whether the engine is rebuilding, or about to rebuild, a release from its PAR2 files. */
+    private suspend fun repairingLocked(): Boolean {
+        val base = endpoint ?: return false
+        if (PAR2_REPAIR_FEATURE !in engineFeatures || process?.let(::isRunning) != true) return false
+        val request = Request.Builder().url("$base/repairs").header("Authorization", "Bearer $token").build()
+        val text = withTimeoutOrNull(2_000L) {
+            withContext(Dispatchers.IO) {
+                runCatching { http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
+            }
+        } ?: return false
+        val repairs = runCatching { JSONObject(text).optJSONObject("repairs") }.getOrNull() ?: return false
+        return repairs.keys().asSequence().any { repairs.optJSONObject(it)?.optBoolean("finished", true) == false }
+    }
+
+    /** The PAR2 repair key the engine named for the session at [url]. */
+    fun repairKey(url: String): String? = sessionRepairs[url]
+
+    /** Where the engine's PAR2 repair [key] has got to; null when it has none or does not answer. */
+    suspend fun repairState(key: String): UsenetRepairProgress? {
+        val base = endpoint ?: return null
+        val bearer = token ?: return null
+        val request = Request.Builder().url("$base/repairs/${android.net.Uri.encode(key)}")
+            .header("Authorization", "Bearer $bearer").build()
+        return withTimeoutOrNull(5_000L) {
+            withContext(Dispatchers.IO) {
+                runCatching { http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
+            }
+        }?.let(UsenetRepairProgress::parse)
     }
 
     private fun clearPreparedLocked() {
@@ -637,6 +699,7 @@ internal class UsenetSidecar(
                                 continuation.resumeWithException(UsenetPreparationException(
                                     text.take(240).ifBlank { "The Usenet engine answered HTTP ${it.code}." }, scope, failure,
                                     providers = it.header("X-Usenet-Providers"),
+                                    repair = it.header("X-Usenet-Repair"),
                                 ))
                             }
                         }
@@ -657,6 +720,7 @@ internal class UsenetSidecar(
         idleStop?.cancel(); idleStop = null
         val child = process
         process = null; processProfile = null; endpoint = null; token = null; engineFeatures = emptySet(); sessionId = null; playbackUrl = null
+        sessionRepairs.clear()
         if (child != null) {
             runCatching { child.outputStream.close() }
             // Process.isAlive and timed waitFor require API 26; Android destroy sends SIGKILL.
@@ -672,6 +736,8 @@ internal class UsenetSidecar(
     companion object {
         const val NZB_CACHE_DIR = "usenet-nzb"
         const val NZB_PROXY_FEATURE = "nzbProxy"
+        const val PAR2_REPAIR_FEATURE = "par2Repair"
+        private const val REPAIR_POLL_MS = 30_000L
         private const val PREPARED_LIFETIME_MS = 120_000L
 
         /** [message] with each URL cut to its scheme and host: no path, query, key or login reaches the log. */

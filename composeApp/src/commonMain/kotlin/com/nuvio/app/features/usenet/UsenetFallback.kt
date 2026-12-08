@@ -6,7 +6,6 @@ import kotlin.coroutines.coroutineContext
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Automatic Usenet fallback for one selection: a finite snapshot of the shown order after the
@@ -121,7 +120,8 @@ internal class UsenetFallbackSession(
         val label = "attempt=$attempts source=\"${stream.name}\" release=\"${stream.title?.lineSequence()?.firstOrNull()}\""
         log.i { "start $label allowanceMs=$allowance spentMs=$preparationSpentMs" }
         try {
-            val prepared = withTimeoutOrNull(allowance) { Prepared(resolve()) }
+            // A release waiting for its PAR2 repair is not out of time while the repair runs.
+            val prepared = withUsenetPreparationTimeout(allowance) { Prepared(resolve()) }
                 ?: throw UsenetPlaybackException(messages.timedOut)
             log.i { "ready $label ms=${elapsed()}" }
             return prepared.value

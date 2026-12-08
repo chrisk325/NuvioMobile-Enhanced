@@ -101,6 +101,12 @@ internal fun StreamDestination(
     var preparingServerStream by remember(route.launchId) { mutableStateOf(false) }
     /** What automatic Usenet fallback is trying, shown while it prepares the next release. */
     var usenetFallbackMessage by remember(route.launchId) { mutableStateOf<String?>(null) }
+    // An open waiting for its release's PAR2 repair shows how far the repair has got.
+    LaunchedEffect(route.launchId) {
+        UsenetPlayback.repairProgress.collect { progress ->
+            if (progress != null && preparingServerStream) usenetFallbackMessage = UsenetPlayback.repairMessage(progress)
+        }
+    }
     var pendingP2pStreamOpen by remember { mutableStateOf<PendingP2pStreamOpen?>(null) }
     val shouldResolveEpisodeVideoId =
         launch.parentMetaId != null &&

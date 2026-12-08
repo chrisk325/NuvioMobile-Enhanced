@@ -137,12 +137,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
     }
-    val showP2pRebufferStats = isP2pPlaybackActive &&
+    // Playback waiting for its Usenet release's PAR2 repair shows the repair where torrents show
+    // buffering; before it started, the opening overlay shows it.
+    val waitingForUsenetRepair = usenetRepairMessage != null && initialLoadCompleted
+    val showP2pRebufferStats = waitingForUsenetRepair || isP2pPlaybackActive &&
         initialLoadCompleted &&
         playbackSnapshot.isLoading &&
         p2pStats != null &&
         !p2pSettingsUiState.hideTorrentStats
     val p2pRebufferMessage = when {
+        waitingForUsenetRepair -> usenetRepairMessage
         !showP2pRebufferStats -> null
         else -> {
             val bufferedSeconds = ((playbackSnapshot.bufferedPositionMs - playbackSnapshot.positionMs) / 1000L)
@@ -151,6 +155,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
     }
     val p2pRebufferProgress = when {
+        waitingForUsenetRepair -> usenetRepairProgress
         !showP2pRebufferStats -> null
         else -> {
             val bufferedSeconds = ((playbackSnapshot.bufferedPositionMs - playbackSnapshot.positionMs) / 1000f)
@@ -392,26 +397,26 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onError = { message ->
                         if (!active.value || playbackKey != activePlaybackKey) return@PlatformPlayerSurface
-                        if (message != null && tryRefreshExpiredLinkAfterError(message)) {
-                            return@PlatformPlayerSurface
+                        fun handleError() {
+                            if (message != null && tryRefreshExpiredLinkAfterError(message)) return
+                            if (message != null && tryNextUsenetReleaseAfterError(message)) return
+                            if (message != null && tryFallbackToNextSourceAfterError(message)) return
+                            // Engine failover is decided here, driven by its own player setting;
+                            // the engine's own decoder/MIME retries have already been tried.
+                            if (message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine)) return
+                            errorMessage = message
+                            if (message != null) {
+                                scrubbingPositionMs = null
+                                controlsVisible = !playerControlsLocked
+                                removeFailedStreamFromCache()
+                            }
                         }
-                        if (message != null && tryNextUsenetReleaseAfterError(message)) {
-                            return@PlatformPlayerSurface
-                        }
-                        if (message != null && tryFallbackToNextSourceAfterError(message)) {
-                            return@PlatformPlayerSurface
-                        }
-                        // Engine failover is decided here, driven by its own player setting;
-                        // the engine's own decoder/MIME retries have already been tried.
-                        if (message != null && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
-                            return@PlatformPlayerSurface
-                        }
-                        errorMessage = message
-                        if (message != null) {
-                            scrubbingPositionMs = null
-                            controlsVisible = !playerControlsLocked
-                            removeFailedStreamFromCache()
-                        }
+                        // Articles the engine is rebuilding from PAR2: wait for them, then play on.
+                        if (message != null && waitForUsenetRepairAfterError {
+                                if (active.value && playbackKey == activePlaybackKey) handleError()
+                            }
+                        ) return@PlatformPlayerSurface
+                        handleError()
                     },
                 )
             }
@@ -890,8 +895,8 @@ private fun BoxScope.RenderPlaybackOverlays(
             flushWatchProgress()
             args.onBack()
         },
-        openingLoadingMessage = if (playerSettingsUiState.showPlayerLoadingStatus) {
-            p2pInitialLoadingMessage ?: playerLoadingStatusMessage(
+        openingLoadingMessage = if (playerSettingsUiState.showPlayerLoadingStatus || usenetRepairMessage != null) {
+            usenetRepairMessage ?: p2pInitialLoadingMessage ?: playerLoadingStatusMessage(
                 showStatus = true,
                 controllerReady = playerController != null,
                 snapshot = playbackSnapshot,

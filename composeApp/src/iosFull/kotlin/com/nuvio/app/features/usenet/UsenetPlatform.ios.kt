@@ -61,7 +61,11 @@ internal actual object UsenetPlatform {
     private val service by lazy {
         BuiltInUsenetService(client, unplayable = unplayable, labels = ::localizedLabels, stats = sourceStats,
             catalog = AppUsenetCatalogSource,
-            sizeBadges = { withContext(Dispatchers.Main) { StreamBadgeSettingsRepository.showFileSizeBadgesSnapshot() } })
+            sizeBadges = { withContext(Dispatchers.Main) { StreamBadgeSettingsRepository.showFileSizeBadgesSnapshot() } },
+            remuxDb = { imdb, season, episode ->
+                val settings = UsenetRepository.engineSettings()
+                if (settings.remuxDb) RemuxDb.versions(settings.remuxDbUrl, imdb, season, episode) else emptyList()
+            })
     }
     private val controller by lazy {
         UsenetEngineController(NativeUsenetEngineLauncher, engineHttp, { UsenetRepository.engineSettings() }, unplayable,
@@ -206,11 +210,15 @@ internal actual object UsenetPlatform {
                 UsenetPreparationException.Scope.PROVIDER -> UsenetFailureScope.PROVIDER
                 UsenetPreparationException.Scope.ENGINE -> UsenetFailureScope.ENGINE
             }
-            throw UsenetPlaybackException(e.message.orEmpty(), e.failure, scope)
+            throw UsenetPlaybackException(e.message.orEmpty(), e.failure, scope, repair = e.repair)
         } catch (e: Exception) {
             throw UsenetPlaybackException(e.message ?: e::class.simpleName.orEmpty())
         }
     }
+
+    actual fun repairKey(url: String): String? = controller.repairKey(url)
+
+    actual suspend fun repairState(key: String): UsenetRepairProgress? = controller.repairState(key)
 
     actual fun release(url: String?) {
         controller.release(url)

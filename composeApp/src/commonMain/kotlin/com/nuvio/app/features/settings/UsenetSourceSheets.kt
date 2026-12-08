@@ -58,7 +58,9 @@ import com.nuvio.app.features.usenet.UsenetProviderTestResult
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.usenet.UsenetSearchMode
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
+import com.nuvio.app.features.usenet.isValidRemuxDbUrl
 import com.nuvio.app.features.usenet.isValidUserAgent
+import com.nuvio.app.features.usenet.RemuxDb
 import com.nuvio.app.features.usenet.replaceOrAdd
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -103,6 +105,9 @@ import nuvio.composeapp.generated.resources.usenet_provider_tls
 import nuvio.composeapp.generated.resources.usenet_provider_username
 import nuvio.composeapp.generated.resources.usenet_reject_conflicting_ids
 import nuvio.composeapp.generated.resources.usenet_reject_conflicting_ids_hint
+import nuvio.composeapp.generated.resources.usenet_remuxdb_url
+import nuvio.composeapp.generated.resources.usenet_remuxdb_url_description
+import nuvio.composeapp.generated.resources.usenet_remuxdb_url_invalid
 import nuvio.composeapp.generated.resources.usenet_save
 import nuvio.composeapp.generated.resources.usenet_provider_tune
 import nuvio.composeapp.generated.resources.usenet_provider_tune_description
@@ -625,6 +630,45 @@ internal fun UsenetUserAgentDialog(
             DialogButton(
                 text = stringResource(Res.string.usenet_save),
                 onClick = { if (isValidUserAgent(value.trim())) save(value) else invalid = true },
+                style = DialogButtonStyle.Primary,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun UsenetRemuxDbUrlDialog(
+    url: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var value by remember { mutableStateOf(url) }
+    var invalid by remember { mutableStateOf(false) }
+    // Blank, or the default unchanged, keeps the default.
+    fun save(url: String) {
+        val trimmed = url.trim().trimEnd('/')
+        onSave(if (trimmed == RemuxDb.DEFAULT_URL) "" else trimmed)
+        onDismiss()
+    }
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.usenet_remuxdb_url),
+        message = stringResource(Res.string.usenet_remuxdb_url_description),
+    ) {
+        UsenetTextField(value = value, onValueChange = { value = it; invalid = false }, label = stringResource(Res.string.usenet_remuxdb_url))
+        if (invalid) {
+            Text(
+                text = stringResource(Res.string.usenet_remuxdb_url_invalid),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        DialogButtons {
+            DialogButton(text = stringResource(Res.string.usenet_user_agent_reset), onClick = { save("") })
+            DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
+            DialogButton(
+                text = stringResource(Res.string.usenet_save),
+                onClick = { if (isValidRemuxDbUrl(value.trim().trimEnd('/'))) save(value) else invalid = true },
                 style = DialogButtonStyle.Primary,
             )
         }

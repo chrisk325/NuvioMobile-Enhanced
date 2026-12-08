@@ -6,7 +6,10 @@ import com.nuvio.app.features.streams.CachedStreamLink
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.usenet_error_damaged_parts
 import nuvio.composeapp.generated.resources.usenet_error_empty_release
@@ -26,6 +29,11 @@ import nuvio.composeapp.generated.resources.usenet_reason_provider
 import nuvio.composeapp.generated.resources.usenet_reason_provider_authentication
 import nuvio.composeapp.generated.resources.usenet_reason_provider_quota
 import nuvio.composeapp.generated.resources.usenet_reason_timed_out
+import nuvio.composeapp.generated.resources.usenet_repair_checking
+import nuvio.composeapp.generated.resources.usenet_repair_queued
+import nuvio.composeapp.generated.resources.usenet_repair_reading
+import nuvio.composeapp.generated.resources.usenet_repair_rebuilding
+import nuvio.composeapp.generated.resources.usenet_repair_recovery
 import nuvio.composeapp.generated.resources.usenet_trying_next
 import nuvio.composeapp.generated.resources.usenet_trying_next_reason
 import org.jetbrains.compose.resources.getString
@@ -56,8 +64,72 @@ object UsenetPlayback {
      * Opens [stream] in the engine. The result plays from the engine's local URL, which lives as
      * long as its session: it is never kept for reuse.
      */
-    suspend fun prepare(stream: StreamItem, season: Int?, episode: Int?): StreamItem =
-        UsenetPlatform.prepare(stream, season, episode, ProfileRepository.activeProfileId)
+    suspend fun prepare(stream: StreamItem, season: Int?, episode: Int?): StreamItem {
+        // A release whose missing articles the engine is rebuilding from PAR2 is waited for, while
+        // [repairProgress] reports the repair, and opened again once it is done.
+        repeat(MAX_REPAIR_WAITS) {
+            try {
+                return UsenetPlatform.prepare(stream, season, episode, ProfileRepository.activeProfileId)
+            } catch (e: UsenetPlaybackException) {
+                val key = e.repair?.takeIf { e.failure == UsenetRepairs.REPAIRING } ?: throw e
+                awaitRepair(key)
+            }
+        }
+        return UsenetPlatform.prepare(stream, season, episode, ProfileRepository.activeProfileId)
+    }
+
+    private const val MAX_REPAIR_WAITS = 2
+    private const val REPAIR_POLL_MS = 2_000L
+    private val repairing = MutableStateFlow<UsenetRepairProgress?>(null)
+
+    /** The PAR2 repair playback is waiting for, while it waits; null otherwise. */
+    val repairProgress: StateFlow<UsenetRepairProgress?> = repairing.asStateFlow()
+
+    /**
+     * Waits for the engine's PAR2 repair [key] to finish, reporting it in [repairProgress]. Returns
+     * whether it rebuilt what was missing; false also when the engine has no such repair or stopped.
+     */
+    suspend fun awaitRepair(key: String): Boolean {
+        try {
+            repairing.value = UsenetRepairProgress.Waiting
+            var unanswered = 0
+            while (unanswered < 3) {
+                val state = UsenetPlatform.repairState(key)
+                if (state == null) unanswered++ else {
+                    unanswered = 0
+                    repairing.value = state
+                    if (state.finished) return state.ok
+                }
+                delay(REPAIR_POLL_MS)
+            }
+            return false
+        } finally {
+            repairing.value = null
+        }
+    }
+
+    /** Whether the engine named a PAR2 repair for the session playing [url]. */
+    fun hasRepair(url: String?): Boolean =
+        url != null && UsenetPlatform.isEngineUrl(url) && UsenetPlatform.repairKey(url) != null
+
+    /** The key of the PAR2 repair the session playing [url] would wait for, while that repair runs. */
+    suspend fun unfinishedRepair(url: String?): String? {
+        if (url == null || !UsenetPlatform.isEngineUrl(url)) return null
+        val key = UsenetPlatform.repairKey(url) ?: return null
+        return UsenetPlatform.repairState(key)?.takeIf { !it.finished }?.let { key }
+    }
+
+    /** What to show while playback waits for [progress]. */
+    suspend fun repairMessage(progress: UsenetRepairProgress): String {
+        val percent = ((progress.fraction ?: 0f) * 100).toInt().toString()
+        return when {
+            progress.queued -> getString(Res.string.usenet_repair_queued)
+            progress.stage == "checking" -> getString(Res.string.usenet_repair_checking, percent)
+            progress.stage == "recovery" -> getString(Res.string.usenet_repair_recovery, percent)
+            progress.stage == "reading" -> getString(Res.string.usenet_repair_reading, percent)
+            else -> getString(Res.string.usenet_repair_rebuilding, percent)
+        }
+    }
 
     /** Ends the session of [url] when the player that played it goes away. */
     fun release(url: String?) {
@@ -147,6 +219,8 @@ object UsenetPlayback {
     val lastStartupReport: StateFlow<String> get() = UsenetPlatform.lastStartupReport
 
     fun onPlaybackFailure(url: String?, failure: String?) {
+        // Waiting for a PAR2 repair is no failure: playback goes on once it is done.
+        if (failure == UsenetRepairs.REPAIRING) return
         if (failure != null) failedForGoodUrl = url
         UsenetPlatform.onPlaybackFailure(url, failure)
     }
