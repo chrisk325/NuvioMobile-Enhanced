@@ -31,7 +31,7 @@ internal val USENET_SIBLING_BADGE = Regex("E(\\d+) (FAILED|PLAYED)")
 fun StreamBadge.isLabelBadge(): Boolean = imageURL.isBlank() && tagStyle == USENET_BADGE_STYLE_LABEL
 
 /** The content types the built-in Usenet search covers. */
-private val SEARCHED_TYPES = setOf("movie", "series", "tv", "show")
+private val SEARCHED_TYPES = BUILT_IN_USENET_TYPES
 
 /**
  * The built-in Usenet search as one source of a stream search: each update replaces the group,

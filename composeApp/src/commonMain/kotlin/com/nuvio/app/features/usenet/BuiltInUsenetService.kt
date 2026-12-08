@@ -163,6 +163,21 @@ internal class BuiltInUsenetService(
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { null }
             }
+            // Only a title search needs the catalog fallback: when TMDB gave no title, the title's meta
+            // names it. Shared across indexers, including retries.
+            val titleSearch = async(start = CoroutineStart.LAZY) {
+                val details = titleLookup.await()
+                if (!details?.title.isNullOrBlank()) return@async details
+                // A catalog can number anime by absolute episode or by cour. Use its mapped show's title.
+                val ids = if (series && animeMetaId(videoId, series) != null) listOfNotNull(equivalent?.imdbId)
+                    else listOfNotNull(contentId, request.imdbId, baseTmdb?.let { "tmdb:$it" }, baseTmdb,
+                        videoId.takeUnless { series }).distinct()
+                val meta = ids.firstNotNullOfOrNull { heldMeta(type, it) }
+                    ?: ids.firstOrNull()?.let { fetchedMeta(type, it) } ?: return@async null
+                val title = meta.name.takeIf { it.isNotBlank() } ?: return@async null
+                (details ?: request).copy(title = title,
+                    year = details?.year ?: meta.releaseInfo?.take(4)?.toIntOrNull())
+            }
             // A series' metadata, once it came within a few seconds: it tells the series' releases from
             // another series' of its name. Like the episode counts, the list never waits for it, and is
             // arranged again when it comes.
@@ -219,7 +234,7 @@ internal class BuiltInUsenetService(
                         val result = try {
                             val caps = client.capabilities(indexer)
                             val canSearchId = NewznabProtocol.searchUrl(indexer, request, caps) != null
-                            val search = if (canSearchId) request else titleLookup.await() ?: error("Metadata unavailable")
+                            val search = if (canSearchId) request else titleSearch.await() ?: error("Metadata unavailable")
                             // Without the ids or title TMDB gives, such an indexer cannot be asked at all:
                             // that is a failure to show, not a search that found nothing.
                             if (!canSearchId && NewznabProtocol.searchUrl(indexer, search, caps) == null) {
@@ -231,7 +246,8 @@ internal class BuiltInUsenetService(
                             // asked again by title; a movie's title results were checked by the search,
                             // which had its year.
                             val seriesCheck: suspend (List<UsenetRelease>) -> List<UsenetRelease> = {
-                                seriesChecked(indexer, it, seriesFacts.value ?: titleLookup.takeIf { m -> m.isCompleted }?.await())
+                                seriesChecked(indexer, it, titleSearch.takeIf { m -> m.isCompleted }?.await() ?: seriesFacts.value
+                                    ?: titleLookup.takeIf { m -> m.isCompleted }?.await())
                             }
                             val found = client.search(indexer, search, caps, fetchLimit).let {
                                 when {
@@ -242,7 +258,7 @@ internal class BuiltInUsenetService(
                             }
                             Result.success(
                                 if (found.isEmpty()) {
-                                    askAgain(indexer, search, caps, fetchLimit, seriesCheck.takeIf { series }) { titleLookup.await() }
+                                    askAgain(indexer, search, caps, fetchLimit, seriesCheck.takeIf { series }) { titleSearch.await() }
                                         ?: found
                                 } else found,
                             )
@@ -336,6 +352,7 @@ internal class BuiltInUsenetService(
                 // A lower priority is searched only when this one listed nothing; after the last, nothing is.
                 if (last || found) break
             }
+            titleSearch.cancel()
             titleLookup.cancel()
             seriesLookup?.cancel()
             factsLookup?.cancel()

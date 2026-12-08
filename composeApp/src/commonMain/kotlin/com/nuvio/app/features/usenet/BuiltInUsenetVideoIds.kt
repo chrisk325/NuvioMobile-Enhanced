@@ -4,8 +4,8 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamItem
 
-/** The content types the built-in Usenet search covers. */
-internal val BUILT_IN_USENET_TYPES = setOf("movie", "series", "tv", "show")
+/** The content types the built-in Usenet search covers; anime catalogs list their shows as "anime". */
+internal val BUILT_IN_USENET_TYPES = setOf("movie", "series", "tv", "show", "anime")
 
 /** Season and episode from an episode video id (tt123:1:2, tmdb:10:1:2); nulls when it has none. */
 internal fun episodeNumbers(videoId: String): Pair<Int?, Int?> {

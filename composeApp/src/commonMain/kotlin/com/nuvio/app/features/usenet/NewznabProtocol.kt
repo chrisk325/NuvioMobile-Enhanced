@@ -109,34 +109,36 @@ internal object NewznabProtocol {
         }
         // Season-wide text searches are too broad to share between episodes.
         if (wholeSeason && (!request.series || idParam == null)) return null
+        // Never turn an episode lookup into an unbounded whole-series lookup.
+        if (request.series && (request.season == null || request.episode == null)) return null
+        // A title is searched generically where the indexer can: a TV search's season and episode
+        // fields only match releases the indexer numbered so, which anime, numbered by absolute
+        // episode, often are not.
+        val genericSearch = idParam == null && caps.searchAvailable
+        val episodeFields = request.series && !genericSearch && "season" in params && "ep" in params
         if (idParam != null) {
             builder = builder.withQueryParameter(idParam.first, idParam.second)
         } else {
             // Query the way release names are spelled: "Amélie" and "Marvel's" are posted as Amelie and Marvels.
             val title = request.title?.let { releaseSpelling(it).replace(NON_WORD, " ").trim() }
                 ?.takeIf { it.isNotBlank() } ?: return null
-            if ("q" !in params) {
-                if (!caps.searchAvailable) return null
-                builder = builder.withQueryParameter("t", "search")
-            }
-            val query = if (request.series) {
-                title + if (request.season != null && request.episode != null) {
-                    " S${request.season.twoDigits()}E${request.episode.twoDigits()}"
-                } else ""
+            if (genericSearch) builder = builder.withQueryParameter("t", "search")
+            else if ("q" !in params) return null
+            // Generic search matches release names. A structured TV search adds its own episode fields.
+            val query = if (request.series && !episodeFields) {
+                "$title S${request.season!!.twoDigits()}E${request.episode!!.twoDigits()}"
             } else title
             builder = builder.withQueryParameter("q", query)
-            if (!request.series && request.year != null && "year" in params) {
+            if (!genericSearch && !request.series && request.year != null && "year" in params) {
                 builder = builder.withQueryParameter("year", request.year.toString())
             }
         }
-        if (request.series) {
-            // Never turn an episode lookup into an unbounded whole-series ID lookup.
-            if (request.season == null || request.episode == null) return null
-            if (idParam != null && !("season" in params && "ep" in params)) return null
-            if ("season" in params) builder = builder.withQueryParameter("season", request.season.toString())
-            if ("ep" in params && !wholeSeason) builder = builder.withQueryParameter("ep", request.episode.toString())
+        if (episodeFields) {
+            builder = builder.withQueryParameter("season", request.season.toString())
+            if (!wholeSeason) builder = builder.withQueryParameter("ep", request.episode.toString())
         }
-        return builder.withQueryParameter("cat", if (request.series) "5000" else "2000")
+        return builder.withQueryParameter("extended", "1")
+            .withQueryParameter("cat", if (request.series) "5000" else "2000")
             .withQueryParameter("limit", caps.limit.coerceIn(1, 100).toString())
             .withQueryParameter("offset", offset.toString())
     }

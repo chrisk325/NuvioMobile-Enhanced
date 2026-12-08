@@ -4,10 +4,19 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BuiltInUsenetVideoIdsTest {
+    @Test fun `an anime catalog's episodes are searched like a series`() {
+        assertTrue(UsenetStreamSource.canSearch("anime", "kitsu:46474:5", 1, 5))
+        assertTrue(UsenetStreamSource.canSearch("Anime", "mal:52991:12", null, null))
+        assertFalse(UsenetStreamSource.canSearch("anime", "kitsu:46474", null, null))
+        assertFalse(UsenetStreamSource.canSearch("channel", "kitsu:46474:5", 1, 5))
+    }
+
     @Test fun `only an anime catalog's ids are looked up in their meta`() {
         assertEquals("kitsu:46474", animeMetaId("kitsu:46474:5", series = true))
         assertEquals("mal:52991", animeMetaId("mal:52991:12", series = true))

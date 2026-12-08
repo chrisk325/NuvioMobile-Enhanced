@@ -154,6 +154,24 @@ class NewznabProtocolTest {
         assertEquals(8, NewznabProtocol.episodeTemplate(e08)?.second)
     }
 
+    @Test fun `a series title is searched generically, without season and episode fields`() {
+        // Indexers number anime by absolute episode: a TV search's season and episode fields miss them.
+        val caps = NewznabCapabilities(tvParams = setOf("q", "season", "ep"))
+        val episode = UsenetSearchRequest(title = "Sousou no Frieren", series = true, season = 1, episode = 5)
+        val generic = NewznabProtocol.searchUrl(indexer, episode, caps)!!
+        assertEquals("search", generic.queryParameter("t"))
+        assertEquals("Sousou no Frieren S01E05", generic.queryParameter("q"))
+        assertNull(generic.queryParameter("season"))
+        assertNull(generic.queryParameter("ep"))
+        assertEquals("1", generic.queryParameter("extended"))
+        // Without generic search, the TV search's own fields name the episode.
+        val structured = NewznabProtocol.searchUrl(indexer, episode, caps.copy(searchAvailable = false))!!
+        assertEquals("tvsearch", structured.queryParameter("t"))
+        assertEquals("Sousou no Frieren", structured.queryParameter("q"))
+        assertEquals("1", structured.queryParameter("season"))
+        assertEquals("5", structured.queryParameter("ep"))
+    }
+
     @Test fun `capabilities select tmdb searches and respect disabled search types`() {
         val caps = NewznabProtocol.capabilities("""<caps><limits max="50"/><searching><movie-search available="yes" supportedParams="q,tmdbid,year"/><tv-search available="no"/><search available="yes"/></searching></caps>""")
         val url = NewznabProtocol.searchUrl(indexer, UsenetSearchRequest(imdbId = "tt1", tmdbId = "20"), caps)!!
