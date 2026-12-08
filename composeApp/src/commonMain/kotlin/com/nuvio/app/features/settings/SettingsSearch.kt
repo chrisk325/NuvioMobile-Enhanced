@@ -492,6 +492,24 @@ internal fun settingsSearchEntries(
         section = stringResource(Res.string.settings_advanced_section_startup),
         category = advancedCategory,
     )
+    addRow(
+        page = SettingsPage.Advanced,
+        key = "network-speed-test",
+        title = stringResource(Res.string.settings_network_tests_run_speed_test),
+        description = stringResource(Res.string.settings_network_tests_run_speed_test_description),
+        pageLabel = advancedPage,
+        section = stringResource(Res.string.settings_network_tests_section),
+        category = advancedCategory,
+    )
+    addRow(
+        page = SettingsPage.Advanced,
+        key = "network-stream-speed-test",
+        title = stringResource(Res.string.settings_network_tests_run_stream_test),
+        description = stringResource(Res.string.settings_network_tests_stream_results),
+        pageLabel = advancedPage,
+        section = stringResource(Res.string.settings_network_tests_section),
+        category = advancedCategory,
+    )
     if (SentrySettingsRepository.isSupported) {
         addRow(
             page = SettingsPage.Advanced,

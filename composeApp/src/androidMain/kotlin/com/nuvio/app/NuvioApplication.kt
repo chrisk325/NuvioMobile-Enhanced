@@ -14,6 +14,7 @@ import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import com.nuvio.app.core.network.AppUserAgentPlugin
 import com.nuvio.app.core.network.AppUserAgentStorage
+import com.nuvio.app.core.network.LastPlayedStreamStorage
 import com.nuvio.app.core.network.DnsPlatform
 import com.nuvio.app.core.network.SharedOkHttpClient
 import com.nuvio.app.core.network.NetworkErrorInterceptor
@@ -38,6 +39,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         DnsPlatform.initialize(this)
         AppUserAgentStorage.initialize(this)
+        LastPlayedStreamStorage.initialize(this)
         CacheSettingsStorage.initialize(this)
     }
 

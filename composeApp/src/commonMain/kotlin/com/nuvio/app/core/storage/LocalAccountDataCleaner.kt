@@ -8,6 +8,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.network.LastPlayedStreamRepository
 import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
@@ -127,6 +128,7 @@ internal object LocalAccountDataCleaner {
         PlayerLaunchStore.clear()
         StreamLaunchStore.clear()
         StreamContextStore.clear()
+        LastPlayedStreamRepository.clear()
 
         if (profileAuthenticationCleanupFailed) {
             throw IllegalStateException("Local profile authentication cleanup could not be confirmed")

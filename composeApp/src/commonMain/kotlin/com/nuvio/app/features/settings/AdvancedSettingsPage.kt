@@ -157,6 +157,7 @@ internal fun LazyListScope.advancedSettingsContent(
             )
         }
     }
+    networkTestsSettingsContent(isTablet = isTablet)
     if (SentrySettingsRepository.isSupported) {
         item {
             val sentryEnabledFlow = remember {
