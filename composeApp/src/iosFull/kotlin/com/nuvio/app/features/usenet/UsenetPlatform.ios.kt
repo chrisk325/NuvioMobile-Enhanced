@@ -61,7 +61,11 @@ internal actual object UsenetPlatform {
     private val service by lazy {
         BuiltInUsenetService(client, unplayable = unplayable, labels = ::localizedLabels, stats = sourceStats,
             catalog = AppUsenetCatalogSource,
-            sizeBadges = { withContext(Dispatchers.Main) { StreamBadgeSettingsRepository.showFileSizeBadgesSnapshot() } })
+            sizeBadges = { withContext(Dispatchers.Main) { StreamBadgeSettingsRepository.showFileSizeBadgesSnapshot() } },
+            remuxDb = { imdb, season, episode ->
+                val settings = UsenetRepository.engineSettings()
+                if (settings.remuxDb) RemuxDb.versions(settings.remuxDbUrl, imdb, season, episode) else emptyList()
+            })
     }
     private val controller by lazy {
         UsenetEngineController(NativeUsenetEngineLauncher, engineHttp, { UsenetRepository.engineSettings() }, unplayable,

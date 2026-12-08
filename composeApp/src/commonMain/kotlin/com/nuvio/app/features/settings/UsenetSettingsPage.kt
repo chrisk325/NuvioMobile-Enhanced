@@ -23,6 +23,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.player.languageLabelResForCode
 import com.nuvio.app.features.streams.epochMs
+import com.nuvio.app.features.usenet.RemuxDb
 import com.nuvio.app.features.usenet.StreamRankingPreset
 import com.nuvio.app.features.usenet.StreamRankingPresets
 import com.nuvio.app.features.usenet.UsenetConfiguration
@@ -78,6 +79,11 @@ import nuvio.composeapp.generated.resources.usenet_gb
 import nuvio.composeapp.generated.resources.usenet_hide_duplicates
 import nuvio.composeapp.generated.resources.usenet_hide_duplicates_description
 import nuvio.composeapp.generated.resources.usenet_hole_filling
+import nuvio.composeapp.generated.resources.usenet_par2_repair
+import nuvio.composeapp.generated.resources.usenet_par2_repair_description
+import nuvio.composeapp.generated.resources.usenet_remuxdb
+import nuvio.composeapp.generated.resources.usenet_remuxdb_description
+import nuvio.composeapp.generated.resources.usenet_remuxdb_url
 import nuvio.composeapp.generated.resources.usenet_hole_filling_description
 import nuvio.composeapp.generated.resources.usenet_indexer_fallback
 import nuvio.composeapp.generated.resources.usenet_indexer_fallback_description
@@ -187,7 +193,7 @@ private fun rankingPresets(sources: UsenetSourceConfiguration): List<StreamRanki
 /** One of the page's choice dialogs. */
 private enum class UsenetChoice {
     RANKING, LANGUAGE, SORT, MIN_RESOLUTION, MAX_SIZE, MAX_AGE, RESULTS, FETCH, PROFILE, CONNECTIONS,
-    READ_AHEAD, MISSING_ARTICLES, CONSECUTIVE_MISSING, SEARCH_AGENT, DOWNLOAD_AGENT, FALLBACK_ATTEMPTS, INDEXER_PROXY,
+    READ_AHEAD, MISSING_ARTICLES, CONSECUTIVE_MISSING, SEARCH_AGENT, DOWNLOAD_AGENT, FALLBACK_ATTEMPTS, INDEXER_PROXY, REMUXDB_URL,
     NAME_TEMPLATE, DESCRIPTION_TEMPLATE, CUSTOM_ADDON_NAME, ADDON_NAME_FORMAT, FILTERS, SORT_PRIORITY,
 }
 
@@ -392,6 +398,15 @@ internal fun LazyListScope.usenetSettingsContent(
                     engine.prewarmOnLaunch, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(prewarmOnLaunch = value) } }
                 Switch(stringResource(Res.string.usenet_self_hosted), stringResource(Res.string.usenet_self_hosted_description),
                     engine.allowPrivateNetwork, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(allowPrivateNetwork = value) } }
+                Switch(stringResource(Res.string.usenet_par2_repair), stringResource(Res.string.usenet_par2_repair_description),
+                    engine.par2Repair, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(par2Repair = value) } }
+                Switch(stringResource(Res.string.usenet_remuxdb), stringResource(Res.string.usenet_remuxdb_description),
+                    engine.remuxDb, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(remuxDb = value) } }
+                if (engine.remuxDb) {
+                    ChoiceRow(stringResource(Res.string.usenet_remuxdb_url), engine.remuxDbUrl.ifBlank { RemuxDb.DEFAULT_URL }, isTablet) {
+                        choice = UsenetChoice.REMUXDB_URL
+                    }
+                }
                 Switch(stringResource(Res.string.usenet_hole_filling), stringResource(Res.string.usenet_hole_filling_description),
                     engine.holeFilling, isTablet) { value -> UsenetRepository.updateEngineSettings { it.copy(holeFilling = value) } }
                 if (engine.holeFilling) {
@@ -616,6 +631,11 @@ private fun UsenetChoiceDialog(
             agent = engine.searchAgent,
             search = true,
             onSave = { agent -> UsenetRepository.updateEngineSettings { it.copy(searchUserAgent = agent) } },
+            onDismiss = onDismiss,
+        )
+        UsenetChoice.REMUXDB_URL -> UsenetRemuxDbUrlDialog(
+            url = engine.remuxDbUrl.ifBlank { RemuxDb.DEFAULT_URL },
+            onSave = { url -> UsenetRepository.updateEngineSettings { it.copy(remuxDbUrl = url) } },
             onDismiss = onDismiss,
         )
         UsenetChoice.INDEXER_PROXY -> UsenetIndexerProxyDialog(

@@ -369,6 +369,8 @@ internal class UsenetEngineController(
                     put("cacheNzb", configuration.cacheNzb)
                     put("allowPrivateNetwork", configuration.allowPrivateNetwork)
                     put("holeFilling", configuration.holeFilling)
+                    // Engines without PAR2 repair ignore the field.
+                    if (configuration.par2Repair) put("par2Repair", true)
                     put("maxMissingArticles", configuration.maxMissingArticles)
                     put("maxConsecutiveMissing", configuration.maxConsecutiveMissing)
                     nzbProxy?.let { put("nzbProxy", it) }

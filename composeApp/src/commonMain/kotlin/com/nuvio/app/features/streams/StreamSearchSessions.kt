@@ -8,6 +8,8 @@ import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.servers.ServerStreamSource
+import com.nuvio.app.features.usenet.RemuxDb
+import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.features.usenet.UsenetStreamSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -308,7 +310,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     AddonStreamGroup(addon.addonName, addon.addonId, emptyList(), isLoading = false, error = error.message)
                 },
             )
-            onCompletion(StreamLoadCompletion.Addon(group.withDebridAvailability()))
+            onCompletion(StreamLoadCompletion.Addon(group.withRemuxDb(targets).withDebridAvailability()))
         }
     }
 
@@ -395,3 +397,9 @@ internal fun StreamsUiState.withoutPendingGroups(): StreamsUiState {
         emptyStateReason = settled.toEmptyStateReason(anyLoading = false),
     )
 }
+
+/** An addon's Usenet streams RemuxDB has probes of, with what their files hold in their details. */
+private suspend fun AddonStreamGroup.withRemuxDb(targets: StreamSearchTargets): AddonStreamGroup =
+    if (streams.none { it.isUsenet }) this
+    else RemuxDb.enrichAddonStreams(UsenetRepository.engineSettings(), listOf(this),
+        targets.videoId, targets.season, targets.episode).firstOrNull() ?: this

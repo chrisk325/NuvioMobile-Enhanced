@@ -165,10 +165,7 @@ internal class UsenetSidecar(
                 start()
                 if (!appForeground) { stopLocked(); return@withLock }
                 if (!settings().prewarmOnLaunch) {
-                    idleStop = cleanup.launch {
-                        delay(120_000)
-                        mutex.withLock { if (sessionId == null) stopLocked() }
-                    }
+                    idleStop = cleanup.launch { stopWhenIdle(120_000) }
                 }
             } catch (_: Exception) { stopLocked() }
         }
@@ -507,7 +504,7 @@ internal class UsenetSidecar(
         if (settings().prewarmOnLaunch) { idleStop = null; return }
         // Keep the initialized Go runtime and trust roots across episode changes, while dropping
         // all provider sockets, credentials and article buffers.
-        idleStop = cleanup.launch { delay(30_000); mutex.withLock { if (sessionId == null) stopLocked() } }
+        idleStop = cleanup.launch { stopWhenIdle(30_000) }
     }
 
     /** Adds what a closed session's providers did, as the engine answered its close, to their statistics. */
@@ -518,7 +515,43 @@ internal class UsenetSidecar(
 
     fun onAppBackgrounded() {
         cancelPrefetch()
-        cleanup.launch { mutex.withLock { if (sessionId == null) stopLocked() } }
+        cleanup.launch {
+            mutex.withLock {
+                if (sessionId != null) return@withLock
+                // A PAR2 repair keeps the engine until it is done; the next play reads what it rebuilt.
+                if (repairingLocked()) { idleStop?.cancel(); idleStop = cleanup.launch { stopWhenIdle(REPAIR_POLL_MS) } }
+                else stopLocked()
+            }
+        }
+    }
+
+    /**
+     * Stops the engine once no session owns it, [delayMs] from now, unless it is rebuilding a
+     * release from PAR2: then it is asked again every [REPAIR_POLL_MS] until the repair is done.
+     */
+    private suspend fun stopWhenIdle(delayMs: Long) {
+        delay(delayMs)
+        while (true) {
+            mutex.withLock {
+                if (sessionId != null) return
+                if (!repairingLocked()) { stopLocked(); return }
+            }
+            delay(REPAIR_POLL_MS)
+        }
+    }
+
+    /** Whether the engine is rebuilding, or about to rebuild, a release from its PAR2 files. */
+    private suspend fun repairingLocked(): Boolean {
+        val base = endpoint ?: return false
+        if (PAR2_REPAIR_FEATURE !in engineFeatures || process?.let(::isRunning) != true) return false
+        val request = Request.Builder().url("$base/repairs").header("Authorization", "Bearer $token").build()
+        val text = withTimeoutOrNull(2_000L) {
+            withContext(Dispatchers.IO) {
+                runCatching { http.newCall(request).execute().use { if (it.isSuccessful) it.body?.string() else null } }.getOrNull()
+            }
+        } ?: return false
+        val repairs = runCatching { JSONObject(text).optJSONObject("repairs") }.getOrNull() ?: return false
+        return repairs.keys().asSequence().any { repairs.optJSONObject(it)?.optBoolean("finished", true) == false }
     }
 
     private fun clearPreparedLocked() {
@@ -672,6 +705,8 @@ internal class UsenetSidecar(
     companion object {
         const val NZB_CACHE_DIR = "usenet-nzb"
         const val NZB_PROXY_FEATURE = "nzbProxy"
+        const val PAR2_REPAIR_FEATURE = "par2Repair"
+        private const val REPAIR_POLL_MS = 30_000L
         private const val PREPARED_LIFETIME_MS = 120_000L
 
         /** [message] with each URL cut to its scheme and host: no path, query, key or login reaches the log. */
