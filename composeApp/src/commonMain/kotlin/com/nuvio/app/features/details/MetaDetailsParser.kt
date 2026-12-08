@@ -334,31 +334,95 @@ internal object MetaDetailsParser {
         }.toMap()
     }
 
+    /**
+     * Reads `trailers` and `trailerStreams`. Both may hold YouTube ids or stream objects with a direct
+     * http(s) `url`; trailers with a direct URL come first, since every build can play them in the app.
+     */
     private fun JsonObject.trailers(): List<MetaTrailer> =
-        array("trailers").mapNotNull { element ->
-            val trailer = element as? JsonObject ?: return@mapNotNull null
-            val key = trailer.string("key")
-                ?: trailer.string("source")
-                ?: trailer.string("ytId")
-                ?: trailer.string("ytid")
-                ?: return@mapNotNull null
+        parseTrailers(this) { runBlocking { getString(Res.string.generic_trailer) } }
 
-            val normalizedKey = key.trim()
-            if (normalizedKey.isEmpty()) return@mapNotNull null
+    /** [genericTrailerLabel] names a trailer that has no name or type, read only when needed. */
+    internal fun parseTrailers(meta: JsonObject, genericTrailerLabel: () -> String): List<MetaTrailer> = with(meta) {
+        val genericTrailer by lazy(genericTrailerLabel)
+        val trailerStreams = array("trailerStreams").mapNotNull { it as? JsonObject }
+        val streamNamesByYtId = trailerStreams
+            .mapNotNull { stream ->
+                val ytId = stream.trailerYouTubeKey() ?: return@mapNotNull null
+                val name = stream.trailerTitle() ?: return@mapNotNull null
+                ytId to name
+            }
+            .distinctBy { it.first }
+            .toMap()
+
+        val fromTrailers = array("trailers").mapNotNull { element ->
+            val trailer = element as? JsonObject ?: return@mapNotNull null
+            val normalizedKey = trailer.trailerYouTubeKey()
+            val directUrl = if (normalizedKey == null) trailer.trailerDirectUrl() else null
+            val key = normalizedKey ?: directUrl ?: return@mapNotNull null
 
             MetaTrailer(
-                id = trailer.string("id")?.takeIf(String::isNotBlank) ?: normalizedKey,
-                key = normalizedKey,
-                name = trailer.string("name")?.takeIf(String::isNotBlank) ?: runBlocking { getString(Res.string.generic_trailer) },
-                site = trailer.string("site")?.takeIf(String::isNotBlank) ?: "YouTube",
+                id = trailer.string("id")?.takeIf(String::isNotBlank) ?: key,
+                key = key,
+                name = trailer.trailerTitle()
+                    ?: normalizedKey?.let { streamNamesByYtId[it] }
+                    ?: genericTrailer,
+                site = if (directUrl != null) {
+                    DIRECT_TRAILER_SITE
+                } else {
+                    trailer.string("site")?.takeIf(String::isNotBlank) ?: "YouTube"
+                },
                 size = trailer.int("size"),
-                type = trailer.string("type")?.takeIf(String::isNotBlank) ?: runBlocking { getString(Res.string.generic_trailer) },
+                type = trailer.string("type")?.takeIf(String::isNotBlank) ?: genericTrailer,
                 official = trailer.boolean("official") == true,
                 publishedAt = trailer.string("published_at") ?: trailer.string("publishedAt"),
                 seasonNumber = trailer.int("seasonNumber") ?: trailer.int("season_number"),
                 displayName = trailer.string("displayName")?.takeIf(String::isNotBlank),
+                url = directUrl,
+                thumbnail = trailer.optionalTrimmedString("thumbnail"),
             )
         }
+
+        val seenKeys = fromTrailers.mapTo(mutableSetOf()) { it.key }
+        val fromStreams = trailerStreams.mapNotNull { stream ->
+            val ytId = stream.trailerYouTubeKey()
+            val directUrl = if (ytId == null) stream.trailerDirectUrl() else null
+            val key = ytId ?: directUrl ?: return@mapNotNull null
+            if (!seenKeys.add(key)) return@mapNotNull null
+            MetaTrailer(
+                id = key,
+                key = key,
+                name = stream.trailerTitle() ?: genericTrailer,
+                site = if (directUrl != null) DIRECT_TRAILER_SITE else "YouTube",
+                type = genericTrailer,
+                url = directUrl,
+                thumbnail = stream.optionalTrimmedString("thumbnail"),
+            )
+        }
+
+        (fromTrailers + fromStreams).sortedByDescending { it.isDirect }
+    }
+
+    private fun JsonObject.optionalTrimmedString(name: String): String? =
+        (this[name] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
+
+    private fun JsonObject.trailerYouTubeKey(): String? =
+        listOf("key", "source", "ytId", "ytid").firstNotNullOfOrNull { optionalTrimmedString(it) }
+            ?: optionalTrimmedString("url")?.takeIf { isYouTubeUrl(it) }
+
+    private fun JsonObject.trailerTitle(): String? =
+        listOf("name", "title", "description").firstNotNullOfOrNull { optionalTrimmedString(it) }
+
+    private fun JsonObject.trailerDirectUrl(): String? =
+        optionalTrimmedString("url")?.takeIf { isHttpTrailerUrl(it) && !isYouTubeUrl(it) }
+
+    private fun isHttpTrailerUrl(url: String): Boolean =
+        url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+
+    /** A YouTube page is no video file: it is resolved like a YouTube id, or opened externally. */
+    private val youTubeUrlRegex =
+        Regex("""^https?://([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)([/?#:]|$)""", RegexOption.IGNORE_CASE)
+
+    private fun isYouTubeUrl(url: String): Boolean = youTubeUrlRegex.containsMatchIn(url)
 
     private fun JsonObject.embeddedStreams(): List<StreamItem> {
         val arr = this["streams"] as? JsonArray ?: return emptyList()

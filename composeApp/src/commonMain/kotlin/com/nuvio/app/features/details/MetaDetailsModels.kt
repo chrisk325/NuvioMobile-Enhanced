@@ -76,7 +76,19 @@ data class MetaTrailer(
     val seasonNumber: Int? = null,
     val displayName: String? = null,
     val iso6391: String? = null,
-)
+    /** A direct http(s) video URL from an addon trailer stream; set only when there's no YouTube id. */
+    val url: String? = null,
+    val thumbnail: String? = null,
+) {
+    /** The direct URL to play, or null for a YouTube trailer. */
+    val directUrl: String?
+        get() = url?.trim()?.takeIf(String::isNotBlank)
+
+    val isDirect: Boolean
+        get() = directUrl != null
+}
+
+internal const val DIRECT_TRAILER_SITE = "Direct"
 
 data class MetaPerson(
     val name: String,
