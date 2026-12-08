@@ -156,6 +156,11 @@
     <string name="usenet_fallback_max_attempts">Max fallback attempts</string>
     <string name="usenet_fallback_max_attempts_description">Try up to this many following releases (1–50). All attempts share a two-minute preparation budget.</string>
     <string name="usenet_trying_next">Trying next release (attempt %1$s)…</string>
+    <string name="usenet_repair_queued">Missing articles found. Waiting to rebuild them from PAR2…</string>
+    <string name="usenet_repair_checking">Rebuilding missing articles from PAR2: checking the release… %1$s%</string>
+    <string name="usenet_repair_recovery">Rebuilding missing articles from PAR2: downloading recovery data… %1$s%</string>
+    <string name="usenet_repair_reading">Rebuilding missing articles from PAR2: reading the release… %1$s%</string>
+    <string name="usenet_repair_rebuilding">Rebuilding missing articles from PAR2… %1$s%</string>
     <string name="usenet_trying_next_reason">%1$s. Trying next release (attempt %2$s)…</string>
     <string name="usenet_fallback_exhausted">No other Usenet release opened. Choose another source or retry.</string>
     <string name="usenet_preparation_budget_exhausted">Usenet preparation time budget exhausted</string>

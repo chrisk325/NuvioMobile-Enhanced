@@ -91,6 +91,8 @@ internal class UsenetEngineController(
     /** What the running engine named in its readiness record beyond protocol 1. */
     private var engineFeatures: Set<String> = emptySet()
     private var sessionId: String? = null
+    /** The PAR2 repair key of each session the engine named one for, by playback URL. Guarded by tablesLock. */
+    private val sessionRepairs = mutableMapOf<String, String>()
     @Volatile private var playbackUrl: String? = null
     private var idleStop: Job? = null
     private val retiredSessions = mutableSetOf<String>() // guarded by mutex
@@ -370,7 +372,12 @@ internal class UsenetEngineController(
                     put("allowPrivateNetwork", configuration.allowPrivateNetwork)
                     put("holeFilling", configuration.holeFilling)
                     // Engines without PAR2 repair ignore the field.
-                    if (configuration.par2Repair) put("par2Repair", true)
+                    if (configuration.par2Repair) {
+                        put("par2Repair", true)
+                        // Playback that reaches articles the repair will rebuild waits for it
+                        // instead of failing or filling the gap with zeros.
+                        put("par2RepairWait", true)
+                    }
                     put("maxMissingArticles", configuration.maxMissingArticles)
                     put("maxConsecutiveMissing", configuration.maxConsecutiveMissing)
                     nzbProxy?.let { put("nzbProxy", it) }
@@ -422,9 +429,11 @@ internal class UsenetEngineController(
             playbackUrl = url
             sessionStats[newId] = SessionStats(stream.nzbServers, if (episode != null) ContentKind.SHOW else ContentKind.MOVIE)
             trace.engine = result["startup"] as? JsonObject ?: JsonObject(emptyMap())
+            val repairKey = (result["repair"] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
             synchronized(tablesLock) {
                 playing[url] = stream
                 traces[url] = trace
+                repairKey?.let { sessionRepairs[url] = it }
             }
             // Only an NZB the engine says it fetched counts as a download from the indexer.
             val nzbLookup = ((trace.engine["nzbCache"] as? JsonObject)?.get("lookup") as? JsonPrimitive)?.content
@@ -433,13 +442,14 @@ internal class UsenetEngineController(
             resolved
         } catch (e: Exception) {
             // Prefetches open here too, so a release found unplayable before it was chosen counts.
-            (e as? UsenetPreparationException)?.failure?.let {
+            val repairing = (e as? UsenetPreparationException)?.failure == UsenetRepairs.REPAIRING
+            (e as? UsenetPreparationException)?.failure?.takeUnless { repairing }?.let {
                 unplayable.record(stream, it)
                 if (it in UnplayableReleases.KINDS) stats?.unavailable(stream.nzbUrl)
             }
             // An open the engine refused never becomes a session to close: what its providers did,
             // such as the articles they lacked, came with the refusal.
-            (e as? UsenetPreparationException)?.providers?.let { report ->
+            (e as? UsenetPreparationException)?.providers?.takeUnless { repairing }?.let { report ->
                 runCatching {
                     stats?.providerSession(stream.nzbServers, if (episode != null) ContentKind.SHOW else ContentKind.MOVIE,
                         report, refused = true, failure = e.failure)
@@ -452,6 +462,9 @@ internal class UsenetEngineController(
             }
             if (previousId != null && sessionId == previousId && running) {
                 openedId?.let(::retireSessionLocked)
+            } else if (repairing && running) {
+                // The engine is rebuilding the release: keep it for the open that follows the repair.
+                if (sessionId == null) { idleStop?.cancel(); idleStop = cleanup.launch { stopWhenRepaired() } }
             } else {
                 stopLocked()
             }
@@ -580,6 +593,38 @@ internal class UsenetEngineController(
         cleanup.launch { mutex.withLock { if (sessionId == null) stopLocked() } }
     }
 
+    /** Stops the engine once no session owns it and it is no longer rebuilding a release from PAR2. */
+    private suspend fun stopWhenRepaired() {
+        while (true) {
+            delay(30_000)
+            mutex.withLock {
+                if (sessionId != null) return
+                val keys = synchronized(tablesLock) { sessionRepairs.values.toSet() }
+                val unfinished = keys.any { key -> repairState(key)?.finished == false }
+                if (!unfinished) { stopLocked(); return }
+            }
+        }
+    }
+
+    /** The PAR2 repair key the engine named for the session at [url]. */
+    fun repairKey(url: String): String? = synchronized(tablesLock) { sessionRepairs[url] }
+
+    /** Where the engine's PAR2 repair [key] has got to; null when it has none or does not answer. */
+    suspend fun repairState(key: String): UsenetRepairProgress? {
+        val url = endpoint ?: return null
+        val bearer = token ?: return null
+        return try {
+            withTimeoutOrNull(5_000L) {
+                val response = http.get("$url/repairs/${encodeUrlComponent(key)}") { header("Authorization", "Bearer $bearer") }
+                if (response.status.isSuccess()) UsenetRepairProgress.parse(response.bodyAsText()) else null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun clearPreparedLocked() {
         preparedExpiry?.cancel(); preparedExpiry = null
         preparedStream = null; preparedKey = null
@@ -691,6 +736,7 @@ internal class UsenetEngineController(
         throw UsenetPreparationException(
             text.take(240).ifBlank { "The Usenet engine answered HTTP ${response.status.value}." }, scope, failure,
             providers = response.headers["X-Usenet-Providers"],
+            repair = response.headers["X-Usenet-Repair"],
         )
     }
 

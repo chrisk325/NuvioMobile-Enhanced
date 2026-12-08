@@ -49,6 +49,8 @@ class UsenetPlaybackException(
     /** The engine's failure kind, such as "missing-article", when it sent one. */
     val failure: String? = null,
     val scope: UsenetFailureScope = UsenetFailureScope.SOURCE,
+    /** With failure "repairing": the engine's PAR2 repair that will rebuild what is missing. */
+    val repair: String? = null,
 ) : Exception(message)
 
 /**
@@ -127,6 +129,12 @@ internal expect object UsenetPlatform {
 
     /** Ends the engine session that plays [url], if it still owns it. */
     fun release(url: String?)
+
+    /** The PAR2 repair key the engine named for the session that plays [url]. */
+    fun repairKey(url: String): String?
+
+    /** Where the engine's PAR2 repair [key] has got to; null when it has none or does not answer. */
+    suspend fun repairState(key: String): UsenetRepairProgress?
 
     /**
      * The built-in release Reuse Last Link kept, with today's providers and indexer key; null when

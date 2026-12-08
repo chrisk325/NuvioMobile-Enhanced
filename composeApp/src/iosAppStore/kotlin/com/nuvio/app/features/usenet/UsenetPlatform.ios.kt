@@ -65,6 +65,10 @@ internal actual object UsenetPlatform {
 
     actual fun release(url: String?) = Unit
 
+    actual fun repairKey(url: String): String? = null
+
+    actual suspend fun repairState(key: String): UsenetRepairProgress? = null
+
     actual fun markStartup(url: String, name: String) = Unit
 
     actual fun markStartupValue(url: String, name: String, value: Long) = Unit

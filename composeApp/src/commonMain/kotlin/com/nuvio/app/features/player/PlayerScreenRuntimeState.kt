@@ -285,6 +285,11 @@ internal class PlayerScreenRuntime(
     /** Automatic Usenet fallback of the release playing now, from the stream screen or a source switch. */
     var usenetFallbackSession: UsenetFallbackSession? = null
     var usenetFallbackJob: Job? = null
+    /** Playback waiting for the PAR2 repair of its Usenet release, while it waits. */
+    var usenetRepairJob: Job? = null
+    /** How far that repair has got, while playback waits for it. */
+    var usenetRepairMessage by mutableStateOf<String?>(null)
+    var usenetRepairProgress by mutableStateOf<Float?>(null)
 
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)

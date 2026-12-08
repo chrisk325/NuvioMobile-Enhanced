@@ -176,11 +176,15 @@ internal actual object UsenetPlatform {
                 UsenetPreparationException.Scope.PROVIDER -> UsenetFailureScope.PROVIDER
                 UsenetPreparationException.Scope.ENGINE -> UsenetFailureScope.ENGINE
             }
-            throw UsenetPlaybackException(e.message.orEmpty(), e.failure, scope)
+            throw UsenetPlaybackException(e.message.orEmpty(), e.failure, scope, repair = e.repair)
         } catch (e: Exception) {
             throw UsenetPlaybackException(e.message ?: e::class.simpleName.orEmpty())
         }
     }
+
+    actual fun repairKey(url: String): String? = if (ready) sidecar.repairKey(url) else null
+
+    actual suspend fun repairState(key: String): UsenetRepairProgress? = if (ready) sidecar.repairState(key) else null
 
     actual fun release(url: String?) {
         if (ready) sidecar.release(url)

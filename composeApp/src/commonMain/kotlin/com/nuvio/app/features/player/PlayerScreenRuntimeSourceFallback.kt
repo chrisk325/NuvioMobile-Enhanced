@@ -72,6 +72,55 @@ internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?)
 }
 
 /**
+ * When playback of a Usenet release stopped at articles the engine is rebuilding from PAR2, waits
+ * for the repair, showing its progress, then plays on from where it stopped with the rebuilt data.
+ * A failed repair resumes the same way, and the engine then fills the gap or fails as it would
+ * have without waiting. The engine is asked first; when it is rebuilding nothing, [otherwise]
+ * handles the error as before.
+ *
+ * Returns `true` when the engine is being asked or the repair waited for: the error is not shown.
+ */
+internal fun PlayerScreenRuntime.waitForUsenetRepairAfterError(otherwise: () -> Unit): Boolean {
+    if (usenetRepairJob?.isActive == true) return true
+    val url = activeSourceUrl
+    if (!UsenetPlayback.hasRepair(url)) return false
+    val position = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val started = initialLoadCompleted
+    usenetRepairJob = scope.launch {
+        val key = UsenetPlayback.unfinishedRepair(url)
+        if (key == null || activeSourceUrl != url) {
+            otherwise()
+            return@launch
+        }
+        log.i { "Usenet release waits for its PAR2 repair at ${position}ms" }
+        errorMessage = null
+        // Releases the player, which would only keep asking for what is not there yet.
+        activePlaybackSourceUrl = null
+        val progress = launch {
+            UsenetPlayback.repairProgress.collect { state ->
+                usenetRepairMessage = state?.let { UsenetPlayback.repairMessage(it) }
+                usenetRepairProgress = state?.fraction
+            }
+        }
+        val ok = try {
+            UsenetPlayback.awaitRepair(key)
+        } finally {
+            progress.cancel()
+            usenetRepairMessage = null
+            usenetRepairProgress = null
+        }
+        log.i { "Usenet PAR2 repair finished ok=$ok; playing on" }
+        if (activeSourceUrl != url) return@launch
+        if (started && position > 0L) {
+            activeInitialPositionMs = position
+            activeInitialProgressFraction = null
+        }
+        activePlaybackSourceUrl = url
+    }
+    return true
+}
+
+/**
  * When the engine gave up on the Usenet release playing now, plays the next release of its
  * automatic Usenet fallback, from the current position. It applies to releases the user picked
  * too, and only while Automatic Usenet fallback is on.
