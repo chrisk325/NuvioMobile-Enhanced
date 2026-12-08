@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.320",
+          "buildVersion": "297",
+          "date": "2026-12-08T12:06:36Z",
+          "localizedDescription": "- [Pin the Usenet engine that says what an NZB link returned instead (#171)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/171) @chrisk325  \n- [Pin the Usenet engine that names an NZB host it could not find (#170)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/170) @chrisk325  \n- [usenet engine dns pin (#169)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/169) @chrisk325  \n- [Import the contentLength extension in NetworkSpeedTest (#168)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/168) @chrisk325  \n- [Build the iOS Usenet engine from main and record the merged engine (#167)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/167) @chrisk325  \n- [Pin the Usenet engine that names NZB download failures (#166)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/166) @chrisk325  \n- [add speedtest and port (#165)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/165) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.320-beta/nuvio-1.1.320-enhanced-release.ipa",
+          "size": 96251142,
+          "sha256": "86729e726a3936ce59334a12307fa2813ba90db2551de6f25e9082b724a85252",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.315",
           "buildVersion": "292",
           "date": "2026-12-05T04:06:37Z",
