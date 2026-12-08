@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.network.LastPlayedStreamRepository
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.home.MetaPreview
 import androidx.compose.animation.AnimatedVisibility
@@ -335,6 +336,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 }
                 val animeContentState = remember { mutableStateOf(false) }
                 if (isAnimePlayback && !animeContentState.value) animeContentState.value = true
+                val lastPlayedStreamRecorded = remember { mutableStateOf(false) }
                 PlatformPlayerSurface(
                     sourceUrl = playerSurfaceSourceUrl,
                     sourceAudioUrl = activeSourceAudioUrl,
@@ -370,6 +372,19 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         refreshAudioTracksIfChanged()
                         if (!snapshot.isLoading) initialLoadCompleted = true
                         if (snapshot.isPlaying && !snapshot.isLoading) UsenetPlayback.onFirstFrame(activeSourceUrl)
+                        // Kept for the stream speed test in Advanced settings, once it really plays.
+                        if (!lastPlayedStreamRecorded.value && !isLiveTvPlayback && snapshot.isPlaying &&
+                            !snapshot.isLoading && snapshot.durationMs > 0L
+                        ) {
+                            lastPlayedStreamRecorded.value = true
+                            LastPlayedStreamRepository.record(
+                                url = playerSurfaceSourceUrl,
+                                headers = activeSourceHeaders,
+                                durationMs = snapshot.durationMs,
+                                fileSizeBytes = activeStream?.behaviorHints?.videoSize,
+                                streamType = activeStreamType,
+                            )
+                        }
                         if (snapshot.isEnded) {
                             shouldPlay = false
                             controlsVisible = !playerControlsLocked

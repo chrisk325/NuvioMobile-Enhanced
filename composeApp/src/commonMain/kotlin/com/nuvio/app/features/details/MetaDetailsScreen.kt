@@ -167,7 +167,6 @@ import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.toggleTrackingLibraryMembership
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.TrackingProviderId
-import com.nuvio.app.features.trailer.TrailerPlaybackResolver
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.previousReleasedEpisodesBefore
@@ -722,7 +721,10 @@ fun MetaDetailsScreen(
                 var trailerRequestToken by remember(meta.id) { mutableIntStateOf(0) }
                 var isLeavingDetails by remember(meta.id) { mutableStateOf(false) }
                 val heroTrailerCandidate = remember(meta.trailers) {
-                    selectHeroTrailer(meta.trailers)
+                    selectHeroTrailer(meta.trailers, AppFeaturePolicy.youTubeTrailerPlaybackEnabled)
+                }
+                val hasDirectTrailers = remember(meta.trailers) {
+                    meta.trailers.any { it.isDirect }
                 }
                 val heroTrailerPlaybackEnabled = AppFeaturePolicy.heroTrailerPlaybackSupported &&
                     inAppTrailerPlaybackEnabled &&
@@ -757,7 +759,7 @@ fun MetaDetailsScreen(
                     }
                     val resolvedSource = async {
                         runCatching {
-                            TrailerPlaybackResolver.resolveFromYouTubeUrl(heroTrailerCandidate.youtubePlaybackUrl())
+                            heroTrailerCandidate.resolvePlaybackSource()
                         }.getOrNull()
                     }
                     if (heroTrailerStartDelaySeconds > 0) {
@@ -781,9 +783,8 @@ fun MetaDetailsScreen(
                 }
                 val resolveTrailer: (MetaTrailer) -> Unit = remember(meta.id, inAppTrailerPlaybackEnabled, uriHandler) {
                     { trailer ->
-                        val youtubeUrl = trailer.youtubePlaybackUrl()
-                        if (!inAppTrailerPlaybackEnabled) {
-                            runCatching { uriHandler.openUri(youtubeUrl) }
+                        if (!trailer.playsInApp()) {
+                            runCatching { uriHandler.openUri(trailer.youtubePlaybackUrl()) }
                         } else {
                             selectedTrailer = trailer
                             trailerPlaybackSource = null
@@ -793,7 +794,7 @@ fun MetaDetailsScreen(
                             val currentRequestToken = trailerRequestToken
                             trailerScope.launch {
                                 val resolvedSource = runCatching {
-                                    TrailerPlaybackResolver.resolveFromYouTubeUrl(youtubeUrl)
+                                    trailer.resolvePlaybackSource()
                                 }.getOrNull()
                                 if (currentRequestToken != trailerRequestToken) {
                                     return@launch
@@ -1709,7 +1710,7 @@ fun MetaDetailsScreen(
                             )
                         }
 
-                        if (inAppTrailerPlaybackEnabled) {
+                        if (inAppTrailerPlaybackEnabled || hasDirectTrailers) {
                             TrailerPlayerPopup(
                                 visible = selectedTrailer != null,
                                 trailerTitle = selectedTrailer?.displayName ?: selectedTrailer?.name.orEmpty(),
@@ -2607,6 +2608,7 @@ private fun ConfiguredMetaSections(
                         onTrailerClick = onTrailerClick,
                         showHeader = showHeader,
                         horizontalScrollPadding = horizontalScrollPadding,
+                        fallbackThumbnail = meta.background,
                     )
                 }
             }

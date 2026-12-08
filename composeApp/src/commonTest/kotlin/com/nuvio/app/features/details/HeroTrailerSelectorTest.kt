@@ -54,10 +54,29 @@ class HeroTrailerSelectorTest {
         assertNull(selectHeroTrailer(listOf(trailer(id = "other", site = "Vimeo"))))
     }
 
+    @Test
+    fun `prefers YouTube trailers and falls back to direct url trailers`() {
+        val direct = trailer(id = "direct", url = "https://cdn.example/trailer.mp4")
+        val youtube = trailer(id = "youtube", type = "Teaser")
+
+        assertEquals("youtube", selectHeroTrailer(listOf(direct, youtube))?.id)
+        assertEquals("direct", selectHeroTrailer(listOf(direct))?.id)
+    }
+
+    @Test
+    fun `selects only direct url trailers when YouTube playback is unavailable`() {
+        val direct = trailer(id = "direct", url = "https://cdn.example/trailer.mp4")
+        val youtube = trailer(id = "youtube", official = true)
+
+        assertEquals("direct", selectHeroTrailer(listOf(youtube, direct), youTubePlaybackEnabled = false)?.id)
+        assertNull(selectHeroTrailer(listOf(youtube), youTubePlaybackEnabled = false))
+    }
+
     private fun trailer(
         id: String,
-        key: String = id,
-        site: String = "YouTube",
+        url: String? = null,
+        key: String = url ?: id,
+        site: String = if (url != null) DIRECT_TRAILER_SITE else "YouTube",
         type: String = "Trailer",
         official: Boolean = false,
         publishedAt: String? = null,
@@ -72,5 +91,6 @@ class HeroTrailerSelectorTest {
             official = official,
             publishedAt = publishedAt,
             seasonNumber = seasonNumber,
+            url = url,
         )
 }

@@ -961,7 +961,11 @@ object TmdbMetadataService {
         }
 
         if (enrichment != null && settings.useTrailers && enrichment.trailers.isNotEmpty()) {
-            updated = updated.copy(trailers = enrichment.trailers)
+            // TMDB only lists YouTube videos: keep the addon's direct-URL trailers, which every
+            // build can play in the app.
+            val tmdbKeys = enrichment.trailers.mapTo(mutableSetOf()) { it.key }
+            val addonDirectTrailers = meta.trailers.filter { it.isDirect && it.key !in tmdbKeys }
+            updated = updated.copy(trailers = enrichment.trailers + addonDirectTrailers)
         }
 
         return updated
