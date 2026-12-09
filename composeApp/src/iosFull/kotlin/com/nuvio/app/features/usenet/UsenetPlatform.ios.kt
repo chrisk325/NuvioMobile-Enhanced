@@ -67,6 +67,7 @@ internal actual object UsenetPlatform {
                 if (settings.remuxDb) RemuxDb.versions(settings.remuxDbUrl, imdb, season, episode) else emptyList()
             })
     }
+    private val torznab by lazy { TorznabSearcher(service, client) }
     private val controller by lazy {
         UsenetEngineController(NativeUsenetEngineLauncher, engineHttp, { UsenetRepository.engineSettings() }, unplayable,
             sourceStats, UsenetStartupReports::save)
@@ -198,7 +199,10 @@ internal actual object UsenetPlatform {
         season: Int?,
         episode: Int?,
         contentId: String?,
-    ): TorznabSearchResult? = null
+    ): TorznabSearchResult? {
+        if (!config.torznab.ready) return null
+        return withContext(Dispatchers.IO) { torznab.search(config, type, videoId, season, episode, contentId) }
+    }
 
     actual val outcomeChanges: StateFlow<Int> = outcomeRevision.asStateFlow()
 
