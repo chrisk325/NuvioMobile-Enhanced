@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.323",
+          "buildVersion": "300",
+          "date": "2026-12-09T05:05:35Z",
+          "localizedDescription": "- [Pin the iOS Usenet library to the release for engine 8625993 (#175)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/175) @chrisk325  \n- [torznab support (#174)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/174) @chrisk325  \n- [lot of fixes and improvements to the usenet engine (#173)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/173) @chrisk325  \n- [rewriting the usenet engine (#172)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/172) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.323-beta/nuvio-1.1.323-enhanced-release.ipa",
+          "size": 96688121,
+          "sha256": "753aeee0148a2025830e568102452fc85c58bc92ed0477b1dd1a70faf7ce9149",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.320",
           "buildVersion": "297",
           "date": "2026-12-08T12:06:36Z",
