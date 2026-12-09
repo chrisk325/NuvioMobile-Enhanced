@@ -1,5 +1,8 @@
 package com.nuvio.app.features.usenet
 
+import com.nuvio.app.features.vpn.EngineRoute
+import com.nuvio.app.features.vpn.WireGuardVpn
+import kotlinx.coroutines.flow.drop
 import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
@@ -60,6 +63,8 @@ internal class UsenetSidecar(
         .readTimeout(120, TimeUnit.SECONDS).callTimeout(150, TimeUnit.SECONDS).build()
     private var process: Process? = null
     private var processProfile: String? = null
+    /** The route the running engine's connections were opened on. */
+    private var processRoute: EngineRoute? = null
     @Volatile private var endpoint: String? = null
     @Volatile private var token: String? = null
     /** The PAR2 repair key of each session the engine named one for, by playback URL. */
@@ -138,6 +143,16 @@ internal class UsenetSidecar(
 
     private val startupReader = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "usenet-sidecar-io").apply { isDaemon = true }
+    }
+
+    init {
+        // The VPN went up, down or was replaced: the engine's provider connections were opened on
+        // the old route, so it stops, even mid-playback, rather than carry on outside the tunnel.
+        cleanup.launch {
+            WireGuardVpn.route.drop(1).collect { route ->
+                mutex.withLock { if (process != null && processRoute != route) stopLocked() }
+            }
+        }
     }
 
     /** Shares the session mutex so launch and Play cannot start duplicate children. */
@@ -300,6 +315,9 @@ internal class UsenetSidecar(
         var openedId: String? = null
         return try {
             trace.mark("resolve_lock_acquired")
+            if (WireGuardVpn.awaitEngineRoute() == EngineRoute.Blocked) {
+                throw UsenetPreparationException(VPN_NOT_CONNECTED_MESSAGE, UsenetPreparationException.Scope.ENGINE)
+            }
             start(trace)
             previousId = sessionId
             trace.mark("engine_ready")
@@ -604,9 +622,14 @@ internal class UsenetSidecar(
     private fun start(trace: Trace? = null) {
         idleStop?.cancel(); idleStop = null
         val cfg = settings()
+        val route = WireGuardVpn.route.value
+        if (route == EngineRoute.Blocked) {
+            stopLocked()
+            throw UsenetPreparationException(VPN_NOT_CONNECTED_MESSAGE, UsenetPreparationException.Scope.ENGINE)
+        }
         // A settings change must not restart the engine underneath the playing source while its
         // replacement is still being prepared. The new memory target applies once no session owns it.
-        if (process?.let(::isRunning) == true && endpoint != null &&
+        if (process?.let(::isRunning) == true && endpoint != null && processRoute == route &&
             (processProfile == cfg.profile || sessionId != null)) {
             trace?.mark("sidecar_reused")
             return
@@ -627,6 +650,7 @@ internal class UsenetSidecar(
         trace?.mark("sidecar_spawned")
         process = child
         processProfile = cfg.profile
+        processRoute = route
         startupReader.execute { drainQuietly(child.errorStream) }
         val bootstrap = JSONObject().apply {
             put("token", secret)
@@ -719,7 +743,7 @@ internal class UsenetSidecar(
         sessionStats.clear()
         idleStop?.cancel(); idleStop = null
         val child = process
-        process = null; processProfile = null; endpoint = null; token = null; engineFeatures = emptySet(); sessionId = null; playbackUrl = null
+        process = null; processProfile = null; processRoute = null; endpoint = null; token = null; engineFeatures = emptySet(); sessionId = null; playbackUrl = null
         sessionRepairs.clear()
         if (child != null) {
             runCatching { child.outputStream.close() }
@@ -736,6 +760,8 @@ internal class UsenetSidecar(
     companion object {
         const val NZB_CACHE_DIR = "usenet-nzb"
         const val NZB_PROXY_FEATURE = "nzbProxy"
+        const val VPN_NOT_CONNECTED_MESSAGE =
+            "The VPN is on but not connected, so the Usenet engine was not started. Check it in Settings."
         const val PAR2_REPAIR_FEATURE = "par2Repair"
         private const val REPAIR_POLL_MS = 30_000L
         private const val PREPARED_LIFETIME_MS = 120_000L

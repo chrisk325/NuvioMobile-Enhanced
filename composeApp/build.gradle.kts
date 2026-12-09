@@ -544,6 +544,11 @@ kotlin {
                 // Bounded-time matching for the user-written rules of Usenet sorting profiles.
                 implementation("com.google.re2j:re2j:1.8")
                 implementation("com.google.code.gson:gson:2.11.0")
+                // WireGuard's own userspace tunnel behind a VpnService for this app only. Full
+                // builds only: Google Play allows VpnService only in apps that are VPNs.
+                if (androidDistribution == "full") {
+                    implementation("com.wireguard.android:tunnel:1.0.20260102")
+                }
                 // libass - atlas-based subtitle rendering (from NuvioMedia/nuvio-libass)
                 implementation(files("libs/nuvio-libass-release.aar"))
                 implementation(libs.ktor.client.okhttp)

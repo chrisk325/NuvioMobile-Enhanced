@@ -503,6 +503,8 @@ internal fun LazyListScope.usenetSettingsContent(
             }
         }
 
+        WireGuardVpnSettingsSection(isTablet = isTablet, leadingSpace = true)
+
         Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
         SettingsSection(title = stringResource(Res.string.usenet_section_diagnostics), isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
