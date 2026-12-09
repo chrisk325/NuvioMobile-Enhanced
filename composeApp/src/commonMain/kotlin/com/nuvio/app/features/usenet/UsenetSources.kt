@@ -71,8 +71,37 @@ data class UsenetIndexer(
     val strictTitleMatching: Boolean = false,
     /** On: a title search drops releases whose reported IDs disagree with the title's. */
     val rejectConflictingIds: Boolean = true,
+    /** Newznab indexers list NZBs; Torznab indexers (Jackett, Prowlarr) list torrents played through debrid. */
+    val protocol: IndexerProtocol = IndexerProtocol.NEWZNAB,
 ) {
     override fun toString() = "UsenetIndexer(id=$id, enabled=$enabled)"
+}
+
+@Serializable
+enum class IndexerProtocol { NEWZNAB, TORZNAB }
+
+/**
+ * Torznab indexers, searched like Newznab ones; their torrents play through the debrid service
+ * chosen in Integrations (TorBox or Premiumize), so they need no Usenet provider.
+ */
+@Serializable
+data class TorznabConfiguration(
+    val enabled: Boolean = false,
+    val indexers: List<UsenetIndexer> = emptyList(),
+    /** On: torrents the debrid service has not cached are hidden, since they cannot play at once. */
+    val onlyCached: Boolean = true,
+    /** [UsenetSourceConfiguration.UNLIMITED_RESULTS] lists every cached result. */
+    val maxResults: Int = 50,
+) {
+    val ready: Boolean get() = enabled && indexers.any { it.enabled }
+
+    val resultLimit: Int get() = if (maxResults == UsenetSourceConfiguration.UNLIMITED_RESULTS) Int.MAX_VALUE else maxResults
+
+    fun normalized() = copy(indexers = indexers.map { it.copy(protocol = IndexerProtocol.TORZNAB) }.sortedBy { it.priority })
+
+    companion object {
+        const val GROUP_NAME = "Torznab"
+    }
 }
 
 /**
@@ -144,6 +173,8 @@ data class UsenetSourceConfiguration(
     val addonNameFormat: String = DEFAULT_USENET_ADDON_NAME_FORMAT,
     /** Non-blank: the one name of every Usenet result's group, in place of its label. */
     val customAddonName: String = "",
+    /** Torrent indexers, a separate source from Usenet with its own switch. */
+    val torznab: TorznabConfiguration = TorznabConfiguration(),
 ) {
     val audioRules get() = audioLanguageFilters ?: UsenetFilterRules(preferred = listOfNotNull(preferredAudioLanguage))
     val subtitleRules get() = subtitleLanguageFilters ?: UsenetFilterRules(preferred = listOfNotNull(preferredSubtitleLanguage))
@@ -202,7 +233,8 @@ data class UsenetSourceConfiguration(
     fun servers(): List<String> = providers.filter { it.enabled }.map { it.serverUrl() }
 
     /** List order is the hierarchy: by priority, then by the user's order within a priority. */
-    fun normalized() = copy(providers = providers.sortedBy { it.priority }, indexers = indexers.sortedBy { it.priority })
+    fun normalized() = copy(providers = providers.sortedBy { it.priority }, indexers = indexers.sortedBy { it.priority },
+        torznab = torznab.normalized())
 
     companion object {
         const val UNLIMITED_RESULTS = 0

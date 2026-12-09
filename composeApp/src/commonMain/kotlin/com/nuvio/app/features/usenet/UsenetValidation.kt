@@ -62,6 +62,8 @@ internal fun UsenetSourceConfiguration.validate() {
     require(indexers.map { it.id }.distinct().size == indexers.size)
     providers.forEach { it.validate() }
     indexers.forEach { it.validate() }
+    require(indexers.none { it.protocol == IndexerProtocol.TORZNAB }) { "Torznab indexers belong in the Torznab list" }
+    torznab.validate()
     require(providers.filter { it.enabled }.sumOf { it.connections } <= 4096) { "Total connections exceed 4096" }
     require(minResolution in listOf(0, 480, 720, 1080, 2160))
     require(
@@ -70,4 +72,13 @@ internal fun UsenetSourceConfiguration.validate() {
                 maxResults in 1..UsenetSourceConfiguration.MAX_LISTED_RESULTS) &&
             indexerResultsLimit in UsenetSourceConfiguration.AUTO_INDEXER_RESULTS..UsenetSourceConfiguration.MAX_INDEXER_RESULTS,
     )
+}
+
+internal fun TorznabConfiguration.validate() {
+    require(indexers.size <= 20) { "Too many Torznab indexers" }
+    require(indexers.map { it.id }.distinct().size == indexers.size)
+    require(indexers.all { it.protocol == IndexerProtocol.TORZNAB })
+    indexers.forEach { it.validate() }
+    require(maxResults == UsenetSourceConfiguration.UNLIMITED_RESULTS ||
+        maxResults in 1..UsenetSourceConfiguration.MAX_LISTED_RESULTS)
 }

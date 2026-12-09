@@ -32,6 +32,7 @@ import com.nuvio.app.features.streams.toPluginProviderGroups
 import com.nuvio.app.features.usenet.BuiltInUsenetOrder
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.TorznabStreamSource
 import com.nuvio.app.features.usenet.UsenetStreamSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -276,8 +277,9 @@ object PlayerStreamsRepository {
         )
         // The same targets as the stream screen, so both share one search.
         val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
+        val torznabSource = if (isNativeServerRequest) null else TorznabStreamSource.create(type, videoId, season, episode, parentMetaId)
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null && torznabSource == null) {
             InAppLogger.warn("Streams/PlayerStreamsRepository", "No stream addons or plugin scrapers installed for type=$type id=$videoId")
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
@@ -305,7 +307,7 @@ object PlayerStreamsRepository {
                 "for type=$type id=$videoId",
         )
 
-        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null && torznabSource == null) {
             InAppLogger.warn("Streams/PlayerStreamsRepository", "No compatible stream addon/plugin for type=$type id=$videoId")
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
@@ -323,6 +325,7 @@ object PlayerStreamsRepository {
             serverSources = serverSources,
             pluginProviderGroups = pluginProviderGroups,
             usenetSource = usenetSource,
+            torznabSource = torznabSource,
         )
         val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
             addonNames = streamAddons.map { it.addonName },
@@ -344,7 +347,7 @@ object PlayerStreamsRepository {
                 streams = emptyList(),
                 isLoading = true,
             )
-        } + serverSources.map { it.loadingGroup() } + listOfNotNull(usenetSource?.loadingGroup()),
+        } + serverSources.map { it.loadingGroup() } + listOfNotNull(usenetSource?.loadingGroup(), torznabSource?.loadingGroup()),
             installedAddonOrder, preferredGroupIds)
         val isInitiallyLoading = initialGroups.any { it.isLoading }
         stateFlow.value = StreamsUiState(

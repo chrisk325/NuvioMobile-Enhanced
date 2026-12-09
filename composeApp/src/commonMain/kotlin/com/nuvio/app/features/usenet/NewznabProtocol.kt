@@ -54,7 +54,12 @@ internal data class UsenetRelease(
     val tmdbId: Long? = null,
     val tvdbId: Long? = null,
     /** Its file as RemuxDB probed it, when RemuxDB knows the release: it overrides what the name says. */
-    val remuxDb: RemuxDbProbe? = null
+    val remuxDb: RemuxDbProbe? = null,
+    /** A Torznab release's BitTorrent info hash, lowercase hex; null until known. [nzbUrl] is then its download link. */
+    val infoHash: String? = null,
+    /** A Torznab release's magnet link, when the indexer gave one. */
+    val magnetUri: String? = null,
+    val seeders: Int? = null,
 ) {
     internal val audioTags by lazy { NewznabLanguages.releaseTags(this, subtitles = false) }
     internal val subtitleTags by lazy { NewznabLanguages.releaseTags(this, subtitles = true) }
@@ -229,11 +234,20 @@ internal object NewznabProtocol {
                     (if (key == "imdb") value.removePrefix("tt") else value).toLongOrNull()?.takeIf { id -> id > 0 }
                 }.distinct().singleOrNull()
             val enclosures = item.elementsByTagName("enclosure")
-            val enclosure = enclosures.firstOrNull { it.attribute("type").contains("nzb", ignoreCase = true) }
-            val download = enclosure?.attribute("url")?.takeIf { it.isNotBlank() }
-                ?: text("link").takeIf { it.isNotBlank() && enclosures.isEmpty() } ?: return@mapNotNull null
-            val url = endpoint.resolve(download) ?: return@mapNotNull null
+            val torrent = indexer.protocol == IndexerProtocol.TORZNAB
+            val enclosure = enclosures.firstOrNull {
+                if (torrent) TorznabProtocol.isTorrentEnclosure(it.attribute("type"), it.attribute("url"))
+                else it.attribute("type").contains("nzb", ignoreCase = true)
+            }
             val title = text("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val torrentLink = if (!torrent) null else TorznabProtocol.link(
+                attributes["magneturl"]?.lastOrNull(), enclosure?.attribute("url"), text("link"),
+            ) { endpoint.resolve(it)?.toString() } ?: return@mapNotNull null
+            val url = torrentLink?.download ?: run {
+                val download = enclosure?.attribute("url")?.takeIf { it.isNotBlank() }
+                    ?: text("link").takeIf { it.isNotBlank() && enclosures.isEmpty() } ?: return@mapNotNull null
+                endpoint.resolve(download)?.toString() ?: return@mapNotNull null
+            }
             val published = listOfNotNull(attributes["usenetdate"]?.lastOrNull(), text("pubDate")).firstNotNullOfOrNull { date ->
                 parseRfc1123Date(date)
                     ?: parseIsoInstant(date)
@@ -248,13 +262,17 @@ internal object NewznabProtocol {
                     host = endpoint.host
                 )
             } else directMetadata
-            UsenetRelease(title, url.toString(),
-                (attributes["size"]?.lastOrNull()?.toLongOrNull() ?: enclosure?.attribute("length")?.toLongOrNull() ?: 0).coerceAtLeast(0),
+            UsenetRelease(title, url,
+                (attributes["size"]?.lastOrNull()?.toLongOrNull() ?: item.childText("size")?.trim()?.toLongOrNull()
+                    ?: enclosure?.attribute("length")?.toLongOrNull() ?: 0).coerceAtLeast(0),
                 published, indexer.id, indexer.name,
                 passworded = attributes["password"]?.lastOrNull()?.lowercase() in setOf("1", "2", "true", "yes"),
                 audioLanguages = NewznabLanguages.parse(attributes["language"].orEmpty()),
                 subtitleLanguages = NewznabLanguages.parse(attributes["subs"].orEmpty()),
-                indexerMetadata = metadata, imdbId = catalogId("imdb"), tmdbId = catalogId("tmdb"), tvdbId = catalogId("tvdb"))
+                indexerMetadata = metadata, imdbId = catalogId("imdb"), tmdbId = catalogId("tmdb"), tvdbId = catalogId("tvdb"),
+                infoHash = torrentLink?.let { TorznabProtocol.infoHash(attributes["infohash"]?.lastOrNull()) ?: it.infoHash },
+                magnetUri = torrentLink?.magnet,
+                seeders = if (torrent) attributes["seeders"]?.lastOrNull()?.trim()?.toIntOrNull()?.coerceAtLeast(0) else null)
         }
         val response = root.elementsByLocalName("response").firstOrNull()
         return NewznabPage(results, response?.attribute("total")?.toIntOrNull(), items.size)
