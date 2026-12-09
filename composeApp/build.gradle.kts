@@ -546,8 +546,10 @@ kotlin {
                 implementation("com.google.code.gson:gson:2.11.0")
                 // WireGuard's own userspace tunnel behind a VpnService for this app only. Full
                 // builds only: Google Play allows VpnService only in apps that are VPNs.
+                // com.wireguard.android:tunnel:1.0.20260102 from Maven Central (Apache-2.0), kept
+                // in libs like the other AARs so release builds do not depend on fetching it.
                 if (androidDistribution == "full") {
-                    implementation("com.wireguard.android:tunnel:1.0.20260102")
+                    implementation(files("libs/wireguard-tunnel-1.0.20260102.aar"))
                 }
                 // libass - atlas-based subtitle rendering (from NuvioMedia/nuvio-libass)
                 implementation(files("libs/nuvio-libass-release.aar"))
