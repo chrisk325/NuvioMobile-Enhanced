@@ -17,6 +17,21 @@ class BuiltInUsenetVideoIdsTest {
         assertFalse(UsenetStreamSource.canSearch("channel", "kitsu:46474:5", 1, 5))
     }
 
+    @Test fun `anime subtypes are searched as series or movies`() {
+        assertEquals(true, builtInUsenetSeries("anime.series"))
+        assertEquals(true, builtInUsenetSeries("anime.tv"))
+        assertEquals(false, builtInUsenetSeries("anime.movies"))
+        assertEquals(false, builtInUsenetSeries("Anime.Movie"))
+        assertEquals(true, builtInUsenetSeries("anime"))
+        assertNull(builtInUsenetSeries("channel"))
+        assertTrue(UsenetStreamSource.canSearch("anime.series", "kitsu:46474:5", 1, 5))
+        assertFalse(UsenetStreamSource.canSearch("anime.series", "kitsu:46474", null, null))
+        assertTrue(UsenetStreamSource.canSearch("anime.movies", "kitsu:1376", null, null))
+        assertTrue(builtInUsenetCanSearch("anime.movies", "tt0245429"))
+        assertEquals(ContentKind.MOVIE, contentKindOf("anime.movies"))
+        assertEquals(ContentKind.SHOW, contentKindOf("anime.series"))
+    }
+
     @Test fun `only an anime catalog's ids are looked up in their meta`() {
         assertEquals("kitsu:46474", animeMetaId("kitsu:46474:5", series = true))
         assertEquals("mal:52991", animeMetaId("mal:52991:12", series = true))

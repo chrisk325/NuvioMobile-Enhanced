@@ -4,8 +4,21 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.streams.StreamItem
 
-/** The content types the built-in Usenet search covers; anime catalogs list their shows as "anime". */
-internal val BUILT_IN_USENET_TYPES = setOf("movie", "series", "tv", "show", "anime")
+/**
+ * Whether the built-in search looks [type] up as a series (true) or a movie (false); null when it
+ * does not cover the type. Anime addons split their catalogs into subtypes such as "anime.series"
+ * and "anime.movies": a subtype naming movies or films is a movie, any other, and plain "anime", a series.
+ */
+internal fun builtInUsenetSeries(type: String?): Boolean? {
+    val kind = type?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+    when (kind) {
+        "movie", "movies", "film", "films" -> return false
+        "series", "tv", "show", "shows" -> return true
+    }
+    if (!kind.startsWith("anime")) return null
+    val subtype = kind.removePrefix("anime").trimStart('.', '_', '-', ' ', ':', '/')
+    return !(subtype.contains("movie") || subtype.contains("film"))
+}
 
 /** Season and episode from an episode video id (tt123:1:2, tmdb:10:1:2); nulls when it has none. */
 internal fun episodeNumbers(videoId: String): Pair<Int?, Int?> {
@@ -19,9 +32,8 @@ internal fun episodeNumbers(videoId: String): Pair<Int?, Int?> {
  * and episode. A series id alone is not searched, so it must not count as playable.
  */
 internal fun builtInUsenetCanSearch(type: String, videoId: String): Boolean {
-    val kind = type.lowercase()
-    if (kind !in BUILT_IN_USENET_TYPES) return false
-    if (kind == "movie") return true
+    val series = builtInUsenetSeries(type) ?: return false
+    if (!series) return true
     val (season, episode) = episodeNumbers(videoId)
     return season != null && season >= 0 && episode != null && episode >= 1
 }

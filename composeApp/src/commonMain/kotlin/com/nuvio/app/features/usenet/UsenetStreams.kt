@@ -62,9 +62,6 @@ internal val USENET_SIBLING_BADGE = Regex("E(\\d+) (FAILED|PLAYED)")
 /** Whether [badge] is drawn as a text label rather than an image. */
 fun StreamBadge.isLabelBadge(): Boolean = imageURL.isBlank() && tagStyle == USENET_BADGE_STYLE_LABEL
 
-/** The content types the built-in Usenet search covers. */
-private val SEARCHED_TYPES = BUILT_IN_USENET_TYPES
-
 /**
  * The built-in Usenet search as one source of a stream search. Each update is every built-in
  * group as it stands, replacing those shown before: sorting, duplicates and the result limit can
@@ -136,9 +133,8 @@ internal class UsenetStreamSource(
          * season and episode. A series id alone is not searched.
          */
         fun canSearch(type: String, videoId: String, season: Int?, episode: Int?): Boolean {
-            val kind = type.lowercase()
-            if (kind !in SEARCHED_TYPES) return false
-            if (kind == "movie") return true
+            val series = builtInUsenetSeries(type) ?: return false
+            if (!series) return true
             val parts = videoId.split(':')
             val fromId = if (parts.size >= (if (videoId.startsWith("tmdb:")) 4 else 3)) {
                 parts[parts.lastIndex - 1].toIntOrNull() to parts.last().toIntOrNull()
