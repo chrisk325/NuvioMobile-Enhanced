@@ -35,5 +35,8 @@ internal class EmbyProvider(
     override fun favoriteEndpoint(userId: String, itemId: String) =
         Endpoint("/Users/${pathSegment(userId)}/FavoriteItems/${pathSegment(itemId)}")
 
+    override fun downloadEndpoint(itemId: String, mediaSourceId: String?) =
+        Endpoint("/Items/${pathSegment(itemId)}/Download")
+
     override fun titleLookupQuery(query: ServerTitleQuery): Map<String, String>? = providerIdQuery(query)
 }
