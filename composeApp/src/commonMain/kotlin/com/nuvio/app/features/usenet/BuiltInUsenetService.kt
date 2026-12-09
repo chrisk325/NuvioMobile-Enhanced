@@ -116,9 +116,9 @@ internal class BuiltInUsenetService(
     fun search(config: UsenetSourceConfiguration, type: String, videoId: String,
         season: Int?, episode: Int?, groupName: String = BUILT_IN_USENET_GROUP_NAME,
         groupId: String = BUILT_IN_USENET_GROUP_ID, contentId: String? = null): Flow<UsenetSearchUpdate> = flow {
-        if (!config.ready || type.lowercase() !in BUILT_IN_USENET_TYPES) return@flow
+        if (!config.ready) return@flow
+        val series = builtInUsenetSeries(type) ?: return@flow
         val text = labels()
-        val series = type.lowercase() != "movie"
         val (idSeason, idEpisode) = episodeNumbers(videoId)
         val baseImdb = videoId.substringBefore(':').takeIf { it.matches(Regex("tt\\d+")) }
         val baseTmdb = videoId.removePrefix("tmdb:").substringBefore(':')
@@ -730,9 +730,9 @@ internal class BuiltInUsenetService(
     suspend fun torrentReleases(config: UsenetSourceConfiguration, type: String, videoId: String,
         season: Int?, episode: Int?, contentId: String? = null): TorrentSearch? {
         val torznab = config.torznab
-        if (!torznab.ready || type.lowercase() !in BUILT_IN_USENET_TYPES) return null
+        if (!torznab.ready) return null
+        val series = builtInUsenetSeries(type) ?: return null
         val text = labels()
-        val series = type.lowercase() != "movie"
         val (idSeason, idEpisode) = episodeNumbers(videoId)
         val baseImdb = videoId.substringBefore(':').takeIf { it.matches(Regex("tt\\d+")) }
         val baseTmdb = videoId.removePrefix("tmdb:").substringBefore(':').takeIf { it.toIntOrNull() != null }

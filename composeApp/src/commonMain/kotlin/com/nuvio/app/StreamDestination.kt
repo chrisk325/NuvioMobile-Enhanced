@@ -39,6 +39,7 @@ import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
 import com.nuvio.app.features.usenet.UsenetPlayback
+import com.nuvio.app.features.usenet.builtInUsenetSeries
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamLaunchStore
@@ -328,7 +329,7 @@ internal fun StreamDestination(
         if (cached != null && !cached.nzbUrl.isNullOrBlank()) {
             // A built-in Usenet release opens again with today's providers, unless it cannot or has
             // failed for good since; the list then shows as usual.
-            val restored = UsenetPlayback.restoreForReuse(cached, series = !launch.type.equals("movie", ignoreCase = true))
+            val restored = UsenetPlayback.restoreForReuse(cached, series = builtInUsenetSeries(launch.type) != false)
                 ?: return@LaunchedEffect
             reuseNavigated = true
             preparingServerStream = true

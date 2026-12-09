@@ -16,7 +16,7 @@ enum class ContentKind { MOVIE, SHOW }
 /** The same rule as a built-in search: every type but a movie is searched as a series. */
 internal fun contentKindOf(type: String?): ContentKind? = when {
     type.isNullOrBlank() -> null
-    type.equals("movie", ignoreCase = true) -> ContentKind.MOVIE
+    builtInUsenetSeries(type) == false -> ContentKind.MOVIE
     else -> ContentKind.SHOW
 }
 
