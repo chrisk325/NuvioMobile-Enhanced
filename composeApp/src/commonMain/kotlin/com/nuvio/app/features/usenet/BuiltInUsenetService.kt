@@ -189,7 +189,7 @@ internal class BuiltInUsenetService(
                 // A catalog can number anime by absolute episode or by cour. Use its mapped show's title.
                 val ids = if (series && animeMetaId(videoId, series) != null) listOfNotNull(equivalent?.imdbId)
                     else listOfNotNull(contentId, request.imdbId, baseTmdb?.let { "tmdb:$it" }, baseTmdb,
-                        videoId.takeUnless { series }).distinct()
+                        animeMetaId(videoId, series = false).takeUnless { series }, videoId.takeUnless { series }).distinct()
                 val meta = ids.firstNotNullOfOrNull { heldMeta(type, it) }
                     ?: ids.firstOrNull()?.let { fetchedMeta(type, it) } ?: return@async null
                 val title = meta.name.takeIf { it.isNotBlank() } ?: return@async null
@@ -657,13 +657,16 @@ internal class BuiltInUsenetService(
      */
     private suspend fun catalogImdbEquivalent(type: String, videoId: String, series: Boolean,
         season: Int?, episode: Int?, contentId: String?): ImdbEquivalent? {
-        val metaId = animeMetaId(videoId, series) ?: return null
+        // A film can be played by an id of its own catalog's that is not an anime one: its meta's id says.
+        val metaId = animeMetaId(videoId, series)
+            ?: contentId?.takeUnless { series }?.let { animeMetaId(it, series = false) }
+            ?: return null
         val held = contentId?.let { id -> heldMeta(type, id) }
         val equivalent = contentImdbEquivalent(contentId, held?.videos?.firstOrNull { it.id == videoId.trim() },
             series, season, episode)
             ?: run {
                 val meta = held ?: heldMeta(type, metaId) ?: fetchedMeta(type, metaId)
-                meta?.let { imdbEquivalent(it, videoId, series) } ?: simklEquivalent(videoId, series,
+                meta?.let { imdbEquivalent(it, videoId, series) } ?: simklEquivalent(if (series) videoId else metaId, series,
                     metaImdb = meta?.let { m -> m.videos.firstOrNull { it.id == videoId.trim() }?.imdbId ?: m.imdbId })
             }
         usenetLog("UsenetSearch", "$videoId on IMDb: ${equivalent ?: "unknown"}")
@@ -774,7 +777,7 @@ internal class BuiltInUsenetService(
                 if (!details?.title.isNullOrBlank()) return@async details
                 val ids = if (series && animeMetaId(videoId, series) != null) listOfNotNull(equivalent?.imdbId)
                     else listOfNotNull(contentId, request.imdbId, baseTmdb?.let { "tmdb:$it" }, baseTmdb,
-                        videoId.takeUnless { series }).distinct()
+                        animeMetaId(videoId, series = false).takeUnless { series }, videoId.takeUnless { series }).distinct()
                 val meta = ids.firstNotNullOfOrNull { heldMeta(type, it) }
                     ?: ids.firstOrNull()?.let { fetchedMeta(type, it) } ?: return@async null
                 val title = meta.name.takeIf { it.isNotBlank() } ?: return@async null
