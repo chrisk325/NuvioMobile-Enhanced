@@ -39,8 +39,20 @@ class BuiltInUsenetVideoIdsTest {
         assertNull(animeMetaId("tt22248376:1:5", series = true))
         assertNull(animeMetaId("tmdb:209867:1:5", series = true))
         assertNull(animeMetaId("tt0111161", series = false))
+        assertEquals("kitsu:1376", animeMetaId("kitsu:1376:1", series = false))
+        assertEquals("mal:199", animeMetaId(" mal:199:1 ", series = false))
+        assertNull(animeMetaId("tt0111161:1:1", series = false))
         assertNull(animeMetaId("kitsu:46474", series = true))
         assertNull(animeMetaId("custom:46474:5", series = true))
+    }
+
+    @Test fun `a film listed as its one episode takes its meta's IMDb id, or the episode's`() {
+        assertEquals(ImdbEquivalent("tt5311514", null, null),
+            imdbEquivalent(meta("tt5311514", episode("kitsu:11614:1", imdbSeason = null, imdbEpisode = null)),
+                "kitsu:11614:1", series = false))
+        assertEquals(ImdbEquivalent("tt5311514", null, null),
+            imdbEquivalent(meta(null, episode("kitsu:11614:1", imdbId = "tt5311514", imdbSeason = null, imdbEpisode = null)),
+                "kitsu:11614:1", series = false))
     }
 
     @Test fun `an episode takes the IMDb numbering its meta gives, never the catalog's own`() {

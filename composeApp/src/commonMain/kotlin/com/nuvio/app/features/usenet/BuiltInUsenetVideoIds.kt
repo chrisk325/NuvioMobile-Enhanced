@@ -57,17 +57,30 @@ internal data class ImdbEquivalent(val imdbId: String, val season: Int?, val epi
 
 private val IMDB_ID = Regex("tt\\d+")
 
+/** [id] when it is an IMDb id; null otherwise. */
+internal fun imdbIdOf(id: String?): String? = id?.trim()?.takeIf { IMDB_ID.matches(it) }
+
+/** The TVDB series id [videoId] or, failing it, [contentId] names (tvdb:81797:1:5); null for any other id. */
+internal fun tvdbIdOf(videoId: String, contentId: String?): Int? = listOfNotNull(videoId, contentId).firstNotNullOfOrNull { id ->
+    val parts = id.trim().split(':')
+    parts.getOrNull(1)?.toIntOrNull()?.takeIf { parts[0].equals("tvdb", ignoreCase = true) }
+}
+
 /**
  * The id of the meta that lists [videoId] when it is an anime catalog's id (kitsu:, mal:), which
- * indexers do not know: an episode's show (kitsu:1 for kitsu:1:5), or the film itself. Null for
- * any other id.
+ * indexers do not know: an episode's show (kitsu:1 for kitsu:1:5), or the film itself. A film its
+ * catalog lists as its one episode (kitsu:1376:1) is played by that episode's id: its meta is the
+ * film's (kitsu:1376). Null for any other id.
  */
 internal fun animeMetaId(videoId: String, series: Boolean): String? {
     val id = videoId.trim()
     if (series) return id.takeIf { absoluteAnimeEpisodeNumber(it) != null }?.substringBeforeLast(':')
     val parts = id.split(':')
-    return id.takeIf {
-        parts.size == 2 && parts[0].lowercase() in ANIME_ID_PREFIXES && parts[1].toLongOrNull() != null
+    if (parts[0].lowercase() !in ANIME_ID_PREFIXES || parts.getOrNull(1)?.toLongOrNull() == null) return null
+    return when (parts.size) {
+        2 -> id
+        3 -> id.substringBeforeLast(':').takeIf { parts[2].toIntOrNull() != null }
+        else -> null
     }
 }
 
@@ -95,7 +108,11 @@ internal fun contentImdbEquivalent(contentId: String?, video: MetaVideo?, series
  * and would name another episode. Null when the meta does not say.
  */
 internal fun imdbEquivalent(meta: MetaDetails, videoId: String, series: Boolean): ImdbEquivalent? {
-    if (!series) return meta.imdbId?.trim()?.takeIf { IMDB_ID.matches(it) }?.let { ImdbEquivalent(it, null, null) }
+    if (!series) {
+        val videoImdb = meta.videos.firstOrNull { it.id == videoId.trim() }?.imdbId
+        return listOf(meta.imdbId, videoImdb).firstNotNullOfOrNull { it?.trim()?.takeIf { id -> IMDB_ID.matches(id) } }
+            ?.let { ImdbEquivalent(it, null, null) }
+    }
     val video = meta.videos.firstOrNull { it.id == videoId.trim() } ?: return null
     val imdb = (video.imdbId ?: meta.imdbId?.trim())?.takeIf { IMDB_ID.matches(it) } ?: return null
     val season = video.imdbSeason?.takeIf { it >= 0 } ?: return null
