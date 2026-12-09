@@ -8,8 +8,8 @@ engine_checksum=be47a8726c00b990baecd5a41cfe0ba4cc4065d50cdc56020d44c710ee6f5b87
 engine_root="${NUVIO_ENGINE_ROOT:-${repository_root}/../nuvio-engine}"
 engine_framework="${engine_root}/platform/apple/NuvioEngine.xcframework"
 # The Usenet engine library, released by the fork's "iOS library" workflow for one engine source.
-usenet_release=usenet-ios-2730a47f7af077d5
-usenet_checksum=c1677a30166c8f125b308bb3c2a9ceb3e1d76f6b0484bb4d08fcdf33fcc5aa2c
+usenet_release=usenet-ios-0c596a208f21df45
+usenet_checksum=52ca68dbf728a11051b38309b3b4514a73d334bc2f41c3705590062c815a9572
 usenet_root="${NUVIO_USENET_ROOT:-${repository_root}/../nuvio-usenet}"
 usenet_framework="${usenet_root}/NuvioUsenet.xcframework"
 
