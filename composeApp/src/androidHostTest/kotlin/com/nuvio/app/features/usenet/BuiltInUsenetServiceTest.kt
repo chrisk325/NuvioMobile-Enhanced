@@ -52,6 +52,7 @@ private class FakeCatalog(
     val fetched: Map<String, MetaDetails> = emptyMap(),
     val simkl: Map<String, SimklIdResolver.ResolvedIds> = emptyMap(),
     val episodes: Map<Long, List<SimklIdResolver.EpisodeMapping>> = emptyMap(),
+    val tvdb: Map<Int, String> = emptyMap(),
 ) : UsenetCatalogSource {
     val asked = mutableListOf<String>()
 
@@ -59,6 +60,7 @@ private class FakeCatalog(
     override suspend fun fetchedMeta(type: String, id: String) = fetched["$type:$id"].also { asked += "fetched $type:$id" }
     override suspend fun simklIds(source: String, id: String) = simkl["$source:$id"].also { asked += "simkl $source:$id" }
     override suspend fun simklEpisodes(simklId: Long, type: String) = episodes[simklId].orEmpty()
+    override suspend fun tvdbImdbId(tvdbId: Int) = tvdb[tvdbId].also { asked += "tvdb $tvdbId" }
 }
 
 /**
@@ -601,19 +603,52 @@ class BuiltInUsenetServiceTest {
         assertEquals(listOf("held series:kitsu:49240", "fetched series:kitsu:49240"), catalog.asked)
     }
 
-    @Test fun `a catalog episode nothing maps is not searched with the catalog's own numbers`() = runTest {
+    @Test fun `a catalog episode nothing maps is searched by its show's title, never by an id with the catalog's numbers`() = runTest {
         val client = mockk<NewznabClient>()
         coEvery { client.capabilities(any()) } returns NewznabCapabilities()
-        // The real client sends nothing for a request without an ID or a title.
         coEvery { client.search(animeIndexer, any(), any(), any()) } returns emptyList()
         val catalog = FakeCatalog(
-            held = mapOf("series:kitsu:49240" to animeMeta("kitsu:49240", "tt22248376")),
+            held = mapOf("anime.series:kitsu:49240" to animeMeta("kitsu:49240", "tt22248376")),
             simkl = mapOf("kitsu:49240" to SimklIdResolver.ResolvedIds(simklId = 7, type = "anime", imdb = "tt22248376")))
-        val results = BuiltInUsenetService(client, FakeMetadata(title = { UsenetTitleMetadata() }), catalog = catalog)
-            .search(animeConfig, "series", "kitsu:49240:1", 1, 1, contentId = "kitsu:49240").toList()
-        assertTrue(results.mapNotNull { it.group }.all { it.streams.isEmpty() })
+        BuiltInUsenetService(client, FakeMetadata(title = { UsenetTitleMetadata() }), catalog = catalog)
+            .search(animeConfig, "anime.series", "kitsu:49240:1", 1, 1, contentId = "kitsu:49240").toList()
         coVerify(exactly = 0) { client.search(any(), match { it.imdbId != null || it.tvdbId != null || it.tmdbId != null }, any(), any()) }
-        coVerify(exactly = 0) { client.search(any(), match { it.title != null }, any(), any()) }
+        coVerify { client.search(animeIndexer, match { it.title == "Show" && it.season == 1 && it.episode == 1 }, any(), any()) }
+    }
+
+    @Test fun `an anime catalog's episode without a season is searched by its absolute number`() = runTest {
+        val client = animeClient("Show.S01E05.1080p")
+        val catalog = FakeCatalog(held = mapOf("anime.series:kitsu:46474" to animeMeta("kitsu:46474", null)))
+        BuiltInUsenetService(client, FakeMetadata(title = { UsenetTitleMetadata() }), catalog = catalog)
+            .search(animeConfig, "anime.series", "kitsu:46474:5", null, null).toList()
+        coVerify { client.search(animeIndexer, match { it.title == "Show" && it.season == 1 && it.episode == 5 }, any(), any()) }
+    }
+
+    @Test fun `an anime film listed as its one episode is searched by its meta's IMDb id`() = runTest {
+        val client = animeClient("Film.2016.1080p")
+        val catalog = FakeCatalog(held = mapOf("anime.movie:kitsu:11614" to MetaDetails(id = "kitsu:11614",
+            type = "anime.movie", name = "Film", imdbId = "tt5311514",
+            videos = listOf(MetaVideo(id = "kitsu:11614:1", title = "Film", season = 1, episode = 1)))))
+        BuiltInUsenetService(client, FakeMetadata(), catalog = catalog)
+            .search(animeConfig, "anime.movie", "kitsu:11614:1", 1, 1, contentId = "kitsu:11614").toList()
+        coVerify { client.search(animeIndexer, match { it.imdbId == "tt5311514" && !it.series }, any(), any()) }
+    }
+
+    @Test fun `a TVDB episode id is searched by the IMDb id TVDB's series maps to`() = runTest {
+        val client = animeClient("Show.S01E05.1080p")
+        val catalog = FakeCatalog(tvdb = mapOf(81797 to "tt0388629"))
+        BuiltInUsenetService(client, FakeMetadata(), catalog = catalog)
+            .search(animeConfig, "anime.series", "tvdb:81797:1:5", 1, 5).toList()
+        coVerify { client.search(animeIndexer, match { it.imdbId == "tt0388629" && it.season == 1 && it.episode == 5 }, any(), any()) }
+    }
+
+    @Test fun `a catalog's own episode id takes the IMDb id its title's meta gives`() = runTest {
+        val client = animeClient("Show.S02E03.1080p")
+        val catalog = FakeCatalog(held = mapOf("anime.series:custom:9" to animeMeta("custom:9", "tt444",
+            MetaVideo(id = "custom:9:2:3", title = "3", season = 2, episode = 3))))
+        BuiltInUsenetService(client, FakeMetadata(), catalog = catalog)
+            .search(animeConfig, "anime.series", "custom:9:2:3", 2, 3, contentId = "custom:9").toList()
+        coVerify { client.search(animeIndexer, match { it.imdbId == "tt444" && it.season == 2 && it.episode == 3 }, any(), any()) }
     }
 
     // The Korean Suits (2018), which shares its name with the American one (2011).

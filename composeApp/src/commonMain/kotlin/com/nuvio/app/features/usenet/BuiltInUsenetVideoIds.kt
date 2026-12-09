@@ -57,6 +57,15 @@ internal data class ImdbEquivalent(val imdbId: String, val season: Int?, val epi
 
 private val IMDB_ID = Regex("tt\\d+")
 
+/** [id] when it is an IMDb id; null otherwise. */
+internal fun imdbIdOf(id: String?): String? = id?.trim()?.takeIf { IMDB_ID.matches(it) }
+
+/** The TVDB series id [videoId] or, failing it, [contentId] names (tvdb:81797:1:5); null for any other id. */
+internal fun tvdbIdOf(videoId: String, contentId: String?): Int? = listOfNotNull(videoId, contentId).firstNotNullOfOrNull { id ->
+    val parts = id.trim().split(':')
+    parts.getOrNull(1)?.toIntOrNull()?.takeIf { parts[0].equals("tvdb", ignoreCase = true) }
+}
+
 /**
  * The id of the meta that lists [videoId] when it is an anime catalog's id (kitsu:, mal:), which
  * indexers do not know: an episode's show (kitsu:1 for kitsu:1:5), or the film itself. A film its
