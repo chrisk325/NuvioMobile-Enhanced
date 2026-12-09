@@ -145,6 +145,8 @@ open class MainActivity : AppCompatActivity() {
         PlayerTrackPreferenceStorage.initialize(applicationContext)
         P2pSettingsStorage.initialize(applicationContext)
         P2pStreamingEngine.initialize(applicationContext)
+        // Before the engines can start, so they wait for the tunnel rather than go direct.
+        com.nuvio.app.features.vpn.WireGuardVpnInstaller.install(this)
         UsenetPlatform.initialize(applicationContext)
         ExternalPlayerPlatform.initialize(applicationContext)
         SubtitleFileCache.initialize(applicationContext)

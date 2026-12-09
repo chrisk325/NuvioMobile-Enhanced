@@ -117,6 +117,8 @@ internal fun PlaybackP2pSettings(
                 )
             }
         }
+        // Torrents are what the VPN is most often for, so it is set here as in the AIOStreams apps.
+        WireGuardVpnSettingsSection(isTablet = isTablet)
     }
 
     if (showP2pProfileDialog) {

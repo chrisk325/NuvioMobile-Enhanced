@@ -7,6 +7,8 @@ import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
 import com.nuvio.app.core.i18n.localizedP2pUnknownTorrentError
+import com.nuvio.app.features.vpn.EngineRoute
+import com.nuvio.app.features.vpn.WireGuardVpn
 import com.nuvio.engine.NuvioEngine
 import com.nuvio.engine.NuvioEngineConfig
 import com.nuvio.engine.NuvioEventType
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -38,6 +41,8 @@ import kotlinx.coroutines.withContext
 private const val TAG = "P2pStreamingEngine"
 private const val DIAGNOSTIC_TAG = "NuvioP2PDiag"
 private const val DIAGNOSTIC_SAMPLE_INTERVAL_MS = 1_000L
+private const val VPN_NOT_CONNECTED_MESSAGE =
+    "The VPN is on but not connected, so the torrent was not started. Check it in Settings."
 
 internal fun buildNuvioEngineConfig(
     stateDirectory: File,
@@ -136,6 +141,8 @@ actual object P2pStreamingEngine {
         val uploadEnabled: Boolean,
         val torrentProfile: P2pTorrentProfile,
         val cacheSize: P2pCacheSize,
+        /** The engine's sockets were opened on this route; another one needs a new engine. */
+        val route: EngineRoute,
     )
 
     private data class DetachedStream(
@@ -171,6 +178,16 @@ actual object P2pStreamingEngine {
         scope.launch {
             if (engine == null) {
                 refreshCacheStateFromDisk()
+            }
+        }
+        scope.launch {
+            // The VPN went up, down or was replaced: peers connected on the old route must not
+            // carry on outside the tunnel, so the engine stops and the next play starts a new one.
+            WireGuardVpn.route.drop(1).collect { route ->
+                if (engine != null && engineConfigurationKey?.route != route) {
+                    Log.i(TAG, "VPN route changed to ${route::class.simpleName}; stopping the torrent engine")
+                    shutdown()
+                }
             }
         }
     }
@@ -482,10 +499,13 @@ actual object P2pStreamingEngine {
         val startedAtMs = SystemClock.elapsedRealtime()
         P2pSettingsRepository.ensureLoaded()
         val settings = P2pSettingsRepository.uiState.value
+        val route = WireGuardVpn.awaitEngineRoute()
+        check(route != EngineRoute.Blocked) { VPN_NOT_CONNECTED_MESSAGE }
         val configurationKey = EngineConfigurationKey(
             uploadEnabled = settings.enableUpload,
             torrentProfile = settings.torrentProfile,
             cacheSize = settings.cacheSize,
+            route = route,
         )
         engine?.takeIf { engineConfigurationKey == configurationKey }?.let {
             Log.i(
