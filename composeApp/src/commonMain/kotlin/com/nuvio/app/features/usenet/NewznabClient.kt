@@ -53,7 +53,19 @@ internal class IndexerResponse(val code: Int, val header: (String) -> String?, v
  */
 internal fun interface IndexerTransport {
     suspend fun get(url: UsenetHttpUrl, agent: String): IndexerResponse
+
+    /**
+     * One request for a Torznab .torrent link that does not follow redirects, so a redirect to a
+     * magnet can be read; its body at most [MAX_TORRENT_BYTES]. Null where the platform has none.
+     */
+    suspend fun getTorrent(url: UsenetHttpUrl, agent: String): TorrentAnswer? = null
 }
+
+/** A .torrent link's answer: its status, its Location header, and its body when it succeeded. */
+internal class TorrentAnswer(val code: Int, val location: String?, val body: ByteArray?)
+
+internal const val MAX_TORRENT_BYTES = 8L * 1024 * 1024
+private const val MAX_TORRENT_REDIRECTS = 5
 
 /** The platform's indexer transport: OkHttp on Android, URLSession on iOS. */
 internal expect fun indexerTransport(route: () -> IndexerRoute): IndexerTransport
@@ -254,6 +266,36 @@ internal class NewznabClient(
     }
 
     /** Most requests succeed: only a changed outcome is written. */
+    /**
+     * The info hash of a Torznab release that only gave a .torrent link. Jackett and Prowlarr often
+     * answer that link with a redirect to a magnet, which names the hash; otherwise the .torrent file
+     * is read and hashed. Null when neither works. Goes through the indexer proxy like searches.
+     */
+    suspend fun torrentInfoHash(link: String): String? {
+        var url = link.toUsenetHttpUrlOrNull() ?: return null
+        repeat(MAX_TORRENT_REDIRECTS) {
+            val answer = try { transport.getTorrent(url, agent()) ?: return null }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { return null }
+            val location = answer.location
+            when {
+                answer.code in 300..399 && location != null -> {
+                    if (location.startsWith("magnet:", ignoreCase = true)) return TorznabProtocol.magnetInfoHash(location)
+                    url = url.resolve(location) ?: return null
+                }
+                answer.code in 200..299 -> {
+                    val body = answer.body ?: return null
+                    // Some indexers answer with the magnet as text.
+                    val text = body.copyOfRange(0, minOf(body.size, 2048)).decodeToString().trim()
+                    if (text.startsWith("magnet:", ignoreCase = true)) return TorznabProtocol.magnetInfoHash(text)
+                    return TorznabProtocol.torrentInfoHash(body)
+                }
+                else -> return null
+            }
+        }
+        return null
+    }
+
     private fun note(indexer: UsenetIndexer, problem: UsenetIndexerProblem?) {
         if (states.get(indexer)?.problem != problem) states.update(indexer) { it.copy(problem = problem) }
     }

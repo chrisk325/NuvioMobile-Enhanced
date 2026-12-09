@@ -16,6 +16,7 @@ import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSOperatingSystemVersion
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLErrorFailingURLStringErrorKey
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSURLSession
 import platform.Foundation.NSURLSessionConfiguration
@@ -59,6 +60,40 @@ internal class UrlSessionIndexerTransport(private val route: () -> IndexerRoute)
         if (body.size > MAX_INDEXER_XML_BYTES) throw IOException("Indexer response is too large")
         val http = response.first
         return IndexerResponse(http.statusCode.toInt(), { name -> http.valueForHTTPHeaderField(name) }, body.decodeToString())
+    }
+
+    /**
+     * URLSession follows the redirects itself. One to a magnet link cannot be followed: the error
+     * names the magnet, which is answered as that redirect.
+     */
+    override suspend fun getTorrent(url: UsenetHttpUrl, agent: String): TorrentAnswer {
+        val target = NSURL.URLWithString(url.toString()) ?: throw IOException("Invalid indexer URL")
+        val request = NSMutableURLRequest.requestWithURL(target)
+        request.setValue(agent, forHTTPHeaderField = USER_AGENT)
+        request.setValue("no-store", forHTTPHeaderField = "Cache-Control")
+        request.setCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
+        val session = session()
+        return suspendCancellableCoroutine { continuation ->
+            val task = session.dataTaskWithRequest(request) { data, response, error ->
+                if (!continuation.isActive) return@dataTaskWithRequest
+                val http = response as? NSHTTPURLResponse
+                val failed = error?.userInfo?.get(NSURLErrorFailingURLStringErrorKey) as? String
+                when {
+                    failed != null && failed.startsWith("magnet:", ignoreCase = true) ->
+                        continuation.resume(TorrentAnswer(302, failed, null))
+                    error != null || http == null ->
+                        continuation.resumeWithException(IOException("Could not reach indexer"))
+                    data != null && data.length > MAX_TORRENT_BYTES.toULong() ->
+                        continuation.resumeWithException(IOException("Torrent file is too large"))
+                    else -> {
+                        val code = http.statusCode.toInt()
+                        continuation.resume(TorrentAnswer(code, null, if (code in 200..299) data?.toByteArray() ?: ByteArray(0) else null))
+                    }
+                }
+            }
+            continuation.invokeOnCancellation { task.cancel() }
+            task.resume()
+        }
     }
 }
 

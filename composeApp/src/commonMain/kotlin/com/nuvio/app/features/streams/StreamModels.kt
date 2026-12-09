@@ -119,8 +119,9 @@ data class StreamItem(
     val isDirectDebridStream: Boolean
         get() = clientResolve?.isDirectDebridCandidate == true
 
+    /** An installed addon's stream, or a Torznab one: both are torrents the debrid service may play. */
     val isInstalledAddonStream: Boolean
-        get() = addonId.startsWith("addon:")
+        get() = addonId.startsWith("addon:") || addonId == com.nuvio.app.features.usenet.TORZNAB_GROUP_ID
 
     val isTorrentStream: Boolean
         get() = !isUsenet && !isDirectDebridStream && (

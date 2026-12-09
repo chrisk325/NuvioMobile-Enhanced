@@ -18,6 +18,7 @@ import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.usenet.BuiltInUsenetOrder
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.TorznabStreamSource
 import com.nuvio.app.features.usenet.UsenetStreamSource
 import com.nuvio.app.features.usenet.flattenInSearchOrder
 import kotlinx.coroutines.CoroutineScope
@@ -210,8 +211,9 @@ object StreamsRepository {
         )
         // Built-in sources are searched on play, so a title can play even with no addon installed.
         val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
+        val torznabSource = if (isNativeServerRequest) null else TorznabStreamSource.create(type, videoId, season, episode, parentMetaId)
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null && torznabSource == null) {
             InAppLogger.warn("Streams/StreamsRepository", "No stream addons or plugin scrapers installed for type=$type id=$videoId")
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
@@ -242,7 +244,7 @@ object StreamsRepository {
                 "for type=$type id=$videoId",
         )
 
-        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null && torznabSource == null) {
             InAppLogger.warn("Streams/StreamsRepository", "No compatible stream addon/plugin for type=$type id=$videoId")
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
@@ -263,6 +265,7 @@ object StreamsRepository {
             serverSources = serverSources,
             pluginProviderGroups = pluginProviderGroups,
             usenetSource = usenetSource,
+            torznabSource = torznabSource,
         )
         // Built-in Usenet is listed where it was placed among the addons, and counts as one for auto-play.
         val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
@@ -285,7 +288,7 @@ object StreamsRepository {
                 streams = emptyList(),
                 isLoading = true,
             )
-        } + serverSources.map { it.loadingGroup() } + listOfNotNull(usenetSource?.loadingGroup()),
+        } + serverSources.map { it.loadingGroup() } + listOfNotNull(usenetSource?.loadingGroup(), torznabSource?.loadingGroup()),
             installedAddonOrder, preferredGroupIds)
         val isInitiallyLoading = initialGroups.any { it.isLoading }
         _uiState.value = StreamsUiState(
@@ -309,7 +312,7 @@ object StreamsRepository {
 
             val installedAddonNames = installedAddonOrder.toSet()
             val installedAddonIds = streamAddons.map { it.addonId }.toSet()
-            val autoPlayAddonIds = installedAddonIds + listOfNotNull(usenetSource?.addonId)
+            val autoPlayAddonIds = installedAddonIds + listOfNotNull(usenetSource?.addonId, torznabSource?.addonId)
             var autoSelectTriggered = false
             var timeoutElapsed = false
             fun smartRanking(): SmartAutoPlayRanking? = smartDevice?.let { device ->

@@ -10,6 +10,7 @@ import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.servers.ServerStreamSource
 import com.nuvio.app.features.usenet.RemuxDb
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.TorznabStreamSource
 import com.nuvio.app.features.usenet.UsenetStreamSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -54,6 +55,8 @@ internal class StreamSearchTargets(
     val pluginProviderGroups: List<PluginProviderGroup>,
     /** The built-in Usenet search, when it is set up and can search this title. */
     val usenetSource: UsenetStreamSource? = null,
+    /** The Torznab search, when it is set up, a debrid service can play it, and it can search this title. */
+    val torznabSource: TorznabStreamSource? = null,
     /** The debrid account streams are checked with, as the checked streams are kept with the search. */
     val debridConfiguration: String = LocalDebridAvailabilityService.cacheCheckConfiguration(),
 ) {
@@ -72,7 +75,7 @@ internal class StreamSearchTargets(
 
     val totalTasks: Int
         get() = streamAddons.size + serverSources.size + pluginProviderGroups.sumOf { it.scrapers.size } +
-            (if (usenetSource != null) 1 else 0)
+            (if (usenetSource != null) 1 else 0) + (if (torznabSource != null) 1 else 0)
 
     /** Changes whenever the queried sources or the debrid account change, so a search for an older setup is not reused. */
     val sourceConfiguration: String
@@ -80,6 +83,7 @@ internal class StreamSearchTargets(
             streamAddons.forEach { add("addon:${it.addonId}") }
             serverSources.forEach { add("server:${it.addonId}") }
             usenetSource?.let { add("usenet:${it.configurationKey}") }
+            torznabSource?.let { add("torznab:${it.configurationKey}") }
             pluginProviderGroups.forEach { group ->
                 add("plugin:${group.addonId}:${group.scrapers.joinToString(",") { it.id }}")
             }
@@ -321,6 +325,11 @@ private fun CoroutineScope.launchStreamSearchTasks(
     targets.usenetSource?.let { source ->
         // Each update replaces every built-in group; they stay loading until every indexer answered.
         launch { source.search().collect { groups -> onCompletion(StreamLoadCompletion.Usenet(groups)) } }
+    }
+
+    targets.torznabSource?.let { source ->
+        // Already checked against the debrid cache, and uncached torrents hidden, by the search.
+        launch { onCompletion(StreamLoadCompletion.Addon(source.load())) }
     }
 
     targets.pluginProviderGroups.forEach { providerGroup ->

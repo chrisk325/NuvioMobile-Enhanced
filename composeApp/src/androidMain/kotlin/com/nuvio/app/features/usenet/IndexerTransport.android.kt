@@ -31,6 +31,39 @@ private class OkHttpIndexerTransport(private val route: () -> IndexerRoute) : In
             ?: direct.newBuilder().indexerProxy(current.proxy).build().also { proxied = current.proxy to it }
     }
 
+    /** Built once per client: the same pool and proxy, but redirects are read rather than followed. */
+    @Volatile private var noRedirects: Pair<OkHttpClient, OkHttpClient>? = null
+
+    override suspend fun getTorrent(url: UsenetHttpUrl, agent: String): TorrentAnswer = suspendCancellableCoroutine { continuation ->
+        val base = client()
+        val client = noRedirects?.takeIf { it.first === base }?.second
+            ?: base.newBuilder().followRedirects(false).followSslRedirects(false).build().also { noRedirects = base to it }
+        val call = client.newCall(Request.Builder().url(url.url).header(USER_AGENT, agent)
+            .header("Cache-Control", "no-store").build())
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (continuation.isActive) continuation.resumeWithException(IOException("Could not reach indexer"))
+            }
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    val result = response.use {
+                        val body = if (it.code in 200..299) {
+                            val source = it.body?.source() ?: error("Empty torrent response")
+                            source.request(MAX_TORRENT_BYTES + 1)
+                            check(source.buffer.size <= MAX_TORRENT_BYTES) { "Torrent file is too large" }
+                            source.readByteArray()
+                        } else null
+                        TorrentAnswer(it.code, it.header("Location"), body)
+                    }
+                    if (continuation.isActive) continuation.resume(result)
+                } catch (e: Exception) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+            }
+        })
+    }
+
     override suspend fun get(url: UsenetHttpUrl, agent: String): IndexerResponse = suspendCancellableCoroutine { continuation ->
         val call = client().newCall(Request.Builder().url(url.url).header(USER_AGENT, agent)
             .header("Cache-Control", "no-store").build())

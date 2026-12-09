@@ -28,6 +28,7 @@ import com.nuvio.app.features.usenet.StreamRankingPreset
 import com.nuvio.app.features.usenet.StreamRankingPresets
 import com.nuvio.app.features.usenet.UsenetConfiguration
 import com.nuvio.app.features.usenet.UsenetIndexer
+import com.nuvio.app.features.usenet.torrentDebridReady
 import com.nuvio.app.features.usenet.UsenetIndexerProblem
 import com.nuvio.app.features.usenet.UsenetIndexerStatus
 import com.nuvio.app.features.usenet.UsenetNoticeDialog
@@ -41,6 +42,16 @@ import com.nuvio.app.features.usenet.UsenetStreamFormat
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.usenet_add_indexer
+import nuvio.composeapp.generated.resources.torznab_add_indexer
+import nuvio.composeapp.generated.resources.torznab_debrid_needed
+import nuvio.composeapp.generated.resources.torznab_enabled
+import nuvio.composeapp.generated.resources.torznab_enabled_description
+import nuvio.composeapp.generated.resources.torznab_indexers
+import nuvio.composeapp.generated.resources.torznab_indexers_needed
+import nuvio.composeapp.generated.resources.torznab_only_cached
+import nuvio.composeapp.generated.resources.torznab_only_cached_description
+import nuvio.composeapp.generated.resources.torznab_result_limit_description
+import nuvio.composeapp.generated.resources.torznab_title
 import nuvio.composeapp.generated.resources.usenet_indexer_example_custom_name
 import nuvio.composeapp.generated.resources.usenet_sort_priority_hint
 import nuvio.composeapp.generated.resources.usenet_sort_priority
@@ -181,6 +192,7 @@ private val MIN_RESOLUTIONS = listOf(0, 480, 720, 1080, 2160)
 private val MAX_SIZES_GB = listOf(0, 2, 5, 10, 20, 40, 80)
 private val MAX_AGES_DAYS = listOf(0, 30, 90, 365, 1000, 3000)
 private val RESULT_LIMITS = listOf(25, 50, 100, 200, 500, UsenetSourceConfiguration.UNLIMITED_RESULTS)
+private val TORZNAB_RESULT_LIMITS = listOf(10, 25, 50, 100, 200, UsenetSourceConfiguration.UNLIMITED_RESULTS)
 private val FETCH_LIMITS = listOf(UsenetSourceConfiguration.AUTO_INDEXER_RESULTS) + UsenetSourceConfiguration.INDEXER_RESULT_CHOICES
 private val MAX_CONNECTIONS = listOf(0, 10, 20, 30, 50, 100)
 private val READ_AHEAD_SEGMENTS = listOf(0, 2, 4, 8, 16, 24, 32, 48, 64, 96, 128, 256, 512)
@@ -194,6 +206,7 @@ private fun rankingPresets(sources: UsenetSourceConfiguration): List<StreamRanki
 private enum class UsenetChoice {
     RANKING, LANGUAGE, SORT, MIN_RESOLUTION, MAX_SIZE, MAX_AGE, RESULTS, FETCH, PROFILE, CONNECTIONS,
     READ_AHEAD, MISSING_ARTICLES, CONSECUTIVE_MISSING, SEARCH_AGENT, DOWNLOAD_AGENT, FALLBACK_ATTEMPTS, INDEXER_PROXY, REMUXDB_URL,
+    TORZNAB_RESULTS,
     NAME_TEMPLATE, DESCRIPTION_TEMPLATE, CUSTOM_ADDON_NAME, ADDON_NAME_FORMAT, FILTERS, SORT_PRIORITY,
 }
 
@@ -285,6 +298,59 @@ internal fun LazyListScope.usenetSettingsContent(
                     enabled = uiState.loaded,
                     isTablet = isTablet,
                     onClick = { editor = UsenetSourceEditor.Indexer(null) },
+                )
+            }
+        }
+
+        // Torrent indexers, a source of their own: they need a debrid service, not a Usenet provider.
+        Spacer(modifier = Modifier.height(NuvioTokens.Space.s16))
+        SettingsSection(title = stringResource(Res.string.torznab_title), isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                val torznab = sources.torznab
+                val debridReady = torrentDebridReady()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.torznab_enabled),
+                    description = when {
+                        !debridReady -> stringResource(Res.string.torznab_debrid_needed)
+                        torznab.enabled && !torznab.ready -> stringResource(Res.string.torznab_indexers_needed)
+                        else -> stringResource(Res.string.torznab_enabled_description)
+                    },
+                    checked = torznab.enabled,
+                    enabled = uiState.loaded,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled -> updateSources { it.copy(torznab = it.torznab.copy(enabled = enabled)) } },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SourcesLabel(stringResource(Res.string.torznab_indexers), isTablet)
+                if (torznab.indexers.isEmpty()) EmptyLine(isTablet)
+                torznab.indexers.forEach { indexer ->
+                    val status = remember(indexer, statusRevision) { UsenetPlatform.indexerStatus(indexer) }
+                    SettingsNavigationRow(
+                        title = indexer.name,
+                        description = indexerDescription(indexer, status),
+                        icon = Icons.Rounded.TravelExplore,
+                        enabled = uiState.loaded,
+                        isTablet = isTablet,
+                        onClick = { editor = UsenetSourceEditor.Indexer(indexer, torznab = true) },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.torznab_add_indexer),
+                    description = null,
+                    icon = Icons.Rounded.Add,
+                    enabled = uiState.loaded,
+                    isTablet = isTablet,
+                    onClick = { editor = UsenetSourceEditor.Indexer(null, torznab = true) },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                Switch(stringResource(Res.string.torznab_only_cached), stringResource(Res.string.torznab_only_cached_description),
+                    torznab.onlyCached, isTablet) { value -> updateSources { it.copy(torznab = it.torznab.copy(onlyCached = value)) } }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.usenet_result_limit),
+                    description = resultsLabel(torznab.maxResults),
+                    isTablet = isTablet,
+                    onClick = { choice = UsenetChoice.TORZNAB_RESULTS },
                 )
             }
         }
@@ -468,7 +534,8 @@ internal fun LazyListScope.usenetSettingsContent(
                 allowPrivateNetwork = engine.allowPrivateNetwork,
                 onDismiss = { editor = null },
             )
-            is UsenetSourceEditor.Indexer -> UsenetIndexerSheet(existing = current.existing, onDismiss = { editor = null })
+            is UsenetSourceEditor.Indexer -> UsenetIndexerSheet(existing = current.existing, onDismiss = { editor = null },
+                torznab = current.torznab)
             null -> Unit
         }
 
@@ -553,6 +620,15 @@ private fun UsenetChoiceDialog(
             label = { resultsLabel(it) },
             description = { if (it == sources.maxResults) stringResource(Res.string.usenet_result_limit_description) else null },
             onSelect = pick { value -> onSources { it.copy(maxResults = value) } },
+            onDismiss = onDismiss,
+        )
+        UsenetChoice.TORZNAB_RESULTS -> SettingsChoiceDialog(
+            title = stringResource(Res.string.usenet_result_limit),
+            options = (TORZNAB_RESULT_LIMITS + sources.torznab.maxResults).distinct(),
+            selected = sources.torznab.maxResults,
+            label = { resultsLabel(it) },
+            description = { if (it == sources.torznab.maxResults) stringResource(Res.string.torznab_result_limit_description) else null },
+            onSelect = pick { value -> onSources { it.copy(torznab = it.torznab.copy(maxResults = value)) } },
             onDismiss = onDismiss,
         )
         UsenetChoice.FETCH -> SettingsChoiceDialog(

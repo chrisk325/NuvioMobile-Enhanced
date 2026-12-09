@@ -49,6 +49,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.usenet.DEFAULT_API_PATH
+import com.nuvio.app.features.usenet.IndexerProtocol
 import com.nuvio.app.features.usenet.IndexerProxy
 import com.nuvio.app.features.usenet.USENET_PRIORITIES
 import com.nuvio.app.features.usenet.UsenetIndexer
@@ -66,6 +67,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.usenet_add_indexer
+import nuvio.composeapp.generated.resources.torznab_add_indexer
+import nuvio.composeapp.generated.resources.torznab_edit_indexer
+import nuvio.composeapp.generated.resources.torznab_indexer_hint
 import nuvio.composeapp.generated.resources.usenet_add_provider
 import nuvio.composeapp.generated.resources.usenet_cancel
 import nuvio.composeapp.generated.resources.usenet_delete
@@ -149,7 +153,7 @@ import org.jetbrains.compose.resources.stringResource
 /** Which source an editor sheet shows: a new one, or the saved one with this id. */
 internal sealed interface UsenetSourceEditor {
     data class Provider(val existing: UsenetProvider?) : UsenetSourceEditor
-    data class Indexer(val existing: UsenetIndexer?) : UsenetSourceEditor
+    data class Indexer(val existing: UsenetIndexer?, val torznab: Boolean = false) : UsenetSourceEditor
 }
 
 /** Moves the element with [id] one place up (-1) or down (+1) within its priority. */
@@ -363,11 +367,16 @@ internal fun UsenetProviderSheet(
 internal fun UsenetIndexerSheet(
     existing: UsenetIndexer?,
     onDismiss: () -> Unit,
+    /** Edits the Torznab list instead of the Usenet one. */
+    torznab: Boolean = false,
 ) {
+    // The list this sheet edits: the Usenet indexers, or the Torznab ones.
+    fun UsenetSourceConfiguration.withIndexers(change: (List<UsenetIndexer>) -> List<UsenetIndexer>) =
+        if (torznab) copy(torznab = this.torznab.copy(indexers = change(this.torznab.indexers))) else copy(indexers = change(indexers))
     val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val initial = existing ?: UsenetIndexer()
+    val initial = existing ?: UsenetIndexer(protocol = if (torznab) IndexerProtocol.TORZNAB else IndexerProtocol.NEWZNAB)
     var name by remember { mutableStateOf(initial.name) }
     var url by remember { mutableStateOf(initial.apiUrl) }
     var apiPath by remember { mutableStateOf(initial.apiPath.ifEmpty { if (existing == null) DEFAULT_API_PATH else "" }) }
@@ -395,7 +404,7 @@ internal fun UsenetIndexerSheet(
     fun save() {
         val indexer = entered()
         val saved = UsenetRepository.updateSources { config ->
-            config.copy(indexers = config.indexers.replaceOrAdd(indexer) { it.id })
+            config.withIndexers { it.replaceOrAdd(indexer) { item -> item.id } }
         }.isSuccess
         if (saved) close() else invalid = true
     }
@@ -410,12 +419,17 @@ internal fun UsenetIndexerSheet(
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
             Text(
-                text = stringResource(if (existing == null) Res.string.usenet_add_indexer else Res.string.usenet_edit_indexer),
+                text = stringResource(when {
+                    torznab && existing == null -> Res.string.torznab_add_indexer
+                    torznab -> Res.string.torznab_edit_indexer
+                    existing == null -> Res.string.usenet_add_indexer
+                    else -> Res.string.usenet_edit_indexer
+                }),
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
             )
             Text(
-                text = stringResource(Res.string.usenet_indexer_hint),
+                text = stringResource(if (torznab) Res.string.torznab_indexer_hint else Res.string.usenet_indexer_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textSecondary,
             )
@@ -523,7 +537,7 @@ internal fun UsenetIndexerSheet(
                 onDelete = { confirmDelete = true },
                 onMove = { direction ->
                     UsenetRepository.updateSources { config ->
-                        config.copy(indexers = config.indexers.moveWithinPriority(initial.id, direction, { it.id }, { it.priority }))
+                        config.withIndexers { it.moveWithinPriority(initial.id, direction, { item -> item.id }, { item -> item.priority }) }
                     }
                 },
             )
@@ -534,7 +548,7 @@ internal fun UsenetIndexerSheet(
         UsenetDeleteDialog(
             onConfirm = {
                 confirmDelete = false
-                UsenetRepository.updateSources { config -> config.copy(indexers = config.indexers.filterNot { it.id == initial.id }) }
+                UsenetRepository.updateSources { config -> config.withIndexers { it.filterNot { item -> item.id == initial.id } } }
                 close()
             },
             onDismiss = { confirmDelete = false },

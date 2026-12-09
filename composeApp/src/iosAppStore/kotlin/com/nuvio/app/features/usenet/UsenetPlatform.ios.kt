@@ -56,6 +56,15 @@ internal actual object UsenetPlatform {
         contentId: String?,
     ): Flow<UsenetSearchUpdate> = emptyFlow()
 
+    actual suspend fun searchTorznab(
+        config: UsenetSourceConfiguration,
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        contentId: String?,
+    ): TorznabSearchResult? = null
+
     actual val outcomeChanges: StateFlow<Int> = unchanged
 
     actual fun arrangeOutcomes(groups: List<AddonStreamGroup>, availableFirst: Boolean): List<AddonStreamGroup> = groups

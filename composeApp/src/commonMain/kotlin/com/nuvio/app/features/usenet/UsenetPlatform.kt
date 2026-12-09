@@ -118,6 +118,19 @@ internal expect object UsenetPlatform {
         contentId: String?,
     ): Flow<UsenetSearchUpdate>
 
+    /**
+     * Searches [config]'s Torznab indexers and lists their torrents the debrid service can play;
+     * null when Torznab is off, has no debrid service, or the platform has no indexer search.
+     */
+    suspend fun searchTorznab(
+        config: UsenetSourceConfiguration,
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        contentId: String?,
+    ): TorznabSearchResult?
+
     /** Increments when a release's outcome is remembered, so shown results can be arranged again. */
     val outcomeChanges: StateFlow<Int>
 
