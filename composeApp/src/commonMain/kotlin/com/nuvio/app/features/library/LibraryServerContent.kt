@@ -1,5 +1,7 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
+import com.nuvio.app.core.poster.CustomPosterScreen
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -213,6 +215,8 @@ private fun LazyListScope.serverShelfGrid(
             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
             onPosterClick = onPosterClick,
             onPosterLongClick = onPosterLongClick,
+            useAioArtwork = rememberAioMetadataEverywhere(),
+            aioArtworkScreen = CustomPosterScreen.LIBRARY,
         )
     }
 }

@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
+import com.nuvio.app.features.aiometadata.AioMetadataRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -56,7 +57,15 @@ object AddonRepository {
     private val log = Logger.withTag("AddonRepository")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _uiState = MutableStateFlow(AddonsUiState())
-    val uiState: StateFlow<AddonsUiState> = _uiState.asStateFlow()
+
+    /**
+     * The addons the rest of the app uses: the installed ones, plus the built-in AIOMetadata
+     * addon while it is switched on. It is never stored, synced or reordered with them.
+     */
+    val uiState: StateFlow<AddonsUiState> = AddonsWithBuiltInsStateFlow(_uiState.asStateFlow())
+
+    /** Only the installed addons, in their stored order: for screens that edit that list. */
+    val installedState: StateFlow<AddonsUiState> = _uiState.asStateFlow()
 
     private var initialized = false
     private var pulledFromServer = false
@@ -67,6 +76,7 @@ object AddonRepository {
 
     fun initialize() {
         val effectiveProfileId = resolveEffectiveProfileId(ProfileRepository.activeProfileId)
+        AioMetadataRepository.ensureLoaded()
         if (initialized) return
         initialized = true
         currentProfileId = effectiveProfileId

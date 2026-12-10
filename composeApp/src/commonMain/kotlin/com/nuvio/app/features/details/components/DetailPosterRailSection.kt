@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.rememberAddonArtwork
 import com.nuvio.app.core.poster.withAddonArtwork
+import com.nuvio.app.core.poster.artworkLookupId
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
@@ -55,6 +57,11 @@ fun DetailPosterRailSection(
     useAddonArtwork: Boolean = false,
 ) {
     if (items.isEmpty()) return
+    // Recommendations, cast credits and collections come from TMDB: with AIOMetadata used
+    // everywhere they show its artwork.
+    val aioEverywhere = rememberAioMetadataEverywhere()
+    @Suppress("NAME_SHADOWING")
+    val useAddonArtwork = useAddonArtwork || aioEverywhere
     val posterCardStyle = rememberPosterCardStyleUiState()
     val preserveCustomPoster = remember(useAddonArtwork) {
         useAddonArtwork && CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.DETAILS).isNotBlank()
@@ -77,7 +84,7 @@ fun DetailPosterRailSection(
             key = { item -> item.stableKey() },
         ) { item ->
             val landscape = posterCardStyle.catalogLandscapeModeEnabled || item.posterShape == PosterShape.Landscape
-            val addonArtwork = rememberAddonArtwork(type = item.type, id = item.id, enabled = useAddonArtwork)
+            val addonArtwork = rememberAddonArtwork(type = item.type, id = item.artworkLookupId, enabled = useAddonArtwork)
             val hasAddonLandscapeArt = addonArtwork?.landscapePoster != null || addonArtwork?.background != null
             val localizedBackdrop = rememberDetailBackdrop(
                 item = item,

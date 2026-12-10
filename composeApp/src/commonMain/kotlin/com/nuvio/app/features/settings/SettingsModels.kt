@@ -237,6 +237,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Services,
         parentPage = Integrations,
     ),
+    AioMetadata(
+        titleRes = Res.string.compose_settings_page_aiometadata,
+        category = SettingsCategory.Services,
+        parentPage = Integrations,
+    ),
     MdbListRatings(
         titleRes = Res.string.compose_settings_page_mdblist_ratings,
         category = SettingsCategory.Services,
@@ -330,6 +335,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Integrations -> Icons.Default.Link
         SettingsPage.TmdbEnrichment -> Icons.Default.Link
         SettingsPage.MdbListRatings -> Icons.Default.Link
+        SettingsPage.AioMetadata -> Icons.Default.Link
         SettingsPage.Debrid -> Icons.Default.Link
         SettingsPage.TraktAuthentication -> Icons.Default.Sync
         SettingsPage.PlaybackPlayer -> Icons.Default.SmartDisplay

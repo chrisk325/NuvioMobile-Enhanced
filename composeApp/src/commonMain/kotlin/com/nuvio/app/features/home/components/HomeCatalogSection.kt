@@ -12,7 +12,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import com.nuvio.app.core.poster.CustomPosterScreen
+import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.poster.rememberAddonArtwork
+import com.nuvio.app.core.poster.withAddonArtwork
+import com.nuvio.app.core.poster.artworkLookupId
 import com.nuvio.app.core.ui.NuvioShelfSection
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
+import com.nuvio.app.features.aiometadata.takesAioArtwork
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.PosterRowImagePrefetchEffect
@@ -87,7 +94,15 @@ private fun HomeCatalogRowSectionContent(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val rowState = rememberLazyListState()
-    val prefetchTargets = remember(entries, posterCardStyle) {
+    // With AIOMetadata used everywhere, rows from other addons show its artwork.
+    val aioEverywhere = rememberAioMetadataEverywhere()
+    val useAioArtwork = aioEverywhere && section.target.takesAioArtwork()
+    val preserveCustomPoster = remember(useAioArtwork) {
+        useAioArtwork && CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.HOME).isNotBlank()
+    }
+    val prefetchTargets = remember(entries, posterCardStyle, useAioArtwork) {
+        // The row's own posters are replaced by AIOMetadata's, so they aren't worth prefetching.
+        if (useAioArtwork) return@remember emptyList()
         entries.map { item ->
             item.homePosterImages(posterCardStyle, useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled)
                 .toPrefetchTarget()
@@ -122,8 +137,12 @@ private fun HomeCatalogRowSectionContent(
         key = { item -> item.stableKey() },
         state = rowState,
     ) { item ->
+        val aioArtwork = rememberAddonArtwork(type = item.type, id = item.artworkLookupId, enabled = useAioArtwork)
+        val displayItem = remember(item, aioArtwork, preserveCustomPoster) {
+            item.withAddonArtwork(aioArtwork, preserveCustomPoster = preserveCustomPoster)
+        }
         HomePosterCard(
-            item = item,
+            item = displayItem,
             useLandscapeBackdropMode = posterCardStyle.catalogLandscapeModeEnabled,
             isWatched = WatchingState.isPosterWatched(
                 watchedKeys = watchedKeys,

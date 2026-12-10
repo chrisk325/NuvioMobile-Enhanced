@@ -27,6 +27,11 @@ data class MetaPreview(
     val ageRating: String? = null,
     val language: String? = null,
     val externalRatings: List<MetaExternalRating> = emptyList(),
+    /**
+     * An id metadata addons know (IMDb, or tmdb:/tvdb:) for an item whose own [id] is a media
+     * server's, used to look up its metadata and artwork elsewhere.
+     */
+    val metadataId: String? = null,
 )
 
 fun MetaPreview.stableKey(): String = "$type:$id"

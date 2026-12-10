@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,10 +86,12 @@ internal fun LazyListScope.discoverContent(
         }
 
         else -> {
+            val takesAioArtwork = state.selectedCatalog?.manifestUrl?.let(AioMetadataAddon::isBuiltInUrl) != true
             items(
                 count = (state.items.size + columns - 1) / columns,
                 contentType = { DiscoverPosterRowContentType },
             ) { rowIndex ->
+                val aioEverywhere = rememberAioMetadataEverywhere()
                 val firstIndex = rowIndex * columns
                 PosterGridRow(
                     items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
@@ -98,6 +102,7 @@ internal fun LazyListScope.discoverContent(
                     onPosterClick = onPosterClick,
                     onPosterLongClick = onPosterLongClick,
                     usePosterCache = true,
+                    useAioArtwork = aioEverywhere && takesAioArtwork,
                 )
             }
             if (state.isLoading) {

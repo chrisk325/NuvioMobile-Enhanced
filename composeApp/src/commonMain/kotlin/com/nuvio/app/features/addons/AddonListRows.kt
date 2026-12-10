@@ -44,7 +44,7 @@ internal fun rememberAddonListRows(): List<AddonListRow> {
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
     }
-    val uiState by AddonRepository.uiState.collectAsStateWithLifecycle()
+    val uiState by AddonRepository.installedState.collectAsStateWithLifecycle()
     val usenetSources: UsenetSourceConfiguration? = if (UsenetRepository.isSupported) {
         val usenetState by remember {
             UsenetRepository.ensureLoaded()
@@ -83,11 +83,11 @@ private fun currentUsenetSources(): UsenetSourceConfiguration? {
 }
 
 private fun currentAddonListRows(): List<AddonListRow> =
-    buildAddonListRows(AddonRepository.uiState.value.addons, currentUsenetSources())
+    buildAddonListRows(AddonRepository.installedState.value.addons, currentUsenetSources())
 
 /** Moves an addon, or built-in Usenet when [url] is null, in the list that shows both. */
 private fun moveAddonListRowStep(url: String?, direction: Int): Boolean {
-    val addonUrls = AddonRepository.uiState.value.addons.map { it.manifestUrl }
+    val addonUrls = AddonRepository.installedState.value.addons.map { it.manifestUrl }
     val usenetSources = currentUsenetSources()
     val usenetIndex = usenetSources?.let { BuiltInUsenetOrder.index(addonUrls, it.addonsAbove) }
     val from = url?.let(addonUrls::indexOf) ?: -1

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers.silo
 
+import com.nuvio.app.features.aiometadata.metadataLookupId
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
@@ -59,6 +60,7 @@ internal class SiloMapper(address: String, private val connectionId: String) {
             rawReleaseDate = (item.releaseDate ?: item.firstAirDate)?.take(10),
             imdbRating = item.ratingImdb?.oneDecimal(),
             genres = item.genres,
+            metadataId = item.externalIds().metadataLookupId(),
         )
     }
 
