@@ -1,5 +1,8 @@
 package com.nuvio.app.features.aiometadata
 
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -25,7 +28,9 @@ internal object AioMetaEngine {
     private const val JIKAN_EPISODE_PAGES = 40
     private val animeIdPrefixes = listOf("mal:", "kitsu:", "anilist:", "anidb:")
 
-    suspend fun meta(settings: AioMetadataSettings, type: String, id: String, includeVideos: Boolean = true): JsonObject? {
+    suspend fun meta(requestSettings: AioMetadataSettings, type: String, id: String, includeVideos: Boolean = true): JsonObject? {
+        // "Retain requested ID" answers with the kind of id the title was asked for.
+        val settings = requestSettings.copy(animeIdProvider = requestSettings.animeIdProvider.resolveFor(id))
         val isMovie = type == "movie"
         if (animeIdPrefixes.any { id.startsWith(it) }) return animeMeta(settings, id, type, includeVideos)
 
@@ -72,6 +77,47 @@ internal object AioMetaEngine {
         return null
     }
 
+    /** TMDB's English credits when the language is another one and the user wants Latin cast names. */
+    private suspend fun latinCredits(settings: AioMetadataSettings, media: String, tmdbId: Int, preview: Boolean): JsonObject? {
+        if (preview || !settings.tmdbForceLatinCastNames || settings.language.lowercase().startsWith("en")) return null
+        return try {
+            AioHttp.tmdb(settings, "/$media/$tmdbId/credits", mapOf("language" to "en-US"))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * AIOMetadata's "Scrape IMDb data": finds a title's IMDb id on IMDb when TMDB has none, and
+     * keeps it only when the title, kind and year match and Cinemeta knows it.
+     */
+    internal suspend fun scrapeImdbId(type: String, title: String?, date: String?): String? {
+        val name = title?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val year = date?.take(4)?.toIntOrNull()
+        return try {
+            val query = name.lowercase().aioPercentEncode()
+            val results = (AioHttp.getOrNull("https://v3.sg.media-imdb.com/suggestion/titles/x/$query.json") as? JsonObject)
+                ?.objects("d").orEmpty()
+            val kinds = if (type == "movie") setOf("movie") else setOf("tvSeries", "tvMiniSeries")
+            val match = results.firstOrNull { result ->
+                val id = result.str("id") ?: return@firstOrNull false
+                id.startsWith("tt") && result.str("qid") in kinds &&
+                    normalizedTitle(result.str("l")) == normalizedTitle(name) &&
+                    (year == null || result.int("y")?.let { kotlin.math.abs(it - year) <= 1 } != false)
+            }?.str("id") ?: return null
+            match.takeIf { AioHttp.cinemeta(type, it) != null }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun normalizedTitle(title: String?): String =
+        title.orEmpty().lowercase().filter { it.isLetterOrDigit() }
+
     // region Id resolution
 
     suspend fun tmdbIdFor(settings: AioMetadataSettings, isMovie: Boolean, id: String): Int? = when {
@@ -115,19 +161,25 @@ internal object AioMetaEngine {
             ),
         )
         val imdbId = details.str("imdb_id") ?: details.obj("external_ids")?.str("imdb_id") ?: known.imdbId
+            ?: if (!preview && settings.tmdbScrapeImdb) {
+                scrapeImdbId("movie", details.str("original_title") ?: details.str("title"), details.str("release_date"))
+            } else {
+                null
+            }
         val ids = known.merge(AioIds(id = imdbId ?: "tmdb:$tmdbId", tmdbId = tmdbId, imdbId = imdbId))
         val providerArt = AioArt.tmdbArtFrom(settings, details)
         val art = AioArt.applyPatterns(settings, "movie", ids, AioArt.resolve(settings, kind, isMovie = true, ids, providerArt, details))
         val certifications = movieCertifications(details)
         val certification = certifications[settings.certificationCountry()] ?: certifications["US"]
         val imdbRating = imdbRating(imdbId, "movie")
-        val credits = details.obj("credits")
+        val credits = latinCredits(settings, "movie", tmdbId, preview) ?: details.obj("credits")
         val title = details.str("title") ?: details.str("original_title") ?: requestedId
         val genres = details.objects("genres").mapNotNull { it.str("name") }
         val releaseDate = details.str("release_date")
         return buildJsonObject {
             put("id", imdbId ?: fallbackId(requestedId, "tmdb:$tmdbId"))
             put("type", "movie")
+            put("_metaProvider", "tmdb")
             put("name", title)
             imdbId?.let { put("imdb_id", it) }
             put("moviedb_id", tmdbId)
@@ -222,6 +274,11 @@ internal object AioMetaEngine {
         )
         val external = details.obj("external_ids")
         val imdbId = external?.str("imdb_id") ?: known.imdbId
+            ?: if (!preview && settings.tmdbScrapeImdb) {
+                scrapeImdbId("series", details.str("original_name") ?: details.str("name"), details.str("first_air_date"))
+            } else {
+                null
+            }
         val tvdbId = external?.int("tvdb_id") ?: known.tvdbId
         val ids = known.merge(AioIds(id = imdbId ?: "tmdb:$tmdbId", tmdbId = tmdbId, imdbId = imdbId, tvdbId = tvdbId))
         val providerArt = AioArt.tmdbArtFrom(settings, details)
@@ -236,7 +293,7 @@ internal object AioMetaEngine {
         val imdbRating = imdbRating(imdbId, "series")
         val title = details.str("name") ?: details.str("original_name") ?: requestedId
         val genres = details.objects("genres").mapNotNull { it.str("name") }
-        val credits = details.obj("credits")
+        val credits = latinCredits(settings, "tv", tmdbId, preview) ?: details.obj("credits")
         val videos = if (includeVideos && !preview) {
             tmdbEpisodes(settings, tmdbId, details, imdbId, kind, ids, art)
         } else {
@@ -245,6 +302,7 @@ internal object AioMetaEngine {
         return buildJsonObject {
             put("id", imdbId ?: fallbackId(requestedId, "tmdb:$tmdbId"))
             put("type", "series")
+            put("_metaProvider", "tmdb")
             put("name", title)
             imdbId?.let { put("imdb_id", it) }
             tvdbId?.let { put("tvdb_id", it.toString()) }
@@ -327,7 +385,7 @@ internal object AioMetaEngine {
                     val id = when (settings.animeIdProvider) {
                         AioAnimeIdProvider.KITSU -> first.int("kitsu")?.let { "kitsu:$it" }
                         AioAnimeIdProvider.MAL -> first.int("myanimelist")?.let { "mal:$it" }
-                        AioAnimeIdProvider.IMDB -> null
+                        AioAnimeIdProvider.IMDB, AioAnimeIdProvider.RETAIN -> null
                     } ?: return@mapNotNull null
                     season to id
                 }.toMap()
@@ -414,6 +472,7 @@ internal object AioMetaEngine {
         return buildJsonObject {
             put("id", imdbId ?: "tvdb:$tvdbId")
             put("type", "movie")
+            put("_metaProvider", "tvdb")
             put("name", name)
             imdbId?.let { put("imdb_id", it) }
             put("tvdb_id", tvdbId.toString())
@@ -453,10 +512,11 @@ internal object AioMetaEngine {
         val certification = tvdbCertification(settings, data)
         val imdbRating = imdbRating(imdbId, "series")
         val videoBase = imdbId ?: "tvdb:$tvdbId"
-        val videos = if (includeVideos) tvdbEpisodes(settings, tvdbId, videoBase, ids, art) else null
+        val videos = if (includeVideos) tvdbEpisodes(settings, tvdbId, data, videoBase, ids, art) else null
         return buildJsonObject {
             put("id", imdbId ?: "tvdb:$tvdbId")
             put("type", "series")
+            put("_metaProvider", "tvdb")
             put("name", name)
             imdbId?.let { put("imdb_id", it) }
             put("tvdb_id", tvdbId.toString())
@@ -504,18 +564,24 @@ internal object AioMetaEngine {
             ?: ratings.firstOrNull { it.str("country") == "usa" }?.str("name")
     }
 
-    private suspend fun tvdbEpisodes(settings: AioMetadataSettings, tvdbId: Int, videoBase: String, ids: AioIds, art: AioArtSet): List<JsonObject> {
+    private suspend fun tvdbEpisodes(
+        settings: AioMetadataSettings,
+        tvdbId: Int,
+        series: JsonObject,
+        videoBase: String,
+        ids: AioIds,
+        art: AioArtSet,
+    ): List<JsonObject> {
         val language = settings.tvdbLanguage()
-        val seasonType = settings.tvdbSeasonType.apiValue
-        val episodes = mutableListOf<JsonObject>()
-        var page = 0
-        while (page < TVDB_PAGE_LIMIT) {
-            val response = AioHttp.tvdbOrNull(settings, "/series/$tvdbId/episodes/$seasonType/$language?page=$page")
-                ?: if (page == 0) AioHttp.tvdb(settings, "/series/$tvdbId/episodes/$seasonType?page=$page") else break
-            episodes += response.obj("data")?.objects("episodes").orEmpty()
-            if (response.obj("links")?.str("next").isNullOrBlank()) break
-            page++
+        val order = settings.episodeOrderFor(tvdbId)
+        var episodes = if (order.readsBySeason) emptyList() else tvdbEpisodesByType(settings, tvdbId, order.apiValue, language)
+        if (episodes.isEmpty() && order != AioTvdbSeasonType.OFFICIAL && order != AioTvdbSeasonType.DEFAULT) {
+            episodes = tvdbEpisodesFromSeasons(settings, series, order.apiValue)
         }
+        if (episodes.isEmpty() && order != AioTvdbSeasonType.OFFICIAL) {
+            episodes = tvdbEpisodesByType(settings, tvdbId, AioTvdbSeasonType.OFFICIAL.apiValue, language)
+        }
+        episodes = normalizeTvdbYearSeasons(episodes, settings.seasonNumberingFor(tvdbId))
         val today = aioToday()
         return episodes.mapNotNull { episode ->
             val season = episode.int("seasonNumber") ?: return@mapNotNull null
@@ -537,6 +603,53 @@ internal object AioMetaEngine {
                 episode.int("runtime")?.takeIf { it > 0 }?.let { put("runtime", formatRuntime(it)) }
             }
         }.sortedWith(compareBy({ it.int("season") ?: 0 }, { it.int("episode") ?: 0 }))
+    }
+
+    private suspend fun tvdbEpisodesByType(settings: AioMetadataSettings, tvdbId: Int, seasonType: String, language: String): List<JsonObject> {
+        val episodes = mutableListOf<JsonObject>()
+        var page = 0
+        while (page < TVDB_PAGE_LIMIT) {
+            val response = AioHttp.tvdbOrNull(settings, "/series/$tvdbId/episodes/$seasonType/$language?page=$page")
+                ?: if (page == 0) AioHttp.tvdbOrNull(settings, "/series/$tvdbId/episodes/$seasonType?page=$page") ?: break else break
+            episodes += response.obj("data")?.objects("episodes").orEmpty()
+            if (response.obj("links")?.str("next").isNullOrBlank()) break
+            page++
+        }
+        return episodes
+    }
+
+    /** Episodes of an order that only TVDB's seasons hold, numbered as those seasons number them. */
+    private suspend fun tvdbEpisodesFromSeasons(settings: AioMetadataSettings, series: JsonObject, seasonType: String): List<JsonObject> {
+        val seasons = series.objects("seasons").filter { it.obj("type")?.str("type") == seasonType }
+        if (seasons.isEmpty()) return emptyList()
+        val gate = Semaphore(4)
+        val details = coroutineScope {
+            seasons.map { season ->
+                async {
+                    val id = season.int("id") ?: return@async null
+                    gate.withPermit { AioHttp.tvdbOrNull(settings, "/seasons/$id/extended")?.obj("data") }
+                }
+            }.awaitAll()
+        }
+        return seasons.flatMapIndexed { index, season ->
+            val number = season.int("number") ?: return@flatMapIndexed emptyList()
+            details[index]?.objects("episodes").orEmpty().map { episode ->
+                JsonObject(episode + ("seasonNumber" to JsonPrimitive(number)))
+            }
+        }.sortedWith(compareBy({ it.int("seasonNumber") ?: 0 }, { it.int("number") ?: 0 }))
+    }
+
+    /** Numbers year seasons (S2014, S2015…) 1, 2, 3… unless the show keeps TVDB's years. */
+    internal fun normalizeTvdbYearSeasons(episodes: List<JsonObject>, numbering: AioSeasonNumbering): List<JsonObject> {
+        if (numbering == AioSeasonNumbering.YEARS) return episodes
+        val seasons = episodes.mapNotNull { it.int("seasonNumber") }.toSortedSet()
+        if (seasons.none { it > 1900 }) return episodes
+        val renumbered = seasons.filter { it != 0 }.withIndex().associate { (index, season) -> season to index + 1 }
+        return episodes.map { episode ->
+            val season = episode.int("seasonNumber") ?: return@map episode
+            val number = renumbered[season] ?: return@map episode
+            JsonObject(episode + ("seasonNumber" to JsonPrimitive(number)))
+        }
     }
 
     private fun JsonObjectBuilder.putTvdbCredits(settings: AioMetadataSettings, data: JsonObject) {
@@ -625,6 +738,7 @@ internal object AioMetaEngine {
         return buildJsonObject {
             put("id", ids.id)
             put("type", "series")
+            put("_metaProvider", "tvmaze")
             put("name", show.str("name") ?: "tvmaze:$showId")
             imdbId?.let { put("imdb_id", it) }
             tvdbId?.let { put("tvdb_id", it.toString()) }
@@ -705,6 +819,7 @@ internal object AioMetaEngine {
         return JsonObject(
             meta.toMutableMap().apply {
                 put("id", kotlinx.serialization.json.JsonPrimitive(imdbId))
+                put("_metaProvider", kotlinx.serialization.json.JsonPrimitive("imdb"))
                 put("description", kotlinx.serialization.json.JsonPrimitive(describe(settings, meta.str("description"), "IMDB", null)))
                 art.poster?.let { put("poster", kotlinx.serialization.json.JsonPrimitive(it)) }
                 art.background?.let { put("background", kotlinx.serialization.json.JsonPrimitive(it)) }
@@ -830,6 +945,8 @@ internal object AioMetaEngine {
         return buildJsonObject {
             put("id", requestedId)
             put("type", stremioType)
+            put("_metaProvider", "mal")
+            put("_malId", malId)
             put("name", name)
             ids.imdbId?.let { put("imdb_id", it) }
             ids.kitsuId?.let { put("kitsu_id", it.toString()) }
@@ -878,7 +995,7 @@ internal object AioMetaEngine {
 
     /** The id episodes carry, as the anime id provider asks. */
     private fun animeVideoBase(settings: AioMetadataSettings, ids: AioIds, requestedId: String, movie: Boolean): String = when (settings.animeIdProvider) {
-        AioAnimeIdProvider.IMDB -> ids.imdbId ?: ids.kitsuId?.let { "kitsu:$it" } ?: requestedId
+        AioAnimeIdProvider.IMDB, AioAnimeIdProvider.RETAIN -> ids.imdbId ?: ids.kitsuId?.let { "kitsu:$it" } ?: requestedId
         AioAnimeIdProvider.KITSU -> ids.kitsuId?.let { "kitsu:$it" } ?: ids.malId?.let { "mal:$it" } ?: requestedId
         AioAnimeIdProvider.MAL -> ids.malId?.let { "mal:$it" } ?: requestedId
     }.let { if (movie) it else it }
@@ -911,7 +1028,7 @@ internal object AioMetaEngine {
             val aired = episode?.str("aired")
             val available = if (aired != null) aired.take(10) <= today else !airing
             val videoId = when (settings.animeIdProvider) {
-                AioAnimeIdProvider.IMDB -> ids.imdbId?.let { "$it:$imdbSeason:$number" }
+                AioAnimeIdProvider.IMDB, AioAnimeIdProvider.RETAIN -> ids.imdbId?.let { "$it:$imdbSeason:$number" }
                     ?: ids.kitsuId?.let { "kitsu:$it:$number" } ?: "mal:$malId:$number"
                 AioAnimeIdProvider.KITSU -> ids.kitsuId?.let { "kitsu:$it:$number" } ?: "mal:$malId:$number"
                 AioAnimeIdProvider.MAL -> "mal:$malId:$number"
@@ -962,6 +1079,8 @@ internal object AioMetaEngine {
         return buildJsonObject {
             put("id", requestedId)
             put("type", stremioType)
+            put("_metaProvider", "kitsu")
+            put("_kitsuId", kitsuId)
             put("name", kitsuTitle(settings, attributes) ?: requestedId)
             ids.imdbId?.let { put("imdb_id", it) }
             put("kitsu_id", kitsuId.toString())
@@ -1015,7 +1134,7 @@ internal object AioMetaEngine {
             val episode = byNumber[number]
             val aired = episode?.str("airdate")
             val videoId = when (settings.animeIdProvider) {
-                AioAnimeIdProvider.IMDB -> ids.imdbId?.let { "$it:$imdbSeason:$number" } ?: "kitsu:$kitsuId:$number"
+                AioAnimeIdProvider.IMDB, AioAnimeIdProvider.RETAIN -> ids.imdbId?.let { "$it:$imdbSeason:$number" } ?: "kitsu:$kitsuId:$number"
                 AioAnimeIdProvider.KITSU -> "kitsu:$kitsuId:$number"
                 AioAnimeIdProvider.MAL -> ids.malId?.let { "mal:$it:$number" } ?: "kitsu:$kitsuId:$number"
             }

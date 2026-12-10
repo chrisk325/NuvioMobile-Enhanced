@@ -106,7 +106,13 @@ internal object AioSearchEngine {
             val attributes = row.obj("attributes") ?: return@mapNotNull null
             if (settings.sfw && attributes.bool("nsfw") == true) return@mapNotNull null
             val type = if (attributes.str("subtype") == "movie") "movie" else "series"
-            val ids = AioIds(id = "kitsu:$kitsuId", kitsuId = kitsuId)
+            val imdbId = if (settings.animeUseImdbIdForCatalogAndSearch && type == "series") {
+                AioHttp.armIds("kitsu", kitsuId)?.str("imdb")
+            } else {
+                null
+            }
+            val itemId = imdbId ?: "kitsu:$kitsuId"
+            val ids = AioIds(id = itemId, kitsuId = kitsuId, imdbId = imdbId)
             val art = AioArt.applyPatterns(
                 settings,
                 type,
@@ -117,7 +123,7 @@ internal object AioSearchEngine {
                 ),
             )
             kotlinx.serialization.json.buildJsonObject {
-                put("id", kotlinx.serialization.json.JsonPrimitive("kitsu:$kitsuId"))
+                put("id", kotlinx.serialization.json.JsonPrimitive(itemId))
                 put("type", kotlinx.serialization.json.JsonPrimitive(type))
                 put("name", kotlinx.serialization.json.JsonPrimitive(AioMetaEngine.kitsuTitle(settings, attributes) ?: return@mapNotNull null))
                 art.poster?.let { put("poster", kotlinx.serialization.json.JsonPrimitive(it)) }

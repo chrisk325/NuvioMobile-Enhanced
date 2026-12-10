@@ -40,7 +40,9 @@ internal object AioMetadataEngine {
             InAppLogger.warn(TAG, "meta $type/$id failed: ${InAppLogger.throwableSummary(error)}")
             throw error
         }
-        val clean = if (meta.containsKey("_releaseAvailability")) JsonObject(meta - "_releaseAvailability") else meta
+        // Projections AIOMetadata applies when it serves a meta: anime episode types and dates, then trailers.
+        val projected = AioTrailerAddon.apply(settings, AioAnimeProjection.apply(settings, meta))
+        val clean = JsonObject(projected.filterKeys { !it.startsWith("_") })
         return buildJsonObject { put("meta", clean) }
     }
 }

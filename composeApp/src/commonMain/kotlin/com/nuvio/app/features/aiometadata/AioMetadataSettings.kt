@@ -52,6 +52,28 @@ data class AioMetadataSettings(
     val tvdbSeasonType: AioTvdbSeasonType = AioTvdbSeasonType.DEFAULT,
     val malSkipFiller: Boolean = false,
     val malSkipRecap: Boolean = false,
+    /** With [malSkipFiller], also leaves out episodes that mix canon with filler. */
+    val malSkipMixedFiller: Boolean = false,
+    /** Puts [Filler], [Mixed] or [Recap] in front of those episodes' titles. */
+    val malMarkEpisodes: Boolean = false,
+    /** Anime catalogs and search give series their IMDb id when there is one. */
+    val animeUseImdbIdForCatalogAndSearch: Boolean = false,
+    val animeEpisodeDates: AioAnimeEpisodeDates = AioAnimeEpisodeDates.PROVIDER,
+    /** Numbers TVDB's year seasons 1, 2, 3… instead of S2014, S2015…. */
+    val tvdbNormalizeYearSeasons: Boolean = true,
+    /** Per show (keyed by TVDB id): its own episode order. */
+    val tvdbEpisodeOrders: Map<String, AioTvdbSeasonType> = emptyMap(),
+    /** Per show (keyed by TVDB id): its own season numbering. */
+    val tvdbShowSeasonNumbering: Map<String, AioSeasonNumbering> = emptyMap(),
+    /** Display names of the shows above, as TVDB gave them when they were added. */
+    val tvdbShowNames: Map<String, String> = emptyMap(),
+    val trailerProvider: AioTrailerProvider = AioTrailerProvider.PROVIDER,
+    /** Manifest URL of the trailer addon used with [AioTrailerProvider.ADDON]. */
+    val trailerAddonUrl: String = "",
+    /** Looks a title's IMDb id up on IMDb when TMDB has none. */
+    val tmdbScrapeImdb: Boolean = false,
+    /** Cast names from TMDB's English credits when the language is another one. */
+    val tmdbForceLatinCastNames: Boolean = false,
 
     // Artwork, per content type and kind
     val movieArt: AioArtChoice = AioArtChoice(),
@@ -121,7 +143,20 @@ enum class AioSeriesProvider { TMDB, TVDB, TVMAZE, IMDB }
 enum class AioAnimeProvider { MAL, KITSU, TMDB, TVDB, IMDB, OFF }
 
 @Serializable
-enum class AioAnimeIdProvider { IMDB, KITSU, MAL }
+enum class AioAnimeIdProvider {
+    IMDB, KITSU, MAL,
+
+    /** Keeps the kind of id the title was asked for: IMDb for tt…, Kitsu for kitsu:…, MAL for mal:…. */
+    RETAIN;
+
+    /** The provider to use for a title asked for by [requestedId]. */
+    fun resolveFor(requestedId: String): AioAnimeIdProvider = when {
+        this != RETAIN -> this
+        requestedId.startsWith("mal:") -> MAL
+        requestedId.startsWith("kitsu:") -> KITSU
+        else -> IMDB
+    }
+}
 
 @Serializable
 enum class AioTvdbSeasonType(val apiValue: String) {
@@ -131,7 +166,25 @@ enum class AioTvdbSeasonType(val apiValue: String) {
     ABSOLUTE("absolute"),
     ALTERNATE("alternate"),
     REGIONAL("regional"),
+    ALTERNATE_TWO("alttwo"),
+    ALTERNATE_DVD("altdvd"),
+    ;
+
+    /** TVDB's episodes endpoint answers these orders with no episodes; only their seasons hold them. */
+    val readsBySeason: Boolean get() = this == ALTERNATE_TWO || this == ALTERNATE_DVD
 }
+
+/** How TVDB's year-numbered seasons (S2014…) are numbered. */
+@Serializable
+enum class AioSeasonNumbering { SEQUENTIAL, YEARS }
+
+/** Where a title's trailer comes from. */
+@Serializable
+enum class AioTrailerProvider { PROVIDER, ADDON }
+
+/** When an anime episode counts as out. */
+@Serializable
+enum class AioAnimeEpisodeDates { PROVIDER, EARLIEST, DUB }
 
 /** Where one kind of artwork comes from. META keeps the metadata provider's own. */
 @Serializable
@@ -245,3 +298,12 @@ object AioCatalogs {
 
     fun definition(id: String, type: String): AioCatalogDefinition? = all.firstOrNull { it.id == id && it.type == type }
 }
+
+/** The episode order for one show: its own when set, otherwise the general one. */
+fun AioMetadataSettings.episodeOrderFor(tvdbId: Int): AioTvdbSeasonType =
+    tvdbEpisodeOrders[tvdbId.toString()] ?: tvdbSeasonType
+
+/** The season numbering for one show: its own when set, otherwise the general one. */
+fun AioMetadataSettings.seasonNumberingFor(tvdbId: Int): AioSeasonNumbering =
+    tvdbShowSeasonNumbering[tvdbId.toString()]
+        ?: if (tvdbNormalizeYearSeasons) AioSeasonNumbering.SEQUENTIAL else AioSeasonNumbering.YEARS

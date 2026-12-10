@@ -169,6 +169,58 @@ import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_key
 import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_key_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_season_type
 import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_season_type_description
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import com.nuvio.app.features.aiometadata.AioTvdbShowInfo
+import com.nuvio.app.features.aiometadata.AioTvdbShows
+import com.nuvio.app.features.aiometadata.AioSeasonNumbering
+import com.nuvio.app.features.aiometadata.AioTrailerProvider
+import com.nuvio.app.features.aiometadata.AioAnimeEpisodeDates
+import nuvio.composeapp.generated.resources.settings_aiometadata_skip_mixed
+import nuvio.composeapp.generated.resources.settings_aiometadata_skip_mixed_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_mark_episodes
+import nuvio.composeapp.generated.resources.settings_aiometadata_mark_episodes_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_use_imdb_id
+import nuvio.composeapp.generated.resources.settings_aiometadata_use_imdb_id_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_episode_dates
+import nuvio.composeapp.generated.resources.settings_aiometadata_episode_dates_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_episode_dates_provider
+import nuvio.composeapp.generated.resources.settings_aiometadata_episode_dates_earliest
+import nuvio.composeapp.generated.resources.settings_aiometadata_episode_dates_dub
+import nuvio.composeapp.generated.resources.settings_aiometadata_trailers
+import nuvio.composeapp.generated.resources.settings_aiometadata_trailers_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_trailers_provider
+import nuvio.composeapp.generated.resources.settings_aiometadata_trailers_addon
+import nuvio.composeapp.generated.resources.settings_aiometadata_trailer_addon_url
+import nuvio.composeapp.generated.resources.settings_aiometadata_trailer_addon_url_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_normalize_years
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_normalize_years_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_per_show
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_per_show_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_show_id
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_lookup
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_not_found
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_episode_order
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_season_numbering
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_default
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_numbering_sequential
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_numbering_years
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_remove_show
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_export
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_exported
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_import
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_import_hint
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_import_result
+import nuvio.composeapp.generated.resources.settings_aiometadata_tvdb_import_failed
+import nuvio.composeapp.generated.resources.settings_aiometadata_tmdb_scrape_imdb
+import nuvio.composeapp.generated.resources.settings_aiometadata_tmdb_scrape_imdb_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_tmdb_latin_cast
+import nuvio.composeapp.generated.resources.settings_aiometadata_tmdb_latin_cast_description
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -255,9 +307,43 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                     description = stringResource(Res.string.settings_aiometadata_tvdb_season_type_description),
                     options = AioTvdbSeasonType.entries,
                     selected = settings.tvdbSeasonType,
-                    label = { it.apiValue.replaceFirstChar(Char::uppercase) },
+                    label = { tvdbOrderLabel(it) },
                     onSelect = { value -> aioUpdate { it.copy(tvdbSeasonType = value) } },
                 )
+                AioSwitch(isTablet, Res.string.settings_aiometadata_tvdb_normalize_years, Res.string.settings_aiometadata_tvdb_normalize_years_description,
+                    settings.tvdbNormalizeYearSeasons) { v -> aioUpdate { it.copy(tvdbNormalizeYearSeasons = v) } }
+                SettingsGroupDivider(isTablet = isTablet)
+                AioTvdbShowSettings(isTablet = isTablet, settings = settings)
+                SettingsGroupDivider(isTablet = isTablet)
+                AioChoiceRow(
+                    isTablet = isTablet,
+                    title = stringResource(Res.string.settings_aiometadata_trailers),
+                    description = stringResource(Res.string.settings_aiometadata_trailers_description),
+                    options = AioTrailerProvider.entries,
+                    selected = settings.trailerProvider,
+                    label = {
+                        when (it) {
+                            AioTrailerProvider.PROVIDER -> stringResource(Res.string.settings_aiometadata_trailers_provider)
+                            AioTrailerProvider.ADDON -> stringResource(Res.string.settings_aiometadata_trailers_addon)
+                        }
+                    },
+                    onSelect = { value -> aioUpdate { it.copy(trailerProvider = value) } },
+                )
+                if (settings.trailerProvider == AioTrailerProvider.ADDON) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    AioTextSettingRow(
+                        isTablet = isTablet,
+                        title = stringResource(Res.string.settings_aiometadata_trailer_addon_url),
+                        description = stringResource(Res.string.settings_aiometadata_trailer_addon_url_description),
+                        value = settings.trailerAddonUrl,
+                        secret = false,
+                        onCommit = { value -> aioUpdate { it.copy(trailerAddonUrl = value) } },
+                    )
+                }
+                AioSwitch(isTablet, Res.string.settings_aiometadata_tmdb_scrape_imdb, Res.string.settings_aiometadata_tmdb_scrape_imdb_description,
+                    settings.tmdbScrapeImdb) { v -> aioUpdate { it.copy(tmdbScrapeImdb = v) } }
+                AioSwitch(isTablet, Res.string.settings_aiometadata_tmdb_latin_cast, Res.string.settings_aiometadata_tmdb_latin_cast_description,
+                    settings.tmdbForceLatinCastNames) { v -> aioUpdate { it.copy(tmdbForceLatinCastNames = v) } }
                 SettingsGroupDivider(isTablet = isTablet)
                 AioChoiceRow(
                     isTablet = isTablet,
@@ -278,15 +364,50 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                     options = AioAnimeIdProvider.entries,
                     selected = settings.animeIdProvider,
                     enabled = settings.animeMetadata,
-                    label = { providerLabel(it.name) },
+                    label = {
+                        if (it == AioAnimeIdProvider.RETAIN) "Retain requested ID" else providerLabel(it.name)
+                    },
                     onSelect = { value -> aioUpdate { it.copy(animeIdProvider = value) } },
+                )
+                AioSwitch(isTablet, Res.string.settings_aiometadata_use_imdb_id, Res.string.settings_aiometadata_use_imdb_id_description,
+                    settings.animeUseImdbIdForCatalogAndSearch, settings.animeMetadata) { v ->
+                    aioUpdate {
+                        it.copy(
+                            animeUseImdbIdForCatalogAndSearch = v,
+                            animeProvider = if (v && (it.animeProvider == AioAnimeProvider.MAL || it.animeProvider == AioAnimeProvider.KITSU)) {
+                                AioAnimeProvider.IMDB
+                            } else {
+                                it.animeProvider
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                AioChoiceRow(
+                    isTablet = isTablet,
+                    title = stringResource(Res.string.settings_aiometadata_episode_dates),
+                    description = stringResource(Res.string.settings_aiometadata_episode_dates_description),
+                    options = AioAnimeEpisodeDates.entries,
+                    selected = settings.animeEpisodeDates,
+                    label = {
+                        when (it) {
+                            AioAnimeEpisodeDates.PROVIDER -> stringResource(Res.string.settings_aiometadata_episode_dates_provider)
+                            AioAnimeEpisodeDates.EARLIEST -> stringResource(Res.string.settings_aiometadata_episode_dates_earliest)
+                            AioAnimeEpisodeDates.DUB -> stringResource(Res.string.settings_aiometadata_episode_dates_dub)
+                        }
+                    },
+                    onSelect = { value -> aioUpdate { it.copy(animeEpisodeDates = value) } },
                 )
                 AioSwitch(isTablet, Res.string.settings_aiometadata_force_anime, Res.string.settings_aiometadata_force_anime_description,
                     settings.forceAnimeForDetectedImdb, settings.animeMetadata) { v -> aioUpdate { it.copy(forceAnimeForDetectedImdb = v) } }
                 AioSwitch(isTablet, Res.string.settings_aiometadata_skip_filler, Res.string.settings_aiometadata_skip_filler_description,
-                    settings.malSkipFiller, settings.animeMetadata) { v -> aioUpdate { it.copy(malSkipFiller = v) } }
+                    settings.malSkipFiller) { v -> aioUpdate { it.copy(malSkipFiller = v) } }
+                AioSwitch(isTablet, Res.string.settings_aiometadata_skip_mixed, Res.string.settings_aiometadata_skip_mixed_description,
+                    settings.malSkipFiller && settings.malSkipMixedFiller, settings.malSkipFiller) { v -> aioUpdate { it.copy(malSkipMixedFiller = v) } }
                 AioSwitch(isTablet, Res.string.settings_aiometadata_skip_recap, Res.string.settings_aiometadata_skip_recap_description,
-                    settings.malSkipRecap, settings.animeMetadata) { v -> aioUpdate { it.copy(malSkipRecap = v) } }
+                    settings.malSkipRecap) { v -> aioUpdate { it.copy(malSkipRecap = v) } }
+                AioSwitch(isTablet, Res.string.settings_aiometadata_mark_episodes, Res.string.settings_aiometadata_mark_episodes_description,
+                    settings.malMarkEpisodes) { v -> aioUpdate { it.copy(malMarkEpisodes = v) } }
             }
         }
     }
@@ -609,6 +730,17 @@ private fun providerLabel(name: String): String = when (name) {
     else -> name
 }
 
+private fun tvdbOrderLabel(order: AioTvdbSeasonType): String = when (order) {
+    AioTvdbSeasonType.DEFAULT -> "Aired order (default)"
+    AioTvdbSeasonType.OFFICIAL -> "Official order"
+    AioTvdbSeasonType.DVD -> "DVD order"
+    AioTvdbSeasonType.ABSOLUTE -> "Absolute order"
+    AioTvdbSeasonType.ALTERNATE -> "Alternate order"
+    AioTvdbSeasonType.REGIONAL -> "Regional order"
+    AioTvdbSeasonType.ALTERNATE_TWO -> "Alternate order 2"
+    AioTvdbSeasonType.ALTERNATE_DVD -> "Alternate DVD order"
+}
+
 private fun artLabel(source: AioArtSource): String = when (source) {
     AioArtSource.META -> "Meta provider"
     AioArtSource.TMDB -> "TMDB"
@@ -891,6 +1023,205 @@ private fun AioTextSettingRow(
             enabled = normalizedDraft != value,
         ) {
             Text(stringResource(Res.string.action_save))
+        }
+    }
+}
+
+/** AIOMetadata's per-show TVDB settings: a show's own episode order or season numbering. */
+@Composable
+private fun AioTvdbShowSettings(isTablet: Boolean, settings: AioMetadataSettings) {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var showId by rememberSaveable { mutableStateOf("") }
+    var found by remember { mutableStateOf<AioTvdbShowInfo?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var importText by rememberSaveable { mutableStateOf("") }
+    var importOpen by rememberSaveable { mutableStateOf(false) }
+    val known = remember { mutableStateMapOf<String, AioTvdbShowInfo>() }
+    val notFound = stringResource(Res.string.settings_aiometadata_tvdb_not_found)
+    val exported = stringResource(Res.string.settings_aiometadata_tvdb_exported)
+    val importResult = stringResource(Res.string.settings_aiometadata_tvdb_import_result)
+    val importFailed = stringResource(Res.string.settings_aiometadata_tvdb_import_failed)
+    val hasKey = settings.tvdbApiKey.isNotBlank()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            stringResource(Res.string.settings_aiometadata_tvdb_per_show),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            stringResource(Res.string.settings_aiometadata_tvdb_per_show_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        AioTvdbShows.shows(settings).forEach { id ->
+            val info = known[id]
+            LaunchedEffect(id, hasKey) {
+                if (hasKey && known[id] == null) AioTvdbShows.lookup(id)?.let { known[id] = it }
+            }
+            AioTvdbShowRow(
+                isTablet = isTablet,
+                title = info?.displayName ?: settings.tvdbShowNames[id] ?: "TVDB $id",
+                orders = info?.orders ?: AioTvdbSeasonType.entries,
+                yearSeasons = info?.yearSeasons ?: (id in settings.tvdbShowSeasonNumbering),
+                order = settings.tvdbEpisodeOrders[id],
+                numbering = settings.tvdbShowSeasonNumbering[id],
+                onOrder = { AioTvdbShows.setOrder(id, it) },
+                onNumbering = { AioTvdbShows.setNumbering(id, it) },
+                onRemove = { AioTvdbShows.remove(id) },
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                AioPlainField(
+                    value = showId,
+                    onChange = { showId = it.filter(Char::isDigit) },
+                    label = stringResource(Res.string.settings_aiometadata_tvdb_show_id),
+                )
+            }
+            TextButton(
+                enabled = hasKey && showId.isNotBlank(),
+                onClick = {
+                    message = null
+                    scope.launch {
+                        val info = AioTvdbShows.lookup(showId)
+                        found = info
+                        if (info == null) message = notFound else known[info.tvdbId] = info
+                    }
+                },
+            ) { Text(stringResource(Res.string.settings_aiometadata_tvdb_lookup)) }
+        }
+
+        found?.let { info ->
+            AioTvdbShowRow(
+                isTablet = isTablet,
+                title = info.displayName,
+                orders = info.orders,
+                yearSeasons = info.yearSeasons,
+                order = settings.tvdbEpisodeOrders[info.tvdbId],
+                numbering = settings.tvdbShowSeasonNumbering[info.tvdbId],
+                onOrder = { order ->
+                    AioTvdbShows.setOrder(info.tvdbId, order, info.displayName)
+                    if (order != null) {
+                        found = null
+                        showId = ""
+                    }
+                },
+                onNumbering = { numbering ->
+                    AioTvdbShows.setNumbering(info.tvdbId, numbering, info.displayName)
+                    if (numbering != null) {
+                        found = null
+                        showId = ""
+                    }
+                },
+                onRemove = { found = null },
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                enabled = AioTvdbShows.shows(settings).isNotEmpty(),
+                onClick = {
+                    clipboard.setText(AnnotatedString(AioTvdbShows.exportJson(settings)))
+                    message = exported
+                },
+            ) { Text(stringResource(Res.string.settings_aiometadata_tvdb_export)) }
+            TextButton(enabled = hasKey, onClick = { importOpen = !importOpen }) {
+                Text(stringResource(Res.string.settings_aiometadata_tvdb_import))
+            }
+        }
+        if (importOpen) {
+            OutlinedTextField(
+                value = importText,
+                onValueChange = { importText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(Res.string.settings_aiometadata_tvdb_import_hint)) },
+                minLines = 3,
+            )
+            Button(
+                enabled = importText.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        message = try {
+                            val result = AioTvdbShows.importJson(importText)
+                            importOpen = false
+                            importText = ""
+                            val skipped = result.skipped.take(5).joinToString(", ")
+                            importResult.replace("%1\$d", result.applied.toString()).replace("%2\$d", result.skipped.size.toString()) +
+                                if (skipped.isNotEmpty()) " $skipped" else ""
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Throwable) {
+                            importFailed.replace("%1\$s", error.message ?: "unreadable JSON")
+                        }
+                    }
+                },
+            ) { Text(stringResource(Res.string.settings_aiometadata_tvdb_import)) }
+        }
+        message?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AioTvdbShowRow(
+    isTablet: Boolean,
+    title: String,
+    orders: List<AioTvdbSeasonType>,
+    yearSeasons: Boolean,
+    order: AioTvdbSeasonType?,
+    numbering: AioSeasonNumbering?,
+    onOrder: (AioTvdbSeasonType?) -> Unit,
+    onNumbering: (AioSeasonNumbering?) -> Unit,
+    onRemove: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            TextButton(onClick = onRemove) { Text(stringResource(Res.string.settings_aiometadata_tvdb_remove_show)) }
+        }
+        val defaultLabel = stringResource(Res.string.settings_aiometadata_tvdb_default)
+        AioChoiceRow(
+            isTablet = isTablet,
+            title = stringResource(Res.string.settings_aiometadata_tvdb_episode_order),
+            description = "",
+            options = listOf<AioTvdbSeasonType?>(null) + orders,
+            selected = order,
+            label = { it?.let(::tvdbOrderLabel) ?: defaultLabel },
+            onSelect = onOrder,
+        )
+        if (yearSeasons) {
+            AioChoiceRow(
+                isTablet = isTablet,
+                title = stringResource(Res.string.settings_aiometadata_tvdb_season_numbering),
+                description = "",
+                options = listOf<AioSeasonNumbering?>(null) + AioSeasonNumbering.entries,
+                selected = numbering,
+                label = {
+                    when (it) {
+                        null -> defaultLabel
+                        AioSeasonNumbering.SEQUENTIAL -> stringResource(Res.string.settings_aiometadata_tvdb_numbering_sequential)
+                        AioSeasonNumbering.YEARS -> stringResource(Res.string.settings_aiometadata_tvdb_numbering_years)
+                    }
+                },
+                onSelect = onNumbering,
+            )
         }
     }
 }

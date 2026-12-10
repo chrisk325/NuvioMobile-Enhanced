@@ -450,7 +450,7 @@ internal object AioCatalogEngine {
     /** Rows for Jikan results, with the id the anime provider asks for (ARM maps them in one call). */
     suspend fun malPreviews(settings: AioMetadataSettings, anime: List<JsonObject>): List<JsonObject> {
         val unique = anime.distinctBy { it.int("mal_id") }.filter { it.int("mal_id") != null }
-        val needsMapping = settings.animeProvider != AioAnimeProvider.MAL || settings.animeArt.poster != AioArtSource.META ||
+        val needsMapping = settings.animeProvider != AioAnimeProvider.MAL || settings.animeUseImdbIdForCatalogAndSearch || settings.animeArt.poster != AioArtSource.META ||
             settings.animeArt.background != AioArtSource.META || settings.animeArt.logo != AioArtSource.META ||
             settings.posterRatingProvider != AioPosterRatingProvider.NONE
         val mappings = if (needsMapping) AioHttp.armBulkMal(unique.mapNotNull { it.int("mal_id") }) else emptyMap()
@@ -471,7 +471,9 @@ internal object AioCatalogEngine {
     private suspend fun malPreview(settings: AioMetadataSettings, anime: JsonObject, ids: AioIds): JsonObject? {
         val malId = ids.malId ?: return null
         val type = AioMetaEngine.malStremioType(anime)
-        val id = when (settings.animeProvider) {
+        // "Use IMDb ID for catalog/search for series": series show their IMDb id when there is one.
+        val imdbForSeries = ids.imdbId?.takeIf { settings.animeUseImdbIdForCatalogAndSearch && type == "series" }
+        val id = imdbForSeries ?: when (settings.animeProvider) {
             AioAnimeProvider.KITSU -> ids.kitsuId?.let { "kitsu:$it" }
             AioAnimeProvider.TMDB -> ids.tmdbId?.let { "tmdb:$it" }
             AioAnimeProvider.TVDB -> ids.tvdbId?.let { "tvdb:$it" }

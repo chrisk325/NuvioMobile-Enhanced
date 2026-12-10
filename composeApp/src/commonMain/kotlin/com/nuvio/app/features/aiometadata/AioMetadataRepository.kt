@@ -106,4 +106,8 @@ private fun AioMetadataSettings.normalized(): AioMetadataSettings = copy(
     customThumbnailUrlPattern = customThumbnailUrlPattern.trim(),
     aiModel = aiModel.trim().ifBlank { "gemini-2.5-flash" },
     streamingServices = streamingServices.filter { AioStreamingServices.byId(it) != null }.distinct(),
+    trailerAddonUrl = trailerAddonUrl.trim(),
+    tvdbEpisodeOrders = tvdbEpisodeOrders.filterKeys { key -> key.isNotEmpty() && key.all(Char::isDigit) },
+    tvdbShowSeasonNumbering = tvdbShowSeasonNumbering.filterKeys { key -> key.isNotEmpty() && key.all(Char::isDigit) },
+    tvdbShowNames = tvdbShowNames.filterKeys { it in tvdbEpisodeOrders || it in tvdbShowSeasonNumbering },
 )
