@@ -52,7 +52,12 @@ internal class IndexerResponse(val code: Int, val header: (String) -> String?, v
  * [IndexerProxyException] when the proxy cannot be used.
  */
 internal fun interface IndexerTransport {
-    suspend fun get(url: UsenetHttpUrl, agent: String): IndexerResponse
+    /**
+     * [timeoutSeconds] is the indexer's own bound on the whole request, null for the default
+     * ([UsenetIndexer.DEFAULT_TIMEOUT_SECONDS]). Reading may wait as long, so a slow first byte is
+     * not cut short by the default read timeout.
+     */
+    suspend fun get(url: UsenetHttpUrl, agent: String, timeoutSeconds: Int?): IndexerResponse
 
     /**
      * One request for a Torznab .torrent link that does not follow redirects, so a redirect to a
@@ -76,7 +81,7 @@ internal class NewznabClient(
     storage: NewznabStateStorage,
     /** Counts every request; null in unit tests that do not look. */
     private val stats: UsenetSourceStats? = null,
-    /** The User-Agent of the next request; settings can change it at any time. */
+    /** The global User-Agent of the next request; settings can change it at any time. An indexer's own comes first. */
     private val agent: () -> String = { NUVIO_USER_AGENT },
     /** Where the next request goes; settings can change it at any time. */
     private val route: () -> IndexerRoute = { IndexerRoute.Direct },
@@ -221,7 +226,7 @@ internal class NewznabClient(
         if (!ignoreCooldown && blockedUntil > now()) throw IndexerCooldownException(blockedUntil)
         fun count(outcome: RequestOutcome, elapsedMs: Long = 0) = stats?.indexerRequest(indexer.id, kind, outcome, elapsedMs)
         val started = TimeSource.Monotonic.markNow()
-        val response = try { transport.get(url, agent()) }
+        val response = try { transport.get(url, indexer.searchAgent(agent()), indexer.timeoutSeconds) }
             catch (e: CancellationException) { throw e }
             catch (e: IOException) {
                 count(RequestOutcome.FAILED)

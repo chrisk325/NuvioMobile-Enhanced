@@ -8,6 +8,7 @@ import com.nuvio.app.features.player.skip.SimklIdResolver
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamBadge
 import com.nuvio.app.features.streams.StreamBehaviorHints
+import com.nuvio.app.features.streams.StreamProxyHeaders
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.tmdb.TmdbService
 import kotlin.concurrent.Volatile
@@ -639,10 +640,8 @@ internal class BuiltInUsenetService(
             addonName = label,
             addonId = if (custom.isNotEmpty() || label == groupName) groupId else builtInUsenetGroupId(label),
             // The size badge, as other sources show it, and the upload's binge group.
-            behaviorHints = StreamBehaviorHints(
-                bingeGroup = bingeGroup(title, series),
-                videoSize = (episodeShare ?: size).takeIf { it > 0 },
-            ),
+            behaviorHints = usenetHints(bingeGroup(title, series), (episodeShare ?: size).takeIf { it > 0 },
+                config.indexers.find { it.id == indexerId }?.downloadUserAgent),
             badges = listOfNotNull(
                 UNAVAILABLE_BADGE.takeIf { failed },
                 AVAILABLE_BADGE.takeIf { played && !failed },
@@ -953,6 +952,16 @@ internal class BuiltInUsenetService(
         private const val BINGE_PREFIX = "Built-in Usenet"
 
         /**
+         * [downloadAgent] is the listing indexer's own NZB download User-Agent. It travels like an
+         * addon's request header, so the engine downloads the NZB with it instead of the global one.
+         */
+        internal fun usenetHints(bingeGroup: String?, size: Long?, downloadAgent: String? = null): StreamBehaviorHints {
+            val headers = downloadAgent?.trim()?.takeIf { it.isNotEmpty() }
+                ?.let { StreamProxyHeaders(request = mapOf(USER_AGENT to it)) }
+            return StreamBehaviorHints(bingeGroup = bingeGroup, videoSize = size, proxyHeaders = headers)
+        }
+
+        /**
          * A release played before, to open again without a search. Reuse Last Link keeps the
          * release, never the engine's session link, which ends with its session. The providers
          * and the indexer key are today's, so no credential is kept with it, and its binge group
@@ -974,7 +983,8 @@ internal class BuiltInUsenetService(
             val download = UsenetKeptLinks.withApiKeys(nzbUrl, config) ?: return null
             // Listed under its indexer's group, as a search would list it.
             val custom = config.customAddonName.trim()
-            val indexerName = UsenetKeptLinks.indexerOf(nzbUrl, config)?.name
+            val indexer = UsenetKeptLinks.indexerOf(nzbUrl, config)
+            val indexerName = indexer?.name
             val label = if (custom.isNotEmpty()) custom else indexerName
                 ?.let { formatUsenetAddonName(config.addonNameFormat, it, UsenetIndexerMetadata()).ifBlank { null } }
                 ?: groupName
@@ -985,7 +995,7 @@ internal class BuiltInUsenetService(
                 sourceName = label,
                 addonName = label,
                 addonId = if (custom.isNotEmpty() || label == groupName) groupId else builtInUsenetGroupId(label),
-                behaviorHints = StreamBehaviorHints(bingeGroup = bingeGroup(title, series), videoSize = size?.takeIf { it > 0 }),
+                behaviorHints = usenetHints(bingeGroup(title, series), size?.takeIf { it > 0 }, indexer?.downloadUserAgent),
                 nzbUrl = download,
                 nzbServers = servers,
                 publishedAt = publishedAt,

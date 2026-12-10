@@ -9,6 +9,18 @@ import org.junit.Test
 class NewznabProtocolTest {
     private val indexer = UsenetIndexer(id = "one", name = "Indexer", apiUrl = "https://indexer.test/api?custom=value", apiKey = "secret &+key")
 
+    @Test fun `an indexer's own categories replace the default ones`() {
+        val movie = UsenetSearchRequest(imdbId = "tt1")
+        val episode = UsenetSearchRequest(imdbId = "tt1", series = true, season = 1, episode = 2)
+        assertEquals("2000", NewznabProtocol.searchUrl(indexer, movie, NewznabCapabilities())!!.queryParameter("cat"))
+        assertEquals("5000", NewznabProtocol.searchUrl(indexer, episode, NewznabCapabilities())!!.queryParameter("cat"))
+        // Regional releases filed under their own top-level categories, outside 2000 and 5000.
+        val own = indexer.copy(movieCategories = " 2000, 2100,,", tvCategories = "5100")
+        assertEquals("2000,2100", NewznabProtocol.searchUrl(own, movie, NewznabCapabilities())!!.queryParameter("cat"))
+        assertEquals("5100", NewznabProtocol.searchUrl(own, episode, NewznabCapabilities())!!.queryParameter("cat"))
+        assertEquals("5100", NewznabProtocol.searchUrl(own, episode, NewznabCapabilities(), wholeSeason = true)!!.queryParameter("cat"))
+    }
+
     @Test fun `season packs are told from episodes`() {
         assertEquals(listOf(1), NewznabProtocol.packSeasons("Slow.Horses.S01.1080p.ATVP.WEB-DL-NTb"))
         assertEquals(listOf(2), NewznabProtocol.packSeasons("Show Season 2 Complete 2160p"))
