@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers.plex
 
+import com.nuvio.app.features.aiometadata.metadataLookupId
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
@@ -53,6 +54,7 @@ internal class PlexMapper(private val address: String, private val connectionId:
             rawReleaseDate = item.originallyAvailableAt?.take(10),
             imdbRating = item.rating(),
             genres = item.genres.mapNotNull { it.tag },
+            metadataId = item.externalIds().metadataLookupId(),
         )
     }
 

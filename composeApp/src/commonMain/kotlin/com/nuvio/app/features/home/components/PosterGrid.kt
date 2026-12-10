@@ -79,11 +79,13 @@ internal fun PosterGridRow(
     usePosterCache: Boolean = false,
     /** Show AIOMetadata's artwork instead of the items' own (see [com.nuvio.app.features.aiometadata.AioMetadataIntegration]). */
     useAioArtwork: Boolean = false,
+    /** The screen whose custom poster URL pattern, when set, keeps its posters. */
+    aioArtworkScreen: CustomPosterScreen = CustomPosterScreen.SEARCH,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val aioArtwork = rememberAddonArtworks(items, enabled = useAioArtwork)
-    val preserveCustomPoster = remember(useAioArtwork) {
-        useAioArtwork && CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.SEARCH).isNotBlank()
+    val preserveCustomPoster = remember(useAioArtwork, aioArtworkScreen) {
+        useAioArtwork && CustomPosterUrlRepository.patternForScreen(aioArtworkScreen).isNotBlank()
     }
 
     Row(

@@ -106,6 +106,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.width
+import com.nuvio.app.features.aiometadata.rememberAioReleaseMatch
 import com.nuvio.app.core.i18n.localizedMonthName
 import com.nuvio.app.core.i18n.localizedShortMonthName
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -1296,6 +1299,8 @@ private fun CloudLibraryRow(
     modifier: Modifier = Modifier,
 ) {
     val playableCount = item.playableFiles.size
+    // With AIOMetadata used everywhere, the release name is matched to a title for its name and poster.
+    val aioMatch = rememberAioReleaseMatch(item.name)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -1315,18 +1320,39 @@ private fun CloudLibraryRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
+                aioMatch?.poster?.let { poster ->
+                    AsyncImage(
+                        model = poster,
+                        contentDescription = aioMatch.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .width(44.dp)
+                            .aspectRatio(2f / 3f)
+                            .clip(MaterialTheme.shapes.small),
+                    )
+                }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = item.name,
+                        text = aioMatch?.let { match -> match.year?.let { "${match.name} ($it)" } ?: match.name } ?: item.name,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (aioMatch != null) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
                         text = cloudLibrarySubtitle(item),
                         style = MaterialTheme.typography.bodySmall,

@@ -24,6 +24,7 @@ import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.rememberAddonArtwork
 import com.nuvio.app.core.poster.withAddonArtwork
+import com.nuvio.app.core.poster.artworkLookupId
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
@@ -83,7 +84,7 @@ fun DetailPosterRailSection(
             key = { item -> item.stableKey() },
         ) { item ->
             val landscape = posterCardStyle.catalogLandscapeModeEnabled || item.posterShape == PosterShape.Landscape
-            val addonArtwork = rememberAddonArtwork(type = item.type, id = item.id, enabled = useAddonArtwork)
+            val addonArtwork = rememberAddonArtwork(type = item.type, id = item.artworkLookupId, enabled = useAddonArtwork)
             val hasAddonLandscapeArt = addonArtwork?.landscapePoster != null || addonArtwork?.background != null
             val localizedBackdrop = rememberDetailBackdrop(
                 item = item,

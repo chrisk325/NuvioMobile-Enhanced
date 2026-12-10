@@ -98,10 +98,15 @@ fun rememberAioMetadataEverywhere(): Boolean {
 
 /**
  * Whether posters from this catalog should take AIOMetadata's artwork: everything but its own
- * catalogs (already its art) and media server libraries (which keep the server's art).
+ * catalogs, which carry its art already. Media server items are looked up by their IMDb/TMDB ids.
  */
 fun CatalogTarget.takesAioArtwork(): Boolean = when (this) {
     is CatalogTarget.Addon -> !AioMetadataAddon.isBuiltInUrl(manifestUrl)
-    is CatalogTarget.Server -> false
     else -> true
 }
+
+/** The id metadata addons look this title up by: IMDb first, then TMDB, then TVDB. */
+fun com.nuvio.app.features.tracking.TrackingExternalIds.metadataLookupId(): String? =
+    imdb?.takeIf { it.startsWith("tt") }
+        ?: tmdb?.let { "tmdb:$it" }
+        ?: tvdb?.takeIf { it.isNotBlank() }?.let { "tvdb:$it" }

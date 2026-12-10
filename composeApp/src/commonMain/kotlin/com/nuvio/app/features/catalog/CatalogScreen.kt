@@ -38,6 +38,7 @@ import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.rememberAddonArtwork
 import com.nuvio.app.core.poster.withAddonArtwork
+import com.nuvio.app.core.poster.artworkLookupId
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -234,7 +235,7 @@ fun CatalogScreen(
                         val item = keyedItem.value
                         val addonArtwork = rememberAddonArtwork(
                             type = item.type,
-                            id = item.id,
+                            id = item.artworkLookupId,
                             enabled = addonArtworkScreen != null,
                         )
                         val displayItem = remember(item, addonArtwork, preserveCustomPoster) {

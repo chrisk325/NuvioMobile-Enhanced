@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers.mediabrowser
 
+import com.nuvio.app.features.aiometadata.metadataLookupId
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
@@ -38,6 +39,7 @@ internal class MediaBrowserMapper(
             rawReleaseDate = item.premiereDate?.take(10),
             imdbRating = item.communityRating?.formatRating(),
             genres = item.genres,
+            metadataId = item.externalIds().metadataLookupId(),
         )
     }
 

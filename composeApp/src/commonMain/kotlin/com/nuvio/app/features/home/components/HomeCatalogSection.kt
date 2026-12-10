@@ -16,6 +16,7 @@ import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.rememberAddonArtwork
 import com.nuvio.app.core.poster.withAddonArtwork
+import com.nuvio.app.core.poster.artworkLookupId
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.features.aiometadata.takesAioArtwork
@@ -136,7 +137,7 @@ private fun HomeCatalogRowSectionContent(
         key = { item -> item.stableKey() },
         state = rowState,
     ) { item ->
-        val aioArtwork = rememberAddonArtwork(type = item.type, id = item.id, enabled = useAioArtwork)
+        val aioArtwork = rememberAddonArtwork(type = item.type, id = item.artworkLookupId, enabled = useAioArtwork)
         val displayItem = remember(item, aioArtwork, preserveCustomPoster) {
             item.withAddonArtwork(aioArtwork, preserveCustomPoster = preserveCustomPoster)
         }

@@ -184,7 +184,7 @@ fun rememberAddonArtworks(items: List<MetaPreview>, enabled: Boolean = true): Ma
     )
     val generation by AddonArtworkRepository.generation.collectAsStateWithLifecycle()
     LaunchedEffect(keys, enabled, generation) {
-        if (enabled) items.forEach { item -> AddonArtworkRepository.request(item.type, item.id) }
+        if (enabled) items.forEach { item -> AddonArtworkRepository.request(item.type, item.artworkLookupId) }
     }
     return artwork
 }
@@ -219,7 +219,11 @@ fun rememberAddonArtworksFor(targets: List<AddonArtworkTarget>): Map<String, Add
     return artwork
 }
 
-fun MetaPreview.addonArtworkKey(): String = AddonArtworkRepository.key(type, id)
+fun MetaPreview.addonArtworkKey(): String = AddonArtworkRepository.key(type, artworkLookupId)
+
+/** The id artwork is looked up by: a media server item's IMDb/TMDB id, otherwise its own. */
+val MetaPreview.artworkLookupId: String
+    get() = metadataId ?: id
 
 /**
  * Shows the addon's poster, landscape poster and backdrop. Apply it before a custom poster URL
