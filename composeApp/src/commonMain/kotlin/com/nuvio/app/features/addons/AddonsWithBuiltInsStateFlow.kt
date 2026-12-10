@@ -1,7 +1,7 @@
 package com.nuvio.app.features.addons
 
 import com.nuvio.app.features.aiometadata.AioMetadataRepository
-import com.nuvio.app.features.aiometadata.AioPlacement
+import com.nuvio.app.features.aiometadata.AioMetadataIntegration
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.FlowCollector
@@ -32,8 +32,7 @@ internal class AddonsWithBuiltInsStateFlow(
 
     private fun merge(state: AddonsUiState, builtInAddon: ManagedAddon?): AddonsUiState {
         if (builtInAddon == null) return state
-        val placement = AioMetadataRepository.settings.value.placement
-        val addons = if (placement == AioPlacement.PRIMARY) {
+        val addons = if (AioMetadataIntegration.isPrimary()) {
             listOf(builtInAddon) + state.addons
         } else {
             state.addons + builtInAddon

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +56,11 @@ fun DetailPosterRailSection(
     useAddonArtwork: Boolean = false,
 ) {
     if (items.isEmpty()) return
+    // Recommendations, cast credits and collections come from TMDB: with AIOMetadata used
+    // everywhere they show its artwork.
+    val aioEverywhere = rememberAioMetadataEverywhere()
+    @Suppress("NAME_SHADOWING")
+    val useAddonArtwork = useAddonArtwork || aioEverywhere
     val posterCardStyle = rememberPosterCardStyleUiState()
     val preserveCustomPoster = remember(useAddonArtwork) {
         useAddonArtwork && CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.DETAILS).isNotBlank()

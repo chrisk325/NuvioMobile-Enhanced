@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.nuvio.app.features.aiometadata.AioMetadataIntegration
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -273,7 +274,7 @@ object MetaDetailsRepository {
         for (manifest in manifests) {
             // Same allowance as the details screen: slow addons such as AIOMetadata take longer than a few seconds
             // on their first requests after a cold start. Enrichment has its own timeouts, so it isn't counted here.
-            val meta = withTimeoutOrNull(ADDON_META_TIMEOUT_MS) {
+            val meta = withTimeoutOrNull(AioMetadataIntegration.metaTimeoutMs(manifest, ADDON_META_TIMEOUT_MS)) {
                 fetchAddonMeta(manifest, type, metaLookupId)
             } ?: continue
             val result = enrichFetchedMeta(manifest, meta, metaLookupId, includeMdbList = false)
@@ -314,7 +315,7 @@ object MetaDetailsRepository {
                 id = metaLookupId,
             )
             val response = try {
-                withTimeoutOrNull(FETCH_TIMEOUT_MS) {
+                withTimeoutOrNull(AioMetadataIntegration.metaTimeoutMs(manifest, FETCH_TIMEOUT_MS)) {
                     if (com.nuvio.app.features.aiometadata.AioMetadataAddon.isBuiltInUrl(url)) {
                         // The built-in AIOMetadata addon answers on the device.
                         val body = runCatching { fetchAddonResponseText(url) }.getOrNull()
@@ -390,7 +391,12 @@ object MetaDetailsRepository {
                 id = metaLookupId,
             )
             val artwork = try {
-                withTimeoutOrNull(ADDON_META_TIMEOUT_MS) {
+                if (AioMetadataIntegration.isBuiltIn(manifest)) {
+                    // Asked of the engine directly: only the art, without building an episode list.
+                    withTimeoutOrNull(AioMetadataIntegration.metaTimeoutMs(manifest, ADDON_META_TIMEOUT_MS)) {
+                        AioMetadataIntegration.artwork(type, metaLookupId)
+                    }
+                } else withTimeoutOrNull(ADDON_META_TIMEOUT_MS) {
                     val payload = com.nuvio.app.core.cache.MetadataCache.fetch(url) { fetchAddonResponseText(url) }
                     withContext(Dispatchers.Default) { MetaDetailsParser.parseArtwork(payload) }
                 }
@@ -474,7 +480,7 @@ object MetaDetailsRepository {
         }
         val attempts = manifests.map { manifest ->
             async {
-                withTimeoutOrNull(ADDON_META_TIMEOUT_MS) {
+                withTimeoutOrNull(AioMetadataIntegration.metaTimeoutMs(manifest, ADDON_META_TIMEOUT_MS)) {
                     fetchAddonMeta(manifest, type, id)
                 }
             }
@@ -530,7 +536,10 @@ object MetaDetailsRepository {
         tmdbWarmup: Deferred<*>? = null,
     ): MetaDetails {
         TmdbSettingsRepository.ensureLoaded()
-        val tmdbEnriched = runCatching {
+        // AIOMetadata's results already follow its own provider, language and art choices; TMDB
+        // enrichment would overwrite them, so they are kept as they are while it is used everywhere.
+        val keepAsIs = AioMetadataIntegration.isBuiltIn(manifest) && AioMetadataIntegration.isActive()
+        val tmdbEnriched = if (keepAsIs) result else runCatching {
             withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
                 tmdbWarmup?.await()
                 TmdbMetadataService.enrichMeta(

@@ -1,5 +1,10 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.poster.CustomPosterScreen
+import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.poster.addonArtworkKey
+import com.nuvio.app.core.poster.rememberAddonArtworks
+import com.nuvio.app.core.poster.withAddonArtwork
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,8 +77,14 @@ internal fun PosterGridRow(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     usePosterCache: Boolean = false,
+    /** Show AIOMetadata's artwork instead of the items' own (see [com.nuvio.app.features.aiometadata.AioMetadataIntegration]). */
+    useAioArtwork: Boolean = false,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
+    val aioArtwork = rememberAddonArtworks(items, enabled = useAioArtwork)
+    val preserveCustomPoster = remember(useAioArtwork) {
+        useAioArtwork && CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.SEARCH).isNotBlank()
+    }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -81,8 +92,13 @@ internal fun PosterGridRow(
         verticalAlignment = Alignment.Top,
     ) {
         items.forEach { item ->
+            val displayItem = if (useAioArtwork) {
+                item.withAddonArtwork(aioArtwork[item.addonArtworkKey()], preserveCustomPoster = preserveCustomPoster)
+            } else {
+                item
+            }
             PosterGridTile(
-                item = item,
+                item = displayItem,
                 cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                 hideLabels = posterCardStyle.hideLabelsEnabled,
                 modifier = Modifier.weight(1f),

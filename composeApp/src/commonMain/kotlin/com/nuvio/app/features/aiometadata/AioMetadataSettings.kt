@@ -12,6 +12,12 @@ data class AioMetadataSettings(
     val enabled: Boolean = false,
     /** Where the built-in addon sits among the installed addons when the app looks up metadata. */
     val placement: AioPlacement = AioPlacement.PRIMARY,
+    /**
+     * Makes AIOMetadata the app-wide source while it is on: first for every meta lookup whatever
+     * [placement] says, not overridden by TMDB enrichment, and its artwork used for posters from
+     * any catalog.
+     */
+    val useEverywhere: Boolean = true,
 
     // General
     /** TMDB style language tag, e.g. "en-US" or "de-DE". */

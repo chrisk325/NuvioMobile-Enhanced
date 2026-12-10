@@ -121,6 +121,8 @@ import nuvio.composeapp.generated.resources.settings_aiometadata_pattern_thumbna
 import nuvio.composeapp.generated.resources.settings_aiometadata_patterns_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_people_search
 import nuvio.composeapp.generated.resources.settings_aiometadata_people_search_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_everywhere
+import nuvio.composeapp.generated.resources.settings_aiometadata_everywhere_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_placement
 import nuvio.composeapp.generated.resources.settings_aiometadata_placement_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_placement_fallback
@@ -186,21 +188,30 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = AioMetadataRepository::setEnabled,
                 )
-                SettingsGroupDivider(isTablet = isTablet)
-                AioChoiceRow(
+                AioSwitch(
                     isTablet = isTablet,
-                    title = stringResource(Res.string.settings_aiometadata_placement),
-                    description = stringResource(Res.string.settings_aiometadata_placement_description),
-                    options = AioPlacement.entries,
-                    selected = settings.placement,
-                    label = {
-                        when (it) {
-                            AioPlacement.PRIMARY -> stringResource(Res.string.settings_aiometadata_placement_primary)
-                            AioPlacement.FALLBACK -> stringResource(Res.string.settings_aiometadata_placement_fallback)
-                        }
-                    },
-                    onSelect = { value -> aioUpdate { it.copy(placement = value) } },
+                    title = Res.string.settings_aiometadata_everywhere,
+                    description = Res.string.settings_aiometadata_everywhere_description,
+                    checked = settings.useEverywhere,
+                    onChange = { value -> aioUpdate { it.copy(useEverywhere = value) } },
                 )
+                if (!settings.useEverywhere) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    AioChoiceRow(
+                        isTablet = isTablet,
+                        title = stringResource(Res.string.settings_aiometadata_placement),
+                        description = stringResource(Res.string.settings_aiometadata_placement_description),
+                        options = AioPlacement.entries,
+                        selected = settings.placement,
+                        label = {
+                            when (it) {
+                                AioPlacement.PRIMARY -> stringResource(Res.string.settings_aiometadata_placement_primary)
+                                AioPlacement.FALLBACK -> stringResource(Res.string.settings_aiometadata_placement_fallback)
+                            }
+                        },
+                        onSelect = { value -> aioUpdate { it.copy(placement = value) } },
+                    )
+                }
             }
         }
     }

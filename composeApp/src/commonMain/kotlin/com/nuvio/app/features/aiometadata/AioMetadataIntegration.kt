@@ -1,0 +1,107 @@
+package com.nuvio.app.features.aiometadata
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.core.poster.AddonArtwork
+import com.nuvio.app.features.addons.AddonManifest
+import com.nuvio.app.features.catalog.CatalogTarget
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/**
+ * How the rest of the app defers to the built-in AIOMetadata engine. While it is on with
+ * "use everywhere", every metadata lookup asks it first, its results are taken as they are, and
+ * its artwork replaces the posters other catalogs carry.
+ */
+object AioMetadataIntegration {
+    /** Whether AIOMetadata is the app-wide metadata and artwork source right now. */
+    fun isActive(): Boolean {
+        val settings = AioMetadataRepository.snapshot()
+        return settings.enabled && settings.useEverywhere
+    }
+
+    /** Whether the built-in addon is placed before the installed ones. */
+    fun isPrimary(settings: AioMetadataSettings = AioMetadataRepository.settings.value): Boolean =
+        settings.useEverywhere || settings.placement == AioPlacement.PRIMARY
+
+    fun isBuiltIn(manifest: AddonManifest?): Boolean =
+        manifest != null && AioMetadataAddon.isBuiltInUrl(manifest.transportUrl)
+
+    fun isBuiltInUrl(url: String?): Boolean = url != null && AioMetadataAddon.isBuiltInUrl(url)
+
+    /** The time a lookup may take: the engine fetches several services per title, so it gets longer. */
+    fun metaTimeoutMs(manifest: AddonManifest, default: Long): Long =
+        if (isBuiltIn(manifest)) maxOf(default, BUILT_IN_META_TIMEOUT_MS) else default
+
+    private val artworkCache = LinkedHashMap<String, AddonArtwork>()
+    private val artworkLock = Mutex()
+
+    /**
+     * The artwork AIOMetadata picks for a title, without building its episode list. Returns null
+     * when the engine has nothing for it.
+     */
+    suspend fun artwork(type: String, id: String): AddonArtwork? {
+        val settings = AioMetadataRepository.snapshot()
+        if (!settings.enabled) return null
+        val key = "${AioMetadataAddon.manifestUrl(settings)}|$type|$id"
+        artworkLock.withLock { artworkCache[key] }?.let { return it }
+        val meta = try {
+            AioMetaEngine.meta(settings, type, id, includeVideos = false)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            InAppLogger.warn("AIOMetadata", "artwork $type/$id failed: ${InAppLogger.throwableSummary(error)}")
+            null
+        } ?: return null
+        val artwork = meta.toArtwork()
+        if (!artwork.isEmpty) {
+            artworkLock.withLock {
+                artworkCache[key] = artwork
+                while (artworkCache.size > ARTWORK_CACHE_SIZE) artworkCache.remove(artworkCache.keys.first())
+            }
+        }
+        return artwork
+    }
+
+    private fun JsonObject.toArtwork(): AddonArtwork {
+        fun field(name: String): String? =
+            (this[name] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
+        return AddonArtwork(
+            poster = field("poster"),
+            landscapePoster = field("landscapePoster"),
+            background = field("background"),
+            logo = field("logo"),
+        )
+    }
+
+    private const val BUILT_IN_META_TIMEOUT_MS = 30_000L
+    private const val ARTWORK_CACHE_SIZE = 600
+}
+
+/** Whether AIOMetadata is on and used everywhere, following changes to its settings. */
+@Composable
+fun rememberAioMetadataEverywhere(): Boolean {
+    val flow = remember {
+        AioMetadataRepository.ensureLoaded()
+        AioMetadataRepository.settings
+    }
+    val settings by flow.collectAsStateWithLifecycle()
+    return settings.enabled && settings.useEverywhere
+}
+
+/**
+ * Whether posters from this catalog should take AIOMetadata's artwork: everything but its own
+ * catalogs (already its art) and media server libraries (which keep the server's art).
+ */
+fun CatalogTarget.takesAioArtwork(): Boolean = when (this) {
+    is CatalogTarget.Addon -> !AioMetadataAddon.isBuiltInUrl(manifestUrl)
+    is CatalogTarget.Server -> false
+    else -> true
+}

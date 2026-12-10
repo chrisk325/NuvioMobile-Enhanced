@@ -1,5 +1,8 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
+import com.nuvio.app.features.aiometadata.takesAioArtwork
+
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -111,10 +114,14 @@ fun CatalogScreen(
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var observedOfflineState by remember { mutableStateOf(false) }
     // Library lists and recommendations come from trackers/TMDB; show the user's addon posters on them.
-    val addonArtworkScreen = remember(target) {
-        when (target) {
-            is CatalogTarget.Library -> CustomPosterScreen.LIBRARY
-            is CatalogTarget.MoreLikeThis -> CustomPosterScreen.HOME
+    // With AIOMetadata used everywhere, every other addon's catalog takes its artwork too.
+    val aioEverywhere = rememberAioMetadataEverywhere()
+    val addonArtworkScreen = remember(target, aioEverywhere) {
+        when {
+            target is CatalogTarget.Library -> CustomPosterScreen.LIBRARY
+            target is CatalogTarget.MoreLikeThis -> CustomPosterScreen.HOME
+            aioEverywhere && target is CatalogTarget.CollectionSource -> CustomPosterScreen.COLLECTIONS
+            aioEverywhere && target.takesAioArtwork() -> CustomPosterScreen.HOME
             else -> null
         }
     }
