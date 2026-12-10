@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.329",
+          "buildVersion": "306",
+          "date": "2026-12-10T11:17:37Z",
+          "localizedDescription": "- [feat(usenet): per-indexer User-Agents, categories and timeout (#181)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/181) @chrisk325  \n- [fix(downloads): download media server streams from the server's (#180)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/180) @chrisk325  \n- [fix(build): vendor the WireGuard tunnel AAR (#179)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/179) @chrisk325  \n- [feat: in-app WireGuard VPN for torrent and Usenet engines (#178)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/178) @chrisk325  \n- [anime ids fix for inbuilt usenet (#177)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/177) @chrisk325  \n- [Search anime.series and anime.movies with the built-in Usenet (#176)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/176) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.329-beta/nuvio-1.1.329-enhanced-release.ipa",
+          "size": 96778588,
+          "sha256": "9a91afdac8177bbc3681ff1d2185bbbc490044452e49bbcd21d0ea19e27783fb",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.323",
           "buildVersion": "300",
           "date": "2026-12-09T05:05:35Z",
