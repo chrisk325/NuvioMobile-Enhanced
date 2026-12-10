@@ -315,7 +315,17 @@ object MetaDetailsRepository {
             )
             val response = try {
                 withTimeoutOrNull(FETCH_TIMEOUT_MS) {
-                    httpRequestRaw(
+                    if (com.nuvio.app.features.aiometadata.AioMetadataAddon.isBuiltInUrl(url)) {
+                        // The built-in AIOMetadata addon answers on the device.
+                        val body = runCatching { fetchAddonResponseText(url) }.getOrNull()
+                        com.nuvio.app.features.addons.RawHttpResponse(
+                            status = if (body != null) 200 else 404,
+                            statusText = if (body != null) "OK" else "Not Found",
+                            url = url,
+                            body = body.orEmpty(),
+                            headers = emptyMap(),
+                        )
+                    } else httpRequestRaw(
                         method = "GET",
                         url = url,
                         headers = mapOf("Accept" to "application/json"),

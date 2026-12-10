@@ -1,0 +1,89 @@
+package com.nuvio.app.features.aiometadata
+
+import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.details.MetaDetailsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
+
+/** Holds the built-in AIOMetadata settings and the virtual addon they describe. */
+object AioMetadataRepository {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    private val _settings = MutableStateFlow(AioMetadataSettings())
+    val settings: StateFlow<AioMetadataSettings> = _settings.asStateFlow()
+
+    private val _addon = MutableStateFlow<ManagedAddon?>(null)
+
+    /** The built-in addon while it is switched on, as the addon list shows it to the rest of the app. */
+    val addon: StateFlow<ManagedAddon?> = _addon.asStateFlow()
+
+    private var hasLoaded = false
+
+    fun ensureLoaded() {
+        if (hasLoaded) return
+        loadFromDisk()
+    }
+
+    fun onProfileChanged() {
+        hasLoaded = false
+        loadFromDisk()
+    }
+
+    fun snapshot(): AioMetadataSettings {
+        ensureLoaded()
+        return _settings.value
+    }
+
+    fun update(transform: (AioMetadataSettings) -> AioMetadataSettings) {
+        ensureLoaded()
+        val current = _settings.value
+        val next = transform(current).normalized()
+        if (next == current) return
+        publish(next)
+        AioMetadataStorage.save(json.encodeToString(AioMetadataSettings.serializer(), next))
+        AioMetadataEngine.clearCaches()
+        if (current.enabled || next.enabled) MetaDetailsRepository.clear()
+        InAppLogger.info("AIOMetadata", "settings updated enabled=${next.enabled} placement=${next.placement}")
+    }
+
+    fun setEnabled(value: Boolean) = update { it.copy(enabled = value) }
+
+    fun setCatalogEnabled(key: String, enabled: Boolean) = update { settings ->
+        settings.copy(
+            enabledCatalogs = if (enabled) settings.enabledCatalogs + key else settings.enabledCatalogs - key,
+        )
+    }
+
+    private fun loadFromDisk() {
+        if (!AioMetadataStorage.isReady) {
+            publish(AioMetadataSettings())
+            return
+        }
+        hasLoaded = true
+        val stored = AioMetadataStorage.load()
+        val settings = stored?.let {
+            runCatching { json.decodeFromString(AioMetadataSettings.serializer(), it) }
+                .onFailure { error ->
+                    InAppLogger.warn("AIOMetadata", "stored settings unreadable: ${error.message.orEmpty()}")
+                }
+                .getOrNull()
+        } ?: AioMetadataSettings()
+        publish(settings.normalized())
+    }
+
+    private fun publish(settings: AioMetadataSettings) {
+        _settings.value = settings
+        _addon.value = if (settings.enabled) AioMetadataAddon.managedAddon(settings) else null
+    }
+}
+
+private fun AioMetadataSettings.normalized(): AioMetadataSettings = copy(
+    language = language.trim().replace('_', '-').ifBlank { "en-US" },
+    tmdbApiKey = tmdbApiKey.trim(),
+    tvdbApiKey = tvdbApiKey.trim(),
+    fanartApiKey = fanartApiKey.trim(),
+    rpdbApiKey = rpdbApiKey.trim(),
+)

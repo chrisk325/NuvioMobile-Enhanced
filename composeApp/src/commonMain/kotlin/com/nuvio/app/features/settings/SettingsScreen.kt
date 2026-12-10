@@ -872,6 +872,7 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     onDebridClick = { onPageChange(SettingsPage.Debrid) },
                     onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
+                    onAioMetadataClick = { onPageChange(SettingsPage.AioMetadata) },
                     onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
                     onOmdbClick = { onPageChange(SettingsPage.Omdb) },
                     onLiveTvClick = { onPageChange(SettingsPage.LiveTv) },
@@ -894,6 +895,9 @@ private fun MobileSettingsScreen(
                 SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
                     isTablet = false,
                     settings = tmdbSettings,
+                )
+                SettingsPage.AioMetadata -> aioMetadataSettingsContent(
+                    isTablet = false,
                 )
                 SettingsPage.MdbListRatings -> mdbListSettingsContent(
                     isTablet = false,
@@ -1347,6 +1351,7 @@ private fun TabletSettingsScreen(
                         isTablet = true,
                         onDebridClick = { onPageChange(SettingsPage.Debrid) },
                         onTmdbClick = { onPageChange(SettingsPage.TmdbEnrichment) },
+                        onAioMetadataClick = { onPageChange(SettingsPage.AioMetadata) },
                         onMdbListClick = { onPageChange(SettingsPage.MdbListRatings) },
                         onOmdbClick = { onPageChange(SettingsPage.Omdb) },
                         onLiveTvClick = { onPageChange(SettingsPage.LiveTv) },
@@ -1369,6 +1374,9 @@ private fun TabletSettingsScreen(
                     SettingsPage.TmdbEnrichment -> tmdbSettingsContent(
                         isTablet = true,
                         settings = tmdbSettings,
+                    )
+                    SettingsPage.AioMetadata -> aioMetadataSettingsContent(
+                        isTablet = true,
                     )
                     SettingsPage.MdbListRatings -> mdbListSettingsContent(
                         isTablet = true,

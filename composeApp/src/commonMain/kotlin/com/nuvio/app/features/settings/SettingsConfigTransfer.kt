@@ -635,7 +635,7 @@ internal object SettingsConfigTransfer {
     }
 
     private fun exportAddons(): JsonArray = buildJsonArray {
-        AddonRepository.uiState.value.addons.distinctBy { it.manifestUrl }.forEach { addon ->
+        AddonRepository.installedState.value.addons.distinctBy { it.manifestUrl }.forEach { addon ->
             add(
                 buildJsonObject {
                     put("url", addon.manifestUrl)
@@ -652,18 +652,18 @@ internal object SettingsConfigTransfer {
             url to (item.boolean("enabled") ?: true)
         }.distinctBy { it.first }
         entries.forEach { (url, _) ->
-            if (AddonRepository.uiState.value.addons.none { it.manifestUrl == url }) {
+            if (AddonRepository.installedState.value.addons.none { it.manifestUrl == url }) {
                 AddonRepository.addAddon(url)
             }
         }
         entries.forEach { (url, enabled) ->
-            AddonRepository.uiState.value.addons.firstOrNull { it.manifestUrl == url }
+            AddonRepository.installedState.value.addons.firstOrNull { it.manifestUrl == url }
                 ?.takeIf { it.enabled != enabled }
                 ?.let { AddonRepository.setAddonEnabled(url, enabled) }
         }
         var targetIndex = 0
         entries.forEach { (url, _) ->
-            val currentIndex = AddonRepository.uiState.value.addons.indexOfFirst { it.manifestUrl == url }
+            val currentIndex = AddonRepository.installedState.value.addons.indexOfFirst { it.manifestUrl == url }
             if (currentIndex < 0) return@forEach
             if (currentIndex != targetIndex) {
                 AddonRepository.moveAddon(currentIndex, targetIndex)

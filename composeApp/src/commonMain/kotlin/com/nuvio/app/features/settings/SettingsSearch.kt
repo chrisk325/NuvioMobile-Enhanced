@@ -1022,6 +1022,12 @@ internal fun settingsSearchEntries(
         description = stringResource(Res.string.settings_integrations_tmdb_description),
     )
     addPage(
+        page = SettingsPage.AioMetadata,
+        key = "aiometadata",
+        title = stringResource(Res.string.compose_settings_page_aiometadata),
+        description = stringResource(Res.string.settings_integrations_aiometadata_description),
+    )
+    addPage(
         page = SettingsPage.MdbListRatings,
         key = "mdblist",
         title = mdbListPage,
