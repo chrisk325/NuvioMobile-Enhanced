@@ -54,13 +54,13 @@ object AioMetadataAddon {
         return AddonManifest(
             id = ID,
             name = NAME,
-            description = "Metadata and artwork from TMDB, TVDB, TVmaze, MyAnimeList, Fanart.tv and RPDB, " +
-                "fetched on this device. Based on AIOMetadata.",
+            description = "Metadata, artwork and catalogs from TMDB, TVDB, TVmaze, IMDb, MyAnimeList, Kitsu, " +
+                "AniList and Fanart.tv, fetched on this device. A port of AIOMetadata.",
             version = VERSION,
             logoUrl = null,
             resources = listOf(
                 AddonResource(name = "catalog", types = listOf("movie", "series", "anime")),
-                AddonResource(name = "meta", types = listOf("movie", "series"), idPrefixes = idPrefixes),
+                AddonResource(name = "meta", types = listOf("movie", "series", "anime"), idPrefixes = idPrefixes),
             ),
             types = listOf("movie", "series", "anime"),
             idPrefixes = idPrefixes,
@@ -70,43 +70,111 @@ object AioMetadataAddon {
         )
     }
 
-    private fun metaIdPrefixes(settings: AioMetadataSettings): List<String> = buildList<String> {
+    internal fun metaIdPrefixes(settings: AioMetadataSettings): List<String> = buildList<String> {
         add("tt")
         add("tmdb:")
         add("tvdb:")
+        add("tvmaze:")
         if (settings.animeMetadata) {
             add("mal:")
             add("kitsu:")
+            add("anilist:")
+            add("anidb:")
         }
     }
 
-    internal fun catalogs(settings: AioMetadataSettings): List<AddonCatalog> = buildList<AddonCatalog> {
-        val skip = AddonExtraProperty(name = "skip")
-        AioCatalogs.all
-            .filter { it.key in settings.enabledCatalogs }
-            .filter { settings.animeMetadata || it.type != "anime" }
-            .forEach { definition ->
-                val extras = buildList<AddonExtraProperty> {
-                    when (definition.id) {
-                        "tmdb.top", "tmdb.top_rated" -> add(
-                            AddonExtraProperty(
-                                name = "genre",
-                                options = AioTmdbGenres.forType(definition.type).map { it.second },
-                            ),
-                        )
+    internal fun catalogs(settings: AioMetadataSettings, options: AioOptionLists = AioOptions.lists.value): List<AddonCatalog> =
+        buildList<AddonCatalog> {
+            val skip = AddonExtraProperty(name = "skip")
+            AioCatalogs.all
+                .filter { it.key in settings.enabledCatalogs }
+                .filter { settings.animeMetadata || it.type != "anime" }
+                .filter { it.needsKey != AioKeyKind.TVDB || settings.tvdbApiKey.isNotBlank() }
+                .forEach { definition ->
+                    val genreOptions = definition.genreKind?.let { genreOptions(it, definition.type, options) }.orEmpty()
+                    val extras = buildList<AddonExtraProperty> {
+                        if (genreOptions.isNotEmpty()) add(AddonExtraProperty(name = "genre", options = genreOptions))
+                        if (definition.supportsSkip) add(skip)
                     }
-                    if (definition.id != "tvmaze.schedule") add(skip)
+                    add(
+                        AddonCatalog(
+                            type = definition.type,
+                            id = definition.id,
+                            name = AioCatalogEngine.withPrefix(settings, definition.name),
+                            extra = extras,
+                        ),
+                    )
                 }
-                add(AddonCatalog(type = definition.type, id = definition.id, name = definition.name, extra = extras))
+            settings.streamingServices.mapNotNull(AioStreamingServices::byId).forEach { service ->
+                listOf("movie" to "${service.name} (Movies)", "series" to "${service.name} (Series)").forEach { (type, name) ->
+                    add(
+                        AddonCatalog(
+                            type = type,
+                            id = AioStreamingServices.CATALOG_PREFIX + service.id,
+                            name = AioCatalogEngine.withPrefix(settings, name),
+                            extra = listOf(AddonExtraProperty(name = "genre", options = genreOptions(AioGenreKind.TMDB_GENRE, type, options)), skip),
+                        ),
+                    )
+                }
             }
-        if (settings.searchEnabled) {
-            val search = AddonExtraProperty(name = "search", isRequired = true)
-            add(AddonCatalog(type = "movie", id = AioCatalogs.SEARCH_TMDB, name = "AIOMetadata Search", extra = listOf(search, skip)))
-            add(AddonCatalog(type = "series", id = AioCatalogs.SEARCH_TMDB, name = "AIOMetadata Search", extra = listOf(search, skip)))
-            if (settings.animeMetadata) {
-                add(AddonCatalog(type = "anime", id = AioCatalogs.SEARCH_ANIME, name = "AIOMetadata Anime Search", extra = listOf(search, skip)))
+            settings.customLists.filter { it.enabled }.forEach { list ->
+                val types = when (list.type) {
+                    "movie" -> listOf("movie")
+                    "series" -> listOf("series")
+                    else -> if (list.source == AioListSource.LETTERBOXD) listOf("movie") else listOf("movie", "series")
+                }
+                types.forEach { type ->
+                    add(
+                        AddonCatalog(
+                            type = type,
+                            id = AioCatalogEngine.CUSTOM_LIST_PREFIX + list.id,
+                            name = AioCatalogEngine.withPrefix(settings, list.name),
+                            extra = listOf(skip),
+                        ),
+                    )
+                }
+            }
+            if (settings.searchEnabled) {
+                val search = AddonExtraProperty(name = "search", isRequired = true)
+                val searchName = AioCatalogEngine.withPrefix(settings, "Search")
+                add(AddonCatalog(type = "movie", id = AioCatalogs.SEARCH, name = searchName, extra = listOf(search, skip)))
+                add(AddonCatalog(type = "series", id = AioCatalogs.SEARCH, name = searchName, extra = listOf(search, skip)))
+                if (settings.animeMetadata) {
+                    add(
+                        AddonCatalog(
+                            type = "anime",
+                            id = AioCatalogs.SEARCH_ANIME,
+                            name = AioCatalogEngine.withPrefix(settings, "Anime Search"),
+                            extra = listOf(search, skip),
+                        ),
+                    )
+                }
+                if (settings.peopleSearch) {
+                    val name = AioCatalogEngine.withPrefix(settings, "People Search")
+                    add(AddonCatalog(type = "movie", id = AioCatalogs.SEARCH_PEOPLE, name = name, extra = listOf(search, skip)))
+                    add(AddonCatalog(type = "series", id = AioCatalogs.SEARCH_PEOPLE, name = name, extra = listOf(search, skip)))
+                }
+                if (settings.aiSearch && settings.geminiApiKey.isNotBlank()) {
+                    val name = AioCatalogEngine.withPrefix(settings, "AI Search")
+                    add(AddonCatalog(type = "movie", id = AioCatalogs.SEARCH_AI, name = name, extra = listOf(search)))
+                    add(AddonCatalog(type = "series", id = AioCatalogs.SEARCH_AI, name = name, extra = listOf(search)))
+                }
             }
         }
+
+    internal fun genreOptions(kind: AioGenreKind, type: String, options: AioOptionLists): List<String> = when (kind) {
+        AioGenreKind.TMDB_GENRE -> (if (type == "movie") options.tmdbMovieGenres else options.tmdbSeriesGenres)
+            .map { it.name }
+            .ifEmpty { AioTmdbGenres.forType(type).map { it.second }.sorted() }
+        AioGenreKind.YEAR -> AioOptions.years()
+        AioGenreKind.LANGUAGE -> options.tmdbLanguages.map { it.name }
+        AioGenreKind.COUNTRY -> AioOptions.airingCountries
+        AioGenreKind.TRENDING_WINDOW -> AioOptions.trendingWindows
+        AioGenreKind.TVDB_GENRE -> options.tvdbGenres.map { it.name }
+        AioGenreKind.MAL_GENRE -> options.malGenres.map { it.name }
+        AioGenreKind.MAL_STUDIO -> options.malStudios.map { it.name }
+        AioGenreKind.WEEKDAY -> AioOptions.weekdays
+        AioGenreKind.MAL_SEASON -> options.malSeasons.ifEmpty { listOf(AioOptions.currentMalSeason()) }
     }
 
     /** Answers a request to one of the built-in addon's URLs with the JSON a Stremio addon would send. */
@@ -184,23 +252,12 @@ object AioMetadataAddon {
         }
     }
 
+    private val fingerprintJson = kotlinx.serialization.json.Json { encodeDefaults = true }
+
     private fun settingsFingerprint(settings: AioMetadataSettings): String {
-        val text = buildString {
-            append(settings.placement.name).append('|')
-            append(settings.language).append('|')
-            append(settings.tmdbApiKey).append('|')
-            append(settings.tvdbApiKey).append('|')
-            append(settings.fanartApiKey).append('|')
-            append(settings.rpdbApiKey).append('|')
-            append(settings.seriesProvider.name).append('|')
-            append(settings.animeMetadata).append('|')
-            append(settings.posterSource.name).append('|')
-            append(settings.backgroundSource.name).append('|')
-            append(settings.logoSource.name).append('|')
-            append(settings.searchEnabled).append('|')
-            append(settings.enabledCatalogs.sorted().joinToString(","))
-        }
-        // String.hashCode is stable between runs, unlike the hash of the enums inside the settings.
+        // The whole settings plus how much of the option lists is loaded: either changing gives a new URL.
+        val text = fingerprintJson.encodeToString(AioMetadataSettings.serializer(), settings) +
+            "|" + AioOptions.lists.value.loadedCount
         return text.hashCode().toUInt().toString(16)
     }
 }

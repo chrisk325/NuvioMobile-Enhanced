@@ -77,6 +77,14 @@ object AioMetadataRepository {
     private fun publish(settings: AioMetadataSettings) {
         _settings.value = settings
         _addon.value = if (settings.enabled) AioMetadataAddon.managedAddon(settings) else null
+        if (settings.enabled) {
+            // Genre, language, studio and season lists come from the providers; the manifest is
+            // rebuilt once they are in.
+            AioOptions.prefetch(settings) {
+                val current = _settings.value
+                if (current.enabled) _addon.value = AioMetadataAddon.managedAddon(current)
+            }
+        }
     }
 }
 
@@ -86,4 +94,16 @@ private fun AioMetadataSettings.normalized(): AioMetadataSettings = copy(
     tvdbApiKey = tvdbApiKey.trim(),
     fanartApiKey = fanartApiKey.trim(),
     rpdbApiKey = rpdbApiKey.trim(),
+    topPosterApiKey = topPosterApiKey.trim(),
+    mdblistApiKey = mdblistApiKey.trim(),
+    geminiApiKey = geminiApiKey.trim(),
+    contentRatingCountry = contentRatingCountry.trim().uppercase(),
+    castCount = castCount.coerceIn(0, 50),
+    customPosterUrlPattern = customPosterUrlPattern.trim(),
+    customBackgroundUrlPattern = customBackgroundUrlPattern.trim(),
+    customLandscapeUrlPattern = customLandscapeUrlPattern.trim(),
+    customLogoUrlPattern = customLogoUrlPattern.trim(),
+    customThumbnailUrlPattern = customThumbnailUrlPattern.trim(),
+    aiModel = aiModel.trim().ifBlank { "gemini-2.5-flash" },
+    streamingServices = streamingServices.filter { AioStreamingServices.byId(it) != null }.distinct(),
 )
