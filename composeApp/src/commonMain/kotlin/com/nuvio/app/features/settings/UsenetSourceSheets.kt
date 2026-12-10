@@ -148,6 +148,21 @@ import nuvio.composeapp.generated.resources.usenet_test_failed
 import nuvio.composeapp.generated.resources.usenet_test_indexer
 import nuvio.composeapp.generated.resources.usenet_test_running
 import nuvio.composeapp.generated.resources.usenet_test_success
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nuvio.composeapp.generated.resources.usenet_download_user_agent
+import nuvio.composeapp.generated.resources.usenet_indexer_categories_hint
+import nuvio.composeapp.generated.resources.usenet_indexer_categories_invalid
+import nuvio.composeapp.generated.resources.usenet_indexer_download_user_agent_description
+import nuvio.composeapp.generated.resources.usenet_indexer_movie_categories
+import nuvio.composeapp.generated.resources.usenet_indexer_search_user_agent_description
+import nuvio.composeapp.generated.resources.usenet_indexer_timeout
+import nuvio.composeapp.generated.resources.usenet_indexer_timeout_default
+import nuvio.composeapp.generated.resources.usenet_indexer_timeout_description
+import nuvio.composeapp.generated.resources.usenet_indexer_tv_categories
+import nuvio.composeapp.generated.resources.usenet_search_user_agent
+import nuvio.composeapp.generated.resources.usenet_seconds
+import nuvio.composeapp.generated.resources.usenet_user_agent_global
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Which source an editor sheet shows: a new one, or the saved one with this id. */
@@ -387,8 +402,17 @@ internal fun UsenetIndexerSheet(
     var searchMode by remember { mutableStateOf(initial.searchMode) }
     var rejectConflictingIds by remember { mutableStateOf(initial.rejectConflictingIds) }
     var strictTitleMatching by remember { mutableStateOf(initial.strictTitleMatching) }
+    var searchAgent by remember { mutableStateOf(initial.searchUserAgent) }
+    var downloadAgent by remember { mutableStateOf(initial.downloadUserAgent) }
+    var movieCategories by remember { mutableStateOf(initial.movieCategories) }
+    var tvCategories by remember { mutableStateOf(initial.tvCategories) }
+    var timeout by remember { mutableStateOf(initial.timeoutSeconds) }
     var advanced by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
+    // What the last save found wrong; null shows the general message.
+    var problem by remember { mutableStateOf<StringResource?>(null) }
+    // The User-Agents an indexer without its own sends, shown beside its fields.
+    val engine = UsenetRepository.uiState.collectAsStateWithLifecycle().value.engine
     var testing by remember { mutableStateOf(false) }
     var testPassed by remember { mutableStateOf<Boolean?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -397,12 +421,30 @@ internal fun UsenetIndexerSheet(
         name = name.trim(), apiUrl = url.trim(), apiPath = apiPath.trim(), apiKey = apiKey.trim(),
         priority = priority, fetchResultsLimit = fetchLimit, enabled = enabled, searchMode = searchMode,
         rejectConflictingIds = rejectConflictingIds, strictTitleMatching = strictTitleMatching,
+        searchUserAgent = searchAgent.trim(), downloadUserAgent = downloadAgent.trim(),
+        movieCategories = UsenetIndexer.normalizedCategories(movieCategories),
+        tvCategories = UsenetIndexer.normalizedCategories(tvCategories), timeoutSeconds = timeout,
     )
+
+    /** The message for what [value]'s advanced settings get wrong, or null when they can be saved. */
+    fun problemOf(value: UsenetIndexer): StringResource? = when {
+        !UsenetIndexer.isValidCategories(value.movieCategories) || !UsenetIndexer.isValidCategories(value.tvCategories) ->
+            Res.string.usenet_indexer_categories_invalid
+        !isValidUserAgent(value.searchUserAgent) || !isValidUserAgent(value.downloadUserAgent) -> Res.string.usenet_user_agent_invalid
+        else -> null
+    }
 
     fun close() = scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss() } }
 
     fun save() {
         val indexer = entered()
+        problem = problemOf(indexer)
+        if (problem != null) {
+            // These are edited under Advanced: open it so the field at fault shows.
+            advanced = true
+            invalid = true
+            return
+        }
         val saved = UsenetRepository.updateSources { config ->
             config.withIndexers { it.replaceOrAdd(indexer) { item -> item.id } }
         }.isSuccess
@@ -494,6 +536,42 @@ internal fun UsenetIndexerSheet(
                 UsenetSwitchLine(stringResource(Res.string.usenet_strict_title_matching), strictTitleMatching) { strictTitleMatching = it }
                 Text(stringResource(Res.string.usenet_strict_title_matching_hint), style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textMuted)
+                UsenetTextField(movieCategories, { movieCategories = it; invalid = false; testPassed = null },
+                    stringResource(Res.string.usenet_indexer_movie_categories), keyboardType = KeyboardType.Uri)
+                UsenetTextField(tvCategories, { tvCategories = it; invalid = false; testPassed = null },
+                    stringResource(Res.string.usenet_indexer_tv_categories), keyboardType = KeyboardType.Uri)
+                Text(stringResource(Res.string.usenet_indexer_categories_hint, UsenetIndexer.DEFAULT_MOVIE_CATEGORIES,
+                    UsenetIndexer.DEFAULT_TV_CATEGORIES), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+                Text(stringResource(Res.string.usenet_indexer_timeout), style = MaterialTheme.typography.bodyLarge,
+                    color = tokens.colors.textPrimary)
+                Text(stringResource(Res.string.usenet_indexer_timeout_description), style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
+                    val choices = listOf<Int?>(null) + (UsenetIndexer.TIMEOUT_CHOICES + listOfNotNull(timeout)).distinct().sorted()
+                    choices.forEach { choice ->
+                        UsenetChip(
+                            label = if (choice == null) {
+                                stringResource(Res.string.usenet_indexer_timeout_default, UsenetIndexer.DEFAULT_TIMEOUT_SECONDS)
+                            } else {
+                                stringResource(Res.string.usenet_seconds, choice)
+                            },
+                            selected = timeout == choice,
+                        ) { timeout = choice; testPassed = null }
+                    }
+                }
+                UsenetTextField(searchAgent, { searchAgent = it; invalid = false; testPassed = null },
+                    stringResource(Res.string.usenet_search_user_agent))
+                Text(stringResource(Res.string.usenet_indexer_search_user_agent_description) +
+                    if (searchAgent.isBlank()) "\n" + stringResource(Res.string.usenet_user_agent_global, engine.searchAgent) else "",
+                    style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+                // Torznab results play through debrid: no NZB is downloaded from these indexers.
+                if (!torznab) {
+                    UsenetTextField(downloadAgent, { downloadAgent = it; invalid = false },
+                        stringResource(Res.string.usenet_download_user_agent))
+                    Text(stringResource(Res.string.usenet_indexer_download_user_agent_description) +
+                        if (downloadAgent.isBlank()) "\n" + stringResource(Res.string.usenet_user_agent_global, engine.downloadAgent) else "",
+                        style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+                }
             }
 
             OutlinedButton(
@@ -529,7 +607,7 @@ internal fun UsenetIndexerSheet(
                 )
             }
             if (invalid) {
-                Text(stringResource(Res.string.usenet_indexer_invalid), style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger)
+                Text(stringResource(problem ?: Res.string.usenet_indexer_invalid), style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger)
             }
             SheetActions(
                 existing = existing != null,

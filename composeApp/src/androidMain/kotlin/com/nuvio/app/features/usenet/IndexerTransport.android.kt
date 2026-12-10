@@ -1,6 +1,7 @@
 package com.nuvio.app.features.usenet
 
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -18,7 +19,7 @@ private class OkHttpIndexerTransport(private val route: () -> IndexerRoute) : In
     // API keys are in query strings: use a dedicated client without URL logging,
     // Sentry breadcrumbs or a disk response cache.
     private val direct = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
+        .readTimeout(20, TimeUnit.SECONDS).callTimeout(UsenetIndexer.DEFAULT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS).build()
 
     /** The client for the current proxy, built once per proxy; shares the direct client's pool and threads. */
     @Volatile private var proxied: Pair<IndexerProxy, OkHttpClient>? = null
@@ -29,6 +30,20 @@ private class OkHttpIndexerTransport(private val route: () -> IndexerRoute) : In
         IndexerRoute.Unavailable -> throw IndexerProxyException("The indexer proxy setting could not be read")
         is IndexerRoute.Via -> proxied?.takeIf { it.first == current.proxy }?.second
             ?: direct.newBuilder().indexerProxy(current.proxy).build().also { proxied = current.proxy to it }
+    }
+
+    /** Clients of [client] by an indexer's own timeout in seconds; they share its connections. */
+    @Volatile private var timed: Pair<OkHttpClient, ConcurrentHashMap<Int, OkHttpClient>>? = null
+
+    private fun client(timeoutSeconds: Int?): OkHttpClient {
+        val base = client()
+        val seconds = timeoutSeconds ?: return base
+        val clients = timed?.takeIf { it.first === base }?.second
+            ?: ConcurrentHashMap<Int, OkHttpClient>().also { timed = base to it }
+        return clients.getOrPut(seconds) {
+            base.newBuilder().connectTimeout(minOf(10, seconds).toLong(), TimeUnit.SECONDS)
+                .readTimeout(seconds.toLong(), TimeUnit.SECONDS).callTimeout(seconds.toLong(), TimeUnit.SECONDS).build()
+        }
     }
 
     /** Built once per client: the same pool and proxy, but redirects are read rather than followed. */
@@ -64,8 +79,8 @@ private class OkHttpIndexerTransport(private val route: () -> IndexerRoute) : In
         })
     }
 
-    override suspend fun get(url: UsenetHttpUrl, agent: String): IndexerResponse = suspendCancellableCoroutine { continuation ->
-        val call = client().newCall(Request.Builder().url(url.url).header(USER_AGENT, agent)
+    override suspend fun get(url: UsenetHttpUrl, agent: String, timeoutSeconds: Int?): IndexerResponse = suspendCancellableCoroutine { continuation ->
+        val call = client(timeoutSeconds).newCall(Request.Builder().url(url.url).header(USER_AGENT, agent)
             .header("Cache-Control", "no-store").build())
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {

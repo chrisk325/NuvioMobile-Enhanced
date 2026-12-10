@@ -5,6 +5,8 @@ package com.nuvio.app.features.usenet
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -42,20 +44,50 @@ internal class UrlSessionIndexerTransport(private val route: () -> IndexerRoute)
     /** The session for the current proxy, made once per proxy. */
     @Volatile private var proxied: Pair<IndexerProxy, NSURLSession>? = null
 
-    private fun session(): NSURLSession = when (val current = route()) {
-        IndexerRoute.Direct -> direct
+    /** Sessions by proxy (null for direct) and an indexer's own timeout in seconds. */
+    private val timedLock = SynchronizedObject()
+    private val timed = mutableMapOf<Pair<IndexerProxy?, Int>, NSURLSession>()
+
+    /** The current route's proxy, null for a direct request. */
+    private fun proxy(): IndexerProxy? = when (val current = route()) {
+        IndexerRoute.Direct -> null
         // Never a direct request instead: the indexer would see the device's address.
         IndexerRoute.Unavailable -> throw IndexerProxyException("The indexer proxy setting could not be read")
-        is IndexerRoute.Via -> proxied?.takeIf { it.first == current.proxy }?.second
-            ?: indexerSession(current.proxy).also { session ->
+        is IndexerRoute.Via -> current.proxy
+    }
+
+    private fun session(): NSURLSession = defaultSession(proxy())
+
+    private fun defaultSession(proxy: IndexerProxy?): NSURLSession = when (proxy) {
+        null -> direct
+        else -> proxied?.takeIf { it.first == proxy }?.second
+            ?: indexerSession(proxy).also { session ->
                 // The previous proxy's session finishes what it was asked for, then goes.
                 proxied?.second?.finishTasksAndInvalidate()
-                proxied = current.proxy to session
+                proxied = proxy to session
             }
     }
 
-    override suspend fun get(url: UsenetHttpUrl, agent: String): IndexerResponse {
-        val response = send(session(), url.toString(), agent, head = false)
+    /**
+     * An indexer's own timeout bounds the whole request. Reading may wait as long, so a slow first
+     * byte is not cut short by the default request timeout.
+     */
+    private fun session(timeoutSeconds: Int?): NSURLSession {
+        val proxy = proxy()
+        val seconds = timeoutSeconds ?: return defaultSession(proxy)
+        return synchronized(timedLock) {
+            timed[proxy to seconds] ?: run {
+                // A previous proxy's sessions finish what they were asked for, then go.
+                timed.keys.filter { it.first != null && it.first != proxy }
+                    .forEach { key -> timed.remove(key)?.finishTasksAndInvalidate() }
+                indexerSession(proxy, seconds.toDouble(), idleSeconds = seconds.toDouble())
+                    .also { timed[proxy to seconds] = it }
+            }
+        }
+    }
+
+    override suspend fun get(url: UsenetHttpUrl, agent: String, timeoutSeconds: Int?): IndexerResponse {
+        val response = send(session(timeoutSeconds), url.toString(), agent, head = false)
         val body = response.second
         if (body.size > MAX_INDEXER_XML_BYTES) throw IOException("Indexer response is too large")
         val http = response.first
@@ -116,9 +148,13 @@ internal suspend fun headThroughIndexerProxy(proxy: IndexerProxy, url: String, a
 }
 
 /** A session for indexer requests; [proxy] carries them all, and needs iOS 17. */
-private fun indexerSession(proxy: IndexerProxy?, timeoutSeconds: Double = 25.0): NSURLSession {
+private fun indexerSession(
+    proxy: IndexerProxy?,
+    timeoutSeconds: Double = UsenetIndexer.DEFAULT_TIMEOUT_SECONDS.toDouble(),
+    idleSeconds: Double = minOf(20.0, timeoutSeconds),
+): NSURLSession {
     val configuration = NSURLSessionConfiguration.ephemeralSessionConfiguration
-    configuration.timeoutIntervalForRequest = minOf(20.0, timeoutSeconds)
+    configuration.timeoutIntervalForRequest = idleSeconds
     configuration.timeoutIntervalForResource = timeoutSeconds
     configuration.URLCache = null
     configuration.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData

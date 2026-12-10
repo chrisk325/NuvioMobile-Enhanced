@@ -174,7 +174,7 @@ internal object NewznabProtocol {
             if (!wholeSeason) builder = builder.withQueryParameter("ep", request.episode.toString())
         }
         return builder.withQueryParameter("extended", "1")
-            .withQueryParameter("cat", if (request.series) "5000" else "2000")
+            .withQueryParameter("cat", indexer.categories(request.series))
             .withQueryParameter("limit", caps.limit.coerceIn(1, 100).toString())
             .withQueryParameter("offset", offset.toString())
     }
