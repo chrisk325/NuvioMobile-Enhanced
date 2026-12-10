@@ -1,5 +1,6 @@
 package com.nuvio.app.features.aiometadata
 
+import kotlin.time.Duration.Companion.minutes
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpPostJson
@@ -49,8 +50,17 @@ internal object AioHttp {
 
     val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * How long a provider response is reused. The app's metadata cache decides when a catalog is
+     * asked for again (its refresh interval, or pull to refresh); this only stops the many calls
+     * one catalog or title makes from being repeated within a short while.
+     */
+    private val CACHE_TTL = 30.minutes
+
+    private class Entry(val value: JsonElement, val storedAt: TimeSource.Monotonic.ValueTimeMark)
+
     private val cacheLock = SynchronizedObject()
-    private val cache = LinkedHashMap<String, JsonElement>()
+    private val cache = LinkedHashMap<String, Entry>()
 
     private val tvdbTokenMutex = Mutex()
     private var tvdbToken: Pair<String, String>? = null
@@ -100,12 +110,15 @@ internal object AioHttp {
     }
 
     private fun cached(key: String): JsonElement? = synchronized(cacheLock) {
-        cache.remove(key)?.also { cache[key] = it }
+        val entry = cache.remove(key) ?: return@synchronized null
+        if (entry.storedAt.elapsedNow() > CACHE_TTL) return@synchronized null
+        cache[key] = entry
+        entry.value
     }
 
     private fun remember(key: String, value: JsonElement) = synchronized(cacheLock) {
         cache.remove(key)
-        cache[key] = value
+        cache[key] = Entry(value, TimeSource.Monotonic.markNow())
         while (cache.size > CACHE_LIMIT) cache.remove(cache.keys.first())
     }
 
