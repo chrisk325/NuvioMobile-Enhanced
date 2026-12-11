@@ -28,6 +28,9 @@ import com.nuvio.app.features.aiometadata.AioAgeRating
 import com.nuvio.app.features.aiometadata.AioAnimeIdProvider
 import com.nuvio.app.features.aiometadata.AioAnimeProvider
 import com.nuvio.app.features.aiometadata.AioAnimeSearchProvider
+import com.nuvio.app.features.aiometadata.AioSimklSearch
+import com.nuvio.app.features.aiometadata.animeMovieSearchProvider
+import com.nuvio.app.features.aiometadata.animeSeriesSearchProvider
 import com.nuvio.app.features.aiometadata.AioArtChoice
 import com.nuvio.app.features.aiometadata.AioArtSource
 import com.nuvio.app.features.aiometadata.AioCatalogs
@@ -55,7 +58,9 @@ import nuvio.composeapp.generated.resources.settings_aiometadata_anime_id_provid
 import nuvio.composeapp.generated.resources.settings_aiometadata_anime_id_provider_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_anime_provider
 import nuvio.composeapp.generated.resources.settings_aiometadata_anime_provider_description
-import nuvio.composeapp.generated.resources.settings_aiometadata_anime_search
+import nuvio.composeapp.generated.resources.settings_aiometadata_anime_movie_search
+import nuvio.composeapp.generated.resources.settings_aiometadata_anime_search_provider_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_anime_series_search
 import nuvio.composeapp.generated.resources.settings_aiometadata_any_region
 import nuvio.composeapp.generated.resources.settings_aiometadata_art_source_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_attribution
@@ -601,15 +606,29 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                     onSelect = { value -> aioUpdate { it.copy(seriesSearch = value) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                // Simkl needs the client id the app is built with; without one it is not offered.
+                val animeSearchOptions = AioAnimeSearchProvider.entries
+                    .filter { it != AioAnimeSearchProvider.SIMKL || AioSimklSearch.available() }
                 AioChoiceRow(
                     isTablet = isTablet,
-                    title = stringResource(Res.string.settings_aiometadata_anime_search),
-                    description = stringResource(Res.string.settings_aiometadata_search_provider_description),
-                    options = AioAnimeSearchProvider.entries,
-                    selected = settings.animeSearch,
+                    title = stringResource(Res.string.settings_aiometadata_anime_series_search),
+                    description = stringResource(Res.string.settings_aiometadata_anime_search_provider_description),
+                    options = animeSearchOptions,
+                    selected = settings.animeSeriesSearchProvider.takeIf { it in animeSearchOptions } ?: AioAnimeSearchProvider.MAL,
                     enabled = settings.searchEnabled && settings.animeMetadata,
                     label = { providerLabel(it.name) },
-                    onSelect = { value -> aioUpdate { it.copy(animeSearch = value) } },
+                    onSelect = { value -> aioUpdate { it.copy(animeSeriesSearch = value) } },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                AioChoiceRow(
+                    isTablet = isTablet,
+                    title = stringResource(Res.string.settings_aiometadata_anime_movie_search),
+                    description = stringResource(Res.string.settings_aiometadata_anime_search_provider_description),
+                    options = animeSearchOptions,
+                    selected = settings.animeMovieSearchProvider.takeIf { it in animeSearchOptions } ?: AioAnimeSearchProvider.MAL,
+                    enabled = settings.searchEnabled && settings.animeMetadata,
+                    label = { providerLabel(it.name) },
+                    onSelect = { value -> aioUpdate { it.copy(animeMovieSearch = value) } },
                 )
                 AioSwitch(isTablet, Res.string.settings_aiometadata_people_search, Res.string.settings_aiometadata_people_search_description,
                     settings.peopleSearch, settings.searchEnabled) { v -> aioUpdate { it.copy(peopleSearch = v) } }
@@ -727,6 +746,7 @@ private fun providerLabel(name: String): String = when (name) {
     "IMDB" -> "IMDb"
     "MAL" -> "MyAnimeList"
     "KITSU" -> "Kitsu"
+    "SIMKL" -> "Simkl"
     else -> name
 }
 

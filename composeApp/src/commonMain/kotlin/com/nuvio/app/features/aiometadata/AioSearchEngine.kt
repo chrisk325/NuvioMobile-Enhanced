@@ -87,24 +87,48 @@ internal object AioSearchEngine {
         }
     }
 
-    suspend fun animeSearch(settings: AioMetadataSettings, query: String, skip: Int): List<JsonObject> {
-        val page = skip / AioCatalogEngine.JIKAN_PAGE_SIZE + 1
-        return when (settings.animeSearch) {
-            AioAnimeSearchProvider.MAL -> {
-                val sfw = if (settings.sfw) "&sfw=true" else ""
-                val results = AioHttp.jikan("/anime?q=${query.aioPercentEncode()}&limit=${AioCatalogEngine.JIKAN_PAGE_SIZE}&page=$page$sfw")
-                AioCatalogEngine.malPreviews(settings, results.objects("data"))
-            }
-            AioAnimeSearchProvider.KITSU -> kitsuSearch(settings, query, skip)
+    /**
+     * AIOMetadata's anime_series and anime_movie searches. [type] is "series" or "movie"; each
+     * has its own provider, and every provider answers with all formats, so results are kept to
+     * the formats getSearch keeps for that type.
+     */
+    suspend fun animeSearch(settings: AioMetadataSettings, type: String, query: String, skip: Int): List<JsonObject> {
+        val provider = if (type == "movie") settings.animeMovieSearchProvider else settings.animeSeriesSearchProvider
+        return when (provider) {
+            AioAnimeSearchProvider.SIMKL ->
+                if (AioSimklSearch.available()) AioSimklSearch.animeSearch(settings, type, query, skip) else malSearch(settings, type, query, skip)
+            AioAnimeSearchProvider.KITSU -> kitsuSearch(settings, type, query, skip)
+            AioAnimeSearchProvider.MAL -> malSearch(settings, type, query, skip)
         }
     }
 
-    private suspend fun kitsuSearch(settings: AioMetadataSettings, query: String, skip: Int): List<JsonObject> {
+    /**
+     * The formats getSearch keeps; series drop OVAs and specials when they show IMDb ids. MAL names
+     * the special format "tv special", while Kitsu and Simkl call it "special".
+     */
+    internal fun animeFormatsFor(settings: AioMetadataSettings, type: String, malNames: Boolean = false): Set<String> = when {
+        type == "movie" -> setOf("movie")
+        settings.animeUseImdbIdForCatalogAndSearch -> setOf("tv", "ona")
+        else -> setOf("tv", "ova", "ona", if (malNames) "tv special" else "special")
+    }
+
+    private suspend fun malSearch(settings: AioMetadataSettings, type: String, query: String, skip: Int): List<JsonObject> {
+        val page = skip / AioCatalogEngine.JIKAN_PAGE_SIZE + 1
+        val sfw = if (settings.sfw) "&sfw=true" else ""
+        val results = AioHttp.jikan("/anime?q=${query.aioPercentEncode()}&limit=${AioCatalogEngine.JIKAN_PAGE_SIZE}&page=$page$sfw")
+        val formats = animeFormatsFor(settings, type, malNames = true)
+        val matching = results.objects("data").filter { it.str("type")?.lowercase() in formats }
+        return AioCatalogEngine.malPreviews(settings, matching)
+    }
+
+    private suspend fun kitsuSearch(settings: AioMetadataSettings, requestedType: String, query: String, skip: Int): List<JsonObject> {
         val response = AioHttp.kitsu("/anime?filter[text]=${query.aioPercentEncode()}&page[limit]=20&page[offset]=$skip")
+        val formats = animeFormatsFor(settings, requestedType)
         return response.objects("data").mapNotNull { row ->
             val kitsuId = row.str("id")?.toIntOrNull() ?: return@mapNotNull null
             val attributes = row.obj("attributes") ?: return@mapNotNull null
             if (settings.sfw && attributes.bool("nsfw") == true) return@mapNotNull null
+            if (attributes.str("subtype")?.lowercase() !in formats) return@mapNotNull null
             val type = if (attributes.str("subtype") == "movie") "movie" else "series"
             val imdbId = if (settings.animeUseImdbIdForCatalogAndSearch && type == "series") {
                 AioHttp.armIds("kitsu", kitsuId)?.str("imdb")
