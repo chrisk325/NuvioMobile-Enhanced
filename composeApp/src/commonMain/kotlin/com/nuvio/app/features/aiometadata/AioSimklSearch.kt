@@ -1,8 +1,14 @@
 package com.nuvio.app.features.aiometadata
 
+import com.nuvio.app.features.simkl.SimklApi
+import com.nuvio.app.features.simkl.SimklApiRequest
+import com.nuvio.app.features.simkl.SimklAuthRepository
 import com.nuvio.app.features.simkl.SimklConfig
-import com.nuvio.app.features.simkl.buildSimklApiUrl
-import com.nuvio.app.features.simkl.simklRequestHeaders
+import com.nuvio.app.features.simkl.SimklHttpMethod
+import com.nuvio.app.features.simkl.SimklRetryPolicy
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -21,6 +27,11 @@ import kotlinx.serialization.json.putJsonObject
  * Kitsu miss. As upstream does, each result is turned into a MAL id and built through the same
  * anime path MAL and Kitsu search use, so the anime ID provider and "use IMDb ID for
  * catalog/search" still apply. A result with no MAL id falls back to its TMDB or IMDb id.
+ *
+ * The app is a Simkl AUTH V2 app, and Simkl answers such an app with 401 user_token_required
+ * unless the user's token comes along (upstream's simklUserTokenIfRequired). Requests therefore
+ * go through the app's Simkl client with the connected account's token, and without a connected
+ * account the search falls back to MyAnimeList, as upstream does.
  */
 internal object AioSimklSearch {
     private const val PAGE_SIZE = 20
@@ -29,21 +40,51 @@ internal object AioSimklSearch {
     private const val MAX_PAGE = 20
     private const val DETAIL_CONCURRENCY = 4
 
+    /** Search results carry only simkl and tmdb ids; what Simkl's records add is kept here. */
+    private const val ID_CACHE_LIMIT = 1000
+    private val idCache = LinkedHashMap<String, AioIds>()
+    private val idCacheLock = SynchronizedObject()
+
     /** Simkl answers nothing without a client id, which the app is built with. */
     fun available(): Boolean = SimklConfig.CLIENT_ID.isNotBlank()
+
+    /** Whether a search can run now: a client id and a connected Simkl account. */
+    fun usable(): Boolean {
+        if (!available()) return false
+        SimklAuthRepository.ensureLoaded()
+        return SimklAuthRepository.isAuthenticated.value
+    }
+
+    /** GET through the app's Simkl client, with the user's token; null on any failure. */
+    private suspend fun simklGet(path: String, query: Map<String, String>): kotlinx.serialization.json.JsonElement? = try {
+        val response = SimklApi.client.execute(
+            SimklApiRequest(
+                method = SimklHttpMethod.GET,
+                path = path,
+                query = query,
+                requiresAuthentication = true,
+                retryPolicy = SimklRetryPolicy.TRANSIENT_FAILURES,
+            ),
+        )
+        if (response.status in 200..299 && response.body.isNotBlank()) AioHttp.json.parseToJsonElement(response.body) else null
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Throwable) {
+        null
+    }
 
     suspend fun animeSearch(settings: AioMetadataSettings, type: String, query: String, skip: Int): List<JsonObject> {
         val page = skip / PAGE_SIZE + 1
         if (page > MAX_PAGE) return emptyList()
-        val url = buildSimklApiUrl(
+        val response = simklGet(
             "/search/anime",
             mapOf("q" to query, "limit" to PAGE_SIZE.toString(), "page" to page.toString(), "extended" to "full"),
-        )
-        val results = (AioHttp.getOrNull(url, simklRequestHeaders()) as? JsonArray)?.objects().orEmpty()
+        ) ?: error("Simkl search failed")
+        val results = (response as? JsonArray)?.objects().orEmpty()
         if (results.isEmpty()) return emptyList()
 
-        // Simkl's anime endpoint answers with every format at once. It documents anime_type,
-        // but search answers with type.
+        // Simkl's anime endpoint answers with every format at once; search names it "type"
+        // (tv, movie, ova, ona, special, music), other objects "anime_type".
         val formats = AioSearchEngine.animeFormatsFor(settings, type)
         val matching = results.filter { item ->
             (item.str("anime_type") ?: item.str("type"))?.lowercase() in formats
@@ -94,14 +135,19 @@ internal object AioSimklSearch {
     private suspend fun resolveIds(item: JsonObject): AioIds {
         val fromSearch = item.obj("ids")?.let(::idsOf) ?: AioIds()
         if (fromSearch.malId != null) return fromSearch
+        val simklId = item.obj("ids")?.let { it.str("simkl_id") ?: it.str("simkl") }
+        simklId?.let { id -> synchronized(idCacheLock) { idCache[id] } }?.let { return fromSearch.merge(it) }
         val viaArm = armIds(fromSearch)
-        if (viaArm?.malId != null) return fromSearch.merge(viaArm)
-        val simklId = item.obj("ids")?.let { it.str("simkl_id") ?: it.str("simkl") } ?: return fromSearch.merge(viaArm)
-        val detailUrl = buildSimklApiUrl("/anime/$simklId", mapOf("extended" to "full"))
-        val detailIds = (AioHttp.getOrNull(detailUrl, simklRequestHeaders()) as? JsonObject)?.obj("ids")?.let(::idsOf)
+        if (viaArm?.malId != null || simklId == null) return fromSearch.merge(viaArm)
+        val detailIds = (simklGet("/anime/$simklId", mapOf("extended" to "full")) as? JsonObject)?.obj("ids")?.let(::idsOf)
+            ?: return fromSearch.merge(viaArm)
         val merged = fromSearch.merge(viaArm).merge(detailIds)
-        if (merged.malId != null) return merged
-        return merged.merge(armIds(merged))
+        val resolved = if (merged.malId != null) merged else merged.merge(armIds(merged))
+        synchronized(idCacheLock) {
+            idCache[simklId] = resolved
+            while (idCache.size > ID_CACHE_LIMIT) idCache.remove(idCache.keys.first())
+        }
+        return resolved
     }
 
     private suspend fun armIds(ids: AioIds): AioIds? = when {

@@ -84,6 +84,12 @@ object AioMetadataAddon {
     }
 
     internal fun catalogs(settings: AioMetadataSettings, options: AioOptionLists = AioOptions.lists.value): List<AddonCatalog> =
+        defaultCatalogs(settings, options).map { catalog ->
+            settings.catalogNames[AioCatalogs.nameKey(catalog.id, catalog.type)]?.let { catalog.copy(name = it) } ?: catalog
+        }
+
+    /** Every catalog on offer under its default name, before the user's renames. */
+    internal fun defaultCatalogs(settings: AioMetadataSettings, options: AioOptionLists = AioOptions.lists.value): List<AddonCatalog> =
         buildList<AddonCatalog> {
             val skip = AddonExtraProperty(name = "skip")
             AioCatalogs.all

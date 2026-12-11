@@ -37,4 +37,14 @@ class AioAnimeSearchSettingsTest {
         val imdb = settings.copy(animeUseImdbIdForCatalogAndSearch = true)
         assertEquals(setOf("tv", "ona"), AioSearchEngine.animeFormatsFor(imdb, "series"))
     }
+
+    @Test
+    fun renamedCatalogsKeepTheirIdAndShowTheGivenName() {
+        val key = AioCatalogs.nameKey(AioCatalogs.SEARCH_ANIME_SERIES, "anime")
+        val settings = AioMetadataSettings(catalogNames = mapOf(key to "Find anime"))
+        val renamed = AioMetadataAddon.catalogs(settings).single { it.id == AioCatalogs.SEARCH_ANIME_SERIES }
+        assertEquals("Find anime", renamed.name)
+        val default = AioMetadataAddon.catalogs(AioMetadataSettings()).single { it.id == AioCatalogs.SEARCH_ANIME_SERIES }
+        assertEquals("Anime Series Search", default.name)
+    }
 }
