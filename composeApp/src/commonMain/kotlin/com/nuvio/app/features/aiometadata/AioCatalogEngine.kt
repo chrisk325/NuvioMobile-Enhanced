@@ -39,7 +39,9 @@ internal object AioCatalogEngine {
         val search = extras["search"]?.trim()?.takeIf(String::isNotEmpty)
         val metas = when {
             catalogId == AioCatalogs.SEARCH -> search?.let { AioSearchEngine.search(settings, type, it, skip) }.orEmpty()
-            catalogId == AioCatalogs.SEARCH_ANIME -> search?.let { AioSearchEngine.animeSearch(settings, it, skip) }.orEmpty()
+            catalogId == AioCatalogs.SEARCH_ANIME || catalogId == AioCatalogs.SEARCH_ANIME_SERIES ->
+                search?.let { AioSearchEngine.animeSearch(settings, "series", it, skip) }.orEmpty()
+            catalogId == AioCatalogs.SEARCH_ANIME_MOVIE -> search?.let { AioSearchEngine.animeSearch(settings, "movie", it, skip) }.orEmpty()
             catalogId == AioCatalogs.SEARCH_PEOPLE -> search?.let { AioSearchEngine.peopleSearch(settings, type, it, skip) }.orEmpty()
             catalogId == AioCatalogs.SEARCH_AI -> search?.let { AioSearchEngine.aiSearch(settings, type, it, skip) }.orEmpty()
             catalogId.startsWith(AioStreamingServices.CATALOG_PREFIX) -> streamingCatalog(settings, type, catalogId, genre, skip)
@@ -448,23 +450,26 @@ internal object AioCatalogEngine {
     }
 
     /** Rows for Jikan results, with the id the anime provider asks for (ARM maps them in one call). */
-    suspend fun malPreviews(settings: AioMetadataSettings, anime: List<JsonObject>): List<JsonObject> {
-        val unique = anime.distinctBy { it.int("mal_id") }.filter { it.int("mal_id") != null }
+    suspend fun malPreviews(settings: AioMetadataSettings, anime: List<JsonObject>): List<JsonObject> =
+        malPreviewsAligned(settings, anime.distinctBy { it.int("mal_id") }.filter { it.int("mal_id") != null }).filterNotNull()
+
+    /** One preview, or null, per entry of [anime], in its order, so callers can merge them with other rows. */
+    suspend fun malPreviewsAligned(settings: AioMetadataSettings, anime: List<JsonObject>): List<JsonObject?> {
         val needsMapping = settings.animeProvider != AioAnimeProvider.MAL || settings.animeUseImdbIdForCatalogAndSearch || settings.animeArt.poster != AioArtSource.META ||
             settings.animeArt.background != AioArtSource.META || settings.animeArt.logo != AioArtSource.META ||
             settings.posterRatingProvider != AioPosterRatingProvider.NONE
-        val mappings = if (needsMapping) AioHttp.armBulkMal(unique.mapNotNull { it.int("mal_id") }) else emptyMap()
+        val mappings = if (needsMapping) AioHttp.armBulkMal(anime.mapNotNull { it.int("mal_id") }.distinct()) else emptyMap()
         val semaphore = Semaphore(PREVIEW_CONCURRENCY)
         return coroutineScope {
-            unique.map { item ->
+            anime.map { item ->
                 async {
+                    val malId = item.int("mal_id") ?: return@async null
                     semaphore.withPermit {
-                        val malId = item.int("mal_id")!!
                         val ids = AioIds(malId = malId).merge(AioIds.fromArm(mappings[malId]))
                         malPreview(settings, item, ids)
                     }
                 }
-            }.awaitAll().filterNotNull()
+            }.awaitAll()
         }
     }
 

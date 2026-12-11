@@ -106,7 +106,10 @@ data class AioMetadataSettings(
     val searchEnabled: Boolean = true,
     val movieSearch: AioSearchProvider = AioSearchProvider.TMDB,
     val seriesSearch: AioSearchProvider = AioSearchProvider.TMDB,
+    /** Settings saved before the split into series and movie search; seeds both when they are unset. */
     val animeSearch: AioAnimeSearchProvider = AioAnimeSearchProvider.MAL,
+    val animeSeriesSearch: AioAnimeSearchProvider? = null,
+    val animeMovieSearch: AioAnimeSearchProvider? = null,
     val peopleSearch: Boolean = false,
     /** Gemini turns a described plot or mood into titles; needs a Gemini key. */
     val aiSearch: Boolean = false,
@@ -204,7 +207,7 @@ enum class AioPosterRatingProvider { NONE, RPDB, TOP, CUSTOM }
 enum class AioSearchProvider { TMDB, TVDB, TVMAZE, IMDB }
 
 @Serializable
-enum class AioAnimeSearchProvider { MAL, KITSU }
+enum class AioAnimeSearchProvider { MAL, KITSU, SIMKL }
 
 @Serializable
 enum class AioAgeRating(val label: String, val usMovieCert: String?, val rank: Int) {
@@ -254,6 +257,8 @@ enum class AioKeyKind { TVDB }
 object AioCatalogs {
     const val SEARCH = "aiom.search"
     const val SEARCH_ANIME = "aiom.search.anime"
+    const val SEARCH_ANIME_SERIES = "aiom.search.anime.series"
+    const val SEARCH_ANIME_MOVIE = "aiom.search.anime.movie"
     const val SEARCH_PEOPLE = "aiom.search.people"
     const val SEARCH_AI = "aiom.search.ai"
 
@@ -307,3 +312,11 @@ fun AioMetadataSettings.episodeOrderFor(tvdbId: Int): AioTvdbSeasonType =
 fun AioMetadataSettings.seasonNumberingFor(tvdbId: Int): AioSeasonNumbering =
     tvdbShowSeasonNumbering[tvdbId.toString()]
         ?: if (tvdbNormalizeYearSeasons) AioSeasonNumbering.SEQUENTIAL else AioSeasonNumbering.YEARS
+
+/** AIOMetadata's anime_series search provider. */
+internal val AioMetadataSettings.animeSeriesSearchProvider: AioAnimeSearchProvider
+    get() = animeSeriesSearch ?: animeSearch
+
+/** AIOMetadata's anime_movie search provider. */
+internal val AioMetadataSettings.animeMovieSearchProvider: AioAnimeSearchProvider
+    get() = animeMovieSearch ?: animeSearch
