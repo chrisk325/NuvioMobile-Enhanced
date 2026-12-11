@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.335",
+          "buildVersion": "312",
+          "date": "2026-12-11T03:03:00Z",
+          "localizedDescription": "- [fix(aiometadata): season posters from TVDB and TVmaze (#188)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/188) @chrisk325  \n- [fix(details): season posters and clickable cast with AIOMetadata (#187)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/187) @chrisk325  \n- [fix(aiometadata): Simkl anime search with the user's token; rename (#186)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/186) @chrisk325  \n- [fix(aiometadata): replace JVM-only toSortedSet in common code (#185)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/185) @chrisk325  \n- [simkl anime search (#184)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/184) @chrisk325  \n- [fix(aiometadata): keep built-in catalogs fresh (#183)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/183) @chrisk325  \n- [feat local aiom on device (#182)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/182) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.335-beta/nuvio-1.1.335-enhanced-release.ipa",
+          "size": 97500484,
+          "sha256": "40808d7cbf6c65c0af019d8bf988fd9b93d5a580ff17c2e49296b420271f2be2",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.329",
           "buildVersion": "306",
           "date": "2026-12-10T11:17:37Z",
