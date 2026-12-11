@@ -8,6 +8,8 @@ import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.poster.AddonArtwork
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +70,67 @@ object AioMetadataIntegration {
             }
         }
         return artwork
+    }
+
+    /**
+     * Fills what the details screen needs and the provider AIOMetadata picked may leave out: a
+     * poster for each season and the TMDB id of each cast member, which opens their page. What the
+     * meta already has is kept; the rest comes from TMDB, asked with AIOMetadata's own key.
+     */
+    suspend fun fillDetailGaps(meta: MetaDetails, fallbackId: String): MetaDetails {
+        val settings = AioMetadataRepository.snapshot()
+        if (!settings.enabled) return meta
+        val isMovie = meta.type.equals("movie", ignoreCase = true)
+        val seasons = if (isMovie) emptyList() else meta.videos.mapNotNull(MetaVideo::season).distinct()
+        val postered = meta.videos.filter { !it.seasonPoster.isNullOrBlank() }.mapNotNull(MetaVideo::season).toSet() +
+            meta.seasonPosters.filterValues(String::isNotBlank).keys
+        val needsPosters = seasons.size > 1 && seasons.any { it !in postered }
+        val needsCastIds = meta.cast.any { it.tmdbId == null }
+        if (!needsPosters && !needsCastIds) return meta
+        return try {
+            val tmdbId = listOfNotNull(meta.id, meta.imdbId, fallbackId).distinct().firstNotNullOfOrNull { id ->
+                try {
+                    AioMetaEngine.tmdbIdFor(settings, isMovie, id)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Throwable) {
+                    null
+                }
+            } ?: return meta
+            val details = AioHttp.tmdb(
+                settings,
+                if (isMovie) "/movie/$tmdbId" else "/tv/$tmdbId",
+                mapOf("append_to_response" to "credits"),
+            )
+            var updated = meta
+            if (needsPosters) {
+                val posters = details.objects("seasons").mapNotNull { season ->
+                    val number = season.int("season_number") ?: return@mapNotNull null
+                    season.str("poster_path")?.let { number to tmdbImage(it, "w500") }
+                }.toMap()
+                updated = updated.copy(seasonPosters = posters + meta.seasonPosters.filterValues(String::isNotBlank))
+            }
+            if (needsCastIds) {
+                val credits = details.obj("credits")
+                val people = (credits?.objects("cast").orEmpty() + credits?.objects("crew").orEmpty())
+                val idsByName = people.mapNotNull { person ->
+                    val id = person.int("id")?.takeIf { it > 0 } ?: return@mapNotNull null
+                    listOfNotNull(person.str("name"), person.str("original_name")).map { it.trim().lowercase() to id }
+                }.flatten().reversed().toMap()
+                updated = updated.copy(
+                    cast = updated.cast.map { person ->
+                        if (person.tmdbId != null) person
+                        else idsByName[person.name.trim().lowercase()]?.let { person.copy(tmdbId = it) } ?: person
+                    },
+                )
+            }
+            updated
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            InAppLogger.warn("AIOMetadata", "detail gaps for ${meta.id} failed: ${InAppLogger.throwableSummary(error)}")
+            meta
+        }
     }
 
     private fun JsonObject.toArtwork(): AddonArtwork {

@@ -18,6 +18,30 @@ import kotlin.test.assertTrue
 class MetaDetailsParserTest {
 
     @Test
+    fun `cast members keep their TMDB id so they can be opened`() {
+        val result = MetaDetailsParser.parse(
+            """
+            {
+              "meta": {
+                "id": "tt1",
+                "type": "series",
+                "name": "Show",
+                "cast": ["Actor One", "Actor Two"],
+                "app_extras": {
+                  "cast": [
+                    { "name": "Actor One", "character": "Hero", "tmdbId": 17 },
+                    { "name": "Actor Two", "character": "Villain" }
+                  ]
+                }
+              }
+            }
+            """.trimIndent()
+        )
+
+        assertEquals(listOf(17, null), result.cast.map { it.tmdbId })
+    }
+
+    @Test
     fun `an episode's IMDb id and numbering are read in any form without failing the meta`() {
         val result = MetaDetailsParser.parse(
             """
