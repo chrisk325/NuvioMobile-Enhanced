@@ -28,6 +28,7 @@ import com.nuvio.app.features.aiometadata.AioAgeRating
 import com.nuvio.app.features.aiometadata.AioAnimeIdProvider
 import com.nuvio.app.features.aiometadata.AioAnimeProvider
 import com.nuvio.app.features.aiometadata.AioAnimeSearchProvider
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
 import com.nuvio.app.features.aiometadata.AioSimklSearch
 import com.nuvio.app.features.aiometadata.animeMovieSearchProvider
 import com.nuvio.app.features.aiometadata.animeSeriesSearchProvider
@@ -48,6 +49,13 @@ import com.nuvio.app.features.aiometadata.AioStreamingServices
 import com.nuvio.app.features.aiometadata.AioTvdbSeasonType
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_save
+import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_name
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_default_name
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_rename
+import nuvio.composeapp.generated.resources.settings_aiometadata_section_catalog_names_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_section_catalog_names
 import nuvio.composeapp.generated.resources.settings_aiometadata_age_rating
 import nuvio.composeapp.generated.resources.settings_aiometadata_age_rating_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_ai_model
@@ -672,7 +680,7 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                         (catalog.needsKey != null && settings.tvdbApiKey.isBlank())
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
-                        title = catalog.name,
+                        title = settings.catalogNames[catalog.key] ?: catalog.name,
                         description = when (catalog.type) {
                             "movie" -> stringResource(Res.string.settings_aiometadata_kind_movies)
                             "series" -> stringResource(Res.string.settings_aiometadata_kind_series)
@@ -684,6 +692,40 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                         onCheckedChange = { value -> AioMetadataRepository.setCatalogEnabled(catalog.key, value) },
                     )
                 }
+            }
+        }
+    }
+
+    item {
+        val settings = rememberAioMetadataSettings()
+        SettingsSection(title = stringResource(Res.string.settings_aiometadata_section_catalog_names), isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                AioNote(isTablet, stringResource(Res.string.settings_aiometadata_section_catalog_names_description))
+                AioMetadataAddon.defaultCatalogs(settings)
+                    .distinctBy { AioCatalogs.nameKey(it.id, it.type) }
+                    .forEach { catalog ->
+                        val key = AioCatalogs.nameKey(catalog.id, catalog.type)
+                        SettingsGroupDivider(isTablet = isTablet)
+                        AioCatalogNameRow(
+                            isTablet = isTablet,
+                            defaultName = catalog.name,
+                            type = catalog.type,
+                            customName = settings.catalogNames[key],
+                            enabled = settings.enabled,
+                            onRename = { name ->
+                                aioUpdate {
+                                    val trimmed = name.trim()
+                                    it.copy(
+                                        catalogNames = if (trimmed.isEmpty() || trimmed == catalog.name) {
+                                            it.catalogNames - key
+                                        } else {
+                                            it.catalogNames + (key to trimmed)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
             }
         }
     }
@@ -863,6 +905,79 @@ private fun AioPatternRow(
         secret = false,
         onCommit = onCommit,
     )
+}
+
+/** One catalog's name: shown as it appears, with a field to rename it or go back to the default. */
+@Composable
+private fun AioCatalogNameRow(
+    isTablet: Boolean,
+    defaultName: String,
+    type: String,
+    customName: String?,
+    enabled: Boolean,
+    onRename: (String) -> Unit,
+) {
+    var editing by rememberSaveable(defaultName, type) { mutableStateOf(false) }
+    var draft by rememberSaveable(defaultName, type, customName) { mutableStateOf(customName ?: defaultName) }
+    val typeLabel = when (type) {
+        "movie" -> stringResource(Res.string.settings_aiometadata_kind_movies)
+        "series" -> stringResource(Res.string.settings_aiometadata_kind_series)
+        else -> stringResource(Res.string.settings_aiometadata_kind_anime)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    customName ?: defaultName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    if (customName != null) {
+                        "$typeLabel · ${stringResource(Res.string.settings_aiometadata_catalog_default_name, defaultName)}"
+                    } else {
+                        typeLabel
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (!editing) {
+                TextButton(onClick = { draft = customName ?: defaultName; editing = true }, enabled = enabled) {
+                    Text(stringResource(Res.string.settings_aiometadata_catalog_rename))
+                }
+            }
+        }
+        if (editing) {
+            AioPlainField(draft, { draft = it.take(AioCatalogs.MAX_NAME_LENGTH) }, stringResource(Res.string.settings_aiometadata_catalog_name))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = { onRename(draft); editing = false },
+                    enabled = draft.isNotBlank() && draft.trim() != (customName ?: defaultName),
+                ) {
+                    Text(stringResource(Res.string.action_save))
+                }
+                if (customName != null) {
+                    TextButton(onClick = { onRename(""); editing = false }) {
+                        Text(stringResource(Res.string.action_reset))
+                    }
+                }
+                TextButton(onClick = { editing = false }) {
+                    Text(stringResource(Res.string.action_cancel))
+                }
+            }
+        }
+    }
 }
 
 @Composable

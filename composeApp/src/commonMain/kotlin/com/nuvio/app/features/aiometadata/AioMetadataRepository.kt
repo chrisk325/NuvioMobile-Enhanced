@@ -110,4 +110,7 @@ private fun AioMetadataSettings.normalized(): AioMetadataSettings = copy(
     tvdbEpisodeOrders = tvdbEpisodeOrders.filterKeys { key -> key.isNotEmpty() && key.all(Char::isDigit) },
     tvdbShowSeasonNumbering = tvdbShowSeasonNumbering.filterKeys { key -> key.isNotEmpty() && key.all(Char::isDigit) },
     tvdbShowNames = tvdbShowNames.filterKeys { it in tvdbEpisodeOrders || it in tvdbShowSeasonNumbering },
+    catalogNames = catalogNames
+        .mapValues { (_, name) -> name.trim().take(AioCatalogs.MAX_NAME_LENGTH) }
+        .filter { (key, name) -> key.isNotBlank() && name.isNotEmpty() },
 )

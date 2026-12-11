@@ -95,8 +95,21 @@ internal object AioSearchEngine {
     suspend fun animeSearch(settings: AioMetadataSettings, type: String, query: String, skip: Int): List<JsonObject> {
         val provider = if (type == "movie") settings.animeMovieSearchProvider else settings.animeSeriesSearchProvider
         return when (provider) {
-            AioAnimeSearchProvider.SIMKL ->
-                if (AioSimklSearch.available()) AioSimklSearch.animeSearch(settings, type, query, skip) else malSearch(settings, type, query, skip)
+            // Simkl needs a connected Simkl account; without one, or when Simkl fails, MAL answers.
+            AioAnimeSearchProvider.SIMKL -> {
+                val simkl = if (AioSimklSearch.usable()) {
+                    try {
+                        AioSimklSearch.animeSearch(settings, type, query, skip)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                        null
+                    }
+                } else {
+                    null
+                }
+                simkl ?: malSearch(settings, type, query, skip)
+            }
             AioAnimeSearchProvider.KITSU -> kitsuSearch(settings, type, query, skip)
             AioAnimeSearchProvider.MAL -> malSearch(settings, type, query, skip)
         }
