@@ -642,7 +642,7 @@ internal object AioMetaEngine {
     /** Numbers year seasons (S2014, S2015…) 1, 2, 3… unless the show keeps TVDB's years. */
     internal fun normalizeTvdbYearSeasons(episodes: List<JsonObject>, numbering: AioSeasonNumbering): List<JsonObject> {
         if (numbering == AioSeasonNumbering.YEARS) return episodes
-        val seasons = episodes.mapNotNull { it.int("seasonNumber") }.toSortedSet()
+        val seasons = episodes.mapNotNull { it.int("seasonNumber") }.distinct().sorted()
         if (seasons.none { it > 1900 }) return episodes
         val renumbered = seasons.filter { it != 0 }.withIndex().associate { (index, season) -> season to index + 1 }
         return episodes.map { episode ->
