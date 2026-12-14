@@ -78,7 +78,9 @@ object UsenetPlayback {
         return UsenetPlatform.prepare(stream, season, episode, ProfileRepository.activeProfileId)
     }
 
-    private const val MAX_REPAIR_WAITS = 2
+    // Each repair rebuilds what was found missing and what it reads past, not every lost article
+    // of the release, so an open that reaches more of the release can meet another one.
+    private const val MAX_REPAIR_WAITS = 4
     private const val REPAIR_POLL_MS = 2_000L
     private val repairing = MutableStateFlow<UsenetRepairProgress?>(null)
 
