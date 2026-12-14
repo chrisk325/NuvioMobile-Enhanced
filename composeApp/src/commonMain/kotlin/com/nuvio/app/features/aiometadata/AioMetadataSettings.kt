@@ -116,6 +116,7 @@ data class AioMetadataSettings(
     val animeSeriesSearch: AioAnimeSearchProvider? = null,
     val animeMovieSearch: AioAnimeSearchProvider? = null,
     val peopleSearch: Boolean = false,
+    val peopleSearchProvider: AioPeopleSearchProvider = AioPeopleSearchProvider.TMDB,
     /** Gemini turns a described plot or mood into titles; needs a Gemini key. */
     val aiSearch: Boolean = false,
     val aiModel: String = "gemini-2.5-flash",
@@ -219,7 +220,11 @@ data class AioArtChoice(
 enum class AioPosterRatingProvider { NONE, RPDB, TOP, CUSTOM }
 
 @Serializable
-enum class AioSearchProvider { TMDB, TVDB, TVMAZE, IMDB }
+enum class AioSearchProvider { TMDB, TVDB, TVMAZE, IMDB, LUMIERE }
+
+/** Who answers people search: TMDB, or a LumiereDB given in [AioMetadataSettings.lumiereApiBase]. */
+@Serializable
+enum class AioPeopleSearchProvider { TMDB, LUMIERE }
 
 @Serializable
 enum class AioAnimeSearchProvider { MAL, KITSU, SIMKL }

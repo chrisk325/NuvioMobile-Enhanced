@@ -65,6 +65,9 @@ import com.nuvio.app.features.aiometadata.AioMovieProvider
 import com.nuvio.app.features.aiometadata.AioPlacement
 import com.nuvio.app.features.aiometadata.AioPosterRatingProvider
 import com.nuvio.app.features.aiometadata.AioSearchProvider
+import com.nuvio.app.features.aiometadata.AioPeopleSearchProvider
+import nuvio.composeapp.generated.resources.settings_aiometadata_people_search_provider
+import nuvio.composeapp.generated.resources.settings_aiometadata_people_search_provider_description
 import com.nuvio.app.features.aiometadata.AioSeriesProvider
 import com.nuvio.app.features.aiometadata.AioStreamingServices
 import com.nuvio.app.features.aiometadata.AioTvdbSeasonType
@@ -613,12 +616,15 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                     onCheckedChange = { value -> aioUpdate { it.copy(searchEnabled = value) } },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                // LumiereDB is offered once its address is set, as AIOMetadata hides it without one.
+                val searchOptions = AioSearchProvider.entries
+                    .filter { it != AioSearchProvider.LUMIERE || settings.lumiereApiBase.isNotBlank() }
                 AioChoiceRow(
                     isTablet = isTablet,
                     title = stringResource(Res.string.settings_aiometadata_movie_search),
                     description = stringResource(Res.string.settings_aiometadata_search_provider_description),
-                    options = AioSearchProvider.entries.filter { it != AioSearchProvider.TVMAZE },
-                    selected = settings.movieSearch,
+                    options = searchOptions.filter { it != AioSearchProvider.TVMAZE },
+                    selected = settings.movieSearch.takeIf { it in searchOptions } ?: AioSearchProvider.TMDB,
                     enabled = settings.searchEnabled,
                     label = { providerLabel(it.name) },
                     onSelect = { value -> aioUpdate { it.copy(movieSearch = value) } },
@@ -628,8 +634,8 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                     isTablet = isTablet,
                     title = stringResource(Res.string.settings_aiometadata_series_search),
                     description = stringResource(Res.string.settings_aiometadata_search_provider_description),
-                    options = AioSearchProvider.entries,
-                    selected = settings.seriesSearch,
+                    options = searchOptions,
+                    selected = settings.seriesSearch.takeIf { it in searchOptions } ?: AioSearchProvider.TMDB,
                     enabled = settings.searchEnabled,
                     label = { providerLabel(it.name) },
                     onSelect = { value -> aioUpdate { it.copy(seriesSearch = value) } },
@@ -661,6 +667,19 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                 )
                 AioSwitch(isTablet, Res.string.settings_aiometadata_people_search, Res.string.settings_aiometadata_people_search_description,
                     settings.peopleSearch, settings.searchEnabled) { v -> aioUpdate { it.copy(peopleSearch = v) } }
+                if (settings.lumiereApiBase.isNotBlank()) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    AioChoiceRow(
+                        isTablet = isTablet,
+                        title = stringResource(Res.string.settings_aiometadata_people_search_provider),
+                        description = stringResource(Res.string.settings_aiometadata_people_search_provider_description),
+                        options = AioPeopleSearchProvider.entries,
+                        selected = settings.peopleSearchProvider,
+                        enabled = settings.searchEnabled && settings.peopleSearch,
+                        label = { providerLabel(it.name) },
+                        onSelect = { value -> aioUpdate { it.copy(peopleSearchProvider = value) } },
+                    )
+                }
                 AioSwitch(isTablet, Res.string.settings_aiometadata_ai_search, Res.string.settings_aiometadata_ai_search_description,
                     settings.aiSearch, settings.searchEnabled) { v -> aioUpdate { it.copy(aiSearch = v) } }
                 SettingsGroupDivider(isTablet = isTablet)
@@ -876,6 +895,7 @@ private fun providerLabel(name: String): String = when (name) {
     "MAL" -> "MyAnimeList"
     "KITSU" -> "Kitsu"
     "SIMKL" -> "Simkl"
+    "LUMIERE" -> "LumiereDB"
     else -> name
 }
 
