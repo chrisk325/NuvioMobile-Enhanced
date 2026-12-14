@@ -7,6 +7,14 @@
     <string name="servers_section_library">LIBRARY</string>
     <string name="servers_library_grid_title">Vertical grid in Library</string>
     <string name="servers_library_grid_description">Show server libraries in the Library tab as vertical grids instead of horizontal rows.</string>
+    <string name="servers_library_favorites_title">Library button uses server favorites</string>
+    <string name="servers_library_favorites_description">On a title's page, the Library button shows and changes its favorite on your Jellyfin or Emby server instead of the Nuvio library.</string>
+    <string name="library_chip_saved_title">Show Saved chip</string>
+    <string name="library_chip_saved_description">Show the Saved tab at the top of the Library.</string>
+    <string name="library_chip_cloud_title">Show Cloud chip</string>
+    <string name="library_chip_cloud_description">Show the Cloud tab at the top of the Library.</string>
+    <string name="library_chip_servers_title">Show Servers chip</string>
+    <string name="library_chip_servers_description">Show the Servers tab at the top of the Library.</string>
     <string name="servers_empty">No servers connected yet.</string>
     <string name="servers_add_description">Sign in with your server address and %1$s user.</string>
     <string name="servers_sign_in_title">Sign in to %1$s</string>

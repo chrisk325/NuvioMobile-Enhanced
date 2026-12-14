@@ -32,10 +32,18 @@ import com.nuvio.app.features.servers.silo.SiloProvider
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.emby_logo
 import nuvio.composeapp.generated.resources.jellyfin_logo
+import nuvio.composeapp.generated.resources.library_chip_cloud_description
+import nuvio.composeapp.generated.resources.library_chip_cloud_title
+import nuvio.composeapp.generated.resources.library_chip_saved_description
+import nuvio.composeapp.generated.resources.library_chip_saved_title
+import nuvio.composeapp.generated.resources.library_chip_servers_description
+import nuvio.composeapp.generated.resources.library_chip_servers_title
 import nuvio.composeapp.generated.resources.plex_add_description
 import nuvio.composeapp.generated.resources.plex_logo
 import nuvio.composeapp.generated.resources.servers_add_description
 import nuvio.composeapp.generated.resources.servers_empty
+import nuvio.composeapp.generated.resources.servers_library_favorites_description
+import nuvio.composeapp.generated.resources.servers_library_favorites_title
 import nuvio.composeapp.generated.resources.servers_library_grid_description
 import nuvio.composeapp.generated.resources.servers_library_grid_title
 import nuvio.composeapp.generated.resources.servers_section_add
@@ -127,6 +135,38 @@ internal fun LazyListScope.mediaServersSettingsContent(
                             if (vertical) LibraryLayoutMode.VERTICAL else LibraryLayoutMode.HORIZONTAL,
                         )
                     },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.servers_library_favorites_title),
+                    description = stringResource(Res.string.servers_library_favorites_description),
+                    checked = displaySettings.libraryButtonUsesServerFavorites,
+                    isTablet = isTablet,
+                    onCheckedChange = LibraryDisplaySettingsRepository::setLibraryButtonUsesServerFavorites,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.library_chip_saved_title),
+                    description = stringResource(Res.string.library_chip_saved_description),
+                    checked = displaySettings.showSavedChip,
+                    isTablet = isTablet,
+                    onCheckedChange = LibraryDisplaySettingsRepository::setShowSavedChip,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.library_chip_cloud_title),
+                    description = stringResource(Res.string.library_chip_cloud_description),
+                    checked = displaySettings.showCloudChip,
+                    isTablet = isTablet,
+                    onCheckedChange = LibraryDisplaySettingsRepository::setShowCloudChip,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.library_chip_servers_title),
+                    description = stringResource(Res.string.library_chip_servers_description),
+                    checked = displaySettings.showServersChip,
+                    isTablet = isTablet,
+                    onCheckedChange = LibraryDisplaySettingsRepository::setShowServersChip,
                 )
             }
         }
