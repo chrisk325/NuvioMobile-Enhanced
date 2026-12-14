@@ -25,6 +25,8 @@ import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.catalog_refresh
 import nuvio.composeapp.generated.resources.home_view_all
 import nuvio.composeapp.generated.resources.poster_logo_content_description
 import org.jetbrains.compose.resources.stringResource
@@ -72,6 +75,8 @@ fun <T> NuvioShelfSection(
     itemSpacing: Dp = 10.dp,
     onViewAllClick: (() -> Unit)? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
+    onRefreshClick: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
     key: ((T) -> Any)? = null,
     animatePlacement: Boolean = false,
     state: LazyListState = rememberLazyListState(),
@@ -92,6 +97,8 @@ fun <T> NuvioShelfSection(
                 modifier = Modifier.padding(horizontal = headerHorizontalPadding),
                 onViewAllClick = onViewAllClick,
                 viewAllPillSize = viewAllPillSize,
+                onRefreshClick = onRefreshClick,
+                isRefreshing = isRefreshing,
             )
         }
         LazyRow(
@@ -285,6 +292,8 @@ internal fun NuvioShelfSectionHeader(
     modifier: Modifier = Modifier,
     onViewAllClick: (() -> Unit)? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
+    onRefreshClick: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
     val showAccent = rememberShowCatalogAccentEnabled()
@@ -304,6 +313,13 @@ internal fun NuvioShelfSectionHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (onRefreshClick != null) {
+                NuvioShelfRefreshButton(
+                    onClick = onRefreshClick,
+                    isRefreshing = isRefreshing,
+                    size = viewAllPillSize,
+                )
+            }
             val viewAllPlaceholderModifier = if (onViewAllClick == null) {
                 Modifier
                     .alpha(0f)
@@ -324,6 +340,40 @@ internal fun NuvioShelfSectionHeader(
                     .width(NuvioTokens.Space.s64 - NuvioTokens.Space.s4)
                     .height(NuvioTokens.Space.s4)
                     .background(brush = MaterialTheme.themePalette.accentBrush(), shape = tokens.shapes.chip),
+            )
+        }
+    }
+}
+
+/** Fetches the shelf's catalog again; a spinner while it does. */
+@Composable
+private fun NuvioShelfRefreshButton(
+    onClick: () -> Unit,
+    isRefreshing: Boolean,
+    size: NuvioViewAllPillSize,
+) {
+    val tokens = MaterialTheme.nuvio
+    val actionSize = if (size == NuvioViewAllPillSize.Compact) NuvioTokens.Space.s32 else NuvioTokens.Space.s40
+    val iconSize = if (size == NuvioViewAllPillSize.Compact) NuvioTokens.Icon.sm else tokens.icons.md
+    Box(
+        modifier = Modifier
+            .size(actionSize)
+            .background(color = tokens.colors.surface, shape = RoundedCornerShape(NuvioTokens.Radius.xl))
+            .then(if (isRefreshing) Modifier else Modifier.clickable(onClick = onClick)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isRefreshing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(iconSize),
+                strokeWidth = 2.dp,
+                color = tokens.colors.textMuted,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.Refresh,
+                contentDescription = stringResource(Res.string.catalog_refresh),
+                tint = tokens.colors.textMuted,
+                modifier = Modifier.size(iconSize),
             )
         }
     }

@@ -17,6 +17,10 @@ import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
 import com.nuvio.app.features.collection.catalogRouteKey
 import com.nuvio.app.features.collection.findCollectionCatalog
 import com.nuvio.app.features.servers.ServerCatalog
+import com.nuvio.app.core.cache.MetadataCache
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
+import com.nuvio.app.features.aiometadata.AioMetadataEngine
+import com.nuvio.app.features.aiometadata.AioMetadataRepository
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +45,7 @@ import kotlin.math.absoluteValue
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.hours
 
 object HomeRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -65,6 +70,15 @@ object HomeRepository {
     private var collectionHeroResolving: Boolean = false
     private val loadMoreMutex = Mutex()
     private val loadingMoreKeys = mutableSetOf<String>()
+
+    private val _refreshingSectionKeys = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Keys ([HomeCatalogSection.key]) of the rows being refreshed one by one right now. */
+    val refreshingSectionKeys: StateFlow<Set<String>> = _refreshingSectionKeys.asStateFlow()
+
+    /** When each row (by cache key) was last fetched, for the built-in catalogs' own refresh interval. */
+    private val sectionFetchedAt = mutableMapOf<String, TimeSource.Monotonic.ValueTimeMark>()
+    private var builtInAutoRefreshJob: Job? = null
 
     fun preloadSnapshot() {
         val profileKey = HomeSnapshotStore.currentProfileKey() ?: return
@@ -104,6 +118,7 @@ object HomeRepository {
             return
         }
 
+        ensureBuiltInAutoRefresh()
         activeJob?.cancel()
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         activeJob = scope.launch {
@@ -146,7 +161,10 @@ object HomeRepository {
                 val (request, result) = completions.receive()
                 if (activeRequestKey != requestKey) return@launch
 
-                result.getOrNull()?.let { section -> loadedSections[request.cacheKey] = section }
+                result.getOrNull()?.let { section ->
+                    loadedSections[request.cacheKey] = section
+                    loadMoreMutex.withLock { sectionFetchedAt[request.cacheKey] = TimeSource.Monotonic.markNow() }
+                }
                 if (firstErrorMessage == null) {
                     firstErrorMessage = result.exceptionOrNull()?.message
                 }
@@ -234,6 +252,108 @@ object HomeRepository {
         }
     }
 
+    /**
+     * Fetches the row [sectionKey] again on its own, past every cache, and puts the new first page
+     * in its place. Later pages are fetched again as the row is scrolled.
+     */
+    fun refreshSection(sectionKey: String) {
+        val definition = currentDefinitions.firstOrNull { it.key == sectionKey } ?: return
+        scope.launch { refreshDefinition(definition, forceRefresh = true) }
+    }
+
+    /** The home row key of the built-in AIOMetadata catalog [catalogId] of [type], when it is on Home. */
+    fun builtInSectionKey(type: String, catalogId: String): String? =
+        currentDefinitions.firstOrNull { it.isBuiltInAio() && it.type == type && it.catalogId == catalogId }?.key
+
+    /**
+     * Refreshes one built-in AIOMetadata catalog: its home row when it has one, otherwise its cached
+     * first page, so Discover and the catalog screen get the new one too.
+     */
+    fun refreshBuiltInCatalog(type: String, catalogId: String) {
+        val definition = currentDefinitions.firstOrNull { it.isBuiltInAio() && it.type == type && it.catalogId == catalogId }
+        scope.launch {
+            if (definition != null) {
+                refreshDefinition(definition, forceRefresh = true)
+            } else {
+                val manifestUrl = AioMetadataRepository.addon.value?.manifestUrl ?: return@launch
+                runCatching {
+                    fetchCatalogPage(manifestUrl = manifestUrl, type = type, catalogId = catalogId, forceRefresh = true)
+                }
+            }
+        }
+    }
+
+    /** Refreshes every built-in AIOMetadata row on Home. */
+    fun refreshAllBuiltInCatalogs() {
+        val definitions = currentDefinitions.filter { it.isBuiltInAio() }
+        if (definitions.isEmpty()) return
+        // Drop the provider responses once, then let every row fetch through the shared ones.
+        AioMetadataEngine.clearCaches()
+        scope.launch {
+            val permits = Semaphore(HOME_CATALOG_MAX_CONCURRENT_FETCHES)
+            definitions.map { definition ->
+                async { permits.withPermit { refreshDefinition(definition, forceRefresh = true) } }
+            }.awaitAll()
+        }
+    }
+
+    private fun HomeCatalogDefinition.isBuiltInAio(): Boolean =
+        serverConnectionId == null && AioMetadataAddon.isBuiltInUrl(manifestUrl)
+
+    private suspend fun refreshDefinition(definition: HomeCatalogDefinition, forceRefresh: Boolean) {
+        val sectionKey = definition.key
+        while (true) {
+            val keys = _refreshingSectionKeys.value
+            if (sectionKey in keys) return
+            if (_refreshingSectionKeys.compareAndSet(keys, keys + sectionKey)) break
+        }
+        try {
+            val section = runCatching {
+                withTimeoutOrNull(HOME_CATALOG_FETCH_TIMEOUT_MS) { definition.toSection(forceRefresh = forceRefresh) }
+            }.getOrNull() ?: return
+            val cacheKey = definition.cacheKey
+            val changed = loadMoreMutex.withLock {
+                // The row went away (addons or settings changed) while it was fetched.
+                if (currentDefinitions.none { it.cacheKey == cacheKey }) return@withLock false
+                sectionFetchedAt[cacheKey] = TimeSource.Monotonic.markNow()
+                if (cachedSections[cacheKey] == section) return@withLock false
+                cachedSections = cachedSections + (cacheKey to section)
+                true
+            }
+            if (changed) {
+                publishCurrentState(
+                    isLoading = _uiState.value.isLoading,
+                    requestKey = currentRequestKey,
+                )
+                scheduleSnapshotSave()
+            }
+        } finally {
+            _refreshingSectionKeys.update { it - sectionKey }
+        }
+    }
+
+    /**
+     * Keeps the built-in AIOMetadata rows as fresh as their refresh interval while the app stays
+     * open. With the metadata cache on, a row asks for its catalog and the cache answers until its
+     * page is older than the interval; with it off, rows are fetched once the interval has passed.
+     */
+    private fun ensureBuiltInAutoRefresh() {
+        if (builtInAutoRefreshJob?.isActive == true) return
+        builtInAutoRefreshJob = scope.launch {
+            while (true) {
+                delay(HOME_BUILT_IN_REFRESH_CHECK_MS)
+                val settings = AioMetadataRepository.snapshot()
+                if (!settings.enabled) continue
+                val interval = settings.catalogRefreshHours.hours
+                currentDefinitions.filter { it.isBuiltInAio() }.forEach { definition ->
+                    val fetchedAt = sectionFetchedAt[definition.cacheKey]
+                    val due = fetchedAt == null || fetchedAt.elapsedNow() >= interval
+                    if (due || MetadataCache.isEnabled) refreshDefinition(definition, forceRefresh = false)
+                }
+            }
+        }
+    }
+
     private suspend fun HomeCatalogDefinition.fetchNextPage(target: CatalogTarget, skip: Int): CatalogPage {
         if (target is CatalogTarget.Server) {
             return ServerCatalog.page(target, skip = skip)
@@ -270,6 +390,7 @@ object HomeRepository {
         currentRequestKey = null
         currentDefinitions = emptyList()
         cachedSections = emptyMap()
+        sectionFetchedAt.clear()
         cachedCollectionHeroItems = emptyList()
         collectionHeroJob?.cancel()
         collectionHeroJob = null
@@ -669,6 +790,8 @@ private const val HOME_CATALOG_FETCH_TIMEOUT_MS = 30_000L
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
 private const val HOME_CATALOG_PUBLISH_THROTTLE_MS = 200L
 private const val HOME_SNAPSHOT_SAVE_DELAY_MS = 1_500L
+/** How often the built-in AIOMetadata rows are checked against their refresh interval. */
+private const val HOME_BUILT_IN_REFRESH_CHECK_MS = 10L * 60L * 1000L
 
 private fun prioritizeDefinitions(
     definitions: List<HomeCatalogDefinition>,

@@ -18,7 +18,8 @@ import okio.Path
  *
  * While enabled:
  * - A cached response is returned without a network request until it is older than the refresh
- *   interval (12/24/36/48 hours); then it is fetched again and the cache is updated.
+ *   interval (12/24/36/48 hours), or the max age a caller gives (the built-in AIOMetadata
+ *   catalogs have their own); then it is fetched again and the cache is updated.
  * - A forced refresh (e.g. pull to refresh) always goes to the network and updates the cache.
  * - If the network request fails, the last cached response is used even if it is stale, so
  *   previously seen content still loads offline.
@@ -45,11 +46,12 @@ object MetadataCache {
     suspend fun fetch(
         url: String,
         forceRefresh: Boolean = false,
+        maxAgeMillis: Long? = null,
         fetcher: suspend () -> String,
     ): String {
         if (!isEnabled) return fetcher()
         val cached = read(url)
-        if (!forceRefresh && cached != null && cached.isFresh()) return cached.payload
+        if (!forceRefresh && cached != null && cached.isFresh(maxAgeMillis)) return cached.payload
         val payload = try {
             fetcher()
         } catch (error: Throwable) {
@@ -87,9 +89,10 @@ object MetadataCache {
     }
 
     private class CachedPayload(val cachedAt: Long, val payload: String) {
-        fun isFresh(): Boolean {
+        /** [maxAgeMillis] replaces the general refresh interval for responses that have their own. */
+        fun isFresh(maxAgeMillis: Long? = null): Boolean {
             val age = cacheNowMillis() - cachedAt
-            return age in 0L until CacheSettingsRepository.refreshIntervalMillis
+            return age in 0L until (maxAgeMillis ?: CacheSettingsRepository.refreshIntervalMillis)
         }
     }
 

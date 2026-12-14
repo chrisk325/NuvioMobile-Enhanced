@@ -2,6 +2,14 @@ package com.nuvio.app.features.catalog
 
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.features.aiometadata.takesAioArtwork
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.foundation.background
@@ -262,11 +270,19 @@ fun CatalogScreen(
                 }
             }
 
+            val isBuiltInAio = (target as? CatalogTarget.Addon)?.let { AioMetadataAddon.isBuiltInUrl(it.manifestUrl) } == true
             CatalogHeader(
                 title = title,
                 subtitle = subtitle,
                 modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
                 onBack = onBack,
+                // The built-in AIOMetadata catalogs can be fetched again past every cache.
+                onRefresh = if (isBuiltInAio) {
+                    { CatalogRepository.load(target = target, force = true) }
+                } else {
+                    null
+                },
+                isRefreshing = uiState.isLoading,
             )
         }
     }
@@ -278,6 +294,8 @@ private fun CatalogHeader(
     subtitle: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onRefresh: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
 ) {
     if (LocalUseNativeNavigation.current) {
         Box(
@@ -296,14 +314,45 @@ private fun CatalogHeader(
             .padding(horizontal = 16.dp)
             .padding(top = 52.dp, bottom = 12.dp),
     ) {
-        NuvioBackButton(
-            onClick = onBack,
-            modifier = Modifier
-                .size(40.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            iconSize = 24.dp,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NuvioBackButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(40.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                iconSize = 24.dp,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (onRefresh != null) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .then(if (isRefreshing) Modifier else Modifier.clickable(onClick = onRefresh)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isRefreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(Res.string.catalog_refresh),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = title,

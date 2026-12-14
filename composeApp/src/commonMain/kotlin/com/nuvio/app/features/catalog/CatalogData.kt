@@ -4,6 +4,8 @@ import com.nuvio.app.core.cache.MetadataCache
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
+import com.nuvio.app.features.aiometadata.AioMetadataRepository
 import com.nuvio.app.features.home.HomeCatalogParser
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
@@ -33,10 +35,38 @@ private val inflightMutex = Mutex()
 private val inflightRequestScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 private val inflightRequests = mutableMapOf<CatalogFetchKey, CompletableDeferred<String>>()
 
+/**
+ * Pages of catalogs that were refreshed by hand. After a forced refresh of a catalog's first page,
+ * its later pages (still on disk from before) are fetched again too, once each, so a refreshed row
+ * or grid never mixes new and stale pages.
+ */
+private object RefreshedCatalogPages {
+    private val mutex = Mutex()
+    private val fetchedSinceRefresh = mutableMapOf<String, MutableSet<String>>()
+
+    /** Whether [url] of the catalog [catalogKey] must skip the cache. */
+    suspend fun mustForce(catalogKey: String, url: String, forceRefresh: Boolean): Boolean = mutex.withLock {
+        if (forceRefresh) {
+            fetchedSinceRefresh[catalogKey] = mutableSetOf(url)
+            return@withLock true
+        }
+        val fetched = fetchedSinceRefresh[catalogKey] ?: return@withLock false
+        fetched.add(url)
+    }
+}
+
+/** How long a cached page of [url] stays fresh: the built-in AIOMetadata catalogs have their own interval. */
+private fun catalogMaxAgeMillis(url: String): Long? {
+    if (!AioMetadataAddon.isBuiltInUrl(url)) return null
+    return AioMetadataRepository.snapshot().catalogRefreshHours * 60L * 60L * 1000L
+}
+
 private suspend fun deduplicatedHttpGetText(
     url: String,
-    forceRefresh: Boolean,
+    catalogKey: String,
+    requestedForceRefresh: Boolean,
 ): String {
+    val forceRefresh = RefreshedCatalogPages.mustForce(catalogKey, url, requestedForceRefresh)
     val requestKey = CatalogFetchKey(
         url = url,
         forceRefresh = forceRefresh,
@@ -47,7 +77,7 @@ private suspend fun deduplicatedHttpGetText(
             inflightRequestScope.launch {
                 try {
                     created.complete(
-                        MetadataCache.fetch(url = url, forceRefresh = forceRefresh) {
+                        MetadataCache.fetch(url = url, forceRefresh = forceRefresh, maxAgeMillis = catalogMaxAgeMillis(url)) {
                             fetchAddonResponseText(
                                 url = url,
                                 forceRefresh = forceRefresh,
@@ -90,7 +120,16 @@ suspend fun fetchCatalogPage(
     )
     val payload = deduplicatedHttpGetText(
         url = url,
-        forceRefresh = forceRefresh,
+        // The catalog with its filters, whatever the page.
+        catalogKey = buildCatalogUrl(
+            manifestUrl = manifestUrl,
+            type = type,
+            catalogId = catalogId,
+            genre = genre,
+            search = search,
+            skip = null,
+        ),
+        requestedForceRefresh = forceRefresh,
     )
     val parsed = HomeCatalogParser.parseCatalogResponse(
         payload = payload,
