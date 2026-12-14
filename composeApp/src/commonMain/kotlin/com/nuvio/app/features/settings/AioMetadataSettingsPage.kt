@@ -1,6 +1,27 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.nuvio.app.features.aiometadata.AioKeyKind
+import com.nuvio.app.features.aiometadata.hasKeyFor
+import com.nuvio.app.features.home.HomeRepository
+import nuvio.composeapp.generated.resources.catalog_refresh
+import nuvio.composeapp.generated.resources.settings_aiometadata_section_catalog_refresh
+import nuvio.composeapp.generated.resources.settings_aiometadata_section_catalog_refresh_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_refresh_interval
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_refresh_hours
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_refresh_interval_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_refresh_all
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_refresh_all_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_lumiere_url
+import nuvio.composeapp.generated.resources.settings_aiometadata_lumiere_url_description
+import nuvio.composeapp.generated.resources.settings_aiometadata_needs_lumiere
+import nuvio.composeapp.generated.resources.settings_aiometadata_needs_tvdb
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -666,6 +687,15 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                 AioKeyRow(isTablet, Res.string.settings_aiometadata_top_key, Res.string.settings_aiometadata_top_key_description, settings.topPosterApiKey) { v -> aioUpdate { it.copy(topPosterApiKey = v) } }
                 AioKeyRow(isTablet, Res.string.settings_aiometadata_mdblist_key, Res.string.settings_aiometadata_mdblist_key_description, settings.mdblistApiKey) { v -> aioUpdate { it.copy(mdblistApiKey = v) } }
                 AioKeyRow(isTablet, Res.string.settings_aiometadata_gemini_key, Res.string.settings_aiometadata_gemini_key_description, settings.geminiApiKey) { v -> aioUpdate { it.copy(geminiApiKey = v) } }
+                SettingsGroupDivider(isTablet = isTablet)
+                AioTextSettingRow(
+                    isTablet = isTablet,
+                    title = stringResource(Res.string.settings_aiometadata_lumiere_url),
+                    description = stringResource(Res.string.settings_aiometadata_lumiere_url_description),
+                    value = settings.lumiereApiBase,
+                    secret = false,
+                    onCommit = { v -> aioUpdate { it.copy(lumiereApiBase = v) } },
+                )
             }
         }
     }
@@ -676,21 +706,71 @@ internal fun LazyListScope.aioMetadataSettingsContent(
             SettingsGroup(isTablet = isTablet) {
                 AioNote(isTablet, stringResource(Res.string.settings_aiometadata_section_catalogs_description))
                 AioCatalogs.all.forEach { catalog ->
-                    val unavailable = (catalog.type == "anime" && !settings.animeMetadata) ||
-                        (catalog.needsKey != null && settings.tvdbApiKey.isBlank())
+                    val missingKey = !settings.hasKeyFor(catalog.needsKey)
+                    val unavailable = (catalog.type == "anime" && !settings.animeMetadata) || missingKey
+                    val kindLabel = when (catalog.type) {
+                        "movie" -> stringResource(Res.string.settings_aiometadata_kind_movies)
+                        "series" -> stringResource(Res.string.settings_aiometadata_kind_series)
+                        else -> stringResource(Res.string.settings_aiometadata_kind_anime)
+                    }
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = settings.catalogNames[catalog.key] ?: catalog.name,
-                        description = when (catalog.type) {
-                            "movie" -> stringResource(Res.string.settings_aiometadata_kind_movies)
-                            "series" -> stringResource(Res.string.settings_aiometadata_kind_series)
-                            else -> stringResource(Res.string.settings_aiometadata_kind_anime)
+                        description = if (missingKey) {
+                            "$kindLabel · " + when (catalog.needsKey) {
+                                AioKeyKind.LUMIERE -> stringResource(Res.string.settings_aiometadata_needs_lumiere)
+                                else -> stringResource(Res.string.settings_aiometadata_needs_tvdb)
+                            }
+                        } else {
+                            kindLabel
                         },
                         checked = catalog.key in settings.enabledCatalogs,
                         enabled = settings.enabled && !unavailable,
                         isTablet = isTablet,
                         onCheckedChange = { value -> AioMetadataRepository.setCatalogEnabled(catalog.key, value) },
                     )
+                }
+            }
+        }
+    }
+
+    item {
+        val settings = rememberAioMetadataSettings()
+        SettingsSection(title = stringResource(Res.string.settings_aiometadata_section_catalog_refresh), isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                AioNote(isTablet, stringResource(Res.string.settings_aiometadata_section_catalog_refresh_description))
+                SettingsGroupDivider(isTablet = isTablet)
+                AioChoiceRow(
+                    isTablet = isTablet,
+                    title = stringResource(Res.string.settings_aiometadata_catalog_refresh_interval),
+                    description = stringResource(Res.string.settings_aiometadata_catalog_refresh_interval_description),
+                    options = AioCatalogs.refreshHourOptions,
+                    selected = settings.catalogRefreshHours,
+                    enabled = settings.enabled,
+                    label = { hours -> stringResource(Res.string.settings_aiometadata_catalog_refresh_hours, hours) },
+                    onSelect = { value -> aioUpdate { it.copy(catalogRefreshHours = value) } },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                val refreshingKeys by HomeRepository.refreshingSectionKeys.collectAsStateWithLifecycle()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        stringResource(Res.string.settings_aiometadata_catalog_refresh_all_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = { HomeRepository.refreshAllBuiltInCatalogs() },
+                        enabled = settings.enabled && refreshingKeys.isEmpty(),
+                    ) {
+                        Text(stringResource(Res.string.settings_aiometadata_catalog_refresh_all))
+                    }
                 }
             }
         }
@@ -712,6 +792,13 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                             type = catalog.type,
                             customName = settings.catalogNames[key],
                             enabled = settings.enabled,
+                            // Search catalogs answer a query; there is nothing to refresh.
+                            onRefresh = if (catalog.extra.any { it.name == "search" && it.isRequired }) {
+                                null
+                            } else {
+                                { HomeRepository.refreshBuiltInCatalog(catalog.type, catalog.id) }
+                            },
+                            refreshSectionKey = HomeRepository.builtInSectionKey(catalog.type, catalog.id),
                             onRename = { name ->
                                 aioUpdate {
                                     val trimmed = name.trim()
@@ -915,8 +1002,12 @@ private fun AioCatalogNameRow(
     type: String,
     customName: String?,
     enabled: Boolean,
+    onRefresh: (() -> Unit)? = null,
+    refreshSectionKey: String? = null,
     onRename: (String) -> Unit,
 ) {
+    val refreshingKeys by HomeRepository.refreshingSectionKeys.collectAsStateWithLifecycle()
+    val isRefreshing = refreshSectionKey != null && refreshSectionKey in refreshingKeys
     var editing by rememberSaveable(defaultName, type) { mutableStateOf(false) }
     var draft by rememberSaveable(defaultName, type, customName) { mutableStateOf(customName ?: defaultName) }
     val typeLabel = when (type) {
@@ -951,6 +1042,15 @@ private fun AioCatalogNameRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (onRefresh != null) {
+                if (isRefreshing) {
+                    CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    IconButton(onClick = onRefresh, enabled = enabled) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(Res.string.catalog_refresh))
+                    }
+                }
             }
             if (!editing) {
                 TextButton(onClick = { draft = customName ?: defaultName; editing = true }, enabled = enabled) {

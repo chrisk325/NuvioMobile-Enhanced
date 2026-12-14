@@ -44,6 +44,8 @@ fun HomeCatalogRowSection(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     usePosterCache: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
+    onRefreshClick: (() -> Unit)? = null,
+    isRefreshing: Boolean = false,
 ) {
     if (sectionPadding != null) {
         HomeCatalogRowSectionContent(
@@ -58,6 +60,8 @@ fun HomeCatalogRowSection(
             onPosterLongClick = onPosterLongClick,
             usePosterCache = usePosterCache,
             onLoadMore = onLoadMore,
+            onRefreshClick = onRefreshClick,
+            isRefreshing = isRefreshing,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -73,6 +77,8 @@ fun HomeCatalogRowSection(
                 onPosterLongClick = onPosterLongClick,
                 usePosterCache = usePosterCache,
                 onLoadMore = onLoadMore,
+                onRefreshClick = onRefreshClick,
+                isRefreshing = isRefreshing,
             )
         }
     }
@@ -91,6 +97,8 @@ private fun HomeCatalogRowSectionContent(
     onPosterLongClick: ((MetaPreview) -> Unit)?,
     usePosterCache: Boolean,
     onLoadMore: (() -> Unit)?,
+    onRefreshClick: (() -> Unit)?,
+    isRefreshing: Boolean,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val rowState = rememberLazyListState()
@@ -134,6 +142,8 @@ private fun HomeCatalogRowSectionContent(
         flingBehavior = rememberRowGlideFlingBehavior(),
         onViewAllClick = onViewAllClick,
         viewAllPillSize = NuvioViewAllPillSize.Compact,
+        onRefreshClick = onRefreshClick,
+        isRefreshing = isRefreshing,
         key = { item -> item.stableKey() },
         state = rowState,
     ) { item ->

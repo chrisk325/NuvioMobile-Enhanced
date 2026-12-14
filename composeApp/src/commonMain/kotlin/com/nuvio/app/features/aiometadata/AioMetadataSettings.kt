@@ -101,6 +101,11 @@ data class AioMetadataSettings(
     val topPosterApiKey: String = "",
     val mdblistApiKey: String = "",
     val geminiApiKey: String = "",
+    /**
+     * Address of a self-hosted LumiereDB (AIOMetadata's LUMIERE_API_BASE). Blank hides the
+     * LumiereDB catalogs, as AIOMetadata does when it is not set.
+     */
+    val lumiereApiBase: String = "",
 
     // Search
     val searchEnabled: Boolean = true,
@@ -127,6 +132,11 @@ data class AioMetadataSettings(
      * catalog shows exactly this name; the "AIOMetadata - " prefix applies only to default names.
      */
     val catalogNames: Map<String, String> = emptyMap(),
+    /**
+     * After how many hours the built-in catalogs are fetched again on their own (AIOMetadata's
+     * catalog cache lifetime). Replaces the app's general metadata refresh interval for them.
+     */
+    val catalogRefreshHours: Int = AioCatalogs.DEFAULT_REFRESH_HOURS,
 ) {
     /** Kept for older stored settings and the simple UI. */
     val animeMetadata: Boolean get() = animeProvider != AioAnimeProvider.OFF
@@ -255,14 +265,27 @@ data class AioCatalogDefinition(
     val key: String get() = "$id:$type"
 }
 
-enum class AioGenreKind { TMDB_GENRE, YEAR, LANGUAGE, COUNTRY, TRENDING_WINDOW, TVDB_GENRE, MAL_GENRE, MAL_STUDIO, WEEKDAY, MAL_SEASON }
+enum class AioGenreKind { TMDB_GENRE, YEAR, LANGUAGE, COUNTRY, TRENDING_WINDOW, TVDB_GENRE, MAL_GENRE, MAL_STUDIO, WEEKDAY, MAL_SEASON, LUMIERE_GENRE }
 
-enum class AioKeyKind { TVDB }
+enum class AioKeyKind { TVDB, LUMIERE }
+
+/** Whether the key or address a catalog needs is set. */
+fun AioMetadataSettings.hasKeyFor(kind: AioKeyKind?): Boolean = when (kind) {
+    null -> true
+    AioKeyKind.TVDB -> tvdbApiKey.isNotBlank()
+    AioKeyKind.LUMIERE -> lumiereApiBase.isNotBlank()
+}
 
 object AioCatalogs {
     const val SEARCH = "aiom.search"
     const val SEARCH_ANIME = "aiom.search.anime"
     const val MAX_NAME_LENGTH = 80
+
+    /** AIOMetadata's default catalog cache lifetime (CATALOG_TTL): a day. */
+    const val DEFAULT_REFRESH_HOURS = 24
+
+    /** Choices for [AioMetadataSettings.catalogRefreshHours]. */
+    val refreshHourOptions = listOf(1, 2, 3, 6, 12, 24, 48, 72, 168)
 
     /** The key a catalog's custom name is stored under. */
     fun nameKey(id: String, type: String): String = "$id:$type"
@@ -287,7 +310,12 @@ object AioCatalogs {
         AioCatalogDefinition("tvdb.trending", "series", "TVDB Trending", true, AioGenreKind.TVDB_GENRE, needsKey = AioKeyKind.TVDB),
         AioCatalogDefinition("tvdb.genres", "movie", "TVDB Genres", true, AioGenreKind.TVDB_GENRE, needsKey = AioKeyKind.TVDB),
         AioCatalogDefinition("tvdb.genres", "series", "TVDB Genres", true, AioGenreKind.TVDB_GENRE, needsKey = AioKeyKind.TVDB),
+        AioCatalogDefinition("tvdb.collections", "movie", "TVDB Collections", true, needsKey = AioKeyKind.TVDB),
         AioCatalogDefinition("tvmaze.schedule", "series", "TVmaze Daily Schedule", true, AioGenreKind.COUNTRY),
+        AioCatalogDefinition("lumiere.popular", "movie", "LumiereDB Popular", true, AioGenreKind.LUMIERE_GENRE, needsKey = AioKeyKind.LUMIERE),
+        AioCatalogDefinition("lumiere.popular", "series", "LumiereDB Popular", true, AioGenreKind.LUMIERE_GENRE, needsKey = AioKeyKind.LUMIERE),
+        AioCatalogDefinition("lumiere.trending", "movie", "LumiereDB Trending", true, AioGenreKind.LUMIERE_GENRE, needsKey = AioKeyKind.LUMIERE),
+        AioCatalogDefinition("lumiere.trending", "series", "LumiereDB Trending", true, AioGenreKind.LUMIERE_GENRE, needsKey = AioKeyKind.LUMIERE),
         AioCatalogDefinition("mal.airing", "anime", "MAL Airing Now", true),
         AioCatalogDefinition("mal.upcoming", "anime", "MAL Upcoming Season", false),
         AioCatalogDefinition("mal.schedule", "anime", "MAL Airing Schedule", true, AioGenreKind.WEEKDAY),

@@ -1,5 +1,8 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
+import com.nuvio.app.features.catalog.CatalogTarget
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
@@ -1316,6 +1319,10 @@ fun HomeScreen(
                                 val section = sectionsMap[settingsItem.key]
                                 if (section != null && section.items.isNotEmpty()) {
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_CATALOG_ROW_CONTENT_TYPE) {
+                                        // Rows of the built-in AIOMetadata addon can be fetched again on their own.
+                                        val isBuiltInAio = (section.target as? CatalogTarget.Addon)
+                                            ?.let { AioMetadataAddon.isBuiltInUrl(it.manifestUrl) } == true
+                                        val refreshingKeys by HomeRepository.refreshingSectionKeys.collectAsStateWithLifecycle()
                                         HomeCatalogRowSection(
                                             section = section,
                                             entries = section.items,
@@ -1336,6 +1343,12 @@ fun HomeScreen(
                                             } else {
                                                 null
                                             },
+                                            onRefreshClick = if (isBuiltInAio) {
+                                                { HomeRepository.refreshSection(section.key) }
+                                            } else {
+                                                null
+                                            },
+                                            isRefreshing = section.key in refreshingKeys,
                                         )
                                     }
                                 }
