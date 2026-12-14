@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.339",
+          "buildVersion": "316",
+          "date": "2026-12-14T19:43:31Z",
+          "localizedDescription": "- [par2 perf (#192)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/192) @chrisk325  \n- [feat(aiometadata): per-catalog refresh, refresh interval, official (#191)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/191) @chrisk325  \n- [Library: toggles to hide source chips, Library button follows server (#190)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/190) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.339-beta/nuvio-1.1.339-enhanced-release.ipa",
+          "size": 97608457,
+          "sha256": "3ff5983942b1dfced52887f94cdcc7dd204e9dea85e25bf03eb9bac17a738944",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.335",
           "buildVersion": "312",
           "date": "2026-12-11T03:03:00Z",
