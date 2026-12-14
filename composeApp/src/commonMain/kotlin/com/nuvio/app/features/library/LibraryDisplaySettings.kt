@@ -36,6 +36,10 @@ data class LibraryDisplaySettingsUiState(
     val sortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
     val selectedSectionKey: String? = null,
     val selectedType: String? = null,
+    val showSavedChip: Boolean = true,
+    val showCloudChip: Boolean = true,
+    val showServersChip: Boolean = true,
+    val libraryButtonUsesServerFavorites: Boolean = true,
 )
 
 object LibraryDisplaySettingsRepository {
@@ -91,6 +95,23 @@ object LibraryDisplaySettingsRepository {
         ensureLoaded()
         if (_uiState.value.selectedType == type) return
         _uiState.value = _uiState.value.copy(selectedType = type)
+        persist()
+    }
+
+    fun setShowSavedChip(show: Boolean) = update { it.copy(showSavedChip = show) }
+
+    fun setShowCloudChip(show: Boolean) = update { it.copy(showCloudChip = show) }
+
+    fun setShowServersChip(show: Boolean) = update { it.copy(showServersChip = show) }
+
+    fun setLibraryButtonUsesServerFavorites(enabled: Boolean) =
+        update { it.copy(libraryButtonUsesServerFavorites = enabled) }
+
+    private inline fun update(transform: (LibraryDisplaySettingsUiState) -> LibraryDisplaySettingsUiState) {
+        ensureLoaded()
+        val next = transform(_uiState.value)
+        if (next == _uiState.value) return
+        _uiState.value = next
         persist()
     }
 
@@ -321,6 +342,10 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
             sortOption = state.sortOption.name,
             selectedSectionKey = state.selectedSectionKey,
             selectedType = state.selectedType,
+            showSavedChip = state.showSavedChip,
+            showCloudChip = state.showCloudChip,
+            showServersChip = state.showServersChip,
+            libraryButtonUsesServerFavorites = state.libraryButtonUsesServerFavorites,
         ),
     )
 
@@ -344,6 +369,10 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
             ?: LibrarySortOption.DEFAULT,
         selectedSectionKey = stored?.selectedSectionKey,
         selectedType = stored?.selectedType,
+        showSavedChip = stored?.showSavedChip ?: true,
+        showCloudChip = stored?.showCloudChip ?: true,
+        showServersChip = stored?.showServersChip ?: true,
+        libraryButtonUsesServerFavorites = stored?.libraryButtonUsesServerFavorites ?: true,
     )
 }
 
@@ -384,6 +413,10 @@ private data class StoredLibraryDisplaySettings(
     @SerialName("sort_option") val sortOption: String = LibrarySortOption.DEFAULT.name,
     @SerialName("selected_section_key") val selectedSectionKey: String? = null,
     @SerialName("selected_type") val selectedType: String? = null,
+    @SerialName("show_saved_chip") val showSavedChip: Boolean = true,
+    @SerialName("show_cloud_chip") val showCloudChip: Boolean = true,
+    @SerialName("show_servers_chip") val showServersChip: Boolean = true,
+    @SerialName("library_button_uses_server_favorites") val libraryButtonUsesServerFavorites: Boolean = true,
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =

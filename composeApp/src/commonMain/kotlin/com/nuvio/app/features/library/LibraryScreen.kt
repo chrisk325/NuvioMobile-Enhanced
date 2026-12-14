@@ -246,9 +246,22 @@ fun LibraryScreen(
     val hasServers = serversUiState.connections.any { it.enabled }
     val serverFavoritesUiState by ServerFavorites.state.collectAsStateWithLifecycle()
     var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
-    val sourceMode = remember(sourceModeName, hasServers) {
-        runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
-            .takeUnless { it == LibraryViewMode.Servers && !hasServers }
+    val visibleModes = remember(
+        hasServers,
+        displaySettings.showSavedChip,
+        displaySettings.showCloudChip,
+        displaySettings.showServersChip,
+    ) {
+        buildList {
+            if (displaySettings.showSavedChip) add(LibraryViewMode.Saved)
+            if (displaySettings.showCloudChip) add(LibraryViewMode.Cloud)
+            if (hasServers && displaySettings.showServersChip) add(LibraryViewMode.Servers)
+        }
+    }
+    val sourceMode = remember(sourceModeName, visibleModes) {
+        runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrNull()
+            ?.takeIf { it in visibleModes }
+            ?: visibleModes.firstOrNull()
             ?: LibraryViewMode.Saved
     }
     var showReleaseCalendar by rememberSaveable { mutableStateOf(false) }
@@ -548,7 +561,7 @@ fun LibraryScreen(
                 )
                 LibrarySourceSwitch(
                     selectedMode = sourceMode,
-                    showServers = hasServers,
+                    visibleModes = visibleModes,
                     onModeSelected = { mode ->
                         sourceModeName = mode.name
                     },
@@ -1118,7 +1131,7 @@ private fun LazyListScope.cloudLibrarySkeletonItems() {
 @Composable
 private fun LibrarySourceSwitch(
     selectedMode: LibraryViewMode,
-    showServers: Boolean,
+    visibleModes: List<LibraryViewMode>,
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
     trailingActions: @Composable RowScope.() -> Unit = {},
@@ -1128,22 +1141,19 @@ private fun LibrarySourceSwitch(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LibraryChip(
-            label = stringResource(Res.string.library_source_saved),
-            selected = selectedMode == LibraryViewMode.Saved,
-            onClick = { onModeSelected(LibraryViewMode.Saved) },
-        )
-        LibraryChip(
-            label = stringResource(Res.string.library_source_cloud),
-            selected = selectedMode == LibraryViewMode.Cloud,
-            onClick = { onModeSelected(LibraryViewMode.Cloud) },
-        )
-        if (showServers) {
-            LibraryChip(
-                label = stringResource(Res.string.library_source_servers),
-                selected = selectedMode == LibraryViewMode.Servers,
-                onClick = { onModeSelected(LibraryViewMode.Servers) },
-            )
+        // A lone chip has nothing to switch to, so it is left out.
+        if (visibleModes.size > 1) {
+            visibleModes.forEach { mode ->
+                LibraryChip(
+                    label = when (mode) {
+                        LibraryViewMode.Saved -> stringResource(Res.string.library_source_saved)
+                        LibraryViewMode.Cloud -> stringResource(Res.string.library_source_cloud)
+                        LibraryViewMode.Servers -> stringResource(Res.string.library_source_servers)
+                    },
+                    selected = selectedMode == mode,
+                    onClick = { onModeSelected(mode) },
+                )
+            }
         }
         Spacer(modifier = Modifier.weight(1f))
         Row(

@@ -280,6 +280,10 @@ class LibraryDisplaySettingsTest {
             sortOption = LibrarySortOption.TITLE_DESC,
             selectedSectionKey = "personal:1",
             selectedType = "series",
+            showSavedChip = false,
+            showCloudChip = false,
+            showServersChip = false,
+            libraryButtonUsesServerFavorites = false,
         )
 
         assertEquals(state, decodeLibraryDisplaySettings(encodeLibraryDisplaySettings(state)))

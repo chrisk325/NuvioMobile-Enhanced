@@ -141,7 +141,11 @@ import com.nuvio.app.features.details.components.TabletDetailHeroActions
 import com.nuvio.app.features.details.components.TrailerPlayerPopup
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.servers.ServerFavoriteResult
+import com.nuvio.app.features.servers.ServerFavorites
+import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
@@ -500,7 +504,29 @@ fun MetaDetailsScreen(
                 val meta = displayedMeta
                 val metaPreview = remember(meta) { meta.toMetaPreview() }
                 val todayIsoDate = CurrentDateProvider.todayIsoDate()
-                val isSaved = remember(
+                val libraryDisplaySettings by remember {
+                    LibraryDisplaySettingsRepository.ensureLoaded()
+                    LibraryDisplaySettingsRepository.uiState
+                }.collectAsStateWithLifecycle()
+                val serversUiState by remember {
+                    ServerRepository.ensureLoaded()
+                    ServerRepository.uiState
+                }.collectAsStateWithLifecycle()
+                val serverFavoritesState by ServerFavorites.state.collectAsStateWithLifecycle()
+                // With a Jellyfin or Emby server connected, the Library button can stand for the server's favourites.
+                val usesServerFavorites = remember(
+                    libraryDisplaySettings.libraryButtonUsesServerFavorites,
+                    serversUiState.revision,
+                    meta.type,
+                ) {
+                    libraryDisplaySettings.libraryButtonUsesServerFavorites &&
+                        ServerFavorites.supportsType(meta.type) &&
+                        ServerFavorites.isAvailable()
+                }
+                LaunchedEffect(usesServerFavorites) {
+                    if (usesServerFavorites) ServerFavorites.ensureFresh()
+                }
+                val isSavedInLibrary = remember(
                     libraryUiState.items,
                     libraryUiState.sections,
                     libraryUiState.sourceMode,
@@ -509,6 +535,9 @@ fun MetaDetailsScreen(
                 ) {
                     LibraryRepository.isSaved(meta.id, meta.type)
                 }
+                val isServerFavorite = usesServerFavorites &&
+                    ServerFavorites.isFavorite(meta.id, meta.type, serverFavoritesState)
+                val isSaved = if (usesServerFavorites) isServerFavorite else isSavedInLibrary
                 val isWatched = remember(watchedUiState.watchedKeys, fullyWatchedSeriesKeys, metaPreview) {
                     WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
@@ -540,7 +569,30 @@ fun MetaDetailsScreen(
                         Unit
                     }
                 }
-                val toggleSaved = remember(meta, trackingListsUpdateFailedMessage) {
+                val toggleServerFavorite = remember(meta, isServerFavorite) {
+                    {
+                        detailsScope.launch {
+                            val result = ServerFavorites.setFavorite(
+                                id = meta.id,
+                                type = meta.type,
+                                favorite = !isServerFavorite,
+                                name = meta.name,
+                            )
+                            val name = ServerFavorites.serverName() ?: getString(Res.string.servers_generic_name)
+                            NuvioToastController.show(
+                                when (result) {
+                                    ServerFavoriteResult.ADDED -> getString(Res.string.servers_favorite_added, name)
+                                    ServerFavoriteResult.REMOVED -> getString(Res.string.servers_favorite_removed, name)
+                                    ServerFavoriteResult.NOT_FOUND -> getString(Res.string.servers_favorite_not_found)
+                                    ServerFavoriteResult.FAILED,
+                                    ServerFavoriteResult.UNAVAILABLE -> getString(Res.string.servers_favorite_failed)
+                                },
+                            )
+                        }
+                        Unit
+                    }
+                }
+                val toggleLibrarySaved = remember(meta, trackingListsUpdateFailedMessage) {
                     {
                         val item = meta.toLibraryItem(savedAtEpochMs = 0L)
                         detailsScope.launch {
@@ -580,6 +632,7 @@ fun MetaDetailsScreen(
                         Unit
                     }
                 }
+                val toggleSaved: () -> Unit = if (usesServerFavorites) toggleServerFavorite else toggleLibrarySaved
                 val toggleWatched = remember(metaPreview) {
                     {
                         detailsScope.launch {
@@ -1305,7 +1358,7 @@ fun MetaDetailsScreen(
                                                             onShuffleClick = onShuffleClick,
                                                             onWatchedClick = toggleWatched,
                                                             onSaveClick = toggleSaved,
-                                                            onSaveLongClick = openLibraryListPicker,
+                                                            onSaveLongClick = openLibraryListPicker.takeUnless { usesServerFavorites },
                                                             onDownloadClick = onDownloadClick,
                                                             onPlayFromStartClick = onPlayFromStartClick,
                                                             onPlayExternallyClick = onPlayExternallyClick,
@@ -1366,7 +1419,7 @@ fun MetaDetailsScreen(
                                         shuffleEnabled = shuffleSettings.enabled,
                                         onPrimaryPlayLongClick = onPrimaryPlayLongClick,
                                         onSaveClick = toggleSaved,
-                                        onSaveLongClick = openLibraryListPicker,
+                                        onSaveLongClick = openLibraryListPicker.takeUnless { usesServerFavorites },
                                         onWatchedClick = toggleWatched,
                                         userRating = titleUserRating,
                                         onRateClick = openTitleRating,
