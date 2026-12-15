@@ -39,6 +39,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -196,10 +197,7 @@ internal class UsenetEngineController(
                 start()
                 if (!appForeground) { stopLocked(); return@withLock }
                 if (!settings().prewarmOnLaunch) {
-                    idleStop = cleanup.launch {
-                        delay(120_000)
-                        mutex.withLock { if (sessionId == null) stopLocked() }
-                    }
+                    idleStop = cleanup.launch { stopWhenIdle(120_000) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -464,7 +462,7 @@ internal class UsenetEngineController(
                 openedId?.let(::retireSessionLocked)
             } else if (repairing && running) {
                 // The engine is rebuilding the release: keep it for the open that follows the repair.
-                if (sessionId == null) { idleStop?.cancel(); idleStop = cleanup.launch { stopWhenRepaired() } }
+                if (sessionId == null) { idleStop?.cancel(); idleStop = cleanup.launch { stopWhenIdle(REPAIR_IDLE_POLL_MS) } }
             } else {
                 stopLocked()
             }
@@ -578,7 +576,7 @@ internal class UsenetEngineController(
         if (settings().prewarmOnLaunch) { idleStop = null; return }
         // Keep the engine and its trust roots across episode changes, while dropping all provider
         // sockets, credentials and article buffers.
-        idleStop = cleanup.launch { delay(30_000); mutex.withLock { if (sessionId == null) stopLocked() } }
+        idleStop = cleanup.launch { stopWhenIdle(30_000) }
     }
 
     /** Adds what a closed session's providers did, as the engine answered its close, to their statistics. */
@@ -593,16 +591,41 @@ internal class UsenetEngineController(
         cleanup.launch { mutex.withLock { if (sessionId == null) stopLocked() } }
     }
 
-    /** Stops the engine once no session owns it and it is no longer rebuilding a release from PAR2. */
-    private suspend fun stopWhenRepaired() {
+    /**
+     * Stops the engine once no session owns it, [delayMs] from now, unless it is rebuilding a
+     * release from PAR2: then it is asked again every [REPAIR_IDLE_POLL_MS] until the repair is done.
+     * Any repair counts, not only those of sessions that opened: an open the engine answered with
+     * "repairing" never became a session, and stopping the engine there threw its repair away, so
+     * the next open started it again from nothing.
+     */
+    private suspend fun stopWhenIdle(delayMs: Long) {
+        delay(delayMs)
         while (true) {
-            delay(30_000)
             mutex.withLock {
                 if (sessionId != null) return
-                val keys = synchronized(tablesLock) { sessionRepairs.values.toSet() }
-                val unfinished = keys.any { key -> repairState(key)?.finished == false }
-                if (!unfinished) { stopLocked(); return }
+                if (!repairingLocked()) { stopLocked(); return }
             }
+            delay(REPAIR_IDLE_POLL_MS)
+        }
+    }
+
+    /** Whether the running engine has a PAR2 repair waiting or running. */
+    private suspend fun repairingLocked(): Boolean {
+        val url = endpoint ?: return false
+        val bearer = token ?: return false
+        return try {
+            withTimeoutOrNull(5_000L) {
+                val response = http.get("$url/repairs") { header("Authorization", "Bearer $bearer") }
+                if (!response.status.isSuccess()) return@withTimeoutOrNull false
+                val repairs = Json.parseToJsonElement(response.bodyAsText()).jsonObject["repairs"] as? JsonObject
+                repairs?.values?.any { state ->
+                    ((state as? JsonObject)?.get("finished") as? JsonPrimitive)?.booleanOrNull == false
+                } ?: false
+            } ?: false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -756,6 +779,7 @@ internal class UsenetEngineController(
     companion object {
         const val NZB_PROXY_FEATURE = "nzbProxy"
         private const val PREPARED_LIFETIME_MS = 120_000L
+        private const val REPAIR_IDLE_POLL_MS = 30_000L
         private const val HEALTH_TIMEOUT_MS = 1_500L
 
         @Volatile var appForeground = true
