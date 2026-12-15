@@ -1,5 +1,6 @@
 package com.nuvio.app.features.usenet
 
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.CachedStreamLink
@@ -82,6 +83,8 @@ object UsenetPlayback {
     // of the release, so an open that reaches more of the release can meet another one.
     private const val MAX_REPAIR_WAITS = 4
     private const val REPAIR_POLL_MS = 2_000L
+    private const val REPAIR_LOG_TAG = "Usenet/Repair"
+    private const val REPAIR_LOG_POLLS = 15
     private val repairing = MutableStateFlow<UsenetRepairProgress?>(null)
 
     /** The PAR2 repair playback is waiting for, while it waits; null otherwise. */
@@ -95,15 +98,28 @@ object UsenetPlayback {
         try {
             repairing.value = UsenetRepairProgress.Waiting
             var unanswered = 0
+            var logged = ""
+            var loggedAt = 0
+            var polls = 0
             while (unanswered < 3) {
                 val state = UsenetPlatform.repairState(key)
+                polls++
                 if (state == null) unanswered++ else {
                     unanswered = 0
                     repairing.value = state
+                    // Each change of step or stage, its end, and every 30 seconds meanwhile.
+                    val line = state.logLine()
+                    val heading = "${state.queued} ${state.stage} ${state.step} ${state.finished}"
+                    if (!logged.startsWith(heading) || polls - loggedAt >= REPAIR_LOG_POLLS) {
+                        InAppLogger.info(REPAIR_LOG_TAG, line)
+                        logged = "$heading $line"
+                        loggedAt = polls
+                    }
                     if (state.finished) return state.ok
                 }
                 delay(REPAIR_POLL_MS)
             }
+            InAppLogger.warn(REPAIR_LOG_TAG, "the engine no longer answers for the repair")
             return false
         } finally {
             repairing.value = null
@@ -124,13 +140,20 @@ object UsenetPlayback {
     /** What to show while playback waits for [progress]. */
     suspend fun repairMessage(progress: UsenetRepairProgress): String {
         val percent = ((progress.fraction ?: 0f) * 100).toInt().toString()
-        return when {
+        val message = when {
             progress.queued -> getString(Res.string.usenet_repair_queued)
             progress.stage == "checking" -> getString(Res.string.usenet_repair_checking, percent)
             progress.stage == "recovery" -> getString(Res.string.usenet_repair_recovery, percent)
             progress.stage == "reading" -> getString(Res.string.usenet_repair_reading, percent)
             else -> getString(Res.string.usenet_repair_rebuilding, percent)
         }
+        // What has come down so far, so a slow stage visibly moves.
+        return if (progress.queued || progress.read <= 0) message else "$message · ${megabytes(progress.read)}"
+    }
+
+    private fun megabytes(bytes: Long): String {
+        val tenths = (bytes * 10 + (1 shl 19)) / (1 shl 20)
+        return "${tenths / 10}.${tenths % 10} MB"
     }
 
     /** Ends the session of [url] when the player that played it goes away. */
