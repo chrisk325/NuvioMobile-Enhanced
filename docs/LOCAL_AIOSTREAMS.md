@@ -1,0 +1,44 @@
+# AIOStreams on this device
+
+**Settings → Integrations → AIOStreams (On device)** runs a complete AIOStreams
+server on the device, with AIOStreams' own engine for usenet and torrent
+streaming. It is separate from the built-in Usenet sources (Settings → Integrations → Usenet),
+which keep working as before. Only Full builds include it, on Android 8 or later,
+for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
+
+Turning it on unpacks the server, starts it and creates a configuration of its
+own. Its streams then appear as the built-in **AIOStreams (On device)** addon.
+That addon is never synced, since its address only works on this device.
+Configure it like any AIOStreams instance:
+
+- **Open configure page** opens the configure page in the browser. Sign in with
+  the password shown (it is copied for you), then add services, addons, usenet indexers and providers.
+  Then use **Reload addon**.
+- **Open dashboard** opens the server dashboard: settings, logs, streams
+  and library. Sign in as `admin` with the same password. The same login works
+  for the SABnzbd and qBittorrent APIs, WebDAV shares and the proxy.
+- **Allow other devices** keeps the server reachable on the local network, as a
+  hosted AIOStreams is. Use it for Stremio or Jellyfin clients elsewhere, the
+  download-client APIs and shares. Addresses the server hands out then use the
+  device's network address. Use it only on a trusted network.
+- **New configuration** starts over with an empty configuration and a new
+  password.
+
+While it is on, a foreground service keeps it running in the background, so
+torrents seed and library downloads continue. Data lives in the app's files,
+and caches in the app's cache. The server's recent log is listed on the
+settings page.
+
+Everything a hosted AIOStreams does works except the FUSE library mount, which
+Android does not allow apps to use. WebDAV and NFS shares serve the same library.
+
+## Runtime
+
+`native/aiostreams/manifest.json` pins a release of the **Embedded Android
+runtime** workflow in chrisk325/AIOStreams (`packages/embedded`). That release
+has the server bundle plus, for each processor, Node, the engine and impersonate.
+The build downloads each file once into `native/aiostreams/prebuilt/` and rejects
+any file whose SHA-256 differs. To update, run the workflow with a new tag and
+copy its `manifest.json` here. With no release pinned (`"tag": null`), builds
+leave the runtime out and the integration stays hidden. `-PaiostreamsEmbedded=false`
+also leaves it out.

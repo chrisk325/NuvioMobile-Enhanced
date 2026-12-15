@@ -130,6 +130,7 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
+        SettingsPage.LocalAioStreams -> com.nuvio.app.features.localaiostreams.LocalAioStreamsPlatform.isAvailable()
         SettingsPage.PlaybackBuffer -> !isIos
         else -> true
     }
@@ -841,6 +842,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = false)
                 SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = false)
                 SettingsPage.UsenetStats -> usenetStatsContent(isTablet = false)
+                SettingsPage.LocalAioStreams -> localAioStreamsSettingsContent(isTablet = false)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
                     isTablet = false,
@@ -878,6 +880,7 @@ private fun MobileSettingsScreen(
                     onLiveTvClick = { onPageChange(SettingsPage.LiveTv) },
                     onDiscordClick = { onPageChange(SettingsPage.DiscordRpc) },
                     onUsenetClick = { onPageChange(SettingsPage.Usenet) },
+                    onLocalAioStreamsClick = { onPageChange(SettingsPage.LocalAioStreams) },
                 )
                 SettingsPage.Debrid -> debridSettingsContent(
                     isTablet = false,
@@ -1320,6 +1323,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = true)
                     SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = true)
                     SettingsPage.UsenetStats -> usenetStatsContent(isTablet = true)
+                    SettingsPage.LocalAioStreams -> localAioStreamsSettingsContent(isTablet = true)
                     SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                     SettingsPage.MediaServers -> mediaServersSettingsContent(
                         isTablet = true,
@@ -1357,6 +1361,7 @@ private fun TabletSettingsScreen(
                         onLiveTvClick = { onPageChange(SettingsPage.LiveTv) },
                         onDiscordClick = { onPageChange(SettingsPage.DiscordRpc) },
                         onUsenetClick = { onPageChange(SettingsPage.Usenet) },
+                        onLocalAioStreamsClick = { onPageChange(SettingsPage.LocalAioStreams) },
                     )
                     SettingsPage.Debrid -> debridSettingsContent(
                         isTablet = true,

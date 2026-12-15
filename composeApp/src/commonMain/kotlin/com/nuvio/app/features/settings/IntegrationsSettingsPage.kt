@@ -27,6 +27,9 @@ import nuvio.composeapp.generated.resources.settings_integrations_tmdb_descripti
 import nuvio.composeapp.generated.resources.compose_settings_page_usenet
 import nuvio.composeapp.generated.resources.settings_integrations_usenet_description
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.localaiostreams.LocalAioStreamsPlatform
+import nuvio.composeapp.generated.resources.compose_settings_page_local_aiostreams
+import nuvio.composeapp.generated.resources.settings_integrations_local_aiostreams_description
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.integrationsContent(
@@ -39,6 +42,7 @@ internal fun LazyListScope.integrationsContent(
     onLiveTvClick: () -> Unit,
     onDiscordClick: () -> Unit,
     onUsenetClick: () -> Unit,
+    onLocalAioStreamsClick: () -> Unit = {},
 ) {
     item {
         SettingsSection(
@@ -61,6 +65,16 @@ internal fun LazyListScope.integrationsContent(
                         description = stringResource(Res.string.settings_integrations_usenet_description),
                         isTablet = isTablet,
                         onClick = onUsenetClick,
+                    )
+                }
+                // AIOStreams on this device: Android Full builds carry its runtime.
+                if (LocalAioStreamsPlatform.isAvailable()) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.compose_settings_page_local_aiostreams),
+                        description = stringResource(Res.string.settings_integrations_local_aiostreams_description),
+                        isTablet = isTablet,
+                        onClick = onLocalAioStreamsClick,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)

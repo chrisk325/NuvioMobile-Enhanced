@@ -130,6 +130,8 @@ open class MainActivity : AppCompatActivity() {
         requestHighestRefreshRate()
         SyncClientIdentityStorage.initialize(applicationContext)
         AddonHttpClientProvider.initialize(applicationContext)
+        // AIOStreams on this device (Full builds), started again if it was left on.
+        com.nuvio.app.features.localaiostreams.LocalAioStreamsPlatform.initialize(applicationContext)
         AddonStorage.initialize(applicationContext)
         AuthStorage.initialize(applicationContext)
         ServerConfigurationStorage.initialize(applicationContext)
