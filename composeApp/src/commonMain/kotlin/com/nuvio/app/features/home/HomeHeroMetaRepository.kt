@@ -173,5 +173,5 @@ internal fun rememberHomeHeroState(items: List<MetaPreview>): HomeHeroState {
 }
 
 private const val DETAILS_FETCH_CONCURRENCY = 4
-private const val RATINGS_TIMEOUT_MS = 5_000L
+private const val RATINGS_TIMEOUT_MS = 20_000L
 private const val LOAD_DEBOUNCE_MS = 400L

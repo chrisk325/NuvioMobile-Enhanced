@@ -9,12 +9,18 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlin.time.Clock
 
 internal class MdbListRatingsRepository(
     private val client: MdbListRatingsClient,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val diskCache: MdbListRatingsDiskCache? = null,
+    private val nowEpochMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private data class RequestKey(
         val mediaType: String,
@@ -38,24 +44,40 @@ internal class MdbListRatingsRepository(
         if (providers.isEmpty()) return emptyList()
         client.checkCredential(credential)
         val key = RequestKey(mediaType, imdbId, credential)
-        val deferred = synchronized(lock) {
-            cache[key]?.let { return selectRatings(it, providers) }
-            inFlight[key] ?: CompletableDeferred<List<MetaExternalRating>>().also { created ->
-                inFlight[key] = created
-                pending[key] = created
-                if (!batchScheduled) {
-                    batchScheduled = true
-                    scope.launch {
-                        delay(BATCH_WINDOW_MS)
-                        flushPending()
-                    }
+        synchronized(lock) { cache[key] }?.let { return selectRatings(it, providers) }
+        // Ratings saved on an earlier launch show at once; old ones are refreshed in the background.
+        diskCache?.read(mediaType, imdbId)?.let { (fetchedAt, stored) ->
+            val stale = nowEpochMs() - fetchedAt !in 0..DISK_FRESH_MS
+            synchronized(lock) {
+                if (cache[key] == null) {
+                    cache[key] = stored
+                    if (stale) enqueue(key)
                 }
             }
+            return selectRatings(stored, providers)
+        }
+        val deferred = synchronized(lock) {
+            cache[key]?.let { return selectRatings(it, providers) }
+            enqueue(key)
         }
         val ratings = deferred.await()
         client.checkCredential(credential)
         return selectRatings(ratings, providers)
     }
+
+    /** Must be called while holding [lock]. */
+    private fun enqueue(key: RequestKey): CompletableDeferred<List<MetaExternalRating>> =
+        inFlight[key] ?: CompletableDeferred<List<MetaExternalRating>>().also { created ->
+            inFlight[key] = created
+            pending[key] = created
+            if (!batchScheduled) {
+                batchScheduled = true
+                scope.launch {
+                    delay(BATCH_WINDOW_MS)
+                    flushPending()
+                }
+            }
+        }
 
     fun clearCache() {
         synchronized(lock) {
@@ -71,8 +93,14 @@ internal class MdbListRatingsRepository(
             batchScheduled = false
             pending.toList().also { pending.clear() }
         }
-        requests.groupBy { (key, _) -> key.mediaType to key.credential }.values.forEach { group ->
-            group.chunked(MAX_BATCH_SIZE).forEach { fetchBatch(it) }
+        // Several smaller requests side by side finish sooner than one large one on a slow connection.
+        val chunks = requests.groupBy { (key, _) -> key.mediaType to key.credential }.values.flatMap { group ->
+            val size = ((group.size + PARALLEL_REQUESTS - 1) / PARALLEL_REQUESTS).coerceIn(MIN_BATCH_SIZE, MAX_BATCH_SIZE)
+            group.chunked(size)
+        }
+        val permits = Semaphore(PARALLEL_REQUESTS)
+        coroutineScope {
+            chunks.forEach { chunk -> launch { permits.withPermit { fetchBatch(chunk) } } }
         }
     }
 
@@ -87,16 +115,20 @@ internal class MdbListRatingsRepository(
                 parseMdbListRatingsBatch(client.getMediaBatch(first.mediaType, batch.map { it.first.imdbId }, first.credential))
             }
             client.checkCredential(first.credential)
-            synchronized(lock) {
-                batch.forEach { (key, deferred) ->
+            val stored = synchronized(lock) {
+                batch.mapNotNull { (key, deferred) ->
                     if (inFlight[key] === deferred) {
                         val result = ratings[key.imdbId].orEmpty()
                         cache[key] = result
                         inFlight.remove(key)
                         deferred.complete(result)
+                        (key.mediaType to key.imdbId) to result
+                    } else {
+                        null
                     }
-                }
+                }.toMap()
             }
+            diskCache?.write(stored)
         } catch (error: Throwable) {
             if (error !is CancellationException) log.w { "MDBList ratings request failed for ${batch.size} items" }
             synchronized(lock) {
@@ -114,6 +146,9 @@ internal class MdbListRatingsRepository(
 
     private companion object {
         const val MAX_BATCH_SIZE = 200
+        const val MIN_BATCH_SIZE = 5
+        const val PARALLEL_REQUESTS = 4
         const val BATCH_WINDOW_MS = 50L
+        const val DISK_FRESH_MS = 24L * 60 * 60 * 1000
     }
 }

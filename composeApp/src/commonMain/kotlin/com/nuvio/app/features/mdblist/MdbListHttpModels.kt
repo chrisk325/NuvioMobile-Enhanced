@@ -21,7 +21,8 @@ class MdbListHttpRequest(
     val form: Map<String, String>? = null,
     val accessToken: String? = null,
     val limitKey: String = "public",
-    val retrySafe: Boolean = method == MdbListHttpMethod.GET
+    val retrySafe: Boolean = method == MdbListHttpMethod.GET,
+    val parallel: Boolean = false
 ) {
     override fun toString(): String = "MdbListHttpRequest(method=$method)"
 }

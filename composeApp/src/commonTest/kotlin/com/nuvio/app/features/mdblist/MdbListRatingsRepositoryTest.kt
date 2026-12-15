@@ -96,7 +96,7 @@ class MdbListRatingsRepositoryTest {
     }
 
     @Test
-    fun batchesRespectTheTwoHundredItemMediaLimit() = runTest {
+    fun largeBatchesAreSplitIntoParallelRequestsWithinTheMediaLimit() = runTest {
         val repository = repository()
         val ratings = (1..405).map { index ->
             async { repository.getRatings("movie", "tt$index", credential, providers) }
@@ -104,8 +104,77 @@ class MdbListRatingsRepositoryTest {
 
         assertTrue(ratings.all { it.size == 8 })
         val batches = requests.map { requestIds(requireNotNull(it.second)) }
-        assertEquals(listOf(200, 200, 5), batches.map { it.size })
-        assertEquals((1..405).map { "tt$it" }, batches.flatten())
+        assertEquals(listOf(102, 102, 102, 99), batches.map { it.size })
+        assertEquals((1..405).map { "tt$it" }.toSet(), batches.flatten().toSet())
+
+        requests.clear()
+        (1..1000).map { index ->
+            async { repository.getRatings("show", "tt$index", credential, providers) }
+        }.awaitAll()
+        assertEquals(listOf(200, 200, 200, 200, 200), requests.map { requestIds(requireNotNull(it.second)).size })
+    }
+
+    @Test
+    fun parallelChunksRunAtTheSameTime() = runTest {
+        val release = CompletableDeferred<String>()
+        respond = { body ->
+            release.await()
+            requestIds(requireNotNull(body)).joinToString(prefix = "[", postfix = "]") { MEDIA.replace("tt1234567", it) }
+        }
+        val repository = repository()
+        val calls = (1..20).map { index ->
+            async { repository.getRatings("movie", "tt$index", credential, listOf("imdb")) }
+        }
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(4, requests.size)
+        release.complete("")
+        assertTrue(calls.awaitAll().all { it.size == 1 })
+    }
+
+    @Test
+    fun freshDiskRatingsShowWithoutARequest() = runTest {
+        val disk = FakeDiskCache(now = 1_000_000L)
+        disk.entries["movie" to "tt1234567"] = (1_000_000L - 60_000L) to listOf(MetaExternalRating("imdb", 7.7))
+        val repository = MdbListRatingsRepository(client, backgroundScope, disk) { disk.now }
+
+        assertEquals(7.7, repository.getRatings("movie", "tt1234567", credential, providers).single().value)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun staleDiskRatingsShowAtOnceAndRefreshInTheBackground() = runTest {
+        val disk = FakeDiskCache(now = 100L * 24 * 60 * 60 * 1000)
+        disk.entries["movie" to "tt1234567"] = 0L to listOf(MetaExternalRating("imdb", 7.7))
+        val repository = MdbListRatingsRepository(client, backgroundScope, disk) { disk.now }
+
+        assertEquals(7.7, repository.getRatings("movie", "tt1234567", credential, listOf("imdb")).single().value)
+        advanceTimeBy(100)
+        runCurrent()
+
+        assertEquals(1, requests.size)
+        assertEquals(8.1, disk.entries.getValue("movie" to "tt1234567").second.first { it.source == "imdb" }.value)
+        assertEquals(8.1, repository.getRatings("movie", "tt1234567", credential, listOf("imdb")).single().value)
+    }
+
+    @Test
+    fun fetchedRatingsAreSavedToDisk() = runTest {
+        val disk = FakeDiskCache(now = 0L)
+        val repository = MdbListRatingsRepository(client, backgroundScope, disk) { disk.now }
+
+        repository.getRatings("movie", "tt1234567", credential, providers)
+
+        assertEquals(8, disk.entries.getValue("movie" to "tt1234567").second.size)
+    }
+
+    private class FakeDiskCache(val now: Long) : MdbListRatingsDiskCache {
+        val entries = mutableMapOf<Pair<String, String>, Pair<Long, List<MetaExternalRating>>>()
+        override fun read(mediaType: String, imdbId: String) = entries[mediaType to imdbId]
+        override fun write(entries: Map<Pair<String, String>, List<MetaExternalRating>>) {
+            entries.forEach { (key, ratings) -> this.entries[key] = now to ratings }
+        }
     }
 
     @Test
