@@ -24,7 +24,9 @@ object MdbListMetadataService {
         PROVIDER_MAL,
     )
 
-    private val ratingsRepository = lazy { MdbListRatingsRepository(MdbListTracker.ratings) }
+    private val ratingsRepository = lazy {
+        MdbListRatingsRepository(MdbListTracker.ratings, diskCache = MdbListRatingsFileCache)
+    }
     private val repository by ratingsRepository
     private val imdbRegex = Regex("tt\\d+")
 

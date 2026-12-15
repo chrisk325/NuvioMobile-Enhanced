@@ -2,6 +2,8 @@ package com.nuvio.app.features.mdblist
 
 import kotlinx.io.IOException
 import io.ktor.http.fromHttpToGmtDate
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -12,24 +14,40 @@ class MdbListHttpClient(
     private val sleep: suspend (Long) -> Unit = { delay(it) }
 ) {
     private val mutex = Mutex()
+    private val limitsLock = SynchronizedObject()
     private val blockedUntil = mutableMapOf<String, Long>()
 
     suspend fun associateAccountLimit(previousKey: String, accountKey: String) = mutex.withLock {
-        blockedUntil.remove(previousKey)?.let { until ->
-            blockedUntil[accountKey] = maxOf(until, blockedUntil[accountKey] ?: 0L)
+        synchronized(limitsLock) {
+            blockedUntil.remove(previousKey)?.let { until ->
+                blockedUntil[accountKey] = maxOf(until, blockedUntil[accountKey] ?: 0L)
+            }
         }
     }
 
+    /**
+     * Requests normally run one at a time, in order. Read-only requests marked [MdbListHttpRequest.parallel]
+     * (ratings lookups) skip that queue so they are never stuck behind sync or library traffic and can
+     * run side by side; they still honour the shared rate-limit state.
+     */
     suspend fun execute(
         request: MdbListHttpRequest,
         checkScope: () -> Unit = {}
-    ): MdbListHttpResponse = mutex.withLock {
+    ): MdbListHttpResponse =
+        if (request.parallel) send(request, checkScope) else mutex.withLock { send(request, checkScope) }
+
+    private suspend fun send(
+        request: MdbListHttpRequest,
+        checkScope: () -> Unit
+    ): MdbListHttpResponse {
         val attempts = if (request.retrySafe) 3 else 1
         repeat(attempts) { attempt ->
             checkScope()
             val now = nowEpochMs()
-            blockedUntil.entries.removeAll { it.value <= now }
-            blockedUntil[request.limitKey]?.let { reset ->
+            synchronized(limitsLock) {
+                blockedUntil.entries.removeAll { it.value <= now }
+                blockedUntil[request.limitKey]
+            }?.let { reset ->
                 throw MdbListApiException(429, "rate_limited", reset)
             }
             val response = try {
@@ -45,21 +63,24 @@ class MdbListHttpClient(
             if (response.status == 429 || response.header("X-RateLimit-Remaining")?.toLongOrNull() == 0L) {
                 val reset = response.header("X-RateLimit-Reset")?.toLongOrNull()
                     ?.takeIf { it in 1..Long.MAX_VALUE / 1_000L }?.times(1_000L)
-                blockedUntil[request.limitKey] = maxOf(
+                val until = maxOf(
                     nowEpochMs() + 1_000L,
                     retryAt ?: reset ?: (nowEpochMs() + 60_000L),
                     reset ?: 0L
                 )
+                synchronized(limitsLock) {
+                    blockedUntil[request.limitKey] = maxOf(until, blockedUntil[request.limitKey] ?: 0L)
+                }
             }
             if (response.status == 429) {
-                throw MdbListApiException(429, "rate_limited", blockedUntil[request.limitKey])
+                throw MdbListApiException(429, "rate_limited", synchronized(limitsLock) { blockedUntil[request.limitKey] })
             }
             if (request.retrySafe && response.status in setOf(500, 502, 503, 504) && attempt < attempts - 1) {
                 val wait = maxOf(1_000L shl attempt, (retryAt ?: 0L) - nowEpochMs())
                 if (wait > 5_000L) throw MdbListApiException(response.status, retryAtEpochMs = retryAt)
                 sleep(wait)
             } else {
-                return@withLock response
+                return response
             }
         }
         throw MdbListApiException(code = "request_failed")

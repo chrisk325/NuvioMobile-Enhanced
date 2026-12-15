@@ -40,6 +40,7 @@ internal class MdbListRatingsClient(
             "/imdb/$mediaType/$imdbId/",
             query = mapOf("append_to_response" to "keyword"),
             scope = credential.scope,
+            parallel = true,
         ).body
     }
 
@@ -61,6 +62,8 @@ internal class MdbListRatingsClient(
                 "/imdb/$mediaType/",
                 body = body,
                 scope = credential.scope,
+                parallel = true,
+                readOnly = true,
             ).body
         }
     }
