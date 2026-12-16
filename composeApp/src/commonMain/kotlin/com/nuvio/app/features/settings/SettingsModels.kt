@@ -277,6 +277,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Services,
         parentPage = Integrations,
     ),
+    LocalAioStreamsConfig(
+        titleRes = Res.string.compose_settings_page_local_aiostreams_config,
+        category = SettingsCategory.Services,
+        parentPage = LocalAioStreams,
+    ),
     UsenetSorting(
         titleRes = Res.string.compose_settings_page_usenet_sorting,
         category = SettingsCategory.Watch,
@@ -333,6 +338,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.MediaServer -> Icons.Default.Dns
         SettingsPage.Usenet -> Icons.Default.Dns
         SettingsPage.LocalAioStreams -> Icons.Default.Dns
+        SettingsPage.LocalAioStreamsConfig -> Icons.Default.Dns
         SettingsPage.UsenetSorting -> Icons.Default.Dns
         SettingsPage.UsenetDiagnostics -> Icons.Default.Dns
         SettingsPage.UsenetStats -> Icons.Default.Dns

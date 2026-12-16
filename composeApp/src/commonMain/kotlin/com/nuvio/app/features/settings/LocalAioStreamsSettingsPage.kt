@@ -19,6 +19,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.localaiostreams.LocalAioStreamsAccount
+import com.nuvio.app.features.localaiostreams.LocalAioStreamsConfigRepository
 import com.nuvio.app.features.localaiostreams.LocalAioStreamsPlatform
 import com.nuvio.app.features.localaiostreams.LocalAioStreamsState
 import nuvio.composeapp.generated.resources.Res
@@ -26,6 +27,8 @@ import nuvio.composeapp.generated.resources.local_aiostreams_account_section
 import nuvio.composeapp.generated.resources.local_aiostreams_cancel
 import nuvio.composeapp.generated.resources.local_aiostreams_configure_description
 import nuvio.composeapp.generated.resources.local_aiostreams_configure_title
+import nuvio.composeapp.generated.resources.local_aiostreams_config_description
+import nuvio.composeapp.generated.resources.local_aiostreams_config_title
 import nuvio.composeapp.generated.resources.local_aiostreams_copy_description
 import nuvio.composeapp.generated.resources.local_aiostreams_dashboard_description
 import nuvio.composeapp.generated.resources.local_aiostreams_dashboard_title
@@ -52,12 +55,12 @@ import nuvio.composeapp.generated.resources.local_aiostreams_uuid_title
 import org.jetbrains.compose.resources.stringResource
 
 /** Settings → Integrations → AIOStreams (On device). */
-internal fun LazyListScope.localAioStreamsSettingsContent(isTablet: Boolean) {
-    item { LocalAioStreamsSettingsBody(isTablet) }
+internal fun LazyListScope.localAioStreamsSettingsContent(isTablet: Boolean, onConfigureClick: () -> Unit = {}) {
+    item { LocalAioStreamsSettingsBody(isTablet, onConfigureClick) }
 }
 
 @Composable
-private fun LocalAioStreamsSettingsBody(isTablet: Boolean) {
+private fun LocalAioStreamsSettingsBody(isTablet: Boolean, onConfigureClick: () -> Unit) {
     val state by LocalAioStreamsPlatform.state.collectAsStateWithLifecycle()
     val enabled by LocalAioStreamsPlatform.enabled.collectAsStateWithLifecycle()
     val account by LocalAioStreamsPlatform.account.collectAsStateWithLifecycle()
@@ -127,6 +130,14 @@ private fun LocalAioStreamsSettingsBody(isTablet: Boolean) {
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
+                        title = stringResource(Res.string.local_aiostreams_config_title),
+                        description = stringResource(Res.string.local_aiostreams_config_description),
+                        enabled = running,
+                        isTablet = isTablet,
+                        onClick = onConfigureClick,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
                         title = stringResource(Res.string.local_aiostreams_configure_title),
                         description = stringResource(Res.string.local_aiostreams_configure_description),
                         enabled = running,
@@ -191,6 +202,7 @@ private fun LocalAioStreamsSettingsBody(isTablet: Boolean) {
                 TextButton(onClick = {
                     showReset = false
                     LocalAioStreamsPlatform.resetConfiguration()
+                    LocalAioStreamsConfigRepository.reset()
                 }) { Text(stringResource(Res.string.local_aiostreams_reset_action)) }
             },
             dismissButton = {
