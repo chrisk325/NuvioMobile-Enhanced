@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -78,7 +77,7 @@ fun <T> NuvioShelfSection(
     isRefreshing: Boolean = false,
     key: ((T) -> Any)? = null,
     animatePlacement: Boolean = false,
-    state: LazyListState = rememberLazyListState(),
+    state: LazyListState = rememberLookAheadRowState(),
     flingBehavior: FlingBehavior = rememberRowGlideFlingBehavior(),
     itemContent: @Composable (T) -> Unit,
 ) {
