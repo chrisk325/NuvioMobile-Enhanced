@@ -60,7 +60,7 @@ object ThemeSettingsRepository {
     val scrollHapticsEnabled: StateFlow<Boolean> = _scrollHapticsEnabled.asStateFlow()
 
     private val _scrollHapticsDisabledPages = MutableStateFlow<Set<ScrollHapticsPage>>(emptySet())
-    val scrollHapticsDisabledPages: StateFlow<Set<ScrollHapticsPage>> = _scrollHapticsDisabledPages.asStateFlow()
+    internal val scrollHapticsDisabledPages: StateFlow<Set<ScrollHapticsPage>> = _scrollHapticsDisabledPages.asStateFlow()
 
     private val _selectedAppLanguage = MutableStateFlow(AppLanguage.DEVICE)
     val selectedAppLanguage: StateFlow<AppLanguage> = _selectedAppLanguage.asStateFlow()
@@ -259,7 +259,7 @@ object ThemeSettingsRepository {
         ThemeSettingsStorage.saveScrollHapticsEnabled(enabled)
     }
 
-    fun setScrollHapticsPageEnabled(page: ScrollHapticsPage, enabled: Boolean) {
+    internal fun setScrollHapticsPageEnabled(page: ScrollHapticsPage, enabled: Boolean) {
         ensureLoaded()
         val current = _scrollHapticsDisabledPages.value
         val updated = if (enabled) current - page else current + page
