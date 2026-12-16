@@ -676,6 +676,15 @@ private fun OptionEditor(
 
 private data class FilterKind(val label: StringResource, val suffix: String, val values: List<String>)
 
+private val AIOSTREAMS_LANGUAGES = listOf(
+    "English", "Japanese", "Chinese", "Russian", "Arabic", "Portuguese", "Portuguese (Brazil)", "Spanish", "French",
+    "German", "Italian", "Korean", "Hindi", "Bengali", "Punjabi", "Marathi", "Gujarati", "Tamil", "Telugu", "Kannada",
+    "Malayalam", "Thai", "Vietnamese", "Indonesian", "Turkish", "Hebrew", "Persian", "Ukrainian", "Greek", "Lithuanian",
+    "Latvian", "Estonian", "Polish", "Czech", "Slovak", "Hungarian", "Romanian", "Bulgarian", "Serbian", "Croatian",
+    "Slovenian", "Dutch", "Danish", "Finnish", "Swedish", "Norwegian", "Malay", "Latino", "Dual Audio", "Dubbed",
+    "Multi", "Original", "Unknown",
+)
+
 private val FILTER_KINDS = listOf(
     FilterKind(Res.string.aiostreams_config_resolutions, "Resolutions",
         listOf("2160p", "1440p", "1080p", "720p", "576p", "480p", "360p", "240p", "144p", "Unknown")),
@@ -696,15 +705,6 @@ private val FILTER_KINDS = listOf(
     FilterKind(Res.string.aiostreams_config_stream_types, "StreamTypes",
         listOf("p2p", "live", "stremio-usenet", "archive", "usenet", "debrid", "http", "external", "youtube", "error",
             "statistic", "info")),
-)
-
-private val AIOSTREAMS_LANGUAGES = listOf(
-    "English", "Japanese", "Chinese", "Russian", "Arabic", "Portuguese", "Portuguese (Brazil)", "Spanish", "French",
-    "German", "Italian", "Korean", "Hindi", "Bengali", "Punjabi", "Marathi", "Gujarati", "Tamil", "Telugu", "Kannada",
-    "Malayalam", "Thai", "Vietnamese", "Indonesian", "Turkish", "Hebrew", "Persian", "Ukrainian", "Greek", "Lithuanian",
-    "Latvian", "Estonian", "Polish", "Czech", "Slovak", "Hungarian", "Romanian", "Bulgarian", "Serbian", "Croatian",
-    "Slovenian", "Dutch", "Danish", "Finnish", "Swedish", "Norwegian", "Malay", "Latino", "Dual Audio", "Dubbed",
-    "Multi", "Original", "Unknown",
 )
 
 /** The filter lists, in the order the modes are offered. */
