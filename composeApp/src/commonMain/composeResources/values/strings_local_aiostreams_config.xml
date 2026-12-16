@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_settings_page_local_aiostreams_config">AIOStreams configuration</string>
+    <string name="local_aiostreams_config_title">Configure in the app</string>
+    <string name="local_aiostreams_config_description">Services, addons, filters, sorting and formatting, without the browser</string>
+    <string name="aiostreams_config_not_running">Start AIOStreams on this device to configure it.</string>
+    <string name="aiostreams_config_loading">Reading the configuration…</string>
+    <string name="aiostreams_config_failed">Could not read the configuration: %1$s</string>
+    <string name="aiostreams_config_retry">Try again</string>
+    <string name="aiostreams_config_section_changes">Changes</string>
+    <string name="aiostreams_config_unsaved">You have unsaved changes. The addon uses them once they are saved.</string>
+    <string name="aiostreams_config_up_to_date">Everything is saved. Version %1$s.</string>
+    <string name="aiostreams_config_saved">Saved. The addon has been reloaded.</string>
+    <string name="aiostreams_config_save_failed">Not saved: %1$s</string>
+    <string name="aiostreams_config_save">Save changes</string>
+    <string name="aiostreams_config_saving">Saving…</string>
+    <string name="aiostreams_config_discard">Discard</string>
+    <string name="aiostreams_config_reload">Reload</string>
+
+    <string name="aiostreams_config_section_general">General</string>
+    <string name="aiostreams_config_addon_name">Addon name</string>
+    <string name="aiostreams_config_addon_name_description">The name shown for the addon and its streams</string>
+    <string name="aiostreams_config_hide_errors">Hide errors</string>
+    <string name="aiostreams_config_hide_errors_description">Leave out the results that only report an addon\'s error</string>
+    <string name="aiostreams_config_statistics">Show statistics</string>
+    <string name="aiostreams_config_statistics_description">Add a result listing how each addon did and what the filters removed</string>
+    <string name="aiostreams_config_precache">Precache the next episode</string>
+    <string name="aiostreams_config_precache_description">Ask the service to cache the next episode while you watch</string>
+    <string name="aiostreams_config_tmdb_token">TMDB read access token</string>
+    <string name="aiostreams_config_tmdb_token_description">For title and year matching, and for the anime and digital release filters</string>
+    <string name="aiostreams_config_tvdb_key">TVDB API key</string>
+    <string name="aiostreams_config_tvdb_key_description">For series metadata TMDB lacks</string>
+
+    <string name="aiostreams_config_section_services">Services</string>
+    <string name="aiostreams_config_services_note">Debrid and usenet accounts the addons use. Turn one on and fill in its details.</string>
+    <string name="aiostreams_config_service_on">On</string>
+    <string name="aiostreams_config_service_off">Off</string>
+    <string name="aiostreams_config_service_unset">Not set up</string>
+
+    <string name="aiostreams_config_section_addons">Addons</string>
+    <string name="aiostreams_config_addons_empty">No addons yet. Add one to get streams.</string>
+    <string name="aiostreams_config_add_addon">Add an addon</string>
+    <string name="aiostreams_config_add_addon_description">Pick from the %1$d addons this server offers</string>
+    <string name="aiostreams_config_search_addons">Search addons</string>
+    <string name="aiostreams_config_all_categories">All</string>
+    <string name="aiostreams_config_unavailable">Unavailable: %1$s</string>
+    <string name="aiostreams_config_unknown_addon">Unknown addon (%1$s)</string>
+    <string name="aiostreams_config_move_up">Move up</string>
+    <string name="aiostreams_config_move_down">Move down</string>
+    <string name="aiostreams_config_remove">Remove</string>
+    <string name="aiostreams_config_show_advanced">Show advanced options</string>
+    <string name="aiostreams_config_web_only">%1$s is set on the configure page.</string>
+    <string name="aiostreams_config_open_link">Open link</string>
+    <string name="aiostreams_config_close">Close</string>
+
+    <string name="aiostreams_config_section_filters">Filters</string>
+    <string name="aiostreams_config_filters_note">Preferred values rank higher, required ones must match, excluded ones are dropped and included ones are kept whatever the other filters say.</string>
+    <string name="aiostreams_config_filter_preferred">Preferred</string>
+    <string name="aiostreams_config_filter_required">Required</string>
+    <string name="aiostreams_config_filter_excluded">Excluded</string>
+    <string name="aiostreams_config_filter_included">Included</string>
+    <string name="aiostreams_config_filter_none">No filter</string>
+    <string name="aiostreams_config_resolutions">Resolutions</string>
+    <string name="aiostreams_config_qualities">Qualities</string>
+    <string name="aiostreams_config_languages">Audio languages</string>
+    <string name="aiostreams_config_subtitles">Subtitle languages</string>
+    <string name="aiostreams_config_visual_tags">Visual tags</string>
+    <string name="aiostreams_config_audio_tags">Audio tags</string>
+    <string name="aiostreams_config_audio_channels">Audio channels</string>
+    <string name="aiostreams_config_encodes">Encodes</string>
+    <string name="aiostreams_config_stream_types">Stream types</string>
+    <string name="aiostreams_config_keywords">Keywords</string>
+    <string name="aiostreams_config_keywords_description">Separated by commas</string>
+    <string name="aiostreams_config_release_groups">Release groups</string>
+    <string name="aiostreams_config_exclude_uncached">Exclude uncached results</string>
+    <string name="aiostreams_config_exclude_uncached_description">Only show what a service can play at once</string>
+    <string name="aiostreams_config_exclude_cached">Exclude cached results</string>
+    <string name="aiostreams_config_exclude_cached_description">Only show what a service still has to download</string>
+    <string name="aiostreams_config_exclude_season_packs">Exclude season packs</string>
+    <string name="aiostreams_config_exclude_season_packs_description">Drop results that hold a whole season</string>
+    <string name="aiostreams_config_size">File size</string>
+    <string name="aiostreams_config_size_description">In GB. Leave a field empty for no limit.</string>
+    <string name="aiostreams_config_size_movies">Movies</string>
+    <string name="aiostreams_config_size_series">Episodes</string>
+    <string name="aiostreams_config_size_min">Min</string>
+    <string name="aiostreams_config_size_max">Max</string>
+    <string name="aiostreams_config_title_matching">Title matching</string>
+    <string name="aiostreams_config_title_matching_description">Drop results whose title is another film or show</string>
+    <string name="aiostreams_config_year_matching">Year matching</string>
+    <string name="aiostreams_config_year_matching_description">Drop results from another year</string>
+    <string name="aiostreams_config_episode_matching">Season and episode matching</string>
+    <string name="aiostreams_config_episode_matching_description">Drop results for another season or episode</string>
+    <string name="aiostreams_config_deduplicate">Remove duplicates</string>
+    <string name="aiostreams_config_deduplicate_description">Keep one result per release across addons and services</string>
+
+    <string name="aiostreams_config_section_sorting">Sorting</string>
+    <string name="aiostreams_config_sorting_note">Results are sorted by the first criterion, then the next one breaks ties, and so on.</string>
+    <string name="aiostreams_config_sorting_empty">No sort criteria: results keep the order the addons give.</string>
+    <string name="aiostreams_config_sort_add">Add a criterion</string>
+    <string name="aiostreams_config_sort_desc">High first</string>
+    <string name="aiostreams_config_sort_asc">Low first</string>
+
+    <string name="aiostreams_config_section_formatter">Formatting</string>
+    <string name="aiostreams_config_formatter">Result style</string>
+    <string name="aiostreams_config_formatter_description">How each result\'s name and description are written</string>
+    <string name="aiostreams_config_formatter_custom">Custom formatter templates are edited on the configure page.</string>
+
+    <string name="aiostreams_config_section_more">More</string>
+    <string name="aiostreams_config_more_title">Everything else on the configure page</string>
+    <string name="aiostreams_config_more_description">Stream expressions, regex, groups, proxy, catalogs and the custom formatter. Save here first, then reload the page.</string>
+</resources>

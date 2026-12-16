@@ -131,7 +131,8 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
-        SettingsPage.LocalAioStreams -> com.nuvio.app.features.localaiostreams.LocalAioStreamsPlatform.isAvailable()
+        SettingsPage.LocalAioStreams, SettingsPage.LocalAioStreamsConfig ->
+            com.nuvio.app.features.localaiostreams.LocalAioStreamsPlatform.isAvailable()
         SettingsPage.PlaybackBuffer -> !isIos
         else -> true
     }
@@ -843,7 +844,11 @@ private fun MobileSettingsScreen(
                 SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = false)
                 SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = false)
                 SettingsPage.UsenetStats -> usenetStatsContent(isTablet = false)
-                SettingsPage.LocalAioStreams -> localAioStreamsSettingsContent(isTablet = false)
+                SettingsPage.LocalAioStreams -> localAioStreamsSettingsContent(
+                    isTablet = false,
+                    onConfigureClick = { onPageChange(SettingsPage.LocalAioStreamsConfig) },
+                )
+                SettingsPage.LocalAioStreamsConfig -> localAioStreamsConfigContent(isTablet = false)
                 SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
                     isTablet = false,
@@ -1325,7 +1330,11 @@ private fun TabletSettingsScreen(
                     SettingsPage.UsenetSorting -> usenetSortingContent(isTablet = true)
                     SettingsPage.UsenetDiagnostics -> usenetDiagnosticsContent(isTablet = true)
                     SettingsPage.UsenetStats -> usenetStatsContent(isTablet = true)
-                    SettingsPage.LocalAioStreams -> localAioStreamsSettingsContent(isTablet = true)
+                    SettingsPage.LocalAioStreams -> localAioStreamsSettingsContent(
+                        isTablet = true,
+                        onConfigureClick = { openInlinePage(SettingsPage.LocalAioStreamsConfig) },
+                    )
+                    SettingsPage.LocalAioStreamsConfig -> localAioStreamsConfigContent(isTablet = true)
                     SettingsPage.Addons -> addonsSettingsContent(addonListRows)
                     SettingsPage.MediaServers -> mediaServersSettingsContent(
                         isTablet = true,

@@ -9,8 +9,20 @@ for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
 Turning it on unpacks the server, starts it and creates a configuration of its
 own. Its streams then appear as the built-in **AIOStreams (On device)** addon.
 That addon is never synced, since its address only works on this device.
-Configure it like any AIOStreams instance:
+Configure it in the app or like any AIOStreams instance:
 
+- **Configure in the app** edits the configuration natively, as the AIOMetadata
+  settings do: services and their credentials, addons (add, remove, reorder, turn
+  on or off and set every option), filters (resolutions, qualities, languages,
+  subtitles, visual and audio tags, channels, encodes, stream types, keywords,
+  release groups, size, cached and uncached, matching, duplicates), sorting and the
+  result style. Addon and service options are drawn from the server's own
+  `/api/v1/status`, so every addon it offers can be set up, new ones included.
+  Edits are kept as a draft until **Save changes**, which sends the whole
+  configuration back with `PUT /api/v1/user` and reloads the addon. Anything the
+  app does not show (stream expressions, regex, groups, proxy, catalogs, the
+  custom formatter, NNTP server lists and indexer endpoints) is kept as it is
+  and stays editable on the configure page.
 - **Open configure page** opens the configure page in the browser. Sign in with
   the password shown (it is copied for you), then add services, addons, usenet indexers and providers.
   Then use **Reload addon**.
