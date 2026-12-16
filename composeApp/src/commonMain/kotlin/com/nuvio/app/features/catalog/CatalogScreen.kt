@@ -1,5 +1,6 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.features.aiometadata.takesAioArtwork
 import com.nuvio.app.features.aiometadata.AioMetadataAddon
@@ -201,6 +202,7 @@ fun CatalogScreen(
 
         Box(modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
+                flingBehavior = rememberGlideFlingBehavior(),
                 columns = GridCells.Fixed(columns),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),

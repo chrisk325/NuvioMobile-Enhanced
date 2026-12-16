@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.features.aiometadata.AioMetadataAddon
 import com.nuvio.app.features.catalog.CatalogTarget
 
@@ -166,7 +167,7 @@ fun HomeScreen(
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val homeListState = rememberLazyListState()
+    val homeListState = rememberLookAheadLazyListState()
     val continueWatchingListState = rememberLazyListState()
     val upcomingListState = rememberLazyListState()
     val nextUpListState = rememberLazyListState()

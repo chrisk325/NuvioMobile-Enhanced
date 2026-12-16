@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
@@ -1140,6 +1141,7 @@ private fun TabletSettingsScreen(
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
             ProfileInsightsPullToRefresh(enabled = page == SettingsPage.Profile) {
             NuvioReorderableLazyColumn(
+                flingBehavior = rememberGlideFlingBehavior(),
                 state = listState,
                 onReorder = ::moveSettingsListRow,
                 itemSpacing = 18.dp,

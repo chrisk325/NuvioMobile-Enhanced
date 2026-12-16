@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.rememberLookAheadLazyListState
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -1174,7 +1176,7 @@ fun MetaDetailsScreen(
                         },
                     )
                 }
-                val listState = rememberLazyListState()
+                val listState = rememberLookAheadLazyListState()
                 val episodeNavigator = rememberEpisodeNavigatorState(meta.id)
                 val heroStretchState = rememberHeroStretchState(listState)
                 val density = LocalDensity.current
@@ -1324,6 +1326,7 @@ fun MetaDetailsScreen(
                                     }
                                 }
                                 LazyColumn(
+                                    flingBehavior = rememberGlideFlingBehavior(),
                                     state = listState,
                                     modifier = Modifier
                                         .fillMaxSize()

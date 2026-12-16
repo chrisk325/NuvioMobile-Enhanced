@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -646,6 +647,7 @@ private fun SeasonTextChipScrollRow(
     }
 
     LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
@@ -723,6 +725,7 @@ private fun SeasonPosterScrollRow(
     }
 
     LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
@@ -882,6 +885,7 @@ private fun EpisodeHorizontalRow(
     }
 
     LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
         state = listState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)

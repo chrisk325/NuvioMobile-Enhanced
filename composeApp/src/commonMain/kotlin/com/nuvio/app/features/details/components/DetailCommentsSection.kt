@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +80,7 @@ fun DetailCommentsSection(
         when {
             isLoading -> {
                 LazyRow(
+                    flingBehavior = rememberRowGlideFlingBehavior(),
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                         .fillMaxWidth(),
@@ -120,6 +122,7 @@ fun DetailCommentsSection(
 
             else -> {
                 LazyRow(
+                    flingBehavior = rememberRowGlideFlingBehavior(),
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                         .fillMaxWidth(),
