@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
+import com.nuvio.app.core.ui.ScrollHapticsPage
 import com.nuvio.app.core.ui.ThemeColors
 import com.nuvio.app.core.ui.glass.LiquidGlassSettings
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
@@ -57,6 +58,9 @@ object ThemeSettingsRepository {
 
     private val _scrollHapticsEnabled = MutableStateFlow(true)
     val scrollHapticsEnabled: StateFlow<Boolean> = _scrollHapticsEnabled.asStateFlow()
+
+    private val _scrollHapticsDisabledPages = MutableStateFlow<Set<ScrollHapticsPage>>(emptySet())
+    val scrollHapticsDisabledPages: StateFlow<Set<ScrollHapticsPage>> = _scrollHapticsDisabledPages.asStateFlow()
 
     private val _selectedAppLanguage = MutableStateFlow(AppLanguage.DEVICE)
     val selectedAppLanguage: StateFlow<AppLanguage> = _selectedAppLanguage.asStateFlow()
@@ -161,6 +165,7 @@ object ThemeSettingsRepository {
         _showCatalogAccentEnabled.value =
             ThemeSettingsStorage.loadShowCatalogAccentEnabled() ?: false
         _scrollHapticsEnabled.value = ThemeSettingsStorage.loadScrollHapticsEnabled() ?: true
+        _scrollHapticsDisabledPages.value = ScrollHapticsPage.decodeSet(ThemeSettingsStorage.loadScrollHapticsDisabledPages())
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
@@ -252,6 +257,15 @@ object ThemeSettingsRepository {
         if (_scrollHapticsEnabled.value == enabled) return
         _scrollHapticsEnabled.value = enabled
         ThemeSettingsStorage.saveScrollHapticsEnabled(enabled)
+    }
+
+    fun setScrollHapticsPageEnabled(page: ScrollHapticsPage, enabled: Boolean) {
+        ensureLoaded()
+        val current = _scrollHapticsDisabledPages.value
+        val updated = if (enabled) current - page else current + page
+        if (updated == current) return
+        _scrollHapticsDisabledPages.value = updated
+        ThemeSettingsStorage.saveScrollHapticsDisabledPages(ScrollHapticsPage.encodeSet(updated))
     }
 
     fun setAppLanguage(language: AppLanguage) {

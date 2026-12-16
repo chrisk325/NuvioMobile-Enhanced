@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -220,7 +221,7 @@ private fun EntityBrowseContent(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .padding(top = 56.dp),
                 ) {
@@ -296,7 +297,7 @@ private fun WideEntityBrowseContent(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
                     .padding(start = 40.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(34.dp),
             ) {
@@ -324,7 +325,7 @@ private fun EntityIdentitySidebar(
     val accentColor = MaterialTheme.colorScheme.primary
     Column(
         modifier = modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
             .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 42.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
@@ -585,7 +586,7 @@ private fun EntityBrowseSkeleton() {
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(top = 56.dp),
     ) {

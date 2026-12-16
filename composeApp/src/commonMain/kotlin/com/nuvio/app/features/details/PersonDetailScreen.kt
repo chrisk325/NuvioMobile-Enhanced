@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -301,7 +302,7 @@ private fun PersonDetailContent(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(scrollState)
+                            .verticalScroll(scrollState, flingBehavior = rememberGlideFlingBehavior())
                             .windowInsetsPadding(WindowInsets.statusBars)
                             .padding(top = 48.dp),
                     ) {
@@ -406,7 +407,7 @@ private fun WidePersonDetailContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
                 .padding(start = 40.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(34.dp),
         ) {
@@ -490,7 +491,7 @@ private fun PersonIdentitySidebar(
 
     Column(
         modifier = modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
             .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 42.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
@@ -843,7 +844,7 @@ private fun PersonDetailSkeleton(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
                         .windowInsetsPadding(WindowInsets.statusBars)
                         .padding(top = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -970,7 +971,7 @@ private fun WidePersonDetailSkeleton(
             modifier = Modifier
                 .width(PERSON_DETAIL_WIDE_SIDEBAR_WIDTH)
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
                 .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 42.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
@@ -1058,7 +1059,7 @@ private fun WidePersonDetailSkeleton(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
                 .padding(start = 40.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(34.dp),
         ) {

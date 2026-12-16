@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -64,6 +65,7 @@ fun DetailCastSection(
             val sizing = castSectionSizing(maxWidth.value)
 
             LazyRow(
+                flingBehavior = rememberRowGlideFlingBehavior(),
                 modifier = Modifier
                     .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                     .fillMaxWidth(),

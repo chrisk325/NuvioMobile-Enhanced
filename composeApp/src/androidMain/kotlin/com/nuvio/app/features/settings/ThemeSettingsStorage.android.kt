@@ -22,6 +22,7 @@ actual object ThemeSettingsStorage {
     private const val dynamicArtworkBackgroundEnabledKey = "dynamic_artwork_background_enabled"
     private const val showCatalogAccentEnabledKey = "show_catalog_accent_enabled"
     private const val scrollHapticsEnabledKey = "enhanced_local_scroll_haptics_enabled"
+    private const val scrollHapticsDisabledPagesKey = "enhanced_local_scroll_haptics_disabled_pages"
     private const val tabBarBehaviorKey = "tab_bar_behavior"
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val NAV_BAR_STYLE_KEY = "nav_bar_style"
@@ -193,6 +194,16 @@ actual object ThemeSettingsStorage {
         preferences
             ?.edit()
             ?.putBoolean(scrollHapticsEnabledKey, enabled)
+            ?.apply()
+    }
+
+    actual fun loadScrollHapticsDisabledPages(): String? =
+        preferences?.getString(scrollHapticsDisabledPagesKey, null)
+
+    actual fun saveScrollHapticsDisabledPages(pages: String) {
+        preferences
+            ?.edit()
+            ?.putString(scrollHapticsDisabledPagesKey, pages)
             ?.apply()
     }
 
