@@ -15,6 +15,12 @@ private val LookAheadDistance = 420.dp
 /** How far above the screen a page list keeps rows built, so a short scroll back is instant. */
 private val KeepBehindDistance = 200.dp
 
+/** How far past the right edge a horizontal row builds cards: about two posters. */
+private val RowLookAheadDistance = 280.dp
+
+/** How far past the left edge a horizontal row keeps cards built. */
+private val RowKeepBehindDistance = 120.dp
+
 /**
  * A [LazyListState] that, on Android, prepares rows a little before they scroll into view and keeps
  * the ones just scrolled past. The default prefetch only prepares the next single row once
@@ -26,5 +32,17 @@ private val KeepBehindDistance = 200.dp
 internal fun rememberLookAheadLazyListState(): LazyListState {
     if (isIos) return rememberLazyListState()
     val cacheWindow = remember { LazyLayoutCacheWindow(ahead = LookAheadDistance, behind = KeepBehindDistance) }
+    return rememberLazyListState(cacheWindow = cacheWindow)
+}
+
+/**
+ * The horizontal-row version of [rememberLookAheadLazyListState]: cards are built about two posters
+ * before they slide in, so a flick along a row does not wait on the next card. iOS keeps the default.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun rememberLookAheadRowState(): LazyListState {
+    if (isIos) return rememberLazyListState()
+    val cacheWindow = remember { LazyLayoutCacheWindow(ahead = RowLookAheadDistance, behind = RowKeepBehindDistance) }
     return rememberLazyListState(cacheWindow = cacheWindow)
 }

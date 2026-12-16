@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -171,6 +172,7 @@ fun DetailTrailersSection(
             val sizing = trailerSectionSizing(maxWidth.value, userCornerRadius)
             LazyRow(
                 flingBehavior = rememberRowGlideFlingBehavior(),
+                state = rememberLookAheadRowState(),
                 modifier = Modifier
                     .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                     .fillMaxWidth(),

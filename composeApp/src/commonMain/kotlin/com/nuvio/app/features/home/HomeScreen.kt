@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.features.aiometadata.AioMetadataAddon
 import com.nuvio.app.features.catalog.CatalogTarget
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -168,9 +168,9 @@ fun HomeScreen(
         HomeCatalogSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val homeListState = rememberLookAheadLazyListState()
-    val continueWatchingListState = rememberLazyListState()
-    val upcomingListState = rememberLazyListState()
-    val nextUpListState = rememberLazyListState()
+    val continueWatchingListState = rememberLookAheadRowState()
+    val upcomingListState = rememberLookAheadRowState()
+    val nextUpListState = rememberLookAheadRowState()
     ScreenActivityEffect(homeListState, continueWatchingListState, upcomingListState, nextUpListState) { active ->
         if (!active) {
             homeListState.stopScroll(MutatePriority.PreventUserInput)
