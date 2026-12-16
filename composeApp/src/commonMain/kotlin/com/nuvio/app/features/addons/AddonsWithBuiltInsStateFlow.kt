@@ -2,6 +2,7 @@ package com.nuvio.app.features.addons
 
 import com.nuvio.app.features.aiometadata.AioMetadataRepository
 import com.nuvio.app.features.aiometadata.AioMetadataIntegration
+import com.nuvio.app.features.localaiostreams.LocalAioStreamsAddon
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.FlowCollector
@@ -19,23 +20,31 @@ internal class AddonsWithBuiltInsStateFlow(
 ) : StateFlow<AddonsUiState> {
     private val builtIn: StateFlow<ManagedAddon?> = AioMetadataRepository.addon
 
+    /** AIOStreams running on this device (Android Full builds), while it runs. */
+    private val localAioStreams: StateFlow<ManagedAddon?> = LocalAioStreamsAddon.addon
+
     override val value: AddonsUiState
-        get() = merge(installed.value, builtIn.value)
+        get() = merge(installed.value, builtIn.value, localAioStreams.value)
 
     override val replayCache: List<AddonsUiState>
         get() = listOf(value)
 
     override suspend fun collect(collector: FlowCollector<AddonsUiState>): Nothing {
-        combine(installed, builtIn) { state, builtInAddon -> merge(state, builtInAddon) }.distinctUntilChanged().collect(collector)
+        combine(installed, builtIn, localAioStreams) { state, builtInAddon, local ->
+            merge(state, builtInAddon, local)
+        }.distinctUntilChanged().collect(collector)
         awaitCancellation()
     }
 
-    private fun merge(state: AddonsUiState, builtInAddon: ManagedAddon?): AddonsUiState {
-        if (builtInAddon == null) return state
+    private fun merge(state: AddonsUiState, builtInAddon: ManagedAddon?, local: ManagedAddon?): AddonsUiState {
+        // AIOStreams on this device comes after everything the user installed.
+        val withLocal = if (local == null) state.addons
+            else state.addons.filterNot { LocalAioStreamsAddon.isLocalUrl(it.manifestUrl) } + local
+        if (builtInAddon == null) return if (local == null) state else state.copy(addons = withLocal)
         val addons = if (AioMetadataIntegration.isPrimary()) {
-            listOf(builtInAddon) + state.addons
+            listOf(builtInAddon) + withLocal
         } else {
-            state.addons + builtInAddon
+            withLocal + builtInAddon
         }
         return state.copy(addons = addons)
     }

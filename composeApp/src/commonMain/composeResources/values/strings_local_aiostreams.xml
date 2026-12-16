@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_settings_page_local_aiostreams">AIOStreams (On device)</string>
+    <string name="settings_integrations_local_aiostreams_description">Run AIOStreams and its usenet engine on this device</string>
+    <string name="local_aiostreams_section">AIOStreams on this device</string>
+    <string name="local_aiostreams_enable_title">Run AIOStreams on this device</string>
+    <string name="local_aiostreams_enable_description">Starts with the app and adds its streams as a built-in addon. Searches and downloads go straight from this device with your own accounts. Separate from the built-in Usenet sources.</string>
+    <string name="local_aiostreams_status_title">Status</string>
+    <string name="local_aiostreams_status_unavailable">Not included in this build or not supported on this device</string>
+    <string name="local_aiostreams_status_stopped">Stopped</string>
+    <string name="local_aiostreams_status_running">Running on port %1$d. Tap to restart</string>
+    <string name="local_aiostreams_status_failed">Failed: %1$s. Tap to restart</string>
+    <string name="local_aiostreams_account_section">Configuration</string>
+    <string name="local_aiostreams_uuid_title">Configuration ID</string>
+    <string name="local_aiostreams_password_title">Password</string>
+    <string name="local_aiostreams_copy_description">%1$s. Tap to copy</string>
+    <string name="local_aiostreams_configure_title">Open configure page</string>
+    <string name="local_aiostreams_configure_description">Add services, indexers and usenet providers in the browser. Sign in with the password above.</string>
+    <string name="local_aiostreams_refresh_title">Reload addon</string>
+    <string name="local_aiostreams_refresh_description">Read the configuration again after changing it</string>
+    <string name="local_aiostreams_reset_title">New configuration</string>
+    <string name="local_aiostreams_reset_description">Start over with an empty configuration and a new password</string>
+    <string name="local_aiostreams_reset_confirm">The app forgets its current configuration and makes a new, empty one.</string>
+    <string name="local_aiostreams_reset_action">Start over</string>
+    <string name="local_aiostreams_cancel">Cancel</string>
+    <string name="local_aiostreams_log_section">Recent log</string>
+    <string name="local_aiostreams_status_running_network">Running at %1$s:%2$d. Tap to restart</string>
+    <string name="local_aiostreams_network_title">Allow other devices</string>
+    <string name="local_aiostreams_network_description">Reachable on your local network, like a hosted AIOStreams: for Stremio and Jellyfin clients on other devices, the SABnzbd and qBittorrent APIs and shares. Use it only on a trusted network.</string>
+    <string name="local_aiostreams_dashboard_title">Open dashboard</string>
+    <string name="local_aiostreams_dashboard_description">Server settings, logs, streams and library. Sign in as %1$s with the password above.</string>
+</resources>
