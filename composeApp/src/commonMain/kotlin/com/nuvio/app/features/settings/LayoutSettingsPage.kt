@@ -28,6 +28,17 @@ import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_description
 import nuvio.composeapp.generated.resources.settings_layout_section_feel
 import com.nuvio.app.isIos
+import com.nuvio.app.core.ui.ScrollHapticsPage
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_catalogs
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_details
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_home
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_library
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_live_tv
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_other
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_search
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_settings
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_page_streams
+import org.jetbrains.compose.resources.StringResource
 import nuvio.composeapp.generated.resources.settings_appearance_tab_bar_behavior
 import nuvio.composeapp.generated.resources.settings_appearance_tab_bar_behavior_sheet_title
 import androidx.compose.runtime.getValue
@@ -260,6 +271,20 @@ internal fun LazyListScope.layoutSettingsContent(
                         isTablet = isTablet,
                         onCheckedChange = ThemeSettingsRepository::setScrollHaptics,
                     )
+                    if (scrollHapticsEnabled) {
+                        val disabledPages by ThemeSettingsRepository.scrollHapticsDisabledPages.collectAsStateWithLifecycle()
+                        ScrollHapticsPage.entries.forEach { page ->
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsSwitchRow(
+                                title = stringResource(page.labelRes()),
+                                checked = page !in disabledPages,
+                                isTablet = isTablet,
+                                onCheckedChange = { enabled ->
+                                    ThemeSettingsRepository.setScrollHapticsPageEnabled(page, enabled)
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -324,4 +349,16 @@ private fun TabBarBehaviorBottomSheet(
             }
         }
     }
+}
+
+private fun ScrollHapticsPage.labelRes(): StringResource = when (this) {
+    ScrollHapticsPage.Home -> Res.string.settings_layout_scroll_haptics_page_home
+    ScrollHapticsPage.Search -> Res.string.settings_layout_scroll_haptics_page_search
+    ScrollHapticsPage.Library -> Res.string.settings_layout_scroll_haptics_page_library
+    ScrollHapticsPage.LiveTv -> Res.string.settings_layout_scroll_haptics_page_live_tv
+    ScrollHapticsPage.Details -> Res.string.settings_layout_scroll_haptics_page_details
+    ScrollHapticsPage.Streams -> Res.string.settings_layout_scroll_haptics_page_streams
+    ScrollHapticsPage.Catalogs -> Res.string.settings_layout_scroll_haptics_page_catalogs
+    ScrollHapticsPage.Settings -> Res.string.settings_layout_scroll_haptics_page_settings
+    ScrollHapticsPage.Other -> Res.string.settings_layout_scroll_haptics_page_other
 }

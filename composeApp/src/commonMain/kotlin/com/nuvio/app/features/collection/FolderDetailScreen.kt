@@ -1,5 +1,6 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
@@ -291,6 +292,7 @@ private fun TabbedGridContent(
                 selectedTab.items.isEmpty() -> EmptyMessage()
                 else -> {
                     LazyVerticalGrid(
+                        flingBehavior = rememberGlideFlingBehavior(),
                         columns = GridCells.Fixed(columns),
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
@@ -356,6 +358,7 @@ private fun RowsContent(
     }
 
     LazyColumn(
+        flingBehavior = rememberGlideFlingBehavior(),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             bottom = nuvioSafeBottomPadding(18.dp),

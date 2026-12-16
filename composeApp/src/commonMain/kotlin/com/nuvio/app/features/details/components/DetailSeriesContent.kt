@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.rememberLookAheadRowState
+import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -35,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -235,7 +236,7 @@ fun DetailSeriesContent(
                     val seasonEpisodes = groupedEpisodes.getValue(seasonForContent)
                     if (episodeCardStyle == MetaEpisodeCardStyle.Horizontal) {
                         val navigator = rememberEpisodeNavigatorState(meta.id + ":" + seasonForContent)
-                        val rowState = rememberLazyListState()
+                        val rowState = rememberLookAheadRowState()
                         val navigatorScope = rememberCoroutineScope()
                         val isWatched: (MetaVideo) -> Boolean = { episode ->
                             meta.isEpisodeWatchedForNavigator(episode, progressByVideoId, watchedKeys)
@@ -630,7 +631,7 @@ private fun SeasonTextChipScrollRow(
     onSelect: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?,
 ) {
-    val seasonListState = rememberLazyListState()
+    val seasonListState = rememberLookAheadRowState()
     var hasPositionedSeasonRow by remember(seasons) { mutableStateOf(false) }
 
     LaunchedEffect(seasons, currentSeason) {
@@ -646,6 +647,7 @@ private fun SeasonTextChipScrollRow(
     }
 
     LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
@@ -707,7 +709,7 @@ private fun SeasonPosterScrollRow(
     onSelect: (Int) -> Unit,
     onLongPress: ((Int) -> Unit)?,
 ) {
-    val seasonListState = rememberLazyListState()
+    val seasonListState = rememberLookAheadRowState()
     var hasPositionedSeasonRow by remember(seasons) { mutableStateOf(false) }
 
     LaunchedEffect(seasons, currentSeason) {
@@ -723,6 +725,7 @@ private fun SeasonPosterScrollRow(
     }
 
     LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
@@ -854,7 +857,7 @@ private fun EpisodeHorizontalRow(
     blurUnwatchedEpisodes: Boolean,
     userRatingTargetFor: (MetaVideo) -> TrackingRatingTarget? = { null },
     preferredEpisodeNumber: Int? = null,
-    listState: LazyListState = rememberLazyListState(),
+    listState: LazyListState = rememberLookAheadRowState(),
     highlightedKey: String? = null,
     onEpisodeClick: ((MetaVideo) -> Unit)?,
     onEpisodeLongPress: ((MetaVideo) -> Unit)?,
@@ -882,6 +885,7 @@ private fun EpisodeHorizontalRow(
     }
 
     LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
         state = listState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)

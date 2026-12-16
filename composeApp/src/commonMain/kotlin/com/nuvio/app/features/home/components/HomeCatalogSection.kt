@@ -1,9 +1,9 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.rememberLookAheadRowState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,7 +101,7 @@ private fun HomeCatalogRowSectionContent(
     isRefreshing: Boolean,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
-    val rowState = rememberLazyListState()
+    val rowState = rememberLookAheadRowState()
     // With AIOMetadata used everywhere, rows from other addons show its artwork.
     val aioEverywhere = rememberAioMetadataEverywhere()
     val useAioArtwork = aioEverywhere && section.target.takesAioArtwork()

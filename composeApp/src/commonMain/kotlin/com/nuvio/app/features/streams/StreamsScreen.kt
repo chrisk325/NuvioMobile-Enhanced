@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.rememberLookAheadLazyListState
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -888,7 +890,7 @@ internal fun StreamList(
         }
     }
 
-    val listState = rememberLazyListState()
+    val listState = rememberLookAheadLazyListState()
     // As on TV, picking another addon filter starts at the top of its results. Only a change of
     // filter does it, so the position kept when coming back from the player stays.
     var shownFilter by remember { mutableStateOf(uiState.selectedFilter) }
@@ -903,6 +905,7 @@ internal fun StreamList(
         LocalStreamQualityEdge provides streamBadgeSettings.showQualityEdge,
     ) {
     LazyColumn(
+        flingBehavior = rememberGlideFlingBehavior(),
         state = listState,
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(

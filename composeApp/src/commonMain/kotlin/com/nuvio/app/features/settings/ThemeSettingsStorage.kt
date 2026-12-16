@@ -21,6 +21,8 @@ internal expect object ThemeSettingsStorage {
     fun saveShowCatalogAccentEnabled(enabled: Boolean)
     fun loadScrollHapticsEnabled(): Boolean?
     fun saveScrollHapticsEnabled(enabled: Boolean)
+    fun loadScrollHapticsDisabledPages(): String?
+    fun saveScrollHapticsDisabledPages(pages: String)
     fun loadSelectedAppLanguage(): String?
     fun saveSelectedAppLanguage(languageCode: String)
     fun applySelectedAppLanguage(languageCode: String)
