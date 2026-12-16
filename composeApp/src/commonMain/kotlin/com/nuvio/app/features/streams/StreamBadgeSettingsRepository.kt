@@ -21,6 +21,8 @@ data class StreamBadgeSettingsUiState(
     val showFileSizeBadges: Boolean = true,
     val showAddonLogo: Boolean = false,
     val showStreamSearch: Boolean = false,
+    val showBestMatchCard: Boolean = true,
+    val showQualityEdge: Boolean = true,
     val showInPlayer: Boolean = false,
     val playerBadgeSource: String = "",
     val badgePlacement: StreamBadgePlacement = StreamBadgePlacement.BOTTOM,
@@ -59,6 +61,8 @@ object StreamBadgeSettingsRepository {
     private var showFileSizeBadges = true
     private var showAddonLogo = false
     private var showStreamSearch = false
+    private var showBestMatchCard = true
+    private var showQualityEdge = true
     private var showInPlayer = false
     private var playerBadgeSource = ""
     private var badgePlacement = StreamBadgePlacement.BOTTOM
@@ -80,6 +84,8 @@ object StreamBadgeSettingsRepository {
         showFileSizeBadges = true
         showAddonLogo = false
         showStreamSearch = false
+        showBestMatchCard = true
+        showQualityEdge = true
         showInPlayer = false
         playerBadgeSource = ""
         badgePlacement = StreamBadgePlacement.BOTTOM
@@ -182,6 +188,22 @@ object StreamBadgeSettingsRepository {
         publish()
     }
 
+    fun setShowBestMatchCard(enabled: Boolean) {
+        ensureLoaded()
+        if (showBestMatchCard == enabled) return
+        showBestMatchCard = enabled
+        StreamBadgeSettingsStorage.saveShowBestMatchCard(enabled)
+        publish()
+    }
+
+    fun setShowQualityEdge(enabled: Boolean) {
+        ensureLoaded()
+        if (showQualityEdge == enabled) return
+        showQualityEdge = enabled
+        StreamBadgeSettingsStorage.saveShowQualityEdge(enabled)
+        publish()
+    }
+
     fun setShowInPlayer(enabled: Boolean) {
         ensureLoaded()
         if (showInPlayer == enabled) return
@@ -235,6 +257,8 @@ object StreamBadgeSettingsRepository {
         showFileSizeBadges = StreamBadgeSettingsStorage.loadShowFileSizeBadges() ?: true
         showAddonLogo = StreamBadgeSettingsStorage.loadShowAddonLogo() ?: false
         showStreamSearch = StreamBadgeSettingsStorage.loadShowStreamSearch() ?: false
+        showBestMatchCard = StreamBadgeSettingsStorage.loadShowBestMatchCard() ?: true
+        showQualityEdge = StreamBadgeSettingsStorage.loadShowQualityEdge() ?: true
         showInPlayer = StreamBadgeSettingsStorage.loadShowInPlayer() ?: false
         playerBadgeSource = StreamBadgeSettingsStorage.loadPlayerBadgeSource().orEmpty()
         backgroundMode = StreamBadgeSettingsStorage.loadStreamBackgroundMode()
@@ -262,6 +286,8 @@ object StreamBadgeSettingsRepository {
             showFileSizeBadges = showFileSizeBadges,
             showAddonLogo = showAddonLogo,
             showStreamSearch = showStreamSearch,
+            showBestMatchCard = showBestMatchCard,
+            showQualityEdge = showQualityEdge,
             showInPlayer = showInPlayer,
             playerBadgeSource = playerBadgeSource,
             badgePlacement = badgePlacement,

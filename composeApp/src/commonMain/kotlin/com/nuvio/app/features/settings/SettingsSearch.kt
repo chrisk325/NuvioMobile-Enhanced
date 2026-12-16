@@ -54,6 +54,9 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_description
+import nuvio.composeapp.generated.resources.settings_layout_section_feel
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -450,6 +453,16 @@ internal fun settingsSearchEntries(
         pageLabel = layoutPage,
         section = stringResource(Res.string.settings_appearance_section_home),
     )
+    if (!isIos) {
+        addRow(
+            page = SettingsPage.Layout,
+            key = "scroll-haptics",
+            title = stringResource(Res.string.settings_layout_scroll_haptics),
+            description = stringResource(Res.string.settings_layout_scroll_haptics_description),
+            pageLabel = layoutPage,
+            section = stringResource(Res.string.settings_layout_section_feel),
+        )
+    }
     if (liquidGlassNativeTabBarSupported) {
         addRow(
             page = SettingsPage.Layout,

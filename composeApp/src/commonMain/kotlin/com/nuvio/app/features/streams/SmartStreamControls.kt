@@ -1004,6 +1004,7 @@ internal fun SmartFiltersEmptyBlock(modifier: Modifier = Modifier) {
 internal fun LazyListScope.smartSortedStreamSection(
     streams: List<StreamItem>,
     bestStream: StreamItem?,
+    showBestMatchCard: Boolean = false,
     debridEnabled: Boolean,
     appendInstantServiceToDefaultName: Boolean,
     showFileSizeBadges: Boolean,
@@ -1015,17 +1016,48 @@ internal fun LazyListScope.smartSortedStreamSection(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
 ) {
+    fun selectableFor(stream: StreamItem) = stream.isSelectableForPlayback(debridEnabled)
+    fun unsupportedTorrentFor(stream: StreamItem) =
+        stream.needsLocalDebridResolve &&
+            !AppFeaturePolicy.p2pEnabled &&
+            !(debridEnabled && stream.isAddonDebridCandidate)
+    fun clickFor(stream: StreamItem): () -> Unit = {
+        if (selectableFor(stream)) {
+            onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
+        } else if (unsupportedTorrentFor(stream)) {
+            NuvioToastController.show(torrentNotSupportedText)
+        }
+    }
+    fun longClickFor(stream: StreamItem): () -> Unit = {
+        if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
+            onStreamLongPress(stream)
+        }
+    }
+
+    // With the Best match card on, the pick leaves the list and leads it as a large card.
+    val featured = bestStream?.takeIf { showBestMatchCard && it in streams }
+    if (featured != null) {
+        item(key = "smart_best_match", contentType = "smart_best_match") {
+            Column(modifier = streamItemMotion()) {
+                BestMatchStreamCard(
+                    stream = featured,
+                    enabled = selectableFor(featured) || unsupportedTorrentFor(featured),
+                    onClick = clickFor(featured),
+                    onLongClick = longClickFor(featured),
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
+    }
+    val listed = if (featured != null) streams.filterNot { it == featured } else streams
+    val listedKeys = stableStreamCardKeys(prefix = "smart", streams = listed)
     itemsIndexed(
-        items = streams,
-        key = { index, stream ->
-            streamCardRenderKey(sectionKey = "smart", sourceIndex = 0, itemIndex = index, stream = stream)
-        },
+        items = listed,
+        key = { index, _ -> listedKeys[index] },
     ) { _, stream ->
-        val isSelectable = stream.isSelectableForPlayback(debridEnabled)
-        val isUnsupportedTorrentStream =
-            stream.needsLocalDebridResolve &&
-                !AppFeaturePolicy.p2pEnabled &&
-                !(debridEnabled && stream.isAddonDebridCandidate)
+        val isSelectable = selectableFor(stream)
+        val isUnsupportedTorrentStream = unsupportedTorrentFor(stream)
+        Column(modifier = streamItemMotion()) {
         StreamCard(
             stream = stream,
             enabled = isSelectable || isUnsupportedTorrentStream,
@@ -1035,19 +1067,10 @@ internal fun LazyListScope.smartSortedStreamSection(
             badgePlacement = badgePlacement,
             isCurrent = stream == bestStream,
             currentLabel = if (stream == bestStream) stringResource(Res.string.smart_streams_best_match) else null,
-            onClick = {
-                if (isSelectable) {
-                    onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
-                } else if (isUnsupportedTorrentStream) {
-                    NuvioToastController.show(torrentNotSupportedText)
-                }
-            },
-            onLongClick = {
-                if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
-                    onStreamLongPress(stream)
-                }
-            },
+            onClick = clickFor(stream),
+            onLongClick = longClickFor(stream),
         )
         Spacer(modifier = Modifier.height(10.dp))
+        }
     }
 }

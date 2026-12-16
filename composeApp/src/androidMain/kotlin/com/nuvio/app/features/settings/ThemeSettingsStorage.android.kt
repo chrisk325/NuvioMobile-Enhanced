@@ -21,6 +21,7 @@ actual object ThemeSettingsStorage {
     private const val liquidGlassNativeTabBarEnabledKey = "liquid_glass_native_tab_bar_enabled"
     private const val dynamicArtworkBackgroundEnabledKey = "dynamic_artwork_background_enabled"
     private const val showCatalogAccentEnabledKey = "show_catalog_accent_enabled"
+    private const val scrollHapticsEnabledKey = "enhanced_local_scroll_haptics_enabled"
     private const val tabBarBehaviorKey = "tab_bar_behavior"
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val NAV_BAR_STYLE_KEY = "nav_bar_style"
@@ -179,6 +180,19 @@ actual object ThemeSettingsStorage {
         preferences
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(showCatalogAccentEnabledKey), enabled)
+            ?.apply()
+    }
+
+    // Device-wide: haptics are a property of the phone in hand, not of the profile.
+    actual fun loadScrollHapticsEnabled(): Boolean? =
+        preferences?.let { prefs ->
+            if (prefs.contains(scrollHapticsEnabledKey)) prefs.getBoolean(scrollHapticsEnabledKey, true) else null
+        }
+
+    actual fun saveScrollHapticsEnabled(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(scrollHapticsEnabledKey, enabled)
             ?.apply()
     }
 
