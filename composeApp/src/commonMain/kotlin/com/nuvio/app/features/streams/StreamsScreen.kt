@@ -348,6 +348,10 @@ fun StreamsScreen(
     ) {
         val isTabletLayout = maxWidth >= 768.dp
 
+        // The title's backdrop, never the episode still, so the Best match card cannot spoil an episode.
+        CompositionLocalProvider(
+            LocalBestMatchArtwork provides (background?.takeIf { it.isNotBlank() } ?: poster?.takeIf { it.isNotBlank() }),
+        ) {
         if (isTabletLayout) {
             TabletStreamsLayout(
                 isEpisode = isEpisode,
@@ -407,6 +411,7 @@ fun StreamsScreen(
                 onStreamLongPress = { stream -> streamActionsTarget = stream },
                 onRefresh = reloadStreams,
             )
+        }
         }
 
         Row(
@@ -893,7 +898,10 @@ internal fun StreamList(
         listState.scrollToItem(0)
     }
 
-    CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
+    CompositionLocalProvider(
+        LocalStreamSizeLabelFormat provides formatStreamSize,
+        LocalStreamQualityEdge provides streamBadgeSettings.showQualityEdge,
+    ) {
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
@@ -991,6 +999,7 @@ internal fun StreamList(
                     smartSortedStreamSection(
                         streams = smartStreams,
                         bestStream = bestStream,
+                        showBestMatchCard = streamBadgeSettings.showBestMatchCard,
                         debridEnabled = debridEnabled,
                         appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                         showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
@@ -1040,6 +1049,7 @@ private fun LazyListScope.streamSection(
             StreamSectionHeader(
                 group = group,
                 fetchingText = fetchingText,
+                modifier = streamItemMotion(),
             )
         }
     }
@@ -1050,11 +1060,12 @@ private fun LazyListScope.streamSection(
     val sortedSources = streamsBySource.keys.sortedBy { it.lowercase() }
     val showSourceHeaders = sortedSources.size > 1
 
-    sortedSources.forEachIndexed { sourceIndex, sourceName ->
+    sortedSources.forEach { sourceName ->
         val sourceStreams = streamsBySource[sourceName].orEmpty()
         if (showSourceHeaders) {
-            item(key = "source_${sectionKey}_$sourceIndex") {
+            item(key = "source_${sectionKey}_$sourceName") {
                 StreamSourceHeader(
+                    modifier = streamItemMotion(),
                     sourceName = sourceName,
                     pinTarget = PinTarget(
                         key = PinnedStreamSourcesRepository.sourceKeyFor(
@@ -1071,22 +1082,17 @@ private fun LazyListScope.streamSection(
             }
         }
 
+        val sourceStreamKeys = stableStreamCardKeys(prefix = "$sectionKey:$sourceName", streams = sourceStreams)
         itemsIndexed(
             items = sourceStreams,
-            key = { index, stream ->
-                streamCardRenderKey(
-                    sectionKey = sectionKey,
-                    sourceIndex = sourceIndex,
-                    itemIndex = index,
-                    stream = stream,
-                )
-            },
+            key = { index, _ -> sourceStreamKeys[index] },
         ) { _, stream ->
             val isSelectable = stream.isSelectableForPlayback(debridEnabled)
             val isUnsupportedTorrentStream =
                 stream.needsLocalDebridResolve &&
                     !AppFeaturePolicy.p2pEnabled &&
                     !(debridEnabled && stream.isAddonDebridCandidate)
+            Column(modifier = streamItemMotion()) {
             StreamCard(
                 stream = stream,
                 enabled = isSelectable || isUnsupportedTorrentStream,
@@ -1108,6 +1114,7 @@ private fun LazyListScope.streamSection(
                 },
             )
             Spacer(modifier = Modifier.height(10.dp))
+            }
         }
     }
 }

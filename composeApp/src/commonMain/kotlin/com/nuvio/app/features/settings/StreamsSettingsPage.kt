@@ -102,6 +102,10 @@ import nuvio.composeapp.generated.resources.settings_stream_addon_logo_title
 import nuvio.composeapp.generated.resources.settings_stream_addon_logo_description
 import nuvio.composeapp.generated.resources.settings_stream_display_section
 import nuvio.composeapp.generated.resources.settings_stream_search_title
+import nuvio.composeapp.generated.resources.settings_streams_best_match_card
+import nuvio.composeapp.generated.resources.settings_streams_best_match_card_description
+import nuvio.composeapp.generated.resources.settings_streams_quality_edge
+import nuvio.composeapp.generated.resources.settings_streams_quality_edge_description
 import nuvio.composeapp.generated.resources.settings_stream_card_text_size_title
 import nuvio.composeapp.generated.resources.settings_stream_card_text_size_description
 import nuvio.composeapp.generated.resources.settings_stream_card_text_size_value
@@ -210,6 +214,21 @@ internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
                     checked = currentSettings.showStreamSearch,
                     isTablet = isTablet,
                     onCheckedChange = StreamBadgeSettingsRepository::setShowStreamSearch,
+                )
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_streams_best_match_card),
+                    description = stringResource(Res.string.settings_streams_best_match_card_description),
+                    checked = currentSettings.showBestMatchCard,
+                    enabled = smartSettings.smartSorting,
+                    isTablet = isTablet,
+                    onCheckedChange = StreamBadgeSettingsRepository::setShowBestMatchCard,
+                )
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_streams_quality_edge),
+                    description = stringResource(Res.string.settings_streams_quality_edge_description),
+                    checked = currentSettings.showQualityEdge,
+                    isTablet = isTablet,
+                    onCheckedChange = StreamBadgeSettingsRepository::setShowQualityEdge,
                 )
                 SettingsSliderRow(
                     title = stringResource(Res.string.settings_stream_card_text_size_title),

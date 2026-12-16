@@ -55,6 +55,9 @@ object ThemeSettingsRepository {
     private val _showCatalogAccentEnabled = MutableStateFlow(false)
     val showCatalogAccentEnabled: StateFlow<Boolean> = _showCatalogAccentEnabled.asStateFlow()
 
+    private val _scrollHapticsEnabled = MutableStateFlow(true)
+    val scrollHapticsEnabled: StateFlow<Boolean> = _scrollHapticsEnabled.asStateFlow()
+
     private val _selectedAppLanguage = MutableStateFlow(AppLanguage.DEVICE)
     val selectedAppLanguage: StateFlow<AppLanguage> = _selectedAppLanguage.asStateFlow()
 
@@ -157,6 +160,7 @@ object ThemeSettingsRepository {
             ThemeSettingsStorage.loadDynamicArtworkBackgroundEnabled() ?: false
         _showCatalogAccentEnabled.value =
             ThemeSettingsStorage.loadShowCatalogAccentEnabled() ?: false
+        _scrollHapticsEnabled.value = ThemeSettingsStorage.loadScrollHapticsEnabled() ?: true
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
@@ -241,6 +245,13 @@ object ThemeSettingsRepository {
         if (_showCatalogAccentEnabled.value == enabled) return
         _showCatalogAccentEnabled.value = enabled
         ThemeSettingsStorage.saveShowCatalogAccentEnabled(enabled)
+    }
+
+    fun setScrollHaptics(enabled: Boolean) {
+        ensureLoaded()
+        if (_scrollHapticsEnabled.value == enabled) return
+        _scrollHapticsEnabled.value = enabled
+        ThemeSettingsStorage.saveScrollHapticsEnabled(enabled)
     }
 
     fun setAppLanguage(language: AppLanguage) {

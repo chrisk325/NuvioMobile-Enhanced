@@ -19,6 +19,8 @@ internal expect object ThemeSettingsStorage {
     fun saveDynamicArtworkBackgroundEnabled(enabled: Boolean)
     fun loadShowCatalogAccentEnabled(): Boolean?
     fun saveShowCatalogAccentEnabled(enabled: Boolean)
+    fun loadScrollHapticsEnabled(): Boolean?
+    fun saveScrollHapticsEnabled(enabled: Boolean)
     fun loadSelectedAppLanguage(): String?
     fun saveSelectedAppLanguage(languageCode: String)
     fun applySelectedAppLanguage(languageCode: String)

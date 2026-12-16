@@ -1,9 +1,17 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,10 +26,18 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
+
+/** How far a poster shrinks while it is held down. */
+internal const val PosterPressedScale = 0.95f
+
+/** How far a poster grows while a pointer hovers over it (tablets with a trackpad or mouse). */
+internal const val PosterHoveredScale = 1.04f
 
 internal val LocalPosterClickAnchor = staticCompositionLocalOf<((PosterZoomAnchor) -> Unit)?> { null }
 
@@ -75,10 +91,40 @@ internal fun Modifier.posterCardClickable(
     val graphicsContext = LocalGraphicsContext.current
     val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext) }
     val onPosterClickAnchor = LocalPosterClickAnchor.current
+    val interactive = onClick != null || onLongClick != null
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val feedbackScale by animateFloatAsState(
+        targetValue = when {
+            !interactive -> 1f
+            isPressed -> PosterPressedScale
+            isHovered -> PosterHoveredScale
+            else -> 1f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "posterFeedbackScale",
+    )
+    val hapticFeedback = LocalHapticFeedback.current
+    LaunchedEffect(isPressed) {
+        if (isPressed && interactive) hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+    }
+    // The press/hover scale is applied only where the recorded layer is drawn in place, so the
+    // layer itself and the measured bounds stay unscaled for the poster open transition.
     val posterModifier = Modifier
         .drawWithContent {
             source.layer.record { this@drawWithContent.drawContent() }
-            if (!source.isLifted) drawLayer(source.layer)
+            if (!source.isLifted) {
+                val drawScale = feedbackScale
+                if (drawScale == 1f) {
+                    drawLayer(source.layer)
+                } else {
+                    scale(scale = drawScale) { drawLayer(source.layer) }
+                }
+            }
         }
         .onGloballyPositioned { coordinates ->
             val position = coordinates.positionInRoot()
@@ -90,10 +136,11 @@ internal fun Modifier.posterCardClickable(
             )
         }
         .then(this)
-    if (onClick == null && onLongClick == null) return posterModifier
+    if (!interactive) return posterModifier
     return posterModifier
+        .hoverable(interactionSource)
         .combinedClickable(
-            interactionSource = null,
+            interactionSource = interactionSource,
             indication = if (onPosterClickAnchor == null) LocalIndication.current else null,
             onClick = {
                 if (onClick != null) {

@@ -17,6 +17,8 @@ actual object StreamBadgeSettingsStorage {
     private const val showFileSizeBadgesKey = "show_file_size_badges"
     private const val showAddonLogoKey = "show_addon_logo"
     private const val showStreamSearchKey = "show_stream_search"
+    private const val showBestMatchCardKey = "enhanced_show_best_match_card"
+    private const val showQualityEdgeKey = "enhanced_show_quality_edge"
     private const val showInPlayerKey = "show_badges_in_player"
     private const val playerBadgeSourceKey = "player_badge_source"
     private const val streamBackgroundModeKey = "stream_background_mode"
@@ -48,6 +50,18 @@ actual object StreamBadgeSettingsStorage {
 
     actual fun saveShowStreamSearch(enabled: Boolean) {
         saveBoolean(showStreamSearchKey, enabled)
+    }
+
+    actual fun loadShowBestMatchCard(): Boolean? = loadBoolean(showBestMatchCardKey)
+
+    actual fun saveShowBestMatchCard(enabled: Boolean) {
+        saveBoolean(showBestMatchCardKey, enabled)
+    }
+
+    actual fun loadShowQualityEdge(): Boolean? = loadBoolean(showQualityEdgeKey)
+
+    actual fun saveShowQualityEdge(enabled: Boolean) {
+        saveBoolean(showQualityEdgeKey, enabled)
     }
 
     actual fun loadShowInPlayer(): Boolean? = loadBoolean(showInPlayerKey)

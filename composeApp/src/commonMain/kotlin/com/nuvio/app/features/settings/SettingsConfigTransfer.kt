@@ -976,6 +976,7 @@ internal object SettingsConfigTransfer {
         ThemeSettingsStorage.loadTabBarBehavior()?.let { put("tab_bar_behavior", encodeSyncString(it)) }
         ThemeSettingsStorage.loadDynamicArtworkBackgroundEnabled()?.let { put("dynamic_artwork_background_enabled", encodeSyncBoolean(it)) }
         ThemeSettingsStorage.loadShowCatalogAccentEnabled()?.let { put("show_catalog_accent_enabled", encodeSyncBoolean(it)) }
+        ThemeSettingsStorage.loadScrollHapticsEnabled()?.let { put("scroll_haptics_enabled", encodeSyncBoolean(it)) }
         ThemeSettingsStorage.loadSelectedAppLanguage()?.let { put("selected_app_language", encodeSyncString(it)) }
         ThemeSettingsStorage.loadNavBarStyle()?.let { put("nav_bar_style", encodeSyncString(it)) }
         ThemeSettingsStorage.loadNavBarPosition()?.let { put("nav_bar_position", encodeSyncString(it)) }
@@ -996,6 +997,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncString("tab_bar_behavior")?.let { ThemeSettingsStorage.saveTabBarBehavior(it) }
         payload.decodeSyncBoolean("dynamic_artwork_background_enabled")?.let { ThemeSettingsStorage.saveDynamicArtworkBackgroundEnabled(it) }
         payload.decodeSyncBoolean("show_catalog_accent_enabled")?.let { ThemeSettingsStorage.saveShowCatalogAccentEnabled(it) }
+        payload.decodeSyncBoolean("scroll_haptics_enabled")?.let { ThemeSettingsStorage.saveScrollHapticsEnabled(it) }
         payload.decodeSyncString("selected_app_language")?.let { ThemeSettingsStorage.saveSelectedAppLanguage(it) }
         payload.decodeSyncString("nav_bar_style")?.let { ThemeSettingsStorage.saveNavBarStyle(it) }
         payload.decodeSyncString("nav_bar_position")?.let { ThemeSettingsStorage.saveNavBarPosition(it) }
@@ -1013,6 +1015,8 @@ internal object SettingsConfigTransfer {
         StreamBadgeSettingsStorage.loadShowFileSizeBadges()?.let { put("show_file_size_badges", encodeSyncBoolean(it)) }
         StreamBadgeSettingsStorage.loadShowAddonLogo()?.let { put("show_addon_logo", encodeSyncBoolean(it)) }
         StreamBadgeSettingsStorage.loadShowStreamSearch()?.let { put("show_stream_search", encodeSyncBoolean(it)) }
+        StreamBadgeSettingsStorage.loadShowBestMatchCard()?.let { put("show_best_match_card", encodeSyncBoolean(it)) }
+        StreamBadgeSettingsStorage.loadShowQualityEdge()?.let { put("show_quality_edge", encodeSyncBoolean(it)) }
         StreamBadgeSettingsStorage.loadShowInPlayer()?.let { put("show_in_player", encodeSyncBoolean(it)) }
         StreamBadgeSettingsStorage.loadStreamBackgroundMode()?.let { put("stream_background_mode", encodeSyncString(it)) }
         StreamBadgeSettingsStorage.loadStreamBadgePlacement()?.let { put("stream_badge_placement", encodeSyncString(it)) }
@@ -1025,6 +1029,8 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncBoolean("show_file_size_badges")?.let { StreamBadgeSettingsStorage.saveShowFileSizeBadges(it) }
         payload.decodeSyncBoolean("show_addon_logo")?.let { StreamBadgeSettingsStorage.saveShowAddonLogo(it) }
         payload.decodeSyncBoolean("show_stream_search")?.let { StreamBadgeSettingsStorage.saveShowStreamSearch(it) }
+        payload.decodeSyncBoolean("show_best_match_card")?.let { StreamBadgeSettingsStorage.saveShowBestMatchCard(it) }
+        payload.decodeSyncBoolean("show_quality_edge")?.let { StreamBadgeSettingsStorage.saveShowQualityEdge(it) }
         payload.decodeSyncBoolean("show_in_player")?.let { StreamBadgeSettingsStorage.saveShowInPlayer(it) }
         payload.decodeSyncString("stream_background_mode")?.let { StreamBadgeSettingsStorage.saveStreamBackgroundMode(it) }
         payload.decodeSyncInt("stream_card_text_scale")?.let { StreamBadgeSettingsStorage.saveStreamCardTextScale(it) }

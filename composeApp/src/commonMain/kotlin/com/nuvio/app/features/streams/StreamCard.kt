@@ -113,6 +113,7 @@ internal fun StreamCard(
                 blurRadius = 18.dp,
                 staticFromBackdrop = true,
             )
+            .streamQualityEdge(stream)
             .then(
                 if (isCurrent || outlined) {
                     Modifier.border(

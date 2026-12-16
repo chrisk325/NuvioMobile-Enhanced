@@ -24,6 +24,10 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.cd_selected
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
+import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_description
+import nuvio.composeapp.generated.resources.settings_layout_section_feel
+import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.settings_appearance_tab_bar_behavior
 import nuvio.composeapp.generated.resources.settings_appearance_tab_bar_behavior_sheet_title
 import androidx.compose.runtime.getValue
@@ -238,6 +242,25 @@ internal fun LazyListScope.layoutSettingsContent(
                     onSaveLiquidGlassEffectSettings = ThemeSettingsRepository::saveNavBarLiquidGlassEffectSettings,
                     onDismiss = { showNavBarStyleSheet = false },
                 )
+            }
+        }
+    }
+    if (!isIos) {
+        item {
+            val scrollHapticsEnabled by ThemeSettingsRepository.scrollHapticsEnabled.collectAsStateWithLifecycle()
+            SettingsSection(
+                title = stringResource(Res.string.settings_layout_section_feel),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_layout_scroll_haptics),
+                        description = stringResource(Res.string.settings_layout_scroll_haptics_description),
+                        checked = scrollHapticsEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = ThemeSettingsRepository::setScrollHaptics,
+                    )
+                }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
@@ -114,6 +116,12 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
 private const val HERO_BACKGROUND_PARALLAX = 0.055f
+
+// Ken Burns drift on the still artwork: a slow zoom with a sideways pan. The pan stays under half
+// the extra zoom, so the artwork always covers the hero, also in the card style (scale 1).
+private const val HERO_KEN_BURNS_DURATION_MS = 14_000
+private const val HERO_KEN_BURNS_ZOOM = 0.08f
+private const val HERO_KEN_BURNS_DRIFT = 0.03f
 private const val HERO_BACKGROUND_SCALE = 1.14f
 private const val HERO_CONTENT_PARALLAX = 0.18f
 private const val HERO_SCROLL_PARALLAX = 0.3f
@@ -477,6 +485,28 @@ internal fun HomeHeroSection(
                             val isCurrentLayer = layer.page == currentPage
                             key(effectiveArtworkSource, item.type, item.id, artworkUrl) {
                                 val backdropFocus = rememberBackdropFocusState(artworkUrl)
+                                val kenBurns = remember { Animatable(0f) }
+                                var kenBurnsForward by remember { mutableStateOf(true) }
+                                val kenBurnsDirection = remember(item.id) { if ((item.id.hashCode() and 1) == 0) 1f else -1f }
+                                ScreenActivityEffect(isCurrentLayer, isHeroScrolledAway, heroTrailerReady) { active ->
+                                    if (!active || !isCurrentLayer || isHeroScrolledAway || heroTrailerReady) {
+                                        return@ScreenActivityEffect
+                                    }
+                                    while (true) {
+                                        val target = if (kenBurnsForward) 1f else 0f
+                                        val remaining = abs(target - kenBurns.value)
+                                        if (remaining > 0f) {
+                                            kenBurns.animateTo(
+                                                targetValue = target,
+                                                animationSpec = tween(
+                                                    durationMillis = (HERO_KEN_BURNS_DURATION_MS * remaining).toInt().coerceAtLeast(1),
+                                                    easing = LinearEasing,
+                                                ),
+                                            )
+                                        }
+                                        kenBurnsForward = !kenBurnsForward
+                                    }
+                                }
                                 AsyncImage(
                                     model = artworkUrl,
                                     contentDescription = item.name,
@@ -491,11 +521,14 @@ internal fun HomeHeroSection(
                                                 visibility > 0f -> 1f
                                                 else -> 0f
                                             }
-                                            translationX = -offset * heroWidthPx * artworkParallax
+                                            val kenBurnsProgress = kenBurns.value
+                                            val kenBurnsScale = 1f + HERO_KEN_BURNS_ZOOM * kenBurnsProgress
+                                            translationX = -offset * heroWidthPx * artworkParallax +
+                                                kenBurnsDirection * kenBurnsProgress * heroWidthPx * HERO_KEN_BURNS_DRIFT
                                             translationY = if (isCardStyle) 0f else heroBackgroundScrollTranslationY(scrollOffsetPx)
-                                            scaleX = artworkBaseScale *
+                                            scaleX = artworkBaseScale * kenBurnsScale *
                                                 if (isCardStyle) 1f else heroBackgroundScrollScale(scrollOffsetPx)
-                                            scaleY = artworkBaseScale *
+                                            scaleY = artworkBaseScale * kenBurnsScale *
                                                 if (isCardStyle) 1f else heroBackgroundScrollScale(scrollOffsetPx)
                                         },
                                     alignment = backdropFocus.focusedAlignment(

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_layout_section_feel">FEEL</string>
+    <string name="settings_layout_scroll_haptics">Scroll haptics</string>
+    <string name="settings_layout_scroll_haptics_description">A light tick as you scroll through lists, rows and pages.</string>
+    <string name="streams_best_match">Best match</string>
+    <string name="streams_best_match_play">Play</string>
+    <string name="settings_streams_best_match_card">Best match card</string>
+    <string name="settings_streams_best_match_card_description">Show the top-ranked stream as a large card above the list. Needs Smart sorting.</string>
+    <string name="settings_streams_quality_edge">Quality colour edge</string>
+    <string name="settings_streams_quality_edge_description">A thin coloured edge on each stream card by quality: gold for 4K HDR or Dolby Vision, silver for 4K and 1080p.</string>
+</resources>
