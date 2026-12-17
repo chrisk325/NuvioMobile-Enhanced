@@ -11,6 +11,8 @@ import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.addons.supportsResource
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
+import com.nuvio.app.features.home.HomeRepository
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.filterReleasedItems
 import com.nuvio.app.features.mdblist.MdbListMetadataService
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
@@ -35,6 +37,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -62,6 +65,12 @@ object MetaDetailsRepository {
     val uiState: StateFlow<MetaDetailsUiState> = _uiState.asStateFlow()
     private var activeRequestKey: String? = null
     private val cachedMetaByRequestKey = mutableMapOf<String, CachedMetaEntry>()
+
+    /** The cards titles were last opened from, newest last, so a page can show its card while it loads. */
+    private val listedPreviews = LinkedHashMap<String, MetaPreview>()
+
+    /** Lookups started by [prefetch] that haven't finished, by request key. */
+    private val prefetchJobs = mutableMapOf<String, Job>()
 
     fun load(type: String, id: String) {
         log.d { "load() called — type=$type id=$id" }
@@ -118,6 +127,22 @@ object MetaDetailsRepository {
                 }
                 _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
                 activeRequestKey = requestKey
+            }
+            return
+        }
+
+        // A lookup already started for this title (its card was pressed) is shared rather than asked again.
+        prefetchJobs[requestKey]?.takeIf { it.isActive }?.let { pending ->
+            if (currentState.isLoading && activeRequestKey == requestKey) return
+            InAppLogger.debug("Metadata/MetaDetailsRepository", "Waiting for prefetched meta type=$type id=$id")
+            activeRequestKey = requestKey
+            _uiState.value = MetaDetailsUiState(isLoading = true)
+            scope.launch {
+                pending.join()
+                if (activeRequestKey != requestKey || !_uiState.value.isLoading) return@launch
+                // Loads again from what the lookup cached, or from scratch if it found nothing.
+                _uiState.value = MetaDetailsUiState()
+                load(type, id)
             }
             return
         }
@@ -202,6 +227,76 @@ object MetaDetailsRepository {
         }
     }
 
+    /**
+     * Remembers the card a title is opened from, so its page can show the card's artwork and
+     * title at once while the full details load.
+     */
+    fun rememberListed(preview: MetaPreview) {
+        if (preview.id.isBlank()) return
+        val key = "${preview.type}:${preview.id}"
+        listedPreviews.remove(key)
+        listedPreviews[key] = preview
+        while (listedPreviews.size > MAX_LISTED_PREVIEWS) {
+            listedPreviews.remove(listedPreviews.keys.first())
+        }
+    }
+
+    /**
+     * The card a title was listed with: the one it was opened from, else one in a Home row or
+     * the Home hero. Null if no list shows it.
+     */
+    fun listedPreview(type: String, id: String): MetaPreview? {
+        listedPreviews["$type:$id"]?.let { return it }
+        val home = HomeRepository.uiState.value
+        return home.heroItems.firstOrNull { it.type == type && it.id == id }
+            ?: home.sections.firstNotNullOfOrNull { section ->
+                section.items.firstOrNull { it.type == type && it.id == id }
+            }
+    }
+
+    /**
+     * Starts looking up a title's details before its page opens (its card is pressed), the same
+     * way the page would, and keeps the result for the page. A page opened while it runs waits for
+     * it instead of asking again.
+     */
+    fun prefetch(preview: MetaPreview) {
+        rememberListed(preview)
+        val type = preview.type
+        val id = preview.id
+        if (type.isBlank() || id.isBlank()) return
+        // Media server items (and their collections) are always asked of the server when opened.
+        if (ServerItemRef.parse(id) != null) return
+        val requestKey = "$type:$id"
+        if (cachedMetaByRequestKey.containsKey(requestKey)) return
+        if (prefetchJobs[requestKey]?.isActive == true) return
+        if (_uiState.value.isLoading && activeRequestKey == requestKey) return
+
+        val job = scope.launch {
+            try {
+                val metaLookupId = resolveMetaLookupId(itemId = id, itemType = type)
+                val manifests = findReadyMetaManifests(type = type, id = metaLookupId)
+                val meta = manifests.takeIf { it.isNotEmpty() }
+                    ?.let { withContext(Dispatchers.Default) { fetchFirstAvailableMeta(it, type, metaLookupId) } }
+                    ?: tryFetchTmdbFallbackMeta(type = type, id = id)
+                // As in fetch(): a show listed without episodes isn't kept, so its page asks again.
+                if (meta != null && !meta.isSeriesWithoutEpisodes() && !cachedMetaByRequestKey.containsKey(requestKey)) {
+                    cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = meta)
+                }
+                InAppLogger.debug(
+                    "Metadata/MetaDetailsRepository",
+                    "Prefetched meta type=$type id=$id found=${meta != null}",
+                )
+            } catch (error: Throwable) {
+                if (error is CancellationException) throw error
+                log.w(error) { "Prefetch failed type=$type id=$id" }
+            }
+        }
+        prefetchJobs[requestKey] = job
+        job.invokeOnCompletion {
+            scope.launch { if (prefetchJobs[requestKey] === job) prefetchJobs.remove(requestKey) }
+        }
+    }
+
     fun peek(type: String, id: String): MetaDetails? {
         val requestKey = "$type:$id"
         val currentMeta = _uiState.value.meta?.takeIf { it.type == type && it.id == id }
@@ -241,6 +336,7 @@ object MetaDetailsRepository {
     fun clear() {
         activeRequestKey = null
         cachedMetaByRequestKey.clear()
+        listedPreviews.clear()
         _uiState.value = MetaDetailsUiState()
     }
 
@@ -458,6 +554,7 @@ object MetaDetailsRepository {
     }
 
     private const val FETCH_TIMEOUT_MS = 5_000L
+    private const val MAX_LISTED_PREVIEWS = 200
     private const val ADDON_META_TIMEOUT_MS = 10_000L
     private const val METADATA_PROVIDER_READY_TIMEOUT_MS = 10_000L
     private const val TMDB_ENRICH_TIMEOUT_MS = 5_000L

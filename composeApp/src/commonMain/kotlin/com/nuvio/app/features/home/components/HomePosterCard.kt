@@ -9,6 +9,7 @@ import com.nuvio.app.core.ui.NuvioPosterShape
 import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.core.ui.PosterPrefetchTarget
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 
@@ -42,6 +43,12 @@ fun HomePosterCard(
         onClick = onClick,
         onLongClick = onLongClick,
         usePosterCache = usePosterCache,
+        // A card opens its title's page, so its details start loading as it is pressed.
+        onPress = if (onClick != null) {
+            { MetaDetailsRepository.prefetch(item) }
+        } else {
+            null
+        },
     )
 }
 
