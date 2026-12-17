@@ -93,6 +93,7 @@ fun DetailHero(
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
+        val heroContainerWidth = maxWidth
         val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet)
         val trailerAlpha by animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
@@ -144,7 +145,7 @@ fun DetailHero(
                             key = imageUrl,
                             enabled = panBackdrop && backdropFocus.isResolved && !heroTrailerReady,
                         )
-                        val containerWidth = maxWidth
+                        val containerWidth = heroContainerWidth
                         val panWidth = maxOf(containerWidth, heroHeight * backdropAspect)
                         val panOverflowPx = with(LocalDensity.current) { (panWidth - containerWidth).toPx() }
                         AsyncImage(
