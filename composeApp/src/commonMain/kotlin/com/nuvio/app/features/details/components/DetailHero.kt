@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
@@ -32,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +50,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import coil3.compose.AsyncImage
@@ -131,26 +136,47 @@ fun DetailHero(
                     val imageUrl = meta.background ?: meta.poster
                     if (imageUrl != null) {
                         val backdropFocus = rememberBackdropFocusState(imageUrl)
+                        val panBackdrop = !isTablet
+                        // Phones lay the backdrop out at its full (landscape) width and slide it
+                        // with a float translation, which moves sub-pixel for a smooth pan.
+                        var backdropAspect by remember(imageUrl) { mutableStateOf(DefaultBackdropAspect) }
+                        val panBias = rememberBackdropPanBias(
+                            key = imageUrl,
+                            enabled = panBackdrop && backdropFocus.isResolved && !heroTrailerReady,
+                        )
+                        val containerWidth = maxWidth
+                        val panWidth = maxOf(containerWidth, heroHeight * backdropAspect)
+                        val panOverflowPx = with(LocalDensity.current) { (panWidth - containerWidth).toPx() }
                         AsyncImage(
                             model = imageUrl,
                             contentDescription = meta.name,
                             imageLoader = com.nuvio.app.core.cache.rememberBackgroundImageLoader(),
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth()
+                                .then(
+                                    if (panBackdrop) Modifier.requiredWidth(panWidth) else Modifier.fillMaxWidth(),
+                                )
                                 .height(heroHeight)
                                 .heroStretchZoom(stretchPx)
                                 .graphicsLayer {
                                     alpha = backdropFocus.revealAlpha
                                     translationY = scrollOffset() * 0.5f
+                                    // bias -1 shows the left edge, 1 the right edge.
+                                    translationX = if (panBackdrop) -panBias.value * panOverflowPx / 2f else 0f
                                     scaleX = 1.08f
                                     scaleY = 1.08f
                                 },
-                            alignment = backdropFocus.focusedAlignment(
-                                if (isTablet) Alignment.TopCenter else Alignment.Center,
-                            ),
+                            alignment = if (panBackdrop) {
+                                Alignment.Center
+                            } else {
+                                backdropFocus.focusedAlignment(Alignment.TopCenter)
+                            },
                             contentScale = ContentScale.Crop,
                             onSuccess = { state ->
+                                val image = state.result.image
+                                if (image.width > 0 && image.height > 0) {
+                                    backdropAspect = image.width.toFloat() / image.height
+                                }
                                 backdropFocus.onImageLoaded(state.result.image)
                                 onBackdropLoaded(
                                     state.painter,
@@ -294,6 +320,42 @@ fun DetailHero(
         }
     }
 }
+
+/**
+ * Horizontal pan position of the hero backdrop, from -1 (left edge) to 1 (right edge):
+ * from the center out to the left edge, then left to right and back again, forever.
+ * Pauses (keeping its position) while [enabled] is false, e.g. while the trailer plays.
+ */
+@Composable
+private fun rememberBackdropPanBias(key: Any?, enabled: Boolean): State<Float> {
+    val bias = remember(key) { Animatable(0f) }
+    // Edge the pan is heading to; kept across pauses so it resumes the same way.
+    val target = remember(key) { floatArrayOf(-1f) }
+    LaunchedEffect(bias, enabled) {
+        if (!enabled) return@LaunchedEffect
+        while (true) {
+            // A full edge-to-edge sweep (distance 2) takes BackdropPanSweepMillis.
+            val remaining = kotlin.math.abs(target[0] - bias.value) / 2f
+            bias.animateTo(
+                targetValue = target[0],
+                animationSpec = tween(
+                    durationMillis = (BackdropPanSweepMillis * remaining).roundToInt().coerceAtLeast(1),
+                    easing = EaseInOutSine,
+                ),
+            )
+            target[0] = -target[0]
+        }
+    }
+    return bias.asState()
+}
+
+/** Symmetric sine ease-in-out: gentle, even turnarounds at both edges. */
+private val EaseInOutSine = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
+
+/** TMDB backdrops are 16:9; used until the real image size is known. */
+private const val DefaultBackdropAspect = 16f / 9f
+
+private const val BackdropPanSweepMillis = 12_000
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
