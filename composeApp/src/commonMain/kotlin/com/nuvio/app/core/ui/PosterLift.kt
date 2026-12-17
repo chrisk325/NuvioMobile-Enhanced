@@ -16,6 +16,7 @@ import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -87,6 +88,8 @@ internal fun Modifier.posterCardClickable(
     onLongClick: (() -> Unit)?,
     zoomImageUrl: String? = null,
     zoomCornerRadius: Dp = NuvioTokens.Radius.poster,
+    /** Called as the card is pressed, before the click lands, e.g. to start loading what it opens. */
+    onPress: (() -> Unit)? = null,
 ): Modifier {
     val graphicsContext = LocalGraphicsContext.current
     val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext) }
@@ -109,8 +112,12 @@ internal fun Modifier.posterCardClickable(
         label = "posterFeedbackScale",
     )
     val hapticFeedback = LocalHapticFeedback.current
+    val currentOnPress by rememberUpdatedState(onPress)
     LaunchedEffect(isPressed) {
-        if (isPressed && interactive) hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        if (isPressed && interactive) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            currentOnPress?.invoke()
+        }
     }
     // The press/hover scale is applied only where the recorded layer is drawn in place, so the
     // layer itself and the measured bounds stay unscaled for the poster open transition.

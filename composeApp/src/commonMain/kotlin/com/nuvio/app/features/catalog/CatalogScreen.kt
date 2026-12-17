@@ -404,6 +404,12 @@ private fun CatalogPosterTile(
                     onLongClick = onLongClick,
                     zoomImageUrl = item.poster,
                     zoomCornerRadius = cornerRadiusDp.dp,
+                    // A card opens its title's page, so its details start loading as it is pressed.
+                    onPress = if (onClick != null) {
+                        { com.nuvio.app.features.details.MetaDetailsRepository.prefetch(item) }
+                    } else {
+                        null
+                    },
                 ),
         ) {
             if (item.poster != null) {

@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -234,6 +235,9 @@ fun MetaDetailsScreen(
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
     val displayedMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
         ?: MetaDetailsRepository.peek(type, id)
+    // The card the title was opened from stands in while its details load.
+    val listedPreview = remember(type, id) { MetaDetailsRepository.listedPreview(type, id) }
+    var listedPlaceholderShown by remember(type, id) { mutableStateOf(false) }
     val metaScreenSettingsUiState by remember {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
@@ -463,9 +467,23 @@ fun MetaDetailsScreen(
         ) {
             when {
             displayedMeta == null && uiState.isLoading -> {
-                NuvioLoadingIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    // Tablets lay their hero out differently, so they keep the plain indicator.
+                    val useTabletLayout = minOf(maxWidth, maxHeight) >= 600.dp
+                    if (listedPreview != null && !useTabletLayout) {
+                        SideEffect { listedPlaceholderShown = true }
+                        DetailsLoadingPlaceholder(
+                            preview = listedPreview,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled),
+                        )
+                    } else {
+                        NuvioLoadingIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+                }
             }
 
             displayedMeta == null && uiState.errorMessage != null -> {
@@ -1279,7 +1297,10 @@ fun MetaDetailsScreen(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled)
+                                .detailsContentReveal(
+                                    // Already revealed with the placeholder it replaces, so it doesn't fade in again.
+                                    metaScreenSettingsUiState.posterTransitionEnabled && !listedPlaceholderShown,
+                                )
                                 .then(if (cinematicGlassEnabled) Modifier.nuvioBackdropSource(cinematicContentBackdrop) else Modifier),
                         ) {
                             CompositionLocalProvider(
