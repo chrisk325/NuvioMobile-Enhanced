@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -46,6 +48,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import coil3.compose.AsyncImage
@@ -131,6 +137,14 @@ fun DetailHero(
                     val imageUrl = meta.background ?: meta.poster
                     if (imageUrl != null) {
                         val backdropFocus = rememberBackdropFocusState(imageUrl)
+                        val panningAlignment = if (!isTablet) {
+                            rememberBackdropPanningAlignment(
+                                key = imageUrl,
+                                enabled = backdropFocus.isResolved && !heroTrailerReady,
+                            )
+                        } else {
+                            null
+                        }
                         AsyncImage(
                             model = imageUrl,
                             contentDescription = meta.name,
@@ -146,8 +160,8 @@ fun DetailHero(
                                     scaleX = 1.08f
                                     scaleY = 1.08f
                                 },
-                            alignment = backdropFocus.focusedAlignment(
-                                if (isTablet) Alignment.TopCenter else Alignment.Center,
+                            alignment = panningAlignment ?: backdropFocus.focusedAlignment(
+                                Alignment.TopCenter,
                             ),
                             contentScale = ContentScale.Crop,
                             onSuccess = { state ->
@@ -294,6 +308,55 @@ fun DetailHero(
         }
     }
 }
+
+/**
+ * Alignment that slides a cropped (wider than its container) backdrop horizontally.
+ * [bias] runs from -1 (left edge visible) to 1 (right edge visible). It is read in
+ * [align], which the image painter calls while drawing, so animating it only redraws.
+ */
+private class PanningBackdropAlignment(
+    private val bias: () -> Float,
+) : Alignment {
+    override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+        val y = ((space.height - size.height) / 2f).roundToInt()
+        if (size.width <= space.width) {
+            return IntOffset(((space.width - size.width) / 2f).roundToInt(), y)
+        }
+        val overflow = (space.width - size.width).toFloat()
+        val x = (overflow / 2f * (1f + bias().coerceIn(-1f, 1f))).roundToInt()
+        return IntOffset(x, y)
+    }
+}
+
+/**
+ * Pans the hero backdrop: from the center out to the left edge, then left to right and
+ * back again, forever, so the whole landscape backdrop rolls through the portrait hero.
+ * Pauses (keeping its position) while [enabled] is false, e.g. while the trailer plays.
+ */
+@Composable
+private fun rememberBackdropPanningAlignment(key: Any?, enabled: Boolean): Alignment {
+    val bias = remember(key) { Animatable(0f) }
+    // Edge the pan is heading to; kept across pauses so it resumes the same way.
+    val target = remember(key) { floatArrayOf(-1f) }
+    LaunchedEffect(bias, enabled) {
+        if (!enabled) return@LaunchedEffect
+        while (true) {
+            // A full edge-to-edge sweep (distance 2) takes BackdropPanSweepMillis.
+            val remaining = kotlin.math.abs(target[0] - bias.value) / 2f
+            bias.animateTo(
+                targetValue = target[0],
+                animationSpec = tween(
+                    durationMillis = (BackdropPanSweepMillis * remaining).roundToInt().coerceAtLeast(1),
+                    easing = FastOutSlowInEasing,
+                ),
+            )
+            target[0] = -target[0]
+        }
+    }
+    return remember(bias) { PanningBackdropAlignment { bias.value } }
+}
+
+private const val BackdropPanSweepMillis = 22_000
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
