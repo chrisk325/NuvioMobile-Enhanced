@@ -60,6 +60,7 @@ actual object PlayerSettingsStorage {
     private const val subtitleOutlineEnabledKey = "subtitle_outline_enabled"
     private const val subtitleOutlineWidthKey = "subtitle_outline_width"
     private const val androidAudioPassthroughEnabledKey = "android_audio_passthrough_enabled"
+    private const val androidAudioChannelsKey = "android_audio_channels"
     private const val streamAutoPlayFallbackOnFailureKey = "stream_auto_play_fallback_on_failure"
     private const val streamAutoPlayFallbackMaxSourcesKey = "stream_auto_play_fallback_max_sources"
     private const val streamAutoPlayFallbackStartupTimeoutSecondsKey = "stream_auto_play_fallback_startup_timeout_seconds"
@@ -1233,6 +1234,16 @@ actual object PlayerSettingsStorage {
         preferences
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(androidAudioPassthroughEnabledKey), enabled)
+            ?.apply()
+    }
+
+    actual fun loadAndroidAudioChannels(): String? =
+        preferences?.getString(androidAudioChannelsKey, null)
+
+    actual fun saveAndroidAudioChannels(channels: String) {
+        preferences
+            ?.edit()
+            ?.putString(androidAudioChannelsKey, channels)
             ?.apply()
     }
 

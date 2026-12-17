@@ -8,13 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.player.AndroidAudioChannels
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.AudioLanguageOption
-import com.nuvio.app.features.player.AudioOutputChannels
 import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.IosAudioOutputMode
 import com.nuvio.app.features.player.PlayerSettingsRepository
-import com.nuvio.app.features.player.effectiveDownmixEnabled
 import com.nuvio.app.features.player.languageLabelForCode
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
@@ -29,7 +28,7 @@ internal fun PlaybackAudioSettings(
     var showPreferredAudioDialog by remember { mutableStateOf(false) }
     var showSecondaryAudioDialog by remember { mutableStateOf(false) }
     var showIosAudioOutputDialog by remember { mutableStateOf(false) }
-    var showDownmixChannelsDialog by remember { mutableStateOf(false) }
+    var showAudioChannelsDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_page_audio),
@@ -80,42 +79,20 @@ internal fun PlaybackAudioSettings(
         }
 
         if (!isIos) {
-            // The downmix runs in the app's FFmpeg decoder, which ExoPlayer only prefers with that decoder priority.
-            val downmixAvailable = !settings.externalPlayerEnabled &&
-                settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv &&
-                settings.decoderPriority == 2
             SettingsSection(
-                title = stringResource(Res.string.settings_playback_downmix_section),
+                title = stringResource(Res.string.settings_playback_audio_output_section),
                 isTablet = isTablet,
             ) {
                 SettingsGroup(isTablet = isTablet) {
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_downmix),
-                        description = stringResource(Res.string.settings_playback_downmix_description),
-                        checked = settings.effectiveDownmixEnabled,
-                        enabled = downmixAvailable,
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_playback_audio_channels),
+                        description = androidAudioChannelsLabel(settings.androidAudioChannels),
+                        // ExoPlayer only: libmpv keeps its own audio output.
+                        enabled = !settings.externalPlayerEnabled &&
+                            settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv,
                         isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setDownmixEnabled,
+                        onClick = { showAudioChannelsDialog = true },
                     )
-                    if (settings.effectiveDownmixEnabled) {
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsNavigationRow(
-                            title = stringResource(Res.string.settings_playback_downmix_channels),
-                            description = settings.audioOutputChannels.settingValue,
-                            enabled = downmixAvailable,
-                            isTablet = isTablet,
-                            onClick = { showDownmixChannelsDialog = true },
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsSwitchRow(
-                            title = stringResource(Res.string.settings_playback_downmix_maintain_volume),
-                            description = stringResource(Res.string.settings_playback_downmix_maintain_volume_description),
-                            checked = settings.maintainOriginalAudioOnDownmix,
-                            enabled = downmixAvailable,
-                            isTablet = isTablet,
-                            onCheckedChange = PlayerSettingsRepository::setMaintainOriginalAudioOnDownmix,
-                        )
-                    }
                 }
             }
         }
@@ -137,17 +114,25 @@ internal fun PlaybackAudioSettings(
         }
     }
 
-    if (showDownmixChannelsDialog) {
+    if (showAudioChannelsDialog) {
         SettingsChoiceDialog(
-            title = stringResource(Res.string.settings_playback_downmix_channels),
-            options = AudioOutputChannels.entries,
-            selected = settings.audioOutputChannels,
-            label = { it.settingValue },
-            onSelect = {
-                PlayerSettingsRepository.setAudioOutputChannels(it)
-                showDownmixChannelsDialog = false
+            title = stringResource(Res.string.settings_playback_audio_channels_dialog),
+            options = AndroidAudioChannels.entries,
+            selected = settings.androidAudioChannels,
+            label = { androidAudioChannelsLabel(it) },
+            description = {
+                when (it) {
+                    AndroidAudioChannels.Automatic -> stringResource(Res.string.settings_playback_audio_channels_automatic_desc)
+                    AndroidAudioChannels.Stereo -> stringResource(Res.string.settings_playback_audio_channels_stereo_desc)
+                    AndroidAudioChannels.Surround51,
+                    AndroidAudioChannels.Surround71 -> stringResource(Res.string.settings_playback_audio_channels_surround_desc)
+                }
             },
-            onDismiss = { showDownmixChannelsDialog = false },
+            onSelect = {
+                PlayerSettingsRepository.setAndroidAudioChannels(it)
+                showAudioChannelsDialog = false
+            },
+            onDismiss = { showAudioChannelsDialog = false },
         )
     }
 
@@ -210,4 +195,12 @@ internal fun PlaybackAudioSettings(
             onDismiss = { showIosAudioOutputDialog = false },
         )
     }
+}
+
+@Composable
+private fun androidAudioChannelsLabel(channels: AndroidAudioChannels): String = when (channels) {
+    AndroidAudioChannels.Automatic -> stringResource(Res.string.settings_playback_audio_channels_automatic)
+    AndroidAudioChannels.Stereo -> stringResource(Res.string.settings_playback_audio_channels_stereo)
+    AndroidAudioChannels.Surround51 -> stringResource(Res.string.settings_playback_audio_channels_51)
+    AndroidAudioChannels.Surround71 -> stringResource(Res.string.settings_playback_audio_channels_71)
 }

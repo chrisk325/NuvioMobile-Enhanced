@@ -92,6 +92,7 @@ data class PlayerSettingsUiState(
     val mapDV7ToHevc: Boolean = false,
     val tunnelingEnabled: Boolean = false,
     val androidAudioPassthroughEnabled: Boolean = false,
+    val androidAudioChannels: AndroidAudioChannels = AndroidAudioChannels.Automatic,
     val nightModeButtonEnabled: Boolean = true,
     val nightModeEnabled: Boolean = false,
     val exoNativeMemoryEnabled: Boolean = false,
@@ -237,6 +238,7 @@ object PlayerSettingsRepository {
     private var mapDV7ToHevc = false
     private var tunnelingEnabled = false
     private var androidAudioPassthroughEnabled = false
+    private var androidAudioChannels = AndroidAudioChannels.Automatic
     private var nightModeButtonEnabled = true
     private var nightModeEnabled = false
     private var exoNativeMemoryEnabled = false
@@ -368,6 +370,7 @@ object PlayerSettingsRepository {
         mapDV7ToHevc = false
         tunnelingEnabled = false
         androidAudioPassthroughEnabled = false
+        androidAudioChannels = AndroidAudioChannels.Automatic
         nightModeButtonEnabled = true
         nightModeEnabled = false
         exoNativeMemoryEnabled = false
@@ -539,6 +542,9 @@ object PlayerSettingsRepository {
         mapDV7ToHevc = PlayerSettingsStorage.loadMapDV7ToHevc() ?: false
         tunnelingEnabled = PlayerSettingsStorage.loadTunnelingEnabled() ?: false
         androidAudioPassthroughEnabled = PlayerSettingsStorage.loadAndroidAudioPassthroughEnabled() ?: false
+        androidAudioChannels = PlayerSettingsStorage.loadAndroidAudioChannels()
+            ?.let { name -> AndroidAudioChannels.entries.firstOrNull { it.name == name } }
+            ?: AndroidAudioChannels.Automatic
         nightModeButtonEnabled = PlayerSettingsStorage.loadNightModeButtonEnabled() ?: true
         nightModeEnabled = PlayerSettingsStorage.loadNightModeEnabled() ?: false
         exoNativeMemoryEnabled = PlayerSettingsStorage.loadExoNativeMemoryEnabled() ?: false
@@ -1129,6 +1135,14 @@ object PlayerSettingsRepository {
         androidAudioPassthroughEnabled = enabled
         publish()
         PlayerSettingsStorage.saveAndroidAudioPassthroughEnabled(enabled)
+    }
+
+    fun setAndroidAudioChannels(channels: AndroidAudioChannels) {
+        ensureLoaded()
+        if (androidAudioChannels == channels) return
+        androidAudioChannels = channels
+        publish()
+        PlayerSettingsStorage.saveAndroidAudioChannels(channels.name)
     }
 
     fun setNightModeButtonEnabled(enabled: Boolean) {
@@ -1745,6 +1759,7 @@ object PlayerSettingsRepository {
             mapDV7ToHevc = mapDV7ToHevc,
             tunnelingEnabled = tunnelingEnabled,
             androidAudioPassthroughEnabled = androidAudioPassthroughEnabled,
+            androidAudioChannels = androidAudioChannels,
             nightModeButtonEnabled = nightModeButtonEnabled,
             nightModeEnabled = nightModeEnabled,
             exoNativeMemoryEnabled = exoNativeMemoryEnabled,
