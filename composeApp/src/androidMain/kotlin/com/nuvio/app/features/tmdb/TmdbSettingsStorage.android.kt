@@ -29,6 +29,7 @@ actual object TmdbSettingsStorage {
     private const val useSeasonPostersKey = "tmdb_use_season_posters"
     private const val useMoreLikeThisKey = "tmdb_use_more_like_this"
     private const val useCollectionsKey = "tmdb_use_collections"
+    private const val useSearchSuggestionsKey = "tmdb_use_search_suggestions"
     private val syncKeys = listOf(
         enabledKey,
         languageKey,
@@ -44,6 +45,7 @@ actual object TmdbSettingsStorage {
         useSeasonPostersKey,
         useMoreLikeThisKey,
         useCollectionsKey,
+        useSearchSuggestionsKey,
     )
 
     private var preferences: SharedPreferences? = null
@@ -150,6 +152,12 @@ actual object TmdbSettingsStorage {
         saveBoolean(useCollectionsKey, enabled)
     }
 
+    actual fun loadUseSearchSuggestions(): Boolean? = loadBoolean(useSearchSuggestionsKey)
+
+    actual fun saveUseSearchSuggestions(enabled: Boolean) {
+        saveBoolean(useSearchSuggestionsKey, enabled)
+    }
+
     private fun loadBoolean(key: String): Boolean? =
         preferences?.let { sharedPreferences ->
             val scopedKey = ProfileScopedKey.of(key)
@@ -192,6 +200,7 @@ actual object TmdbSettingsStorage {
         loadUseSeasonPosters()?.let { put(useSeasonPostersKey, encodeSyncBoolean(it)) }
         loadUseMoreLikeThis()?.let { put(useMoreLikeThisKey, encodeSyncBoolean(it)) }
         loadUseCollections()?.let { put(useCollectionsKey, encodeSyncBoolean(it)) }
+        loadUseSearchSuggestions()?.let { put(useSearchSuggestionsKey, encodeSyncBoolean(it)) }
     }
 
     actual fun replaceFromSyncPayload(payload: JsonObject) {
@@ -213,5 +222,6 @@ actual object TmdbSettingsStorage {
         payload.decodeSyncBoolean(useSeasonPostersKey)?.let(::saveUseSeasonPosters)
         payload.decodeSyncBoolean(useMoreLikeThisKey)?.let(::saveUseMoreLikeThis)
         payload.decodeSyncBoolean(useCollectionsKey)?.let(::saveUseCollections)
+        payload.decodeSyncBoolean(useSearchSuggestionsKey)?.let(::saveUseSearchSuggestions)
     }
 }

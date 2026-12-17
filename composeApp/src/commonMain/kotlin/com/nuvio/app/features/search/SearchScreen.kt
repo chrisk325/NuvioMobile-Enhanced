@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -47,6 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
@@ -80,6 +84,7 @@ import com.nuvio.app.core.cache.ImageCachePrefetchEffect
 import com.nuvio.app.core.cache.ImageCacheTarget
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -152,6 +157,8 @@ fun SearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
+    var tmdbSuggestions by remember { mutableStateOf<Pair<String, List<SearchSuggestion>>>("" to emptyList()) }
+    val focusManager = LocalFocusManager.current
     val discoverInFocus by remember(query, listState) {
         derivedStateOf {
             query.isBlank() && listState.firstVisibleItemIndex > 0
@@ -189,6 +196,19 @@ fun SearchScreen(
                 addons = addonsUiState.addons,
             )
         }
+    }
+
+    // Type-ahead suggestions (TMDB; only with enrichment + its search suggestions module on and a user-provided key), debounced more lightly than the full search.
+    val tmdbSettings by TmdbSettingsRepository.uiState.collectAsStateWithLifecycle()
+    ScreenActivityEffect(query, tmdbSettings.enabled, tmdbSettings.useSearchSuggestions, tmdbSettings.apiKey) { screenActive ->
+        if (!screenActive) return@ScreenActivityEffect
+        val normalizedQuery = query.trim()
+        if (normalizedQuery.length < 2 || !tmdbSettings.enabled || !tmdbSettings.useSearchSuggestions || tmdbSettings.apiKey.isBlank()) {
+            tmdbSuggestions = "" to emptyList()
+            return@ScreenActivityEffect
+        }
+        delay(180)
+        tmdbSuggestions = normalizedQuery to SearchSuggestionRepository.tmdbSuggestions(normalizedQuery)
     }
 
     ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
@@ -406,6 +426,24 @@ fun SearchScreen(
                     )
                 } else {
                     val normalizedQuery = query.trim()
+                    val suggestions = SearchSuggestionRepository.merge(
+                        query = normalizedQuery,
+                        server = SearchSuggestionRepository.serverSuggestions(normalizedQuery, uiState.sections),
+                        tmdb = tmdbSuggestions.takeIf { it.first.equals(normalizedQuery, ignoreCase = true) }
+                            ?.second
+                            .orEmpty(),
+                    )
+                    if (isSearchFocused && suggestions.isNotEmpty()) {
+                        item(key = "search_suggestions") {
+                            SearchSuggestionsSection(
+                                suggestions = suggestions,
+                                onSuggestionPress = { suggestion ->
+                                    query = suggestion.title
+                                    focusManager.clearFocus()
+                                },
+                            )
+                        }
+                    }
                     val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
                     when {
                         isWaitingForSearch -> {
@@ -601,6 +639,70 @@ internal fun SearchRecentRow(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(Res.string.compose_search_remove_recent_search),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchSuggestionsSection(
+    suggestions: List<SearchSuggestion>,
+    onSuggestionPress: (SearchSuggestion) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp),
+    ) {
+        suggestions.forEach { suggestion ->
+            SearchSuggestionRow(
+                suggestion = suggestion,
+                onClick = { onSuggestionPress(suggestion) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchSuggestionRow(
+    suggestion: SearchSuggestion,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (suggestion.inLibrary) Icons.Rounded.VideoLibrary else Icons.Rounded.Search,
+            contentDescription = null,
+            tint = if (suggestion.inLibrary) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Text(
+            text = suggestion.title,
+            modifier = Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        suggestion.year?.let { year ->
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = year,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
     }
