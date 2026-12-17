@@ -33,10 +33,21 @@ class SearchFuzzyMatcherTest {
     }
 
     @Test
-    fun `fallback queries fix doubled letters and fall back to prefixes`() {
+    fun `fallback queries drop the typo out of the query`() {
         assertEquals(listOf("avenger", "avve", "avv"), SearchFuzzyMatcher.fallbackQueries("avvenger"))
         assertEquals(listOf("aven", "ave"), SearchFuzzyMatcher.fallbackQueries("avenfers"))
-        assertEquals(listOf("spidr", "spi"), SearchFuzzyMatcher.fallbackQueries("spidr man"))
+        assertEquals(listOf("thrones", "gmae of t", "gmae", "gma"), SearchFuzzyMatcher.fallbackQueries("gmae of thrones"))
+        assertEquals(listOf("titan", "tita", "tit"), SearchFuzzyMatcher.fallbackQueries("titanc"))
+        assertEquals(listOf("dnu", "ndue", "dune", "dneu"), SearchFuzzyMatcher.fallbackQueries("dnue"))
         assertEquals(emptyList(), SearchFuzzyMatcher.fallbackQueries("ave"))
     }
+
+    @Test
+    fun `whole-word and title-start matches rank first`() {
+        assertTrue(compare(SearchFuzzyMatcher.rank("frozn", "Frozen"), SearchFuzzyMatcher.rank("frozn", "Frontline")) < 0)
+        assertTrue(compare(SearchFuzzyMatcher.rank("jokr", "Joker"), SearchFuzzyMatcher.rank("jokr", "Impractical Jokers")) < 0)
+    }
+
+    private fun compare(a: Triple<Int, Int, Int>, b: Triple<Int, Int, Int>): Int =
+        compareValuesBy(a, b, { it.first }, { it.second }, { it.third })
 }

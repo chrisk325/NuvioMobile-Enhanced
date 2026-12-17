@@ -36,6 +36,7 @@ data class SearchSuggestion(
 object SearchSuggestionRepository {
     private const val MAX_SUGGESTIONS = 6
     private const val CACHE_SIZE = 64
+    private const val EXACT_MATCH_MIN_POPULARITY = 3.0
 
     private val json = Json { ignoreUnknownKeys = true }
     private val cacheMutex = Mutex()
@@ -83,8 +84,10 @@ object SearchSuggestionRepository {
         apiKey: String,
         language: String,
     ): List<SearchSuggestion> {
-        val primary = searchMulti(query, apiKey, language)
-        if (primary.any { SearchFuzzyMatcher.distance(query, it.title) == 0 }) {
+        val primary = searchTmdb("search/multi", query, apiKey, language)
+        // An exact hit only counts if it is a real title, not an obscure one that happens to be
+        // spelled like the typo (TMDB has a near-zero-popularity film called "Avangers").
+        if (primary.any { it.popularity >= EXACT_MATCH_MIN_POPULARITY && SearchFuzzyMatcher.distance(query, it.title) == 0 }) {
             return primary.toSuggestions().take(MAX_SUGGESTIONS)
         }
 
@@ -96,10 +99,21 @@ object SearchSuggestionRepository {
                 .map { fallbackQuery ->
                     async {
                         try {
-                            searchMulti(fallbackQuery, apiKey, language)
+                            // search/multi pads short prefixes with people ("aven" -> actors named
+                            // Aven), pushing titles off the first page, so short ones query movies
+                            // and shows separately.
+                            if (fallbackQuery.length >= 5) {
+                                searchTmdb("search/multi", fallbackQuery, apiKey, language)
+                            } else {
+                                coroutineScope {
+                                    val movies = async { searchTmdb("search/movie", fallbackQuery, apiKey, language) }
+                                    val shows = async { searchTmdb("search/tv", fallbackQuery, apiKey, language) }
+                                    movies.await() + shows.await()
+                                }
+                            }
                         } catch (error: CancellationException) {
                             throw error
-                        } catch (_: Throwable) {
+                        } catch (_error: Throwable) {
                             emptyList()
                         }
                     }
@@ -110,10 +124,12 @@ object SearchSuggestionRepository {
 
         val allowedTypos = SearchFuzzyMatcher.allowedTypos(query)
         val close = (primary + fallback)
-            .map { candidate -> candidate to SearchFuzzyMatcher.distance(query, candidate.title) }
-            .filter { (_, distance) -> distance <= allowedTypos }
+            .map { candidate -> candidate to SearchFuzzyMatcher.rank(query, candidate.title) }
+            .filter { (_, rank) -> rank.first <= allowedTypos }
             .sortedWith(
-                compareBy<Pair<TmdbCandidate, Int>> { (_, distance) -> distance }
+                compareBy<Pair<TmdbCandidate, Triple<Int, Int, Int>>> { (_, rank) -> rank.first }
+                    .thenBy { (_, rank) -> rank.second }
+                    .thenBy { (_, rank) -> rank.third }
                     .thenByDescending { (candidate, _) -> candidate.popularity },
             )
             .map { (candidate, _) -> candidate }
@@ -121,9 +137,19 @@ object SearchSuggestionRepository {
         return (close + primary).toSuggestions().take(MAX_SUGGESTIONS)
     }
 
-    private suspend fun searchMulti(query: String, apiKey: String, language: String): List<TmdbCandidate> {
+    private suspend fun searchTmdb(
+        endpoint: String,
+        query: String,
+        apiKey: String,
+        language: String,
+    ): List<TmdbCandidate> {
+        val impliedMediaType = when (endpoint) {
+            "search/movie" -> "movie"
+            "search/tv" -> "tv"
+            else -> null
+        }
         val url = buildTmdbUrl(
-            endpoint = "search/multi",
+            endpoint = endpoint,
             apiKey = apiKey,
             query = mapOf(
                 "query" to query.encodeURLParameter(),
@@ -134,7 +160,7 @@ object SearchSuggestionRepository {
         )
         val body = json.decodeFromString<TmdbMultiSearchResponse>(httpGetText(url))
         return body.results
-            .filter { it.mediaType == "movie" || it.mediaType == "tv" }
+            .filter { (it.mediaType ?: impliedMediaType).let { type -> type == "movie" || type == "tv" } }
             .mapNotNull { result ->
                 val title = (result.title ?: result.name)?.trim()?.takeIf(String::isNotBlank)
                     ?: return@mapNotNull null

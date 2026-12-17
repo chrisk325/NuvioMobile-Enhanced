@@ -70,14 +70,54 @@ internal object SearchFuzzyMatcher {
     fun matches(query: String, title: String): Boolean = distance(query, title) <= allowedTypos(query)
 
     /**
-     * Looser queries to send to TMDB when the typed query finds nothing close. Results from these are
-     * then filtered with [matches], so a broad query like "aven" only contributes Avengers-like titles.
+     * Ranking key for a candidate title, lower is better: typo count first, then whether the match
+     * covers a whole word ("frozn" -> "Frozen" before "Frontline"), then whether it is at the start
+     * of the title ("jokr" -> "Joker" before "Impractical Jokers").
+     */
+    fun rank(query: String, title: String): Triple<Int, Int, Int> {
+        val q = normalize(query)
+        val t = normalize(title)
+        val typos = distance(q, t)
+        if (typos == 0) return Triple(0, 0, if (t.startsWith(q)) 0 else 1)
+        val allowed = allowedTypos(q)
+        val startsAtTitle = t.startsWith(q) || distance(q, t.take(q.length + 2)) <= allowed
+        return Triple(
+            typos,
+            if (endsAtWordMatch(q, t, allowed)) 0 else 1,
+            if (startsAtTitle) 0 else 1,
+        )
+    }
+
+    /** True when [q] is within [allowed] typos of a whole word run of [t] (normalized input). */
+    private fun endsAtWordMatch(q: String, t: String, allowed: Int): Boolean {
+        if (t.contains(q)) return true
+        val starts = buildList {
+            add(0)
+            t.forEachIndexed { index, char -> if (char == ' ' && index + 1 < t.length) add(index + 1) }
+        }
+        for (start in starts) {
+            val minLength = max(1, q.length - 2)
+            val maxLength = min(t.length - start, q.length + 2)
+            for (length in minLength..maxLength) {
+                val end = start + length
+                if ((end == t.length || t[end] == ' ') && damerauLevenshtein(q, t.substring(start, end)) <= allowed) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /**
+     * Looser queries to send to TMDB when the typed query finds nothing close. TMDB has no typo
+     * tolerance but matches word prefixes, so these aim to drop the typo out of the query. Results
+     * are then filtered with [matches], so a broad query like "aven" only contributes close titles.
      *
+     * In priority order, at most [MAX_FALLBACK_QUERIES]:
      * - doubled letters collapsed ("avvenger" -> "avenger")
-     * - a shorter prefix, which TMDB matches as a word prefix ("avenfers" -> "aven")
-     * - the first three letters, for a typo early on ("spidr man" -> "spi")
-     *
-     * At most three extra requests; they only run when the typed query finds nothing close.
+     * - the longest word after the first, for a typo in the first word ("gmae of thrones" -> "thrones")
+     * - prefixes, which TMDB matches as word prefixes ("titanc" -> "titan", "avenfers" -> "aven", "spi")
+     * - for short single words, adjacent letters swapped ("dnue" -> "dune")
      */
     fun fallbackQueries(query: String): List<String> {
         val q = normalize(query)
@@ -85,15 +125,29 @@ internal object SearchFuzzyMatcher {
         val collapsed = buildString {
             q.forEachIndexed { index, char -> if (index == 0 || char != q[index - 1] || char.isDigit()) append(char) }
         }
-        val shortPrefixLength = max(3, (q.length * 0.6).toInt()).coerceAtMost(q.length - 1)
-        return listOf(
-            collapsed,
-            q.take(shortPrefixLength).trimEnd(),
-            q.take(3),
-        )
+        val words = q.split(' ')
+        val longestOtherWord = words.drop(1).maxByOrNull { it.length }.orEmpty()
+        val candidates = buildList {
+            add(collapsed)
+            add(longestOtherWord)
+            if (q.length <= 6) add(q.dropLast(1))
+            add(q.take(max(4, (q.length * 0.6).toInt())))
+            add(q.take(4))
+            add(q.take(3))
+            if (q.length <= 5 && words.size == 1) {
+                for (i in 0 until q.length - 1) {
+                    add(q.substring(0, i) + q[i + 1] + q[i] + q.substring(i + 2))
+                }
+            }
+        }
+        return candidates
+            .map { it.trim() }
             .filter { it.length >= 3 && it != q }
             .distinct()
+            .take(MAX_FALLBACK_QUERIES)
     }
+
+    private const val MAX_FALLBACK_QUERIES = 4
 
     /** Optimal string alignment distance (Damerau-Levenshtein with adjacent transpositions). */
     fun damerauLevenshtein(a: String, b: String): Int {
