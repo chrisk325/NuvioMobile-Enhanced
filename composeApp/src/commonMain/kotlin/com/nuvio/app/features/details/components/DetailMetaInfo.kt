@@ -149,6 +149,8 @@ fun DetailMetaInfo(
             )
         }
 
+        DetailNextEpisodeLine(meta = meta)
+
         if (meta.director.isNotEmpty()) {
             MetaLabelValueRow(
                 label = stringResource(Res.string.details_director),

@@ -3462,4 +3462,22 @@
     <string name="settings_vpn_problem_no_endpoint">A [Peer] section has no Endpoint.</string>
     <string name="settings_vpn_problem_no_allowed_ips">A [Peer] section has no AllowedIPs.</string>
     <string name="settings_vpn_problem_refused">The file was refused: %1$s</string>
+    <string name="details_crew">Crew</string>
+    <string name="details_release_date">Released</string>
+    <string name="details_first_aired">First Aired</string>
+    <string name="details_next_episode_airs_today">airs today</string>
+    <string name="details_next_episode_airs_tomorrow">airs tomorrow</string>
+    <plurals name="details_next_episode_airs_in_days">
+        <item quantity="one">airs in %1$d day</item>
+        <item quantity="other">airs in %1$d days</item>
+    </plurals>
+    <plurals name="details_next_episode_airs_in_weeks">
+        <item quantity="one">airs in %1$d week</item>
+        <item quantity="other">airs in %1$d weeks</item>
+    </plurals>
+    <plurals name="details_next_episode_airs_in_months">
+        <item quantity="one">airs in %1$d month</item>
+        <item quantity="other">airs in %1$d months</item>
+    </plurals>
+    <string name="details_next_episode_content_description">Next episode %1$s %2$s, %3$s</string>
 </resources>

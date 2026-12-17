@@ -280,6 +280,14 @@ fun DetailHero(
                         )
                     }
 
+                    if (!meta.tagline.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        DetailTagline(
+                            tagline = meta.tagline,
+                            modifier = Modifier.widthIn(max = contentMaxWidth),
+                        )
+                    }
+
                     if (meta.genres.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(

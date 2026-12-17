@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaNextEpisode
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaTrailer
 import com.nuvio.app.features.details.MetaVideo
@@ -743,6 +744,80 @@ object TmdbMetadataService {
         )
     }
 
+    /**
+     * Fills what the details screen shows beyond an addon's meta (tagline, exact release date,
+     * next episode to air, crew photos) when TMDB enrichment did not, with one cached TMDB call.
+     */
+    suspend fun fillDetailExtras(
+        meta: MetaDetails,
+        fallbackItemId: String,
+    ): MetaDetails {
+        val isTv = normalizeMetaType(meta.type) == "tv"
+        val needsTagline = meta.tagline.isNullOrBlank()
+        val needsReleaseDate = meta.releaseDate.isNullOrBlank()
+        val needsNextEpisode = isTv && meta.nextEpisodeToAir == null
+        val needsCrewDetails = meta.crew.any { it.photo.isNullOrBlank() || it.tmdbId == null }
+        if (!needsTagline && !needsReleaseDate && !needsNextEpisode && !needsCrewDetails) return meta
+
+        val tmdbType = if (isTv) "tv" else "movie"
+        val tmdbId = TmdbService.ensureTmdbId(meta.id, tmdbType, fallbackImdbId = meta.imdbId)
+            ?: TmdbService.ensureTmdbId(fallbackItemId, tmdbType, fallbackImdbId = meta.imdbId)
+            ?: return meta
+        val language = normalizeTmdbLanguage(TmdbSettingsRepository.snapshot().language)
+        val extras = withContext(Dispatchers.Default) {
+            fetch<TmdbDetailExtrasResponse>(
+                endpoint = "$tmdbType/$tmdbId",
+                query = buildMap {
+                    put("language", language)
+                    if (needsCrewDetails) put("append_to_response", "credits")
+                },
+            )
+        } ?: return meta
+
+        var updated = meta
+        if (needsTagline) {
+            extras.tagline?.trim()?.takeIf(String::isNotBlank)?.let { updated = updated.copy(tagline = it) }
+        }
+        if (needsReleaseDate) {
+            (extras.releaseDate ?: extras.firstAirDate)?.trim()?.takeIf(String::isNotBlank)
+                ?.let { updated = updated.copy(releaseDate = it) }
+        }
+        if (needsNextEpisode) {
+            extras.nextEpisodeToAir?.let { next ->
+                val season = next.seasonNumber ?: return@let
+                val episode = next.episodeNumber ?: return@let
+                val airDate = next.airDate?.trim()?.takeIf(String::isNotBlank) ?: return@let
+                updated = updated.copy(
+                    nextEpisodeToAir = MetaNextEpisode(
+                        season = season,
+                        episode = episode,
+                        airDate = airDate,
+                        title = next.name?.trim()?.takeIf(String::isNotBlank),
+                    ),
+                )
+            }
+        }
+        if (needsCrewDetails) {
+            val known = (
+                extras.createdBy.map { Triple(it.name, it.id, it.profilePath) } +
+                    extras.credits?.crew.orEmpty().map { Triple(it.name, it.id, it.profilePath) }
+                )
+                .mapNotNull { (name, id, path) -> name?.trim()?.lowercase()?.let { it to (id to path) } }
+                .reversed()
+                .toMap()
+            updated = updated.copy(
+                crew = updated.crew.map { person ->
+                    val (id, path) = known[person.name.trim().lowercase()] ?: return@map person
+                    person.copy(
+                        tmdbId = person.tmdbId ?: id?.takeIf { it > 0 },
+                        photo = person.photo?.takeIf(String::isNotBlank) ?: buildImageUrl(path, "w500"),
+                    )
+                },
+            )
+        }
+        return updated
+    }
+
     suspend fun prefetchEnrichment(
         type: String,
         id: String,
@@ -800,8 +875,11 @@ object TmdbMetadataService {
             background = enrichment.backdrop,
             logo = enrichment.logo,
             description = enrichment.description,
+            tagline = enrichment.tagline,
             releaseInfo = enrichment.releaseInfo,
+            releaseDate = enrichment.releaseInfo,
             lastAirDate = enrichment.lastAirDate,
+            nextEpisodeToAir = enrichment.nextEpisodeToAir,
             status = enrichment.status,
             imdbRating = enrichment.rating?.formatRating(),
             ageRating = enrichment.ageRating,
@@ -810,6 +888,7 @@ object TmdbMetadataService {
             director = enrichment.director,
             writer = enrichment.writer,
             cast = enrichment.people,
+            crew = enrichment.crew,
             productionCompanies = enrichment.productionCompanies,
             networks = enrichment.networks,
             country = enrichment.countries.takeIf { it.isNotEmpty() }?.joinToString(", "),
@@ -852,6 +931,7 @@ object TmdbMetadataService {
             updated = updated.copy(
                 name = enrichment.localizedTitle ?: updated.name,
                 description = enrichment.description ?: updated.description,
+                tagline = enrichment.tagline ?: updated.tagline,
                 imdbRating = updated.imdbRating?.takeIf { it.isNotBlank() }
                     ?: enrichment.rating?.formatRating(),
                 genres = enrichment.genres.ifEmpty { updated.genres },
@@ -861,6 +941,8 @@ object TmdbMetadataService {
         if (enrichment != null && settings.useDetails) {
             updated = updated.copy(
                 status = enrichment.status ?: updated.status,
+                releaseDate = enrichment.releaseInfo?.trim()?.takeIf(String::isNotBlank) ?: updated.releaseDate,
+                nextEpisodeToAir = enrichment.nextEpisodeToAir ?: updated.nextEpisodeToAir,
                 ageRating = enrichment.ageRating ?: updated.ageRating,
                 runtime = enrichment.runtimeMinutes?.formatRuntime() ?: updated.runtime,
                 country = enrichment.countries.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: updated.country,
@@ -875,6 +957,7 @@ object TmdbMetadataService {
                 director = enrichment.director.ifEmpty { updated.director },
                 writer = enrichment.writer.ifEmpty { updated.writer },
                 cast = enrichment.people.ifEmpty { updated.cast },
+                crew = enrichment.crew.ifEmpty { updated.crew },
             )
         }
 
@@ -1103,6 +1186,13 @@ object TmdbMetadataService {
             preferredLanguage = normalizedLanguage,
             englishFallbackNames = englishFallbackNames,
         )
+        val crew = buildCrew(
+            details = details,
+            credits = credits,
+            mediaType = mediaType,
+            preferredLanguage = normalizedLanguage,
+            englishFallbackNames = englishFallbackNames,
+        )
         val directors = buildDirectors(
             details = details,
             credits = credits,
@@ -1141,6 +1231,19 @@ object TmdbMetadataService {
                 "w500",
             ),
             people = people,
+            crew = crew,
+            tagline = details.tagline?.trim()?.takeIf(String::isNotBlank),
+            nextEpisodeToAir = details.nextEpisodeToAir?.let { next ->
+                val season = next.seasonNumber ?: return@let null
+                val episode = next.episodeNumber ?: return@let null
+                val airDate = next.airDate?.trim()?.takeIf(String::isNotBlank) ?: return@let null
+                MetaNextEpisode(
+                    season = season,
+                    episode = episode,
+                    airDate = airDate,
+                    title = next.name?.trim()?.takeIf(String::isNotBlank),
+                )
+            }?.takeIf { mediaType == "tv" },
             director = directors,
             writer = writers,
             releaseInfo = releaseInfo,
@@ -1527,6 +1630,9 @@ internal data class TmdbEnrichment(
     val logo: String?,
     val poster: String?,
     val people: List<MetaPerson>,
+    val crew: List<MetaPerson> = emptyList(),
+    val tagline: String? = null,
+    val nextEpisodeToAir: MetaNextEpisode? = null,
     val director: List<String>,
     val writer: List<String>,
     val releaseInfo: String?,
@@ -1719,7 +1825,9 @@ private fun resolvedPersonDisplayName(
     preferredLanguage = preferredLanguage,
 )?.takeIf { it.isNotBlank() }
 
-private fun buildPeople(
+private const val MaxCrewPeople = 20
+
+private fun buildCrew(
     details: TmdbDetailsResponse,
     credits: TmdbCreditsResponse?,
     mediaType: String,
@@ -1788,7 +1896,19 @@ private fun buildPeople(
             )
         }
 
-    val cast = credits?.cast.orEmpty()
+    // A series lists every episode's directors and writers, so its creators stand for the crew.
+    val crew = if (mediaType == "tv" && creators.isNotEmpty()) creators else creators + directors + writers
+    return crew.dedupePeople().take(MaxCrewPeople)
+}
+
+private fun buildPeople(
+    details: TmdbDetailsResponse,
+    credits: TmdbCreditsResponse?,
+    mediaType: String,
+    preferredLanguage: String,
+    englishFallbackNames: Map<Int, String>,
+): List<MetaPerson> =
+    credits?.cast.orEmpty()
         .mapNotNull { castMember ->
             val name = resolvedPersonDisplayName(
                 localizedName = castMember.name,
@@ -1804,16 +1924,7 @@ private fun buildPeople(
                 tmdbId = castMember.id,
             )
         }
-
-    val primaryCrew = when {
-        mediaType == "tv" && creators.isNotEmpty() -> creators
-        mediaType != "tv" && directors.isNotEmpty() -> directors
-        else -> writers
-    }
-
-    return (primaryCrew + cast)
         .dedupePeople()
-}
 
 private fun buildDirectors(
     details: TmdbDetailsResponse,
@@ -1974,9 +2085,29 @@ private data class TmdbDetailsResponse(
     val networks: List<TmdbCompany> = emptyList(),
     @SerialName("belongs_to_collection") val belongsToCollection: TmdbCollectionRef? = null,
     @SerialName("number_of_seasons") val numberOfSeasons: Int? = null,
+    val tagline: String? = null,
+    @SerialName("next_episode_to_air") val nextEpisodeToAir: TmdbNextEpisodeToAir? = null,
     // Movies only. TMDB sends 0 rather than omitting the field when the figure is unknown.
     val budget: Long? = null,
     val revenue: Long? = null,
+)
+
+@Serializable
+private data class TmdbDetailExtrasResponse(
+    val tagline: String? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    @SerialName("first_air_date") val firstAirDate: String? = null,
+    @SerialName("next_episode_to_air") val nextEpisodeToAir: TmdbNextEpisodeToAir? = null,
+    @SerialName("created_by") val createdBy: List<TmdbCreator> = emptyList(),
+    val credits: TmdbCreditsResponse? = null,
+)
+
+@Serializable
+private data class TmdbNextEpisodeToAir(
+    val name: String? = null,
+    @SerialName("air_date") val airDate: String? = null,
+    @SerialName("season_number") val seasonNumber: Int? = null,
+    @SerialName("episode_number") val episodeNumber: Int? = null,
 )
 
 @Serializable

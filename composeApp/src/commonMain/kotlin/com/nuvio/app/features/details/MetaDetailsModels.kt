@@ -15,7 +15,11 @@ data class MetaDetails(
     val landscapePoster: String? = null,
     val logo: String? = null,
     val description: String? = null,
+    /** A short catchphrase shown under the title, e.g. "Meet your doom." */
+    val tagline: String? = null,
     val releaseInfo: String? = null,
+    /** The full release (movie) or first-air (series) date, ISO formatted when known. */
+    val releaseDate: String? = null,
     val lastAirDate: String? = null,
     val status: String? = null,
     val imdbRating: String? = null,
@@ -26,6 +30,8 @@ data class MetaDetails(
     val director: List<String> = emptyList(),
     val writer: List<String> = emptyList(),
     val cast: List<MetaPerson> = emptyList(),
+    /** Directors, creators and writers, shown in their own row apart from the cast. */
+    val crew: List<MetaPerson> = emptyList(),
     val productionCompanies: List<MetaCompany> = emptyList(),
     val networks: List<MetaCompany> = emptyList(),
     val country: String? = null,
@@ -35,6 +41,8 @@ data class MetaDetails(
     val revenue: Long? = null,
     val website: String? = null,
     val hasScheduledVideos: Boolean = false,
+    /** The next episode to air, from a metadata provider, used when [videos] has no future episode. */
+    val nextEpisodeToAir: MetaNextEpisode? = null,
     val defaultVideoId: String? = null,
     val moreLikeThis: List<MetaPreview> = emptyList(),
     val moreLikeThisSource: MoreLikeThisSource? = null,
@@ -89,6 +97,13 @@ data class MetaTrailer(
 }
 
 internal const val DIRECT_TRAILER_SITE = "Direct"
+
+data class MetaNextEpisode(
+    val season: Int,
+    val episode: Int,
+    val airDate: String,
+    val title: String? = null,
+)
 
 data class MetaPerson(
     val name: String,

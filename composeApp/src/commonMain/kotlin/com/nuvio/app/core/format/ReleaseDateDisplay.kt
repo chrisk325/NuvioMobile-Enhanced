@@ -38,10 +38,30 @@ internal expect fun formatCalendarDate(
     localeTag: String,
     includeYear: Boolean,
     abbreviatedMonth: Boolean = false,
+    withWeekday: Boolean = false,
 ): String
 
-internal fun calendarDateSkeleton(includeYear: Boolean, abbreviatedMonth: Boolean): String =
-    (if (abbreviatedMonth) "dMMM" else "dMMMM") + if (includeYear) "y" else ""
+internal fun calendarDateSkeleton(
+    includeYear: Boolean,
+    abbreviatedMonth: Boolean,
+    withWeekday: Boolean = false,
+): String =
+    (if (withWeekday) "EEE" else "") +
+        (if (abbreviatedMonth) "dMMM" else "dMMMM") +
+        if (includeYear) "y" else ""
+
+/** A short date with its weekday, e.g. "Tue, Jan 5"; the year is added when it is not this year's. */
+fun formatWeekdayShortDate(raw: String, todayIsoDate: String): String {
+    val date = parseEpisodeReleaseLocalDate(raw) ?: return raw
+    val includeYear = date.take(4) != todayIsoDate.take(4)
+    return formatCalendarDate(
+        date,
+        Locale.current.toLanguageTag(),
+        includeYear = includeYear,
+        abbreviatedMonth = true,
+        withWeekday = true,
+    )
+}
 
 /**
  * Fork: picks the stored release info, then the hydrated one, then [fallback], and formats it.

@@ -9,6 +9,7 @@ import com.nuvio.app.core.poster.AddonArtwork
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaNextEpisode
 import com.nuvio.app.features.details.MetaVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -86,7 +87,13 @@ object AioMetadataIntegration {
             meta.seasonPosters.filterValues(String::isNotBlank).keys
         val needsPosters = seasons.size > 1 && seasons.any { it !in postered }
         val needsCastIds = meta.cast.any { it.tmdbId == null }
-        if (!needsPosters && !needsCastIds) return meta
+        val needsCrewDetails = meta.crew.any { it.tmdbId == null || it.photo.isNullOrBlank() }
+        val needsTagline = meta.tagline.isNullOrBlank()
+        val needsReleaseDate = meta.releaseDate.isNullOrBlank()
+        val needsNextEpisode = !isMovie && meta.nextEpisodeToAir == null
+        if (!needsPosters && !needsCastIds && !needsCrewDetails && !needsTagline && !needsReleaseDate && !needsNextEpisode) {
+            return meta
+        }
         return try {
             val tmdbId = listOfNotNull(meta.id, meta.imdbId, fallbackId).distinct().firstNotNullOfOrNull { id ->
                 try {
@@ -109,6 +116,51 @@ object AioMetadataIntegration {
                     season.str("poster_path")?.let { number to tmdbImage(it, "w500") }
                 }.toMap()
                 updated = updated.copy(seasonPosters = posters + meta.seasonPosters.filterValues(String::isNotBlank))
+            }
+            if (needsTagline) {
+                details.str("tagline")?.trim()?.takeIf(String::isNotBlank)?.let { updated = updated.copy(tagline = it) }
+            }
+            if (needsReleaseDate) {
+                (details.str("release_date") ?: details.str("first_air_date"))
+                    ?.trim()?.takeIf(String::isNotBlank)
+                    ?.let { updated = updated.copy(releaseDate = it) }
+            }
+            if (needsNextEpisode) {
+                details.obj("next_episode_to_air")?.let { next ->
+                    val season = next.int("season_number")
+                    val episode = next.int("episode_number")
+                    val airDate = next.str("air_date")?.trim()?.takeIf(String::isNotBlank)
+                    if (season != null && episode != null && airDate != null) {
+                        updated = updated.copy(
+                            nextEpisodeToAir = MetaNextEpisode(
+                                season = season,
+                                episode = episode,
+                                airDate = airDate,
+                                title = next.str("name")?.trim()?.takeIf(String::isNotBlank),
+                            ),
+                        )
+                    }
+                }
+            }
+            if (needsCrewDetails) {
+                val crewByName = details.obj("credits")?.objects("crew").orEmpty()
+                    .plus(details.objects("created_by"))
+                    .mapNotNull { person ->
+                        val name = person.str("name")?.trim()?.lowercase() ?: return@mapNotNull null
+                        name to person
+                    }
+                    .reversed()
+                    .toMap()
+                updated = updated.copy(
+                    crew = updated.crew.map { person ->
+                        val match = crewByName[person.name.trim().lowercase()] ?: return@map person
+                        person.copy(
+                            tmdbId = person.tmdbId ?: match.int("id")?.takeIf { it > 0 },
+                            photo = person.photo?.takeIf(String::isNotBlank)
+                                ?: match.str("profile_path")?.let { tmdbImage(it, "w500") },
+                        )
+                    },
+                )
             }
             if (needsCastIds) {
                 val credits = details.obj("credits")
