@@ -143,6 +143,9 @@ internal expect object PlayerSettingsStorage {
     fun saveTunnelingEnabled(enabled: Boolean)
     fun loadAndroidAudioPassthroughEnabled(): Boolean?
     fun saveAndroidAudioPassthroughEnabled(enabled: Boolean)
+    /** Kept on this device: not profile-scoped and not synced. */
+    fun loadAndroidAudioChannels(): String?
+    fun saveAndroidAudioChannels(channels: String)
     fun loadNightModeButtonEnabled(): Boolean?
     fun saveNightModeButtonEnabled(enabled: Boolean)
     fun loadNightModeEnabled(): Boolean?

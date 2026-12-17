@@ -161,6 +161,20 @@ enum class AndroidPlaybackEngine(
     Libmpv("libmpv"),
 }
 
+/**
+ * The most channels ExoPlayer sends out, kept on the device. Surround sound with more is mixed
+ * down, with its centre (dialogue) channel kept in. libmpv isn't affected.
+ */
+enum class AndroidAudioChannels(
+    /** The most channels ExoPlayer plays, 0 for as decoded. */
+    val maxChannels: Int,
+) {
+    Automatic(maxChannels = 0),
+    Stereo(maxChannels = 2),
+    Surround51(maxChannels = 6),
+    Surround71(maxChannels = 8),
+}
+
 enum class AndroidLibmpvVideoOutput(
     val mpvValue: String,
     val label: String,

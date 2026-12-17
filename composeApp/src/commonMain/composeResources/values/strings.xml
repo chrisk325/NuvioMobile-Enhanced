@@ -1798,6 +1798,17 @@
     <string name="settings_playback_chapter_title_description">Show the name of the current chapter above the progress bar.</string>
     <string name="settings_playback_remember_audio_delay">Remember Audio Delay per Device</string>
     <string name="settings_playback_remember_audio_delay_description">Restore the audio delay set in the player whenever the same output plays again, such as the phone speaker, wired headphones or each Bluetooth device</string>
+    <string name="settings_playback_audio_output_section">Output</string>
+    <string name="settings_playback_audio_channels">Channels</string>
+    <string name="settings_playback_audio_channels_description">What your speakers or receiver take. Surround sound with more is mixed down, with its dialogue kept in. ExoPlayer only, kept on this device.</string>
+    <string name="settings_playback_audio_channels_automatic">Automatic</string>
+    <string name="settings_playback_audio_channels_dialog">What your speakers or receiver take</string>
+    <string name="settings_playback_audio_channels_automatic_desc">Stereo unless audio passthrough is on. Bluetooth always gets stereo.</string>
+    <string name="settings_playback_audio_channels_stereo_desc">Headphones, phone and TV speakers. Surround sound is mixed down with its dialogue kept in.</string>
+    <string name="settings_playback_audio_channels_surround_desc">For a receiver or soundbar. Surround sound with more channels is mixed down to this.</string>
+    <string name="settings_playback_audio_channels_stereo">Stereo</string>
+    <string name="settings_playback_audio_channels_51">5.1 surround</string>
+    <string name="settings_playback_audio_channels_71">7.1 surround</string>
     <string name="settings_playback_downmix_section">Downmix</string>
     <string name="settings_playback_downmix">Enable Downmix</string>
     <string name="settings_playback_downmix_description">Mixes surround audio down to the number of channels below with the app’s FFmpeg decoder. Needs the Video decoder priority “Prefer app decoders (FFmpeg)”. Bluetooth output always gets a 2.0 downmix.</string>

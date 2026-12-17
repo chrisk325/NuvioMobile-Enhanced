@@ -427,7 +427,12 @@ private fun ExoPlayerSurface(
     var parallelConnectionCap by remember(playerSourceKey) { mutableStateOf<Int?>(null) }
     val effectiveDecoderPriority = decoderPriorityOverride ?: playerSettings.decoderPriority
     val volumeBoostAudioProcessor = remember(playerSourceKey) {
-        PlayerOutputAudioProcessor(stereoDownmixEnabled = !playerSettings.androidAudioPassthroughEnabled).apply {
+        PlayerOutputAudioProcessor(
+            maxChannels = playerOutputMaxChannels(
+                channels = playerSettings.androidAudioChannels,
+                passthroughEnabled = playerSettings.androidAudioPassthroughEnabled,
+            ),
+        ).apply {
             nightModeEnabled = playerSettings.nightModeButtonEnabled && playerSettings.nightModeEnabled
         }
     }
@@ -707,17 +712,18 @@ private fun ExoPlayerSurface(
         )
         // Bluetooth headphones and speakers are stereo: decode audio with FFmpeg and mix surround
         // down to a clean 2.0, so dialogue keeps its level against music and effects.
-        val bluetoothOutput = context.isMediaOutputBluetooth()
-        val audioDownmix = when {
-            bluetoothOutput -> FfmpegAudioDownmix(
+        // A surround layout picked in Channels is the user's call, Bluetooth or not; anything
+        // else ends up as stereo there anyway. Other mixing down happens in the audio sink, for
+        // every decoder (PlayerOutputAudioProcessor).
+        val bluetoothOutput = context.isMediaOutputBluetooth() &&
+            playerSettings.androidAudioChannels.maxChannels !in setOf(6, 8)
+        val audioDownmix = if (bluetoothOutput) {
+            FfmpegAudioDownmix(
                 channels = AudioOutputChannels.CHANNELS_2_0,
                 normalize = !playerSettings.maintainOriginalAudioOnDownmix,
             )
-            playerSettings.effectiveDownmixEnabled -> FfmpegAudioDownmix(
-                channels = playerSettings.audioOutputChannels,
-                normalize = !playerSettings.maintainOriginalAudioOnDownmix,
-            )
-            else -> null
+        } else {
+            null
         }
         Log.i(TAG, "Audio downmix: ${audioDownmix?.channels?.settingValue ?: "off"} (bluetooth=$bluetoothOutput)")
         val renderersFactory = SubtitleOffsetRenderersFactory(
@@ -4616,8 +4622,22 @@ internal fun playerBoostLinearGain(level: Float): Float {
 private const val PLAYER_MAX_BOOST_DB = 12f
 private const val LIBMPV_VOLUME_MAX = 200
 
+/**
+ * The most channels ExoPlayer's PCM leaves the sink with, 0 for as decoded. Automatic keeps the
+ * fork's stereo mix unless passthrough is on.
+ */
+private fun playerOutputMaxChannels(channels: AndroidAudioChannels, passthroughEnabled: Boolean): Int =
+    when (channels) {
+        AndroidAudioChannels.Automatic -> if (passthroughEnabled) 0 else 2
+        else -> channels.maxChannels
+    }
+
+/**
+ * Mixes surround sound down to [maxChannels] (stereo, or 5.1 from more), boosts the volume, applies
+ * night mode and limits the peaks, on 16-bit PCM.
+ */
 private class PlayerOutputAudioProcessor(
-    private val stereoDownmixEnabled: Boolean,
+    private val maxChannels: Int,
 ) : BaseAudioProcessor() {
     @Volatile
     var level: Float = 1f
@@ -4629,6 +4649,8 @@ private class PlayerOutputAudioProcessor(
     var nightModeEnabled: Boolean = false
 
     private var downmix = false
+    private var mix = emptyArray<FloatArray>()
+    private val mixed = FloatArray(MAX_CHANNELS)
     private var limiterGain = 1f
     private var releaseCoefficient = 0f
     private var nightLevel = 0f
@@ -4642,12 +4664,14 @@ private class PlayerOutputAudioProcessor(
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
         val channels = inputAudioFormat.channelCount
         if (channels <= 0 || channels > MAX_CHANNELS) return AudioProcessor.AudioFormat.NOT_SET
-        downmix = stereoDownmixEnabled && (channels == 6 || channels == 8)
+        val outputs = downmixOutputs(channels)
+        mix = if (outputs < channels) downmixMatrix(channels, outputs) ?: emptyArray() else emptyArray()
+        downmix = mix.isNotEmpty()
         releaseCoefficient = 1f - exp(-1f / (LIMITER_RELEASE_SECONDS * inputAudioFormat.sampleRate))
         nightAttackCoefficient = 1f - exp(-1f / (NIGHT_ATTACK_SECONDS * inputAudioFormat.sampleRate))
         nightReleaseCoefficient = 1f - exp(-1f / (NIGHT_RELEASE_SECONDS * inputAudioFormat.sampleRate))
         return if (downmix) {
-            AudioProcessor.AudioFormat(inputAudioFormat.sampleRate, 2, C.ENCODING_PCM_16BIT)
+            AudioProcessor.AudioFormat(inputAudioFormat.sampleRate, mix.size, C.ENCODING_PCM_16BIT)
         } else {
             inputAudioFormat
         }
@@ -4669,12 +4693,8 @@ private class PlayerOutputAudioProcessor(
             output.put(slice)
         } else {
             repeat(frames) {
-                if (downmix) {
-                    readFrame(input, inputChannels)
-                    downmixToStereo(inputChannels)
-                } else {
-                    readFrame(input, inputChannels)
-                }
+                readFrame(input, inputChannels)
+                if (downmix) downmixFrame(inputChannels)
                 var frameGain = gain
                 if (night) {
                     val coefficient = if (frameMeanSquare > nightLevel) nightAttackCoefficient else nightReleaseCoefficient
@@ -4724,18 +4744,21 @@ private class PlayerOutputAudioProcessor(
         return 10f.pow(gainDb / 20f)
     }
 
-    private fun downmixToStereo(channels: Int) {
-        val frontLeft = frame[0]
-        val frontRight = frame[1]
-        val center = frame[2]
-        var surroundLeft = frame[4]
-        var surroundRight = frame[5]
-        if (channels == 8) {
-            surroundLeft += frame[6]
-            surroundRight += frame[7]
+    /** Stereo, or 5.1 from 6.1 and up, where there are more channels than [maxChannels]. */
+    private fun downmixOutputs(channels: Int): Int = when {
+        maxChannels == 0 || channels <= maxChannels -> channels
+        maxChannels < 6 -> 2
+        else -> 6
+    }
+
+    private fun downmixFrame(channels: Int) {
+        for (output in mix.indices) {
+            val row = mix[output]
+            var sum = 0f
+            for (channel in 0 until channels) sum += row[channel] * frame[channel]
+            mixed[output] = sum
         }
-        frame[0] = DOWNMIX_SCALE * (frontLeft + center + SURROUND_COEFFICIENT * surroundLeft)
-        frame[1] = DOWNMIX_SCALE * (frontRight + center + SURROUND_COEFFICIENT * surroundRight)
+        mixed.copyInto(frame, endIndex = mix.size)
     }
 
     override fun onFlush() {
@@ -4747,6 +4770,7 @@ private class PlayerOutputAudioProcessor(
     override fun onReset() {
         limiterGain = 1f
         downmix = false
+        mix = emptyArray()
         nightLevel = 0f
         nightGain = 1f
     }
@@ -4756,8 +4780,6 @@ private class PlayerOutputAudioProcessor(
         const val SHORT_SCALE = 32768f
         const val LIMITER_CEILING = 0.94f
         const val LIMITER_RELEASE_SECONDS = 0.15f
-        const val SURROUND_COEFFICIENT = 0.707f
-        const val DOWNMIX_SCALE = 0.8f
         const val NIGHT_THRESHOLD_DB = -24f
         const val NIGHT_RATIO = 6f
         const val NIGHT_MAKEUP_DB = 12f
