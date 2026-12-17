@@ -26,7 +26,8 @@ data class SearchSuggestion(
  * Type-ahead title suggestions for the Search screen.
  *
  * TMDB's `search/multi` powers the suggestions in every mode (addons or media server), so they show
- * up as soon as the user types, before any addon/server search has answered. When a media server is
+ * up as soon as the user types, before any addon/server search has answered. TMDB suggestions follow
+ * the TMDB enrichment toggle and only use the user's own API key. When a media server is
  * connected, titles from its search results are merged in first, so library matches lead the list.
  */
 object SearchSuggestionRepository {
@@ -37,18 +38,24 @@ object SearchSuggestionRepository {
     private val cacheMutex = Mutex()
     private val cache = linkedMapOf<String, List<SearchSuggestion>>()
 
-    /** Fetches TMDB title suggestions for [query]. Returns an empty list on failure. */
+    /**
+     * Fetches TMDB title suggestions for [query]. Returns an empty list on failure, when TMDB
+     * enrichment is turned off, or when the user has not entered their own TMDB API key
+     * (the app's built-in key is never used here).
+     */
     suspend fun tmdbSuggestions(query: String): List<SearchSuggestion> {
         val normalized = query.trim()
         if (normalized.length < 2) return emptyList()
         val settings = TmdbSettingsRepository.snapshot()
+        if (!settings.enabled) return emptyList()
+        val apiKey = settings.apiKey.trim().takeIf(String::isNotBlank) ?: return emptyList()
         val language = settings.language.ifBlank { "en" }
-        val cacheKey = "${language.lowercase()}|${normalized.lowercase()}"
+        val cacheKey = "${apiKey.hashCode()}|${language.lowercase()}|${normalized.lowercase()}"
         cacheMutex.withLock { cache[cacheKey] }?.let { return it }
 
         val url = buildTmdbUrl(
             endpoint = "search/multi",
-            apiKey = TmdbSettingsRepository.effectiveApiKey(),
+            apiKey = apiKey,
             query = mapOf(
                 "query" to normalized.encodeURLParameter(),
                 "language" to language.encodeURLParameter(),
