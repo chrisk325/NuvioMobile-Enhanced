@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.format.formatUsdAmountForDisplay
+import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
 import com.nuvio.app.core.i18n.localizedMediaStatusLabel
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.formatRuntimeForDisplay
@@ -40,8 +41,19 @@ fun DetailAdditionalInfoSection(
         meta.status?.let {
             add(stringResource(Res.string.details_status) to localizedMediaStatusLabel(it, isSeriesLike))
         }
-        meta.releaseInfo?.let {
-            add(stringResource(Res.string.details_release_info) to formatReleaseDateForDisplay(it))
+        val exactReleaseDate = listOfNotNull(meta.releaseDate, meta.releaseInfo)
+            .firstOrNull { parseEpisodeReleaseLocalDate(it) != null }
+        if (exactReleaseDate != null) {
+            val label = if (isSeriesLike) {
+                stringResource(Res.string.details_first_aired)
+            } else {
+                stringResource(Res.string.details_release_date)
+            }
+            add(label to formatReleaseDateForDisplay(exactReleaseDate))
+        } else {
+            meta.releaseInfo?.takeIf(String::isNotBlank)?.let {
+                add(stringResource(Res.string.details_release_info) to formatReleaseDateForDisplay(it))
+            }
         }
         formatRuntimeForDisplay(meta.runtime)?.let {
             add(stringResource(Res.string.details_runtime) to it)

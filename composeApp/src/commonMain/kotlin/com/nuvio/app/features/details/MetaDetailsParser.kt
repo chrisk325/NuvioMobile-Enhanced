@@ -43,7 +43,9 @@ internal object MetaDetailsParser {
             landscapePoster = meta.string("landscapePoster")?.takeIf(String::isNotBlank),
             logo = meta.string("logo"),
             description = meta.string("description"),
+            tagline = meta.tagline(),
             releaseInfo = meta.string("releaseInfo"),
+            releaseDate = meta.string("released")?.trim()?.takeIf(String::isNotBlank),
             lastAirDate = meta.string("lastAirDate"),
             status = meta.string("status"),
             imdbRating = meta.string("imdbRating"),
@@ -53,6 +55,7 @@ internal object MetaDetailsParser {
             director = meta.directors(links),
             writer = meta.writers(links),
             cast = meta.cast(links),
+            crew = meta.crew(links),
             country = meta.string("country"),
             awards = meta.string("awards"),
             language = meta.string("language"),
@@ -164,6 +167,33 @@ internal object MetaDetailsParser {
             .map(String::trim)
             .filter(String::isNotBlank)
             .distinct()
+    }
+
+    private fun JsonObject.tagline(): String? {
+        val appExtras = this["app_extras"] as? JsonObject
+        return listOf(string("tagline"), appExtras?.string("tagline"))
+            .firstNotNullOfOrNull { value -> value?.trim()?.takeIf(String::isNotBlank) }
+    }
+
+    /**
+     * Directors, then writers, as people with their photos when the addon sends them in
+     * `app_extras` (AIOMetadata does), else by name only.
+     */
+    private fun JsonObject.crew(links: List<MetaLink>): List<MetaPerson> {
+        val appExtras = this["app_extras"] as? JsonObject
+        val directorNames = directors(links)
+        val writerNames = writers(links)
+        if (directorNames.isEmpty() && writerNames.isEmpty()) return emptyList()
+        val directorRole = runBlocking { getString(Res.string.person_role_director) }
+        val writerRole = runBlocking { getString(Res.string.person_role_writer) }
+        val directorsWithPhotos = appExtras.people("directors").map { it.copy(role = directorRole) }
+        val writersWithPhotos = appExtras.people("writers").map { it.copy(role = writerRole) }
+        return mergePeople(
+            directorsWithPhotos,
+            directorNames.map { MetaPerson(name = it, role = directorRole) },
+            writersWithPhotos,
+            writerNames.map { MetaPerson(name = it, role = writerRole) },
+        )
     }
 
     private fun JsonObject.cast(links: List<MetaLink>): List<MetaPerson> {

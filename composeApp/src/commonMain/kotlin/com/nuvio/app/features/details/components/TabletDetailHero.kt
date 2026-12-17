@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
@@ -339,6 +340,14 @@ fun TabletDetailHero(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (!meta.tagline.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(space.s12))
+                DetailTagline(
+                    tagline = meta.tagline,
+                    modifier = Modifier.widthIn(max = 560.dp),
+                    textAlign = TextAlign.Start,
+                )
+            }
             if (showOverview) {
                 Spacer(modifier = Modifier.height(space.s20))
                 TabletHeroMetaRow(meta = meta, showImdbRating = showOverallRatings && !isMdbListActive)
@@ -355,6 +364,10 @@ fun TabletDetailHero(
                         )
                     }
                 }
+                DetailNextEpisodeLine(
+                    meta = meta,
+                    modifier = Modifier.padding(top = space.s12),
+                )
             }
             if (meta.genres.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(space.s12))

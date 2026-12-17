@@ -13,12 +13,13 @@ internal actual fun formatCalendarDate(
     localeTag: String,
     includeYear: Boolean,
     abbreviatedMonth: Boolean,
+    withWeekday: Boolean,
 ): String {
     val epochMs = parseEpisodeReleaseEpochMs(isoDate) ?: return isoDate
     val date = NSDate.dateWithTimeIntervalSince1970(epochMs / 1_000.0)
     return NSDateFormatter().apply {
         locale = NSLocale(localeIdentifier = localeTag)
         timeZone = NSTimeZone.timeZoneForSecondsFromGMT(0)
-        setLocalizedDateFormatFromTemplate(calendarDateSkeleton(includeYear, abbreviatedMonth))
+        setLocalizedDateFormatFromTemplate(calendarDateSkeleton(includeYear, abbreviatedMonth, withWeekday))
     }.stringFromDate(date)
 }

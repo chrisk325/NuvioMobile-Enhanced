@@ -539,7 +539,7 @@ object MetaDetailsRepository {
         // AIOMetadata's results already follow its own provider, language and art choices; TMDB
         // enrichment would overwrite them, so they are kept as they are while it is used everywhere.
         val keepAsIs = AioMetadataIntegration.isBuiltIn(manifest) && AioMetadataIntegration.isActive()
-        val tmdbEnriched = if (keepAsIs) {
+        val tmdbEnrichedBase = if (keepAsIs) {
             // Only what the details screen needs is added: season posters and cast members' TMDB ids.
             withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
                 AioMetadataIntegration.fillDetailGaps(result, id)
@@ -554,6 +554,12 @@ object MetaDetailsRepository {
                 )
             }
         }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: result
+        val withExtras = runCatching {
+            withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
+                TmdbMetadataService.fillDetailExtras(meta = tmdbEnrichedBase, fallbackItemId = id)
+            }
+        }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: tmdbEnrichedBase
+        val tmdbEnriched = withExtras
         val enriched = if (includeMdbList) {
             MdbListSettingsRepository.ensureLoaded()
             runCatching {

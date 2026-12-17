@@ -10,8 +10,9 @@ internal actual fun formatCalendarDate(
     localeTag: String,
     includeYear: Boolean,
     abbreviatedMonth: Boolean,
+    withWeekday: Boolean,
 ): String {
     val locale = Locale.forLanguageTag(localeTag)
-    val pattern = DateFormat.getBestDateTimePattern(locale, calendarDateSkeleton(includeYear, abbreviatedMonth))
+    val pattern = DateFormat.getBestDateTimePattern(locale, calendarDateSkeleton(includeYear, abbreviatedMonth, withWeekday))
     return DateTimeFormatter.ofPattern(pattern, locale).format(LocalDate.parse(isoDate))
 }

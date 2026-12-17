@@ -49,51 +49,99 @@ import org.jetbrains.compose.resources.stringResource
 fun DetailCastSection(
     cast: List<MetaPerson>,
     modifier: Modifier = Modifier,
+    crew: List<MetaPerson> = emptyList(),
     showHeader: Boolean = true,
     horizontalScrollPadding: Dp = 0.dp,
     onCastClick: ((MetaPerson, String?) -> Unit)? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
-    if (cast.isEmpty()) return
+    if (cast.isEmpty() && crew.isEmpty()) return
 
-    DetailSection(
-        title = stringResource(Res.string.settings_meta_cast),
-        modifier = modifier,
-        showHeader = showHeader,
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        BoxWithConstraints {
-            val sizing = castSectionSizing(maxWidth.value)
-
-            LazyRow(
-                flingBehavior = rememberRowGlideFlingBehavior(),
-                state = rememberLookAheadRowState(),
-                modifier = Modifier
-                    .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
-                horizontalArrangement = Arrangement.spacedBy(sizing.avatarGap),
+        if (cast.isNotEmpty()) {
+            DetailSection(
+                title = stringResource(Res.string.settings_meta_cast),
+                showHeader = showHeader,
             ) {
-                itemsIndexed(
-                    items = cast,
-                    key = { index, person -> "${person.name}-${person.role.orEmpty()}-${person.photo.orEmpty()}-$index" },
-                ) { index, person ->
-                    val sharedTransitionKey = person.tmdbId
-                        ?.takeIf { it > 0 }
-                        ?.let { castAvatarSharedTransitionKey(it, occurrenceIndex = index) }
-                    CastItem(
-                        person = person,
-                        sharedTransitionKey = sharedTransitionKey,
-                        sizing = sizing,
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        onClick = if (onCastClick != null && person.tmdbId != null && person.tmdbId > 0) {
-                            { onCastClick(person, sharedTransitionKey) }
-                        } else {
-                            null
-                        },
-                    )
-                }
+                PeopleRow(
+                    people = cast,
+                    keyPrefix = "cast",
+                    occurrenceOffset = 0,
+                    horizontalScrollPadding = horizontalScrollPadding,
+                    onCastClick = onCastClick,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                )
+            }
+        }
+        if (crew.isNotEmpty()) {
+            DetailSection(
+                title = stringResource(Res.string.details_crew),
+                // Below the cast the crew needs its own title to tell the two rows apart.
+                showHeader = showHeader || cast.isNotEmpty(),
+            ) {
+                PeopleRow(
+                    people = crew,
+                    keyPrefix = "crew",
+                    // Keeps shared-element keys apart from the cast's when a person is in both.
+                    occurrenceOffset = cast.size,
+                    horizontalScrollPadding = horizontalScrollPadding,
+                    onCastClick = onCastClick,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalSharedTransitionApi::class)
+private fun PeopleRow(
+    people: List<MetaPerson>,
+    keyPrefix: String,
+    occurrenceOffset: Int,
+    horizontalScrollPadding: Dp,
+    onCastClick: ((MetaPerson, String?) -> Unit)?,
+    sharedTransitionScope: SharedTransitionScope?,
+    animatedVisibilityScope: AnimatedVisibilityScope?,
+) {
+    BoxWithConstraints {
+        val sizing = castSectionSizing(maxWidth.value)
+
+        LazyRow(
+            flingBehavior = rememberRowGlideFlingBehavior(),
+            state = rememberLookAheadRowState(),
+            modifier = Modifier
+                .nuvioHorizontalScrollBleed(horizontalScrollPadding)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
+            horizontalArrangement = Arrangement.spacedBy(sizing.avatarGap),
+            verticalAlignment = Alignment.Top,
+        ) {
+            itemsIndexed(
+                items = people,
+                key = { index, person -> "$keyPrefix-${person.name}-${person.role.orEmpty()}-${person.photo.orEmpty()}-$index" },
+            ) { index, person ->
+                val sharedTransitionKey = person.tmdbId
+                    ?.takeIf { it > 0 }
+                    ?.let { castAvatarSharedTransitionKey(it, occurrenceIndex = occurrenceOffset + index) }
+                CastItem(
+                    person = person,
+                    sharedTransitionKey = sharedTransitionKey,
+                    sizing = sizing,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    onClick = if (onCastClick != null && person.tmdbId != null && person.tmdbId > 0) {
+                        { onCastClick(person, sharedTransitionKey) }
+                    } else {
+                        null
+                    },
+                )
             }
         }
     }
@@ -188,7 +236,7 @@ private fun CastItem(
             ),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (!person.role.isNullOrBlank()) {
@@ -200,7 +248,7 @@ private fun CastItem(
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
