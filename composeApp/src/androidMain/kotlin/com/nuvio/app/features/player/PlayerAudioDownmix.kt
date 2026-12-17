@@ -6,18 +6,16 @@ package com.nuvio.app.features.player
  */
 private enum class ChannelRole { L, R, C, LFE, LS, RS, BC, TFL, TFR, TBL, TBR }
 
-private val channelRoles: Map<Int, List<ChannelRole>> = with(ChannelRole) {
-    mapOf(
-        3 to listOf(L, R, C),
-        4 to listOf(L, R, LS, RS),
-        5 to listOf(L, R, C, LS, RS),
-        6 to listOf(L, R, C, LFE, LS, RS),
-        7 to listOf(L, R, C, LFE, LS, RS, BC),
-        8 to listOf(L, R, C, LFE, LS, RS, LS, RS),
-        10 to listOf(L, R, C, LFE, LS, RS, TFL, TFR, TBL, TBR),
-        12 to listOf(L, R, C, LFE, LS, RS, LS, RS, TFL, TFR, TBL, TBR),
-    )
-}
+private val channelRoles: Map<Int, List<ChannelRole>> = mapOf(
+    3 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.C),
+    4 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.LS, ChannelRole.RS),
+    5 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.C, ChannelRole.LS, ChannelRole.RS),
+    6 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.C, ChannelRole.LFE, ChannelRole.LS, ChannelRole.RS),
+    7 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.C, ChannelRole.LFE, ChannelRole.LS, ChannelRole.RS, ChannelRole.BC),
+    8 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.C, ChannelRole.LFE, ChannelRole.LS, ChannelRole.RS, ChannelRole.LS, ChannelRole.RS),
+    10 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.C, ChannelRole.LFE, ChannelRole.LS, ChannelRole.RS, ChannelRole.TFL, ChannelRole.TFR, ChannelRole.TBL, ChannelRole.TBR),
+    12 to listOf(ChannelRole.L, ChannelRole.R, ChannelRole.C, ChannelRole.LFE, ChannelRole.LS, ChannelRole.RS, ChannelRole.LS, ChannelRole.RS, ChannelRole.TFL, ChannelRole.TFR, ChannelRole.TBL, ChannelRole.TBR),
+)
 
 private const val HALF_POWER = 0.70710678f
 
