@@ -8,6 +8,9 @@ import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.buildTmdbUrl
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
@@ -53,34 +56,8 @@ object SearchSuggestionRepository {
         val cacheKey = "${apiKey.hashCode()}|${language.lowercase()}|${normalized.lowercase()}"
         cacheMutex.withLock { cache[cacheKey] }?.let { return it }
 
-        val url = buildTmdbUrl(
-            endpoint = "search/multi",
-            apiKey = apiKey,
-            query = mapOf(
-                "query" to normalized.encodeURLParameter(),
-                "language" to language.encodeURLParameter(),
-                "include_adult" to "false",
-                "page" to "1",
-            ),
-        )
         val suggestions = try {
-            val body = json.decodeFromString<TmdbMultiSearchResponse>(httpGetText(url))
-            body.results
-                .asSequence()
-                .filter { it.mediaType == "movie" || it.mediaType == "tv" }
-                .mapNotNull { result ->
-                    val title = (result.title ?: result.name)?.trim()?.takeIf(String::isNotBlank)
-                        ?: return@mapNotNull null
-                    SearchSuggestion(
-                        title = title,
-                        year = (result.releaseDate ?: result.firstAirDate)
-                            ?.take(4)
-                            ?.takeIf { it.length == 4 && it.all(Char::isDigit) },
-                    )
-                }
-                .distinctBy { it.dedupeKey() }
-                .take(MAX_SUGGESTIONS)
-                .toList()
+            fetchSuggestions(normalized, apiKey, language)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -95,6 +72,85 @@ object SearchSuggestionRepository {
         return suggestions
     }
 
+    /**
+     * Searches TMDB for [query]. If none of the results actually contain what was typed (usually a
+     * typo: "avenfers", "avvenger", "avender"), a few looser queries from
+     * [SearchFuzzyMatcher.fallbackQueries] are searched too, and every candidate within the allowed
+     * number of typos is ranked by closeness, then popularity.
+     */
+    private suspend fun fetchSuggestions(
+        query: String,
+        apiKey: String,
+        language: String,
+    ): List<SearchSuggestion> {
+        val primary = searchMulti(query, apiKey, language)
+        if (primary.any { SearchFuzzyMatcher.distance(query, it.title) == 0 }) {
+            return primary.toSuggestions().take(MAX_SUGGESTIONS)
+        }
+
+        val fallbackQueries = SearchFuzzyMatcher.fallbackQueries(query)
+        if (fallbackQueries.isEmpty()) return primary.toSuggestions().take(MAX_SUGGESTIONS)
+        InAppLogger.debug("Search/Suggestions", "no close match, fuzzy fallback queries=${fallbackQueries.size}")
+        val fallback = coroutineScope {
+            fallbackQueries
+                .map { fallbackQuery ->
+                    async {
+                        try {
+                            searchMulti(fallbackQuery, apiKey, language)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Throwable) {
+                            emptyList()
+                        }
+                    }
+                }
+                .awaitAll()
+                .flatten()
+        }
+
+        val allowedTypos = SearchFuzzyMatcher.allowedTypos(query)
+        val close = (primary + fallback)
+            .map { candidate -> candidate to SearchFuzzyMatcher.distance(query, candidate.title) }
+            .filter { (_, distance) -> distance <= allowedTypos }
+            .sortedWith(
+                compareBy<Pair<TmdbCandidate, Int>> { (_, distance) -> distance }
+                    .thenByDescending { (candidate, _) -> candidate.popularity },
+            )
+            .map { (candidate, _) -> candidate }
+        // Keep TMDB's own (non-close) hits for the typed query after the corrected ones.
+        return (close + primary).toSuggestions().take(MAX_SUGGESTIONS)
+    }
+
+    private suspend fun searchMulti(query: String, apiKey: String, language: String): List<TmdbCandidate> {
+        val url = buildTmdbUrl(
+            endpoint = "search/multi",
+            apiKey = apiKey,
+            query = mapOf(
+                "query" to query.encodeURLParameter(),
+                "language" to language.encodeURLParameter(),
+                "include_adult" to "false",
+                "page" to "1",
+            ),
+        )
+        val body = json.decodeFromString<TmdbMultiSearchResponse>(httpGetText(url))
+        return body.results
+            .filter { it.mediaType == "movie" || it.mediaType == "tv" }
+            .mapNotNull { result ->
+                val title = (result.title ?: result.name)?.trim()?.takeIf(String::isNotBlank)
+                    ?: return@mapNotNull null
+                TmdbCandidate(
+                    title = title,
+                    year = (result.releaseDate ?: result.firstAirDate)
+                        ?.take(4)
+                        ?.takeIf { it.length == 4 && it.all(Char::isDigit) },
+                    popularity = result.popularity ?: 0.0,
+                )
+            }
+    }
+
+    private fun List<TmdbCandidate>.toSuggestions(): List<SearchSuggestion> =
+        map { SearchSuggestion(title = it.title, year = it.year) }.distinctBy { it.dedupeKey() }
+
     /** Titles from media-server search sections (already loaded by [SearchRepository]) that match [query]. */
     fun serverSuggestions(query: String, sections: List<HomeCatalogSection>): List<SearchSuggestion> {
         val normalized = query.trim()
@@ -103,7 +159,8 @@ object SearchSuggestionRepository {
             .asSequence()
             .filter { it.target is CatalogTarget.Server }
             .flatMap { it.items.asSequence() }
-            .filter { it.name.contains(normalized, ignoreCase = true) }
+            // Typo-tolerant, so a library title still shows up for "avenfers".
+            .filter { SearchFuzzyMatcher.matches(normalized, it.name) }
             .map { item ->
                 SearchSuggestion(
                     title = item.name.trim(),
@@ -151,4 +208,11 @@ private data class TmdbMultiSearchResult(
     val name: String? = null,
     @SerialName("release_date") val releaseDate: String? = null,
     @SerialName("first_air_date") val firstAirDate: String? = null,
+    val popularity: Double? = null,
+)
+
+private data class TmdbCandidate(
+    val title: String,
+    val year: String?,
+    val popularity: Double,
 )
