@@ -1827,6 +1827,8 @@
     <string name="settings_tmdb_module_basic_info_description">Description, genres, and rating from TMDB</string>
     <string name="settings_tmdb_module_collections">Collections</string>
     <string name="settings_tmdb_module_collections_description">TMDB movie collections in release order</string>
+    <string name="settings_tmdb_module_search_suggestions">Search suggestions</string>
+    <string name="settings_tmdb_module_search_suggestions_description">Suggest movie and show titles from TMDB while you type in Search</string>
     <string name="settings_tmdb_module_credits">Credits</string>
     <string name="settings_tmdb_module_credits_description">Cast with photos, director, and writer from TMDB</string>
     <string name="settings_tmdb_module_details">Details</string>

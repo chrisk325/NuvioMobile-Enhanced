@@ -36,6 +36,8 @@ import nuvio.composeapp.generated.resources.settings_tmdb_module_basic_info
 import nuvio.composeapp.generated.resources.settings_tmdb_module_basic_info_description
 import nuvio.composeapp.generated.resources.settings_tmdb_module_collections
 import nuvio.composeapp.generated.resources.settings_tmdb_module_collections_description
+import nuvio.composeapp.generated.resources.settings_tmdb_module_search_suggestions
+import nuvio.composeapp.generated.resources.settings_tmdb_module_search_suggestions_description
 import nuvio.composeapp.generated.resources.settings_tmdb_module_credits
 import nuvio.composeapp.generated.resources.settings_tmdb_module_credits_description
 import nuvio.composeapp.generated.resources.settings_tmdb_module_details
@@ -234,6 +236,15 @@ internal fun LazyListScope.tmdbSettingsContent(
                     checked = settings.useCollections,
                     enabled = enrichmentControlsEnabled,
                     onCheckedChange = TmdbSettingsRepository::setUseCollections,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                TmdbToggleRow(
+                    isTablet = isTablet,
+                    title = stringResource(Res.string.settings_tmdb_module_search_suggestions),
+                    description = stringResource(Res.string.settings_tmdb_module_search_suggestions_description),
+                    checked = settings.useSearchSuggestions,
+                    enabled = enrichmentControlsEnabled,
+                    onCheckedChange = TmdbSettingsRepository::setUseSearchSuggestions,
                 )
             }
         }

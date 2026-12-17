@@ -198,12 +198,12 @@ fun SearchScreen(
         }
     }
 
-    // Type-ahead suggestions (TMDB; only with enrichment on and a user-provided key), debounced more lightly than the full search.
+    // Type-ahead suggestions (TMDB; only with enrichment + its search suggestions module on and a user-provided key), debounced more lightly than the full search.
     val tmdbSettings by TmdbSettingsRepository.uiState.collectAsStateWithLifecycle()
-    ScreenActivityEffect(query, tmdbSettings.enabled, tmdbSettings.apiKey) { screenActive ->
+    ScreenActivityEffect(query, tmdbSettings.enabled, tmdbSettings.useSearchSuggestions, tmdbSettings.apiKey) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
         val normalizedQuery = query.trim()
-        if (normalizedQuery.length < 2 || !tmdbSettings.enabled || tmdbSettings.apiKey.isBlank()) {
+        if (normalizedQuery.length < 2 || !tmdbSettings.enabled || !tmdbSettings.useSearchSuggestions || tmdbSettings.apiKey.isBlank()) {
             tmdbSuggestions = "" to emptyList()
             return@ScreenActivityEffect
         }

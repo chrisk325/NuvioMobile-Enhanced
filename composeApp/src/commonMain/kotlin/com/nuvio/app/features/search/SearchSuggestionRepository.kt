@@ -40,14 +40,14 @@ object SearchSuggestionRepository {
 
     /**
      * Fetches TMDB title suggestions for [query]. Returns an empty list on failure, when TMDB
-     * enrichment is turned off, or when the user has not entered their own TMDB API key
+     * enrichment or its search suggestions module is turned off, or when the user has not entered their own TMDB API key
      * (the app's built-in key is never used here).
      */
     suspend fun tmdbSuggestions(query: String): List<SearchSuggestion> {
         val normalized = query.trim()
         if (normalized.length < 2) return emptyList()
         val settings = TmdbSettingsRepository.snapshot()
-        if (!settings.enabled) return emptyList()
+        if (!settings.enabled || !settings.useSearchSuggestions) return emptyList()
         val apiKey = settings.apiKey.trim().takeIf(String::isNotBlank) ?: return emptyList()
         val language = settings.language.ifBlank { "en" }
         val cacheKey = "${apiKey.hashCode()}|${language.lowercase()}|${normalized.lowercase()}"
