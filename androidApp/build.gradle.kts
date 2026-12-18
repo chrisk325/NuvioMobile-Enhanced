@@ -224,7 +224,9 @@ abstract class CargoNdkBuild @Inject constructor(private val exec: ExecOperation
 val native = rootProject.layout.projectDirectory.dir("native")
 val rust = tasks.register<CargoNdkBuild>("buildRust") {
     workspace = native
-    sources.from(fileTree(native) { exclude("target/**", "**/*.md") })
+    // Downloaded prebuilt binaries (and their in-flight .part files) live under native/ too, but are
+    // not Rust sources; tracking them raced with their download tasks and failed the build.
+    sources.from(fileTree(native) { exclude("target/**", "**/*.md", "**/prebuilt/**", "**/*.part") })
     crate = "aiostreams-native-android"
     abis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     minSdk = libs.versions.android.minSdk.get().toInt()
