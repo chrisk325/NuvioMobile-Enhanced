@@ -129,7 +129,7 @@ jobs:
           name: baseline-profile
           path: |
             androidApp/src/main/baseline-prof.txt
-            baselineprofile/build/outputs/connected_android_test_additional_output/
+            baselineprofile/build/device-output/
           if-no-files-found: error
 
       - name: Commit profile

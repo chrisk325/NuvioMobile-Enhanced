@@ -9,40 +9,19 @@ cd "$(dirname "$0")/.."
 
 addon_manifest_url="${1:-}"
 iterations="${2:-5}"
-results_dir="baselineprofile/build/outputs/connected_android_test_additional_output"
+results_dir="baselineprofile/build/device-output/scroll-benchmark"
+rm -rf "${results_dir}"
 
-if ! adb get-state >/dev/null 2>&1; then
-  echo "No device or emulator is connected (adb get-state failed)." >&2
-  exit 1
-fi
-
-# The benchmark variant the baselineprofile plugin adds to this module, for the full flavor.
-available_tasks="$(./gradlew -q -Pnuvio.android.distribution=full :baselineprofile:tasks --all | awk '{print $1}')"
-task="$(grep -E '^connectedFull(Benchmark)?(Release)?(Benchmark)?AndroidTest$' <<<"${available_tasks}" | grep -i benchmark | head -n 1 || true)"
-if [[ -z "${task}" ]]; then
-  echo "No benchmark test task found on :baselineprofile. Available connected tasks:" >&2
-  grep '^connected' <<<"${available_tasks}" >&2 || true
-  exit 1
-fi
-echo "Running :baselineprofile:${task}"
-
-args=(
-  ":baselineprofile:${task}"
-  --stacktrace
-  -Pnuvio.android.distribution=full
-  "-Pandroid.testInstrumentationRunnerArguments.class=com.nuvio.baselineprofile.ScrollBenchmark"
-  "-Pandroid.testInstrumentationRunnerArguments.benchmarkIterations=${iterations}"
-)
-if [[ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" == "1" ]]; then
-  # Frame times on an emulator are only comparable with each other; allow the run anyway.
-  args+=("-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY")
-fi
-if [[ -n "${addon_manifest_url}" ]]; then
-  args+=("-Pandroid.testInstrumentationRunnerArguments.addonManifestUrl=${addon_manifest_url}")
-fi
-
+# Build the APKs first, without the emulator running:
+#   ./gradlew :androidApp:packageFullBenchmarkRelease :baselineprofile:packageFullBenchmarkRelease \
+#     -Pnuvio.android.distribution=full
 status=0
-./gradlew "${args[@]}" || status=$?
+./scripts/run-device-instrumentation.sh benchmarkRelease \
+  com.nuvio.baselineprofile.ScrollBenchmark "${results_dir}" \
+  "androidx.benchmark.enabledRules=Macrobenchmark" \
+  "androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY" \
+  "benchmarkIterations=${iterations}" \
+  "addonManifestUrl=${addon_manifest_url}" || status=$?
 
 summary="$(python3 - "${results_dir}" <<'PY'
 import glob, json, os, sys
@@ -84,7 +63,7 @@ echo "${summary}"
 {
   echo "### Scroll benchmark"
   echo
-  echo "- Task: \`:baselineprofile:${task}\`, ${iterations} iterations per journey"
+  echo "- ${iterations} iterations per journey, full distribution, benchmarkRelease build"
   echo
   echo "${summary}"
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

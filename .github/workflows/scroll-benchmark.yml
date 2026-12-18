@@ -133,5 +133,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: scroll-benchmark-results
-          path: baselineprofile/build/outputs/connected_android_test_additional_output/
+          path: baselineprofile/build/device-output/
           if-no-files-found: warn
