@@ -1,6 +1,8 @@
 package com.nuvio.baselineprofile
 
 import android.graphics.Rect
+import android.os.SystemClock
+import android.util.Log
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -17,6 +19,10 @@ import androidx.test.uiautomator.Until
 internal object Journeys {
     const val DEFAULT_PACKAGE_NAME = "com.nuvio.media"
     const val UI_TIMEOUT_MS = 10_000L
+    /** Catalog rows load from the network after the home list itself is on screen. */
+    const val CONTENT_TIMEOUT_MS = 20_000L
+    const val POLL_INTERVAL_MS = 500L
+    const val LOG_TAG = "NuvioJourneys"
     const val VERTICAL_FLINGS = 3
     const val MAX_ROWS_PER_SCREEN = 2
     const val DETAIL_VISITS = 2
@@ -110,7 +116,16 @@ internal fun MacrobenchmarkScope.launchToHome(): Boolean {
     }
     device.waitForIdle()
     prepareApp()
-    return device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) != null
+    if (device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) == null) {
+        Log.w(Journeys.LOG_TAG, "Home list did not appear")
+        return false
+    }
+    // Wait here, outside the measured block, for the catalog rows: a journey that looked for them
+    // straight after launch found none, did nothing and left the benchmark with no frames.
+    val rowsReady = awaitHorizontalRows().isNotEmpty()
+    if (!rowsReady) Log.w(Journeys.LOG_TAG, "No poster rows appeared on home")
+    device.waitForIdle()
+    return true
 }
 
 private const val APP_WINDOW_TIMEOUT_MS = 60_000L
@@ -139,13 +154,53 @@ private fun MacrobenchmarkScope.horizontalRows(): List<UiObject2> = try {
     emptyList()
 }
 
+/**
+ * Waits up to [timeoutMs] for horizontal poster rows on screen. If none show while the page is
+ * loaded, the rows may be below the fold (under a hero), so the main list is scrolled down once.
+ */
+private fun MacrobenchmarkScope.awaitHorizontalRows(timeoutMs: Long = Journeys.CONTENT_TIMEOUT_MS): List<UiObject2> {
+    val deadline = SystemClock.uptimeMillis() + timeoutMs
+    var scrolled = false
+    while (true) {
+        val rows = horizontalRows()
+        if (rows.isNotEmpty()) return rows
+        val remaining = deadline - SystemClock.uptimeMillis()
+        if (remaining <= 0) return emptyList()
+        if (!scrolled && remaining < timeoutMs / 2) {
+            scrolled = true
+            mainList()?.let { list ->
+                try {
+                    list.setGestureMargin(device.displayWidth / 5)
+                    list.scroll(Direction.DOWN, 0.5f)
+                } catch (_: StaleObjectException) {
+                }
+            }
+        }
+        SystemClock.sleep(Journeys.POLL_INTERVAL_MS)
+    }
+}
+
+private fun MacrobenchmarkScope.mainList(): UiObject2? = try {
+    device.findObjects(By.scrollable(true))
+        .filterNot { it.visibleBounds.isHorizontalRow() }
+        .maxByOrNull { it.visibleBounds.height() }
+} catch (_: StaleObjectException) {
+    null
+}
+
 /** Taps the first poster of the [rowIndex]-th horizontal row on screen and waits for the page. */
 internal fun MacrobenchmarkScope.openFirstPoster(rowIndex: Int): Boolean {
-    val rows = horizontalRows()
-    if (rows.isEmpty()) return false
+    val rows = awaitHorizontalRows()
+    if (rows.isEmpty()) {
+        Log.w(Journeys.LOG_TAG, "openFirstPoster: no poster rows on screen")
+        return false
+    }
     val row = rows[rowIndex % rows.size]
     return try {
-        val poster = row.findObject(By.clickable(true)) ?: return false
+        val poster = row.findObject(By.clickable(true)) ?: run {
+            Log.w(Journeys.LOG_TAG, "openFirstPoster: row has no clickable poster")
+            return false
+        }
         poster.click()
         device.waitForIdle()
         device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) != null
@@ -156,9 +211,13 @@ internal fun MacrobenchmarkScope.openFirstPoster(rowIndex: Int): Boolean {
 
 /** Opens the first home row's "View All" catalog grid, if the row has one. */
 internal fun MacrobenchmarkScope.openFirstCatalogGrid(): Boolean {
-    val viewAll = device.findObject(By.text(Journeys.VIEW_ALL))
+    awaitHorizontalRows()
+    val viewAll = device.wait(Until.findObject(By.text(Journeys.VIEW_ALL)), Journeys.UI_TIMEOUT_MS)
         ?: device.findObject(By.desc(Journeys.VIEW_ALL))
-        ?: return false
+        ?: run {
+            Log.w(Journeys.LOG_TAG, "openFirstCatalogGrid: no View All")
+            return false
+        }
     return try {
         viewAll.click()
         device.waitForIdle()
@@ -169,7 +228,12 @@ internal fun MacrobenchmarkScope.openFirstCatalogGrid(): Boolean {
 }
 
 internal fun MacrobenchmarkScope.openTab(label: String): Boolean {
-    val tab = device.findObject(By.desc(label)) ?: device.findObject(By.text(label)) ?: return false
+    val tab = device.wait(Until.findObject(By.desc(label)), Journeys.UI_TIMEOUT_MS)
+        ?: device.findObject(By.text(label))
+        ?: run {
+            Log.w(Journeys.LOG_TAG, "openTab: no tab labelled $label")
+            return false
+        }
     return try {
         tab.click()
         device.waitForIdle()
@@ -181,13 +245,10 @@ internal fun MacrobenchmarkScope.openTab(label: String): Boolean {
 
 /** Flings the tallest scrollable on screen down and back up. */
 internal fun MacrobenchmarkScope.scrollCurrentPage(flings: Int = Journeys.PAGE_FLINGS) {
-    val list = try {
-        device.findObjects(By.scrollable(true))
-            .filterNot { it.visibleBounds.isHorizontalRow() }
-            .maxByOrNull { it.visibleBounds.height() }
-    } catch (_: StaleObjectException) {
-        null
-    } ?: return
+    val list = mainList() ?: device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS)?.let { mainList() } ?: run {
+        Log.w(Journeys.LOG_TAG, "scrollCurrentPage: nothing scrollable")
+        return
+    }
     repeat(flings) { flingSafely(list, Direction.DOWN) }
     repeat(flings) { flingSafely(list, Direction.UP) }
 }
