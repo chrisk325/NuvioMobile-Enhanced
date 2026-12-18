@@ -14,6 +14,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.i18n.localizedMediaStatusLabel
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaExternalRating
@@ -68,6 +71,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailMetaInfo(
     meta: MetaDetails,
@@ -85,6 +89,7 @@ fun DetailMetaInfo(
         val releaseLine = formatMetaReleaseLineForDetails(meta)
         val runtimeText = formatRuntimeForDisplay(meta.runtime)
         val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
+        val statusBadge = detailStatusBadge(meta)
         val validImdbRating = meta.imdbRating
             ?.takeIf { showOverallRatings && !isMdbListActive }
             ?.toDoubleOrNull()
@@ -93,11 +98,14 @@ fun DetailMetaInfo(
         val hasMetaRow = releaseLine != null ||
             runtimeText != null ||
             ageBadge != null ||
+            statusBadge != null ||
             validImdbRating != null
         if (hasMetaRow) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // Wraps onto a second line on narrow phones now that the pill also carries the status.
+            FlowRow(
+                itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 releaseLine?.let { line ->
                     Text(
@@ -115,9 +123,7 @@ fun DetailMetaInfo(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                ageBadge?.let { badge ->
-                    DetailHeroMetaBadge(text = badge)
-                }
+                DetailRatingStatusBadge(ageRating = ageBadge, status = statusBadge)
                 if (validImdbRating != null) {
                     val imdbTextStyle = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
@@ -281,11 +287,40 @@ internal fun MetaLabelValueRow(
     }
 }
 
+/** The meta's status as the TV app shows it ("ENDED", "RELEASED", "ONGOING", ...), or null. */
+@Composable
+internal fun detailStatusBadge(meta: MetaDetails): String? {
+    val status = meta.status?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val type = meta.type.trim().lowercase()
+    val isSeries = type == "series" || type == "tv"
+    return localizedMediaStatusLabel(status, isSeries).uppercase()
+}
+
+/**
+ * Age rating and status in one pill ("TV-14 | ENDED"), as on the TV app's details page;
+ * either alone in its own pill when the other is missing.
+ */
+@Composable
+internal fun DetailRatingStatusBadge(ageRating: String?, status: String?) {
+    val ratingColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val statusColor = MaterialTheme.colorScheme.onBackground
+    when {
+        ageRating != null -> DetailHeroMetaBadge(
+            text = ageRating,
+            contentColor = ratingColor,
+            secondaryText = status,
+            secondaryColor = statusColor,
+        )
+        status != null -> DetailHeroMetaBadge(text = status, contentColor = statusColor)
+    }
+}
+
 @Composable
 internal fun DetailHeroMetaBadge(
     text: String,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     secondaryText: String? = null,
+    secondaryColor: Color = contentColor,
 ) {
     val borderColor = contentColor.copy(alpha = 0.55f)
     Row(
@@ -306,7 +341,7 @@ internal fun DetailHeroMetaBadge(
                     .height(12.dp)
                     .background(borderColor),
             )
-            MetaBadgeText(text = secondary, color = contentColor)
+            MetaBadgeText(text = secondary, color = secondaryColor)
         }
     }
 }
