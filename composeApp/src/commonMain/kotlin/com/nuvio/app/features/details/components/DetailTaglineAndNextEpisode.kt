@@ -31,7 +31,7 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The title's catchphrase, in a light italic like a poster's. */
+/** The title's catchphrase, in a light italic like a poster's, shown in full however long. */
 @Composable
 internal fun DetailTagline(
     tagline: String?,
@@ -50,8 +50,6 @@ internal fun DetailTagline(
         ),
         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
         textAlign = textAlign,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
     )
 }
 
