@@ -216,8 +216,12 @@ fun SearchScreen(
 
         snapshotFlow { listState.layoutInfo }
             .map { layoutInfo ->
-                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                lastVisible >= layoutInfo.totalItemsCount - 4
+                val visibleItems = layoutInfo.visibleItemsInfo
+                val lastVisible = visibleItems.lastOrNull()?.index ?: return@map false
+                // Each Discover list item is a row of posters. Stay several screens ahead so a fast
+                // fling never reaches the end before the next page lands.
+                val aheadThreshold = maxOf(DISCOVER_LOAD_MORE_MIN_ROWS_AHEAD, visibleItems.size * DISCOVER_LOAD_MORE_SCREENS_AHEAD)
+                lastVisible >= layoutInfo.totalItemsCount - 1 - aheadThreshold
             }
             .distinctUntilChanged()
             .filter { it && discoverUiState.canLoadMore && !discoverUiState.isLoading }
@@ -707,3 +711,9 @@ private fun SearchSuggestionRow(
         }
     }
 }
+
+/** Start fetching the next Discover page while at least this many poster rows are still below the viewport. */
+private const val DISCOVER_LOAD_MORE_MIN_ROWS_AHEAD = 12
+
+/** ...or while fewer than this many screenfuls are left below, whichever is larger. */
+private const val DISCOVER_LOAD_MORE_SCREENS_AHEAD = 3

@@ -160,8 +160,11 @@ fun CatalogScreen(
     LaunchedEffect(gridState, uiState.canLoadMore, uiState.isLoading) {
         snapshotFlow { gridState.layoutInfo }
             .map { layoutInfo ->
-                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                lastVisible >= layoutInfo.totalItemsCount - 6
+                val visibleItems = layoutInfo.visibleItemsInfo
+                val lastVisible = visibleItems.lastOrNull()?.index ?: return@map false
+                // Stay several screens ahead so a fast fling never reaches the end before the next page lands.
+                val aheadThreshold = maxOf(CATALOG_LOAD_MORE_MIN_AHEAD, visibleItems.size * CATALOG_LOAD_MORE_SCREENS_AHEAD)
+                lastVisible >= layoutInfo.totalItemsCount - 1 - aheadThreshold
             }
             .distinctUntilChanged()
             .filter { it && uiState.canLoadMore && !uiState.isLoading }
@@ -284,7 +287,8 @@ fun CatalogScreen(
                 } else {
                     null
                 },
-                isRefreshing = uiState.isLoading,
+                // A refresh clears the grid first; a page loading ahead in the background is not a refresh.
+                isRefreshing = uiState.isLoading && uiState.items.isEmpty(),
             )
         }
     }
@@ -517,3 +521,9 @@ private fun catalogGridColumnsForWidth(screenWidth: Dp): Int =
         screenWidth >= 840.dp -> 4
         else -> 3
     }
+
+/** Start fetching the next page while at least this many posters are still below the viewport. */
+private const val CATALOG_LOAD_MORE_MIN_AHEAD = 36
+
+/** ...or while fewer than this many screenfuls of posters are left below, whichever is larger. */
+private const val CATALOG_LOAD_MORE_SCREENS_AHEAD = 3

@@ -123,9 +123,15 @@ private fun HomeCatalogRowSectionContent(
         // so a user parked at the end keeps pulling pages.
         LaunchedEffect(rowState, entries.size, section.nextSkip) {
             snapshotFlow {
+                // Only rows the user has started scrolling fetch ahead, so idle rows cost nothing.
+                val hasScrolled = rowState.firstVisibleItemIndex > 0 || rowState.firstVisibleItemScrollOffset > 0
+                if (!hasScrolled) return@snapshotFlow false
                 val layoutInfo = rowState.layoutInfo
-                val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@snapshotFlow false
-                lastVisibleIndex >= layoutInfo.totalItemsCount - HOME_ROW_LOAD_MORE_THRESHOLD
+                val visibleItems = layoutInfo.visibleItemsInfo
+                val lastVisibleIndex = visibleItems.lastOrNull()?.index ?: return@snapshotFlow false
+                // Stay several screens ahead so a fast fling never reaches the end before the next page lands.
+                val aheadThreshold = maxOf(HOME_ROW_LOAD_MORE_MIN_AHEAD, visibleItems.size * HOME_ROW_LOAD_MORE_SCREENS_AHEAD)
+                lastVisibleIndex >= layoutInfo.totalItemsCount - 1 - aheadThreshold
             }
                 .distinctUntilChanged()
                 .filter { nearEnd -> nearEnd }
@@ -166,5 +172,8 @@ private fun HomeCatalogRowSectionContent(
     }
 }
 
-/** Start fetching the next page while this many posters are still ahead of the viewport. */
-private const val HOME_ROW_LOAD_MORE_THRESHOLD = 6
+/** Start fetching the next page while at least this many posters are still ahead of the viewport. */
+private const val HOME_ROW_LOAD_MORE_MIN_AHEAD = 24
+
+/** ...or while fewer than this many screenfuls of posters are left ahead, whichever is larger. */
+private const val HOME_ROW_LOAD_MORE_SCREENS_AHEAD = 4
