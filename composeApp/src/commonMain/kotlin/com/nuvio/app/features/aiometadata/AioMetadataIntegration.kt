@@ -93,6 +93,8 @@ object AioMetadataIntegration {
         val needsTagline = meta.tagline.isNullOrBlank()
         val needsReleaseDate = meta.releaseDate.isNullOrBlank()
         val needsNextEpisode = !isMovie && meta.nextEpisodeToAir == null
+        // TVDB and some anime metas carry no age rating; TMDB's fills it for the details screen.
+        val needsAgeRating = meta.ageRating.isNullOrBlank()
         // AIOMetadata's meta carries no networks or production companies, so the details screen's
         // Networks / Production row comes from TMDB here, as the TMDB enrichment toggles ask.
         TmdbSettingsRepository.ensureLoaded()
@@ -100,7 +102,7 @@ object AioMetadataIntegration {
         val needsNetworks = !isMovie && tmdbSettings.useNetworks && meta.networks.isEmpty()
         val needsProductions = tmdbSettings.useProductions && meta.productionCompanies.isEmpty()
         if (!needsPosters && !needsCastIds && !needsCrewDetails && !needsTagline && !needsReleaseDate &&
-            !needsNextEpisode && !needsNetworks && !needsProductions
+            !needsNextEpisode && !needsAgeRating && !needsNetworks && !needsProductions
         ) {
             return meta
         }
@@ -117,7 +119,13 @@ object AioMetadataIntegration {
             val details = AioHttp.tmdb(
                 settings,
                 if (isMovie) "/movie/$tmdbId" else "/tv/$tmdbId",
-                mapOf("append_to_response" to "credits"),
+                mapOf(
+                    "append_to_response" to when {
+                        !needsAgeRating -> "credits"
+                        isMovie -> "credits,release_dates"
+                        else -> "credits,content_ratings"
+                    },
+                ),
             )
             var updated = meta
             if (needsPosters) {
@@ -126,6 +134,10 @@ object AioMetadataIntegration {
                     season.str("poster_path")?.let { number to tmdbImage(it, "w500") }
                 }.toMap()
                 updated = updated.copy(seasonPosters = posters + meta.seasonPosters.filterValues(String::isNotBlank))
+            }
+            if (needsAgeRating) {
+                AioMetaEngine.tmdbCertification(settings, details, isMovie)
+                    ?.let { updated = updated.copy(ageRating = it) }
             }
             if (needsTagline) {
                 details.str("tagline")?.trim()?.takeIf(String::isNotBlank)?.let { updated = updated.copy(tagline = it) }

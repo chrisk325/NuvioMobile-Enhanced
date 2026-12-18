@@ -149,6 +149,7 @@ internal object MetaDetailsParser {
             string("ageRating"),
             appExtras?.string("certificationLocal"),
             appExtras?.string("certification"),
+            (this["certification"] as? JsonPrimitive)?.contentOrNull,
         ).firstNotNullOfOrNull { value ->
             value?.trim()?.takeIf(String::isNotBlank)
         }
