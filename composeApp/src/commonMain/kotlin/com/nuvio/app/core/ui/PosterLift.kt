@@ -1,15 +1,15 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
@@ -28,11 +28,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.launch
 
 /** How far a poster shrinks while it is held down. */
 internal const val PosterPressedScale = 0.95f
@@ -40,11 +42,48 @@ internal const val PosterPressedScale = 0.95f
 /** How far a poster grows while a pointer hovers over it (tablets with a trackpad or mouse). */
 internal const val PosterHoveredScale = 1.04f
 
+private val PosterFeedbackSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioLowBouncy,
+    stiffness = Spring.StiffnessMediumLow,
+)
+
 internal val LocalPosterClickAnchor = staticCompositionLocalOf<((PosterZoomAnchor) -> Unit)?> { null }
 
-internal class PosterLiftSource(private val graphicsContext: GraphicsContext) : RememberObserver {
+/**
+ * Where a card was last placed. Kept apart from [PosterLiftSource] and remembered for the card's
+ * whole life, because the source is rebuilt when the card's image changes (artwork arriving on a
+ * card already on screen) and onPlaced does not run again until the card moves.
+ */
+internal class PosterPlacement {
+    var coordinates: LayoutCoordinates? = null
+}
+
+internal class PosterLiftSource(
+    private val graphicsContext: GraphicsContext,
+    private val placement: PosterPlacement = PosterPlacement(),
+) : RememberObserver {
     val layer = graphicsContext.createGraphicsLayer()
-    var bounds: Rect? = null
+
+    /**
+     * The card's place on screen is worked out only when it is asked for (on a click or a long
+     * press). Tracking it with onGloballyPositioned instead would run, and allocate, for every
+     * visible poster on every frame of a scroll.
+     */
+    private var lastBounds: Rect? = null
+
+    /** Where the card sits in the root, unscaled; the last known place once it has left the screen. */
+    val bounds: Rect?
+        get() {
+            val current = placement.coordinates?.takeIf { it.isAttached } ?: return lastBounds
+            val position = current.positionInRoot()
+            return Rect(
+                left = position.x,
+                top = position.y,
+                right = position.x + current.size.width,
+                bottom = position.y + current.size.height,
+            ).also { lastBounds = it }
+        }
+
     var isLifted by mutableStateOf(false)
         private set
     private var rememberCount = 0
@@ -92,31 +131,48 @@ internal fun Modifier.posterCardClickable(
     onPress: (() -> Unit)? = null,
 ): Modifier {
     val graphicsContext = LocalGraphicsContext.current
-    val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext) }
+    val placement = remember { PosterPlacement() }
+    val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext, placement) }
     val onPosterClickAnchor = LocalPosterClickAnchor.current
     val interactive = onClick != null || onLongClick != null
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val feedbackScale by animateFloatAsState(
-        targetValue = when {
-            !interactive -> 1f
-            isPressed -> PosterPressedScale
-            isHovered -> PosterHoveredScale
-            else -> 1f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "posterFeedbackScale",
-    )
+    // One collector per card drives the press/hover scale. The scale is read only while drawing, so
+    // pressing a poster redraws it without recomposing it, and a card costs one coroutine rather than
+    // the three that collectIsPressedAsState, collectIsHoveredAsState and a press effect would start
+    // for every poster built while scrolling.
+    val feedbackScale = remember { Animatable(1f) }
     val hapticFeedback = LocalHapticFeedback.current
     val currentOnPress by rememberUpdatedState(onPress)
-    LaunchedEffect(isPressed) {
-        if (isPressed && interactive) {
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            currentOnPress?.invoke()
+    LaunchedEffect(interactionSource, interactive) {
+        if (!interactive) {
+            feedbackScale.snapTo(1f)
+            return@LaunchedEffect
+        }
+        val presses = mutableListOf<PressInteraction.Press>()
+        val hovers = mutableListOf<HoverInteraction.Enter>()
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    val wasPressed = presses.isNotEmpty()
+                    presses += interaction
+                    if (!wasPressed) {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        currentOnPress?.invoke()
+                    }
+                }
+                is PressInteraction.Release -> presses -= interaction.press
+                is PressInteraction.Cancel -> presses -= interaction.press
+                is HoverInteraction.Enter -> hovers += interaction
+                is HoverInteraction.Exit -> hovers -= interaction.enter
+            }
+            val target = when {
+                presses.isNotEmpty() -> PosterPressedScale
+                hovers.isNotEmpty() -> PosterHoveredScale
+                else -> 1f
+            }
+            if (feedbackScale.targetValue != target) {
+                launch { feedbackScale.animateTo(target, PosterFeedbackSpring) }
+            }
         }
     }
     // The press/hover scale is applied only where the recorded layer is drawn in place, so the
@@ -125,7 +181,7 @@ internal fun Modifier.posterCardClickable(
         .drawWithContent {
             source.layer.record { this@drawWithContent.drawContent() }
             if (!source.isLifted) {
-                val drawScale = feedbackScale
+                val drawScale = feedbackScale.value
                 if (drawScale == 1f) {
                     drawLayer(source.layer)
                 } else {
@@ -133,15 +189,7 @@ internal fun Modifier.posterCardClickable(
                 }
             }
         }
-        .onGloballyPositioned { coordinates ->
-            val position = coordinates.positionInRoot()
-            source.bounds = Rect(
-                left = position.x,
-                top = position.y,
-                right = position.x + coordinates.size.width,
-                bottom = position.y + coordinates.size.height,
-            )
-        }
+        .onPlaced { coordinates -> placement.coordinates = coordinates }
         .then(this)
     if (!interactive) return posterModifier
     return posterModifier

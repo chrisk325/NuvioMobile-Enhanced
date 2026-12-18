@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.text.LocalBackgroundTextMeasurementExecutor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.compositionContext
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
@@ -230,10 +232,15 @@ open class MainActivity : AppCompatActivity() {
         )
         window.decorView.compositionContext = recomposer
         setContent(parent = recomposer) {
-            val sheetBackdropSource = rememberNuvioBackdrop()
-            val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
-            NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
-                App()
+            // Text in rows that are built ahead of the scroll (see rememberLookAheadLazyListState) is
+            // measured on a background thread between composition and layout, so poster titles and
+            // dates cost the main thread little when their row scrolls in.
+            CompositionLocalProvider(LocalBackgroundTextMeasurementExecutor provides TextPremeasureExecutor) {
+                val sheetBackdropSource = rememberNuvioBackdrop()
+                val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
+                NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
+                    App()
+                }
             }
         }
         contentReady = true
@@ -285,5 +292,19 @@ open class MainActivity : AppCompatActivity() {
         val appUrl = (intent?.dataString ?: intent?.getStringExtra(LinkActivity.EXTRA_LINK))?.trim().orEmpty()
         if (appUrl.isBlank()) return
         handleAppUrl(appUrl)
+    }
+}
+
+/**
+ * One background thread, for the whole process, that warms the text layout cache for text that has
+ * been composed but not yet measured. Normal priority, as in the Compose sample: the UI thread runs
+ * boosted above it, and a lower priority can starve it until after the measure it is meant to beat.
+ * A daemon, so it never keeps the process alive.
+ */
+private val TextPremeasureExecutor: java.util.concurrent.Executor by lazy {
+    java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "nuvio-text-premeasure").apply {
+            isDaemon = true
+        }
     }
 }
