@@ -3,6 +3,7 @@ package com.nuvio.baselineprofile
 import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
+import java.io.File
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -43,6 +44,27 @@ internal object Journeys {
 
     /** One attempt per instrumentation run; the installed addon persists across iterations. */
     var addonInstallAttempted = false
+
+    /** Diagnostics already saved this run, so a missing control is captured once, not per iteration. */
+    val capturedDiagnostics = mutableSetOf<String>()
+}
+
+/**
+ * Saves a screenshot and the UI tree (all windows) next to the benchmark results, once per [name],
+ * so a control a journey could not find can be diagnosed from the run's artifact.
+ */
+private fun MacrobenchmarkScope.captureDiagnostics(name: String) {
+    if (!Journeys.capturedDiagnostics.add(name)) return
+    try {
+        val dir = InstrumentationRegistry.getInstrumentation().context.externalMediaDirs
+            .firstOrNull { it != null } ?: return
+        dir.mkdirs()
+        device.dumpWindowHierarchy(File(dir, "missing-$name.xml"))
+        device.takeScreenshot(File(dir, "missing-$name.png"))
+        Log.w(Journeys.LOG_TAG, "Saved UI diagnostics for $name to $dir")
+    } catch (t: Throwable) {
+        Log.w(Journeys.LOG_TAG, "Could not save UI diagnostics for $name: $t")
+    }
 }
 
 internal fun targetPackageName(): String =
@@ -116,7 +138,10 @@ internal fun MacrobenchmarkScope.launchToHome(): Boolean {
     // Wait here, outside the measured block, for the catalog rows: a journey that looked for them
     // straight after launch found none, did nothing and left the benchmark with no frames.
     val rowsReady = awaitHorizontalRows().isNotEmpty()
-    if (!rowsReady) Log.w(Journeys.LOG_TAG, "No poster rows appeared on home")
+    if (!rowsReady) {
+        Log.w(Journeys.LOG_TAG, "No poster rows appeared on home")
+        captureDiagnostics("home-rows")
+    }
     device.waitForIdle()
     return true
 }
@@ -240,6 +265,7 @@ internal fun MacrobenchmarkScope.openTab(label: String): Boolean {
         ?: device.findObject(By.text(label))
         ?: run {
             Log.w(Journeys.LOG_TAG, "openTab: no tab labelled $label")
+            captureDiagnostics("tab-$label")
             return false
         }
     return try {
