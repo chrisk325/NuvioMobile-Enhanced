@@ -1,0 +1,129 @@
+name: Scroll Benchmark
+
+# Measures frame timing while scrolling home, opening details, scrolling a catalog grid and
+# switching tabs, on an Android emulator, with and without the baseline profile. Results land in
+# the run summary and as a downloadable artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      addon_manifest_url:
+        description: Addon manifest installed first so home has posters to scroll and open (blank for none)
+        required: false
+        type: string
+        default: https://v3-cinemeta.strem.io/manifest.json
+      iterations:
+        description: Runs of each journey per mode (more is steadier, and slower)
+        required: false
+        type: choice
+        default: "5"
+        options:
+          - "3"
+          - "5"
+          - "10"
+      api_level:
+        description: Emulator API level (31+ reports frame overrun / jank)
+        required: false
+        type: choice
+        default: "34"
+        options:
+          - "33"
+          - "34"
+          - "35"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scroll-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    name: Benchmark on API ${{ inputs.api_level }} emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/.ghcup \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure signing
+        # The release-like build types the profile is recorded on need a signing key. Use the release
+        # one when its secrets are set; otherwise a throwaway key, since the profile ignores signing.
+        run: |
+          keystore_path="${RUNNER_TEMP}/nuvio-profile.jks"
+          if [[ -n "${RELEASE_KEYSTORE_BASE64}" && -n "${RELEASE_PROPERTIES_BASE64}" ]]; then
+            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
+            printf '%s' "${RELEASE_PROPERTIES_BASE64}" | base64 --decode > local.properties
+            sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+            printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "${keystore_path}" >> local.properties
+            echo "Using the release signing key."
+          else
+            password="$(openssl rand -hex 16)"
+            keytool -genkeypair -noprompt -keystore "${keystore_path}" -storepass "${password}" \
+              -keypass "${password}" -alias profile -keyalg RSA -keysize 2048 -validity 1 \
+              -dname "CN=Baseline Profile"
+            {
+              echo "NUVIO_RELEASE_STORE_FILE=${keystore_path}"
+              echo "NUVIO_RELEASE_STORE_PASSWORD=${password}"
+              echo "NUVIO_RELEASE_KEY_ALIAS=profile"
+              echo "NUVIO_RELEASE_KEY_PASSWORD=${password}"
+            } > local.properties
+            echo "Release secrets not set; using a throwaway signing key."
+          fi
+
+      - name: Set up Rust
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run scroll benchmark
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ADDON_MANIFEST_URL: ${{ inputs.addon_manifest_url }}
+          ITERATIONS: ${{ inputs.iterations }}
+        with:
+          api-level: ${{ inputs.api_level }}
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          # Animations on: transitions and scroll physics are what is being measured.
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./scripts/run-scroll-benchmark.sh "$ADDON_MANIFEST_URL" "$ITERATIONS"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scroll-benchmark-results
+          path: baselineprofile/build/outputs/connected_android_test_additional_output/
+          if-no-files-found: warn
