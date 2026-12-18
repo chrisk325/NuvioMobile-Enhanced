@@ -102,7 +102,7 @@ jobs:
         # the runner's 16 GB; building first, then stopping the daemons, leaves the emulator step only
         # up-to-date checks, installs and the test run.
         run: |
-          ./gradlew :androidApp:packageFullBenchmarkRelease :baselineprofile:packageFullBenchmarkRelease --stacktrace
+          ./gradlew :androidApp:packageFullBenchmarkRelease :baselineprofile:packageFullBenchmarkRelease -Pnuvio.android.distribution=full --stacktrace
           ./gradlew --stop
 
       - name: Enable KVM

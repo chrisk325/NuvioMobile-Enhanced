@@ -17,7 +17,7 @@ if ! adb get-state >/dev/null 2>&1; then
 fi
 
 # The benchmark variant the baselineprofile plugin adds to this module, for the full flavor.
-available_tasks="$(./gradlew -q :baselineprofile:tasks --all | awk '{print $1}')"
+available_tasks="$(./gradlew -q -Pnuvio.android.distribution=full :baselineprofile:tasks --all | awk '{print $1}')"
 task="$(grep -E '^connectedFull(Benchmark)?(Release)?(Benchmark)?AndroidTest$' <<<"${available_tasks}" | grep -i benchmark | head -n 1 || true)"
 if [[ -z "${task}" ]]; then
   echo "No benchmark test task found on :baselineprofile. Available connected tasks:" >&2
@@ -29,6 +29,7 @@ echo "Running :baselineprofile:${task}"
 args=(
   ":baselineprofile:${task}"
   --stacktrace
+  -Pnuvio.android.distribution=full
   "-Pandroid.testInstrumentationRunnerArguments.class=com.nuvio.baselineprofile.ScrollBenchmark"
   "-Pandroid.testInstrumentationRunnerArguments.benchmarkIterations=${iterations}"
 )

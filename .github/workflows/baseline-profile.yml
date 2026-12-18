@@ -1,6 +1,6 @@
 name: Regenerate Baseline Profile
 
-# Runs the :baselineprofile journeys (startup, home scroll, opening details, tabs) on an Android
+# Runs the :baselineprofile journeys (startup, home scroll, details, catalog grid, tabs) on an Android
 # emulator and merges the recorded rules into androidApp/src/main/baseline-prof.txt, so that code
 # is compiled ahead of time at install instead of JIT-compiling (and dropping frames) on first use.
 
@@ -98,7 +98,7 @@ jobs:
         # the runner's 16 GB; building first, then stopping the daemons, leaves the emulator step only
         # up-to-date checks, installs and the test run.
         run: |
-          ./gradlew :androidApp:packageFullNonMinifiedRelease :androidApp:packagePlaystoreNonMinifiedRelease :baselineprofile:packageFullNonMinifiedRelease :baselineprofile:packagePlaystoreNonMinifiedRelease --stacktrace
+          ./gradlew :androidApp:packageFullNonMinifiedRelease :baselineprofile:packageFullNonMinifiedRelease -Pnuvio.android.distribution=full --stacktrace
           ./gradlew --stop
 
       - name: Enable KVM
@@ -129,7 +129,7 @@ jobs:
           name: baseline-profile
           path: |
             androidApp/src/main/baseline-prof.txt
-            androidApp/src/**/generated/baselineProfiles/
+            baselineprofile/build/outputs/connected_android_test_additional_output/
           if-no-files-found: error
 
       - name: Commit profile
@@ -138,7 +138,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add androidApp/src/main/baseline-prof.txt
-          find androidApp/src -path '*/generated/baselineProfiles/*' -name '*.txt' -exec git add {} +
           if git diff --cached --quiet; then
             echo "The profile did not change."
             exit 0
