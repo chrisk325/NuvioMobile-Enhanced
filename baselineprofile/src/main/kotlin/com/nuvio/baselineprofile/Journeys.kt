@@ -104,11 +104,20 @@ private fun MacrobenchmarkScope.installAddonOnce() {
 /** Starts the app from the launcher and gets it to a ready home screen. */
 internal fun MacrobenchmarkScope.launchToHome(): Boolean {
     pressHome()
-    startActivityAndWait()
+    try {
+        startActivityAndWait()
+    } catch (_: IllegalStateException) {
+        // The splash screen stays up until startup preloading finishes, which on a first launch
+        // (or a slow emulator) can outlast the library's wait for the first frame. Wait for the
+        // app's own window instead of failing the journey.
+        device.wait(Until.hasObject(By.pkg(packageName).depth(0)), APP_WINDOW_TIMEOUT_MS)
+    }
     device.waitForIdle()
     prepareApp()
     return device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) != null
 }
+
+private const val APP_WINDOW_TIMEOUT_MS = 60_000L
 
 /** Flings the home page down (swiping a couple of poster rows on the way) and back up. */
 internal fun MacrobenchmarkScope.scrollHome() {

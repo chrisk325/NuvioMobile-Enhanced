@@ -25,10 +25,11 @@ on:
         description: Emulator graphics renderer
         required: false
         type: choice
-        default: swiftshader_indirect
+        # swiftshader_indirect crashes the emulator once the app's effects or Perfetto tracing start.
+        default: swangle_indirect
         options:
-          - swiftshader_indirect
           - swangle_indirect
+          - swiftshader_indirect
           - guest
       api_level:
         description: Emulator API level (31+ reports frame overrun / jank)

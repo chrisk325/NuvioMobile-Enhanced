@@ -24,7 +24,10 @@ status=0
   "androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY" \
   "addonManifestUrl=${addon_manifest_url}" || status=$?
 
-mapfile -t recorded < <(find "${output_dir}" -name '*-baseline-prof.txt' -size +0 2>/dev/null | sort)
+# Journeys recorded with includeInStartupProfile write "-startup-prof.txt", the others
+# "-baseline-prof.txt"; both hold baseline profile rules. Skip the timestamped duplicates.
+mapfile -t recorded < <(find "${output_dir}" \( -name '*-baseline-prof.txt' -o -name '*-startup-prof.txt' \) \
+  -size +0 2>/dev/null | grep -vE -- '-prof-[0-9]{4}-[0-9]{2}-[0-9]{2}-' | sort)
 if (( ${#recorded[@]} == 0 )); then
   echo "No baseline profile was recorded (instrumentation exit status ${status})." >&2
   exit 1
