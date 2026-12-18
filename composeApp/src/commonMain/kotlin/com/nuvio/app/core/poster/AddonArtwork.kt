@@ -151,16 +151,20 @@ object AddonArtworkRepository {
 /** The addon artwork for one item, requesting it when first shown. Null until (or unless) it loads. */
 @Composable
 fun rememberAddonArtwork(type: String, id: String, enabled: Boolean = true): AddonArtwork? {
+    // Every poster in a row calls this, and the feature is off for most rows. Returning before any
+    // subscription keeps a disabled card from starting two flow collectors and an effect per poster
+    // as rows scroll in, which would only ever give null.
+    if (!enabled) return null
     val key = AddonArtworkRepository.key(type, id)
-    val flow = remember(key, enabled) {
-        AddonArtworkRepository.artwork.map { if (enabled) it[key] else null }.distinctUntilChanged()
+    val flow = remember(key) {
+        AddonArtworkRepository.artwork.map { it[key] }.distinctUntilChanged()
     }
     val artwork by flow.collectAsStateWithLifecycle(
-        initialValue = if (enabled) AddonArtworkRepository.peek(type, id) else null,
+        initialValue = AddonArtworkRepository.peek(type, id),
     )
     val generation by AddonArtworkRepository.generation.collectAsStateWithLifecycle()
-    LaunchedEffect(key, enabled, generation) {
-        if (enabled) AddonArtworkRepository.request(type, id)
+    LaunchedEffect(key, generation) {
+        AddonArtworkRepository.request(type, id)
     }
     return artwork
 }
