@@ -39416,8 +39416,7 @@ Lorg/slf4j/helpers/SubstituteServiceProvider;
 Lorg/slf4j/helpers/ThreadLocalMapOfStacks;
 Lorg/slf4j/helpers/Util;
 Lorg/slf4j/spi/MDCAdapter;
-Lorg/slf4j/spi/SLF4JServiceProvider;Landroidx/activity/ActivityFlags;
-Lorg/slf4j/spi/SLF4JServiceProvider;Lcom/nuvio/app/AppGateController;
+Lorg/slf4j/spi/SLF4JServiceProvider;
 PLandroidx/activity/ComponentActivity;->onNewIntent(Landroid/content/Intent;)V
 PLandroidx/activity/ComponentActivity;->onUserLeaveHint()V
 PLandroidx/appcompat/view/WindowCallbackWrapper;->dispatchTouchEvent(Landroid/view/MotionEvent;)Z

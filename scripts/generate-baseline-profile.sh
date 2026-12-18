@@ -36,7 +36,15 @@ if (( status != 0 )); then
   echo "::warning::Some generator journeys failed; merging the ones that recorded a profile."
 fi
 
-generated_rules="$(cat "${recorded[@]}" | grep -v '^[[:space:]]*$' | LC_ALL=C sort -u | wc -l)"
+# `awk 1` ends every file with a newline so the
+# last rule of one file is never glued onto the first rule of the next.
+# Keep only lines in ART's human-readable profile format (class, method or wildcard rules).
+valid_rules() {
+  awk 1 "$@" | grep -v '^[[:space:]]*$' \
+    | grep -E '^[HSP]*\[*L[^;[:space:]]+;(->[^([:space:]]+\([^)[:space:]]*\)[^[:space:]]+)?$|\*' \
+    | LC_ALL=C sort -u
+}
+generated_rules="$(valid_rules "${recorded[@]}" | wc -l)"
 before=0
 sources=("${recorded[@]}")
 if [[ -f "${profile}" ]]; then
@@ -44,7 +52,7 @@ if [[ -f "${profile}" ]]; then
   sources+=("${profile}")
 fi
 merged="$(mktemp)"
-cat "${sources[@]}" | grep -v '^[[:space:]]*$' | LC_ALL=C sort -u > "${merged}"
+valid_rules "${sources[@]}" > "${merged}"
 mv "${merged}" "${profile}"
 after="$(wc -l < "${profile}")"
 
