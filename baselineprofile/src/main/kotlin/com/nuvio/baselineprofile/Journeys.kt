@@ -1,8 +1,6 @@
 package com.nuvio.baselineprofile
 
-import android.content.Intent
 import android.graphics.Rect
-import android.net.Uri
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -87,11 +85,9 @@ private fun MacrobenchmarkScope.installAddonOnce() {
         ?.takeIf { it.startsWith("https://") }
         ?: return
     val installLink = "stremio://" + manifestUrl.removePrefix("https://")
-    startActivityAndWait(
-        Intent(Intent.ACTION_VIEW, Uri.parse(installLink))
-            .setPackage(packageName)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
+    // Not startActivityAndWait: the link opens a trampoline activity that hands off and finishes
+    // without drawing, and the library then fails waiting for its first frame.
+    device.executeShellCommand("am start -a android.intent.action.VIEW -d $installLink -p $packageName")
     // The link opens Settings > Addons while the addon installs; wait, then go home.
     Thread.sleep(Journeys.ADDON_INSTALL_WAIT_MS)
     device.waitForIdle()
