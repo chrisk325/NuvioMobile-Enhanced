@@ -66,11 +66,17 @@ for pair in "$@"; do
   instrument_args+=(-e "${pair%%=*}" "${pair#*=}")
 done
 
+mkdir -p "${output_dir}"
+# Keep the device log next to the results, so a crash or a stuck screen can be diagnosed afterwards.
+adb logcat -c || true
+adb logcat -v time > "${output_dir}/logcat.txt" 2>&1 &
+logcat_pid=$!
+trap 'kill "${logcat_pid}" 2>/dev/null || true' EXIT
+
 log="$(mktemp)"
 echo "Running ${test_class} with ${runner}"
 adb shell am instrument "${instrument_args[@]}" "${runner}" | tr -d '\r' | tee "${log}"
 
-mkdir -p "${output_dir}"
 adb pull "${device_output}/." "${output_dir}/" >/dev/null 2>&1 || echo "No test output files on the device."
 echo "Pulled test output to ${output_dir}:"
 ls -la "${output_dir}" || true

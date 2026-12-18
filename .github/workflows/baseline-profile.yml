@@ -108,6 +108,18 @@ jobs:
         run: |
           ./gradlew :androidApp:packageFullNonMinifiedRelease :baselineprofile:packageFullNonMinifiedRelease -Pnuvio.android.distribution=full --stacktrace
           ./gradlew --stop
+          # `--stop` leaves the Kotlin compile daemon (up to 8 GB) running; end it too.
+          pkill -f KotlinCompileDaemon || true
+          sleep 5
+          free -h
+
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /extra-swap
+          sudo chmod 600 /extra-swap
+          sudo mkswap /extra-swap
+          sudo swapon /extra-swap
+          free -h
 
       - name: Enable KVM
         run: |
@@ -130,6 +142,13 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: ./scripts/generate-baseline-profile.sh "$ADDON_MANIFEST_URL"
+
+      - name: Show memory diagnostics
+        if: failure()
+        run: |
+          free -h
+          sudo dmesg -T | grep -iE "out of memory|killed process|oom" | tail -n 20 || true
+          ps aux --sort=-rss | head -n 10
 
       - name: Upload profile
         uses: actions/upload-artifact@v7
