@@ -1,6 +1,8 @@
 package com.nuvio.baselineprofile
 
+import android.content.Intent
 import android.graphics.Rect
+import android.net.Uri
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,6 +31,7 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
             device.waitForIdle()
+            prepareApp()
             scrollHome()
         }
     }
@@ -49,6 +52,7 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
             device.waitForIdle()
+            prepareApp()
             device.wait(Until.findObject(By.scrollable(true)), UI_TIMEOUT_MS) ?: return@collect
             repeat(DETAIL_VISITS) { visit ->
                 if (openFirstPoster(rowIndex = visit)) {
@@ -112,6 +116,61 @@ class BaselineProfileGenerator {
         repeat(PAGE_FLINGS) { flingSafely(list, Direction.UP) }
     }
 
+    /**
+     * Gets a fresh install (an emulator in CI) to a home screen worth profiling: continues as a guest
+     * and creates a profile if the app is on its sign-in screen, then, once per run, installs the
+     * addon given in the `addonManifestUrl` instrumentation argument so home has catalog rows of
+     * posters to scroll and open. On a device that is already set up, both steps find nothing to do.
+     */
+    private fun MacrobenchmarkScope.prepareApp() {
+        passGuestOnboarding()
+        installAddonOnce()
+    }
+
+    private fun MacrobenchmarkScope.passGuestOnboarding() {
+        val continueAsGuest = device.wait(Until.findObject(By.text(CONTINUE_WITHOUT_ACCOUNT)), ONBOARDING_TIMEOUT_MS)
+            ?: return
+        try {
+            continueAsGuest.click()
+            device.waitForIdle()
+            device.wait(Until.findObject(By.clazz(EDIT_TEXT_CLASS)), UI_TIMEOUT_MS)?.let { nameField ->
+                nameField.click()
+                nameField.text = PROFILE_NAME
+                device.pressBack() // hide the keyboard so the create button is on screen
+            }
+            device.wait(Until.findObject(By.text(CREATE_PROFILE)), UI_TIMEOUT_MS)?.click()
+            device.waitForIdle()
+            // If the profile picker shows instead of home, pick the profile just made.
+            if (device.wait(Until.findObject(By.scrollable(true)), ONBOARDING_TIMEOUT_MS) == null) {
+                device.findObject(By.text(PROFILE_NAME))?.click()
+                device.waitForIdle()
+            }
+        } catch (_: StaleObjectException) {
+        }
+    }
+
+    private fun MacrobenchmarkScope.installAddonOnce() {
+        if (addonInstallAttempted) return
+        addonInstallAttempted = true
+        val manifestUrl = InstrumentationRegistry.getArguments().getString(ADDON_MANIFEST_ARG)
+            ?.trim()
+            ?.takeIf { it.startsWith("https://") }
+            ?: return
+        val installLink = "stremio://" + manifestUrl.removePrefix("https://")
+        startActivityAndWait(
+            Intent(Intent.ACTION_VIEW, Uri.parse(installLink))
+                .setPackage(packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        // The link opens Settings > Addons while the addon installs; wait, then go home.
+        Thread.sleep(ADDON_INSTALL_WAIT_MS)
+        device.waitForIdle()
+        openTab(HOME_TAB_LABEL)
+        device.wait(Until.findObject(By.scrollable(true)), UI_TIMEOUT_MS)
+        Thread.sleep(ADDON_INSTALL_WAIT_MS) // let the first catalog rows load their posters
+        device.waitForIdle()
+    }
+
     private fun MacrobenchmarkScope.scrollHome() {
         val list = device.wait(Until.findObject(By.scrollable(true)), UI_TIMEOUT_MS) ?: return
         repeat(VERTICAL_FLINGS) {
@@ -149,6 +208,16 @@ class BaselineProfileGenerator {
         InstrumentationRegistry.getArguments().getString("targetAppId") ?: DEFAULT_PACKAGE_NAME
 
     private companion object {
+        /** One attempt per instrumentation run; the installed addon persists across iterations. */
+        var addonInstallAttempted = false
+
+        const val ADDON_MANIFEST_ARG = "addonManifestUrl"
+        const val ADDON_INSTALL_WAIT_MS = 8_000L
+        const val ONBOARDING_TIMEOUT_MS = 5_000L
+        const val CONTINUE_WITHOUT_ACCOUNT = "Continue Without Account"
+        const val CREATE_PROFILE = "Create Profile"
+        const val PROFILE_NAME = "Profile"
+        const val EDIT_TEXT_CLASS = "android.widget.EditText"
         const val DEFAULT_PACKAGE_NAME = "com.nuvio.media"
         const val UI_TIMEOUT_MS = 10_000L
         const val VERTICAL_FLINGS = 3
