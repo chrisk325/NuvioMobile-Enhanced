@@ -8,9 +8,11 @@ import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.poster.AddonArtwork
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaNextEpisode
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,7 +93,15 @@ object AioMetadataIntegration {
         val needsTagline = meta.tagline.isNullOrBlank()
         val needsReleaseDate = meta.releaseDate.isNullOrBlank()
         val needsNextEpisode = !isMovie && meta.nextEpisodeToAir == null
-        if (!needsPosters && !needsCastIds && !needsCrewDetails && !needsTagline && !needsReleaseDate && !needsNextEpisode) {
+        // AIOMetadata's meta carries no networks or production companies, so the details screen's
+        // Networks / Production row comes from TMDB here, as the TMDB enrichment toggles ask.
+        TmdbSettingsRepository.ensureLoaded()
+        val tmdbSettings = TmdbSettingsRepository.snapshot()
+        val needsNetworks = !isMovie && tmdbSettings.useNetworks && meta.networks.isEmpty()
+        val needsProductions = tmdbSettings.useProductions && meta.productionCompanies.isEmpty()
+        if (!needsPosters && !needsCastIds && !needsCrewDetails && !needsTagline && !needsReleaseDate &&
+            !needsNextEpisode && !needsNetworks && !needsProductions
+        ) {
             return meta
         }
         return try {
@@ -142,6 +152,14 @@ object AioMetadataIntegration {
                     }
                 }
             }
+            if (needsNetworks) {
+                details.companies("networks").takeIf { it.isNotEmpty() }
+                    ?.let { updated = updated.copy(networks = it) }
+            }
+            if (needsProductions) {
+                details.companies("production_companies").takeIf { it.isNotEmpty() }
+                    ?.let { updated = updated.copy(productionCompanies = it) }
+            }
             if (needsCrewDetails) {
                 val crewByName = details.obj("credits")?.objects("crew").orEmpty()
                     .plus(details.objects("created_by"))
@@ -184,6 +202,16 @@ object AioMetadataIntegration {
             meta
         }
     }
+
+    private fun JsonObject.companies(key: String): List<MetaCompany> =
+        objects(key).mapNotNull { company ->
+            val name = company.str("name")?.trim()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            MetaCompany(
+                name = name,
+                logo = company.str("logo_path")?.trim()?.takeIf(String::isNotBlank)?.let { tmdbImage(it, "w300") },
+                tmdbId = company.int("id")?.takeIf { it > 0 },
+            )
+        }
 
     private fun JsonObject.toArtwork(): AddonArtwork {
         fun field(name: String): String? =
