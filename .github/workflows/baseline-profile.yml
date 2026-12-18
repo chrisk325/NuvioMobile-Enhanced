@@ -17,6 +17,15 @@ on:
         required: false
         type: boolean
         default: false
+      gpu:
+        description: Emulator graphics renderer
+        required: false
+        type: choice
+        default: swiftshader_indirect
+        options:
+          - swiftshader_indirect
+          - swangle_indirect
+          - guest
       api_level:
         description: Emulator API level
         required: false
@@ -140,7 +149,7 @@ jobs:
           disk-size: 8G
           # Keep animations on: the page transitions and scroll physics are part of what is profiled.
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ inputs.gpu }} -noaudio -no-boot-anim -camera-back none
           script: ./scripts/generate-baseline-profile.sh "$ADDON_MANIFEST_URL"
 
       - name: Show memory diagnostics
@@ -151,13 +160,14 @@ jobs:
           ps aux --sort=-rss | head -n 10
 
       - name: Upload profile
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: baseline-profile
           path: |
             androidApp/src/main/baseline-prof.txt
             baselineprofile/build/device-output/
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - name: Commit profile
         if: inputs.commit_profile

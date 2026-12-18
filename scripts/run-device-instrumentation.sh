@@ -84,5 +84,6 @@ ls -la "${output_dir}" || true
 if grep -q '^OK (' "${log}"; then
   exit 0
 fi
-echo "Some tests did not pass (see the instrumentation output above)." >&2
+echo "Some tests did not pass (see the instrumentation output above). Last device log lines:" >&2
+tail -n 80 "${output_dir}/logcat.txt" >&2 || true
 exit 1

@@ -21,6 +21,15 @@ on:
           - "3"
           - "5"
           - "10"
+      gpu:
+        description: Emulator graphics renderer
+        required: false
+        type: choice
+        default: swiftshader_indirect
+        options:
+          - swiftshader_indirect
+          - swangle_indirect
+          - guest
       api_level:
         description: Emulator API level (31+ reports frame overrun / jank)
         required: false
@@ -145,7 +154,7 @@ jobs:
           disk-size: 8G
           # Animations on: transitions and scroll physics are what is being measured.
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ inputs.gpu }} -noaudio -no-boot-anim -camera-back none
           script: ./scripts/run-scroll-benchmark.sh "$ADDON_MANIFEST_URL" "$ITERATIONS"
 
       - name: Show memory diagnostics
