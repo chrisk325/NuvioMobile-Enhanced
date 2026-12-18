@@ -2,6 +2,16 @@ import Foundation
 import UIKit
 import MediaPlayer
 
+/// The player a [PlayerNowPlayingController] routes remote commands to (MPV or AetherEngine).
+protocol PlayerNowPlayingOwner: AnyObject {
+    var isPlayerPlaying: Bool { get }
+    func requestSystemPlaying(_ playing: Bool)
+    func requestSystemSeekTo(_ positionMs: Int64)
+    func requestSystemSeekBy(_ offsetMs: Int64, exact: Bool)
+}
+
+extension MPVPlayerViewController: PlayerNowPlayingOwner {}
+
 final class PlayerNowPlayingController {
     private struct Metadata {
         var title: String?
@@ -21,7 +31,7 @@ final class PlayerNowPlayingController {
         let token: Any
     }
 
-    private weak var owner: MPVPlayerViewController?
+    private weak var owner: PlayerNowPlayingOwner?
     private var metadata = Metadata()
     private var playbackState = PlaybackState()
     private var currentArtworkImage: UIImage?
@@ -34,7 +44,7 @@ final class PlayerNowPlayingController {
     private var hasPublishedInfo = false
     private static let positionDriftToleranceMs: Double = 1_500
 
-    init(owner: MPVPlayerViewController) {
+    init(owner: PlayerNowPlayingOwner) {
         self.owner = owner
         configureRemoteCommands()
     }

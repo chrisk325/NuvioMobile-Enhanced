@@ -1,15 +1,21 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.storage.ProfileScopedKey
+import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 
 /**
- * Bridge interface for the MPV player.
+ * Bridge interface for the internal iOS players (MPVKit and AetherEngine).
  * Swift side implements this and registers a factory at app startup.
  */
 interface NuvioPlayerBridge {
     fun createPlayerViewController(): UIViewController
     fun loadFile(url: String)
     fun setDemuxerLavfOptions(options: String)
+    /** The next load is a live channel (Live TV). MPV ignores it; AetherEngine enables its live path and DVR. */
+    fun setLiveStream(enabled: Boolean)
+    /** Raw ClearKey keys (`kid:key` pairs or a bare key, hex) for the next load, or empty. MPV ignores it. */
+    fun setClearKeys(keys: String)
     fun loadFileWithAudio(
         videoUrl: String,
         audioUrl: String?,
@@ -129,9 +135,19 @@ object NuvioPlayerBridgeFactory {
 
     fun registerFactory(creator: NuvioPlayerBridgeCreator) {
         this.factoryRef = creator
+        IosPlaybackEngineSettings.installStore(IosPlaybackEngineUserDefaultsStore(creator))
     }
 
-    fun create(): NuvioPlayerBridge? = factoryRef?.createBridge()
+    /** The bridge for the engine chosen in settings; MPV when AetherEngine cannot be created. */
+    fun create(): NuvioPlayerBridge? = create(IosPlaybackEngineSettings.effectiveEngine())
+
+    fun create(engine: IosPlaybackEngine): NuvioPlayerBridge? {
+        val creator = factoryRef ?: return null
+        if (engine == IosPlaybackEngine.Aether) {
+            creator.createAetherBridge()?.let { return it }
+        }
+        return creator.createBridge()
+    }
 
     val isRegistered: Boolean get() = factoryRef != null
 
@@ -147,5 +163,27 @@ object NuvioPlayerBridgeFactory {
 interface NuvioPlayerBridgeCreator {
     fun createBridge(): NuvioPlayerBridge
 
+    /** An AetherEngine bridge, or null where the engine cannot load (before iOS 17.4). */
+    fun createAetherBridge(): NuvioPlayerBridge?
+
+    fun isAetherEngineAvailable(): Boolean
+
     fun closeParkedPictureInPicture()
+}
+
+private class IosPlaybackEngineUserDefaultsStore(
+    private val creator: NuvioPlayerBridgeCreator,
+) : IosPlaybackEngineStore {
+    override fun load(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(KEY))
+
+    override fun save(value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = ProfileScopedKey.of(KEY))
+    }
+
+    override fun isAetherAvailable(): Boolean = creator.isAetherEngineAvailable()
+
+    private companion object {
+        const val KEY = "ios_playback_engine"
+    }
 }

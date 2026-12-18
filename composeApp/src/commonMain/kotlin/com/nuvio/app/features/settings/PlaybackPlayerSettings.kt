@@ -11,6 +11,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.ExternalPlayerApp
 import com.nuvio.app.features.player.ExternalPlayerPlatform
+import com.nuvio.app.features.player.IosPlaybackEngine
+import com.nuvio.app.features.player.IosPlaybackEngineSettings
 import com.nuvio.app.features.player.streamAutoPlayFallbackActive
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.isIos
@@ -35,6 +39,9 @@ internal fun PlaybackPlayerSettings(
     var showExternalPlayerDialog by remember { mutableStateOf(false) }
     var showExternalPlayerAppDialog by remember { mutableStateOf(false) }
     var showPlaybackEngineDialog by remember { mutableStateOf(false) }
+    var showIosPlaybackEngineDialog by remember { mutableStateOf(false) }
+    val iosEngineState by IosPlaybackEngineSettings.uiState.collectAsState()
+    LaunchedEffect(Unit) { IosPlaybackEngineSettings.refresh() }
     val availableExternalPlayers = ExternalPlayerPlatform.availablePlayers()
     val selectedExternalPlayer = availableExternalPlayers.firstOrNull { it.id == settings.externalPlayerId }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
@@ -83,6 +90,29 @@ internal fun PlaybackPlayerSettings(
                         checked = settings.externalPlayerSendSkipSegments,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setExternalPlayerSendSkipSegments,
+                    )
+                }
+            }
+        }
+
+        if (isIos && iosEngineState.supported) {
+            SettingsSection(
+                title = stringResource(Res.string.settings_playback_section_decoder),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_playback_ios_engine),
+                        description = if (
+                            iosEngineState.engine == IosPlaybackEngine.Aether && !iosEngineState.aetherAvailable
+                        ) {
+                            stringResource(Res.string.settings_playback_ios_engine_aether_unavailable)
+                        } else {
+                            iosEngineState.engine.label
+                        },
+                        enabled = !settings.externalPlayerEnabled,
+                        isTablet = isTablet,
+                        onClick = { showIosPlaybackEngineDialog = true },
                     )
                 }
             }
@@ -145,6 +175,18 @@ internal fun PlaybackPlayerSettings(
                 showExternalPlayerAppDialog = false
             },
             onDismiss = { showExternalPlayerAppDialog = false },
+        )
+    }
+
+    if (showIosPlaybackEngineDialog) {
+        IosPlaybackEngineDialog(
+            selectedEngine = iosEngineState.engine,
+            aetherAvailable = iosEngineState.aetherAvailable,
+            onEngineSelected = { engine ->
+                IosPlaybackEngineSettings.setEngine(engine)
+                showIosPlaybackEngineDialog = false
+            },
+            onDismiss = { showIosPlaybackEngineDialog = false },
         )
     }
 
@@ -281,6 +323,55 @@ private fun PlaybackEngineDialog(
                     onClick = { onEngineSelected(engine) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun IosPlaybackEngineDialog(
+    selectedEngine: IosPlaybackEngine,
+    aetherAvailable: Boolean,
+    onEngineSelected: (IosPlaybackEngine) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.settings_playback_ios_engine),
+    ) {
+        Text(
+            text = stringResource(Res.string.settings_playback_ios_engine_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DialogOption(
+                text = IosPlaybackEngine.Mpv.label,
+                description = stringResource(Res.string.settings_playback_ios_engine_mpv_description),
+                selected = selectedEngine == IosPlaybackEngine.Mpv,
+                onClick = { onEngineSelected(IosPlaybackEngine.Mpv) },
+            )
+            DialogOption(
+                text = IosPlaybackEngine.Aether.label,
+                description = stringResource(
+                    if (aetherAvailable) {
+                        Res.string.settings_playback_ios_engine_aether_description
+                    } else {
+                        Res.string.settings_playback_ios_engine_aether_unavailable
+                    },
+                ),
+                selected = selectedEngine == IosPlaybackEngine.Aether,
+                onClick = { onEngineSelected(IosPlaybackEngine.Aether) },
+            )
+        }
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_done),
+                onClick = onDismiss,
+            )
         }
     }
 }

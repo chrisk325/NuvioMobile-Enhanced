@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AE7A0001C0FFEE0000000002 /* NuvioAetherKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = AE7A0001C0FFEE0000000001 /* NuvioAetherKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		AE7A0001C0FFEE0000000003 /* AetherEngine in Frameworks */ = {isa = PBXBuildFile; productRef = AE7A0001C0FFEE0000000012 /* AetherEngine */; };
 		0A1B2C3D4E5F60718293A4BD /* DownloadsWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 0A1B2C3D4E5F60718293A4B5 /* DownloadsWidgetExtension.appex */; };
 		48F16EBC823E83EAAA09C0FE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 85E7C6938899908633B6C313 /* Foundation.framework */; };
 		5204D0325E21B049498DAAAD /* video.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = C03DCA453987565BAD7AB5BA /* video.mp4 */; };
@@ -18,6 +20,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		AE7A0001C0FFEE0000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E819B502921EC7C68AC4965A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AE7A0001C0FFEE0000000009;
+			remoteInfo = NuvioAetherKit;
+		};
 		0A1B2C3D4E5F60718293A4C1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E819B502921EC7C68AC4965A /* Project object */;
@@ -35,6 +44,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		AE7A0001C0FFEE0000000005 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				AE7A0001C0FFEE0000000002 /* NuvioAetherKit.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0A1B2C3D4E5F60718293A4BC /* Embed App Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -49,6 +69,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AE7A0001C0FFEE0000000001 /* NuvioAetherKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = NuvioAetherKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		07921B4E8F8546BEE682C2FE /* Nuvio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nuvio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A1B2C3D4E5F60718293A4B5 /* DownloadsWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DownloadsWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1C2673A436033CC351728D43 /* SubtitlePlaybackTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SubtitlePlaybackTests.swift; sourceTree = "<group>"; };
@@ -77,6 +98,16 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		AE7A0001C0FFEE0000000006 /* NuvioAetherKit */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NuvioAetherKit;
+			sourceTree = "<group>";
+		};
+		AE7A0001C0FFEE0000000007 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		0A1B2C3D4E5F60718293A4B6 /* DownloadsWidgetExtension */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -101,6 +132,14 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		AE7A0001C0FFEE0000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AE7A0001C0FFEE0000000003 /* AetherEngine in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0A1B2C3D4E5F60718293A4BA /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -134,6 +173,8 @@
 				69649F6DF5D3AF53A24CA9C3 /* Configuration */,
 				A2F97F59D21EB4D4B662C8D1 /* iosApp */,
 				0A1B2C3D4E5F60718293A4B6 /* DownloadsWidgetExtension */,
+				AE7A0001C0FFEE0000000006 /* NuvioAetherKit */,
+				AE7A0001C0FFEE0000000007 /* Shared */,
 				AD93033A33973C81BB77B73A /* Products */,
 				C8C55E88D240987C1AFEEFF5 /* Frameworks */,
 				F7111404B2441FE544E0EE68 /* iosAppTests */,
@@ -166,6 +207,7 @@
 				07921B4E8F8546BEE682C2FE /* Nuvio.app */,
 				0A1B2C3D4E5F60718293A4B5 /* DownloadsWidgetExtension.appex */,
 				75DECEA6A716ACCF256DD05C /* SubtitleTests.xctest */,
+				AE7A0001C0FFEE0000000001 /* NuvioAetherKit.framework */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -190,6 +232,30 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		AE7A0001C0FFEE0000000009 /* NuvioAetherKit */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE7A0001C0FFEE0000000010 /* Build configuration list for PBXNativeTarget "NuvioAetherKit" */;
+			buildPhases = (
+				AE7A0001C0FFEE000000000A /* Sources */,
+				AE7A0001C0FFEE0000000008 /* Frameworks */,
+				AE7A0001C0FFEE000000000B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AE7A0001C0FFEE0000000006 /* NuvioAetherKit */,
+				AE7A0001C0FFEE0000000007 /* Shared */,
+			);
+			name = NuvioAetherKit;
+			packageProductDependencies = (
+				AE7A0001C0FFEE0000000012 /* AetherEngine */,
+			);
+			productName = NuvioAetherKit;
+			productReference = AE7A0001C0FFEE0000000001 /* NuvioAetherKit.framework */;
+			productType = "com.apple.product-type.framework";
+		};
 		0A1B2C3D4E5F60718293A4B8 /* DownloadsWidgetExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 0A1B2C3D4E5F60718293A4BE /* Build configuration list for PBXNativeTarget "DownloadsWidgetExtension" */;
@@ -238,15 +304,19 @@
 				79E42700D221AF24510E3E09 /* Sources */,
 				B8D8368DBB6E1F38F403E5AA /* Frameworks */,
 				0A1B2C3D4E5F60718293A4BC /* Embed App Extensions */,
+				AE7A0001C0FFEE0000000005 /* Embed Frameworks */,
 				2DAFDB313E32F227766A2072 /* Resources */,
+				AE7A0001C0FFEE000000000C /* Embed AetherEngine Dependencies */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				0A1B2C3D4E5F60718293A4C2 /* PBXTargetDependency */,
+				AE7A0001C0FFEE000000000D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A2F97F59D21EB4D4B662C8D1 /* iosApp */,
+				AE7A0001C0FFEE0000000007 /* Shared */,
 			);
 			name = iosApp;
 			packageProductDependencies = (
@@ -273,6 +343,9 @@
 					E1B229BC363ABB711AF255E3 = {
 						CreatedOnToolsVersion = 16.2;
 					};
+					AE7A0001C0FFEE0000000009 = {
+						CreatedOnToolsVersion = 16.2;
+					};
 				};
 			};
 			buildConfigurationList = BC8D3A48007CFD75F9C7AB47 /* Build configuration list for PBXProject "iosApp" */;
@@ -287,6 +360,7 @@
 			packageReferences = (
 				F1E2D3C4B5A6F7E8D9C0B1A2 /* XCLocalSwiftPackageReference "../MPVKit" */,
 				75DBC0B8F3AD53303D6E38D2 /* XCRemoteSwiftPackageReference "sherpa-onnx" */,
+				AE7A0001C0FFEE0000000011 /* XCRemoteSwiftPackageReference "AetherEngine" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AD93033A33973C81BB77B73A /* Products */;
@@ -296,11 +370,19 @@
 				0A1B2C3D4E5F60718293A4B8 /* DownloadsWidgetExtension */,
 				E1B229BC363ABB711AF255E3 /* iosApp */,
 				1454682276136314FD886C05 /* SubtitleTests */,
+				AE7A0001C0FFEE0000000009 /* NuvioAetherKit */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		AE7A0001C0FFEE000000000B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0A1B2C3D4E5F60718293A4BB /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -328,6 +410,25 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		AE7A0001C0FFEE000000000C /* Embed AetherEngine Dependencies */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed AetherEngine Dependencies";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# AetherEngine is linked into NuvioAetherKit.framework, which the app loads at\n# runtime. Make sure the dynamic frameworks it depends on (the Aether-prefixed\n# FFmpeg build and any other dynamic package binaries) are embedded next to it.\nset -e\ndestination=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}\"\nif [ ! -d \"${destination}/NuvioAetherKit.framework\" ]; then\n  echo \"NuvioAetherKit.framework is not embedded; skipping AetherEngine dependency embedding.\"\n  exit 0\nfi\nfor source_directory in \"${BUILT_PRODUCTS_DIR}\" \"${BUILT_PRODUCTS_DIR}/PackageFrameworks\"; do\n  [ -d \"${source_directory}\" ] || continue\n  for framework in \"${source_directory}\"/AetherLib*.framework \"${source_directory}\"/Dovi.framework \"${source_directory}\"/TrueHD.framework; do\n    [ -d \"${framework}\" ] || continue\n    name=\"$(basename \"${framework}\" .framework)\"\n    binary=\"${framework}/${name}\"\n    [ -f \"${binary}\" ] || continue\n    if ! /usr/bin/file \"${binary}\" | grep -q \"dynamically linked shared library\"; then\n      continue\n    fi\n    if [ ! -d \"${destination}/${name}.framework\" ]; then\n      echo \"Embedding ${name}.framework\"\n      /usr/bin/ditto \"${framework}\" \"${destination}/${name}.framework\"\n      if [ \"${CODE_SIGNING_ALLOWED}\" != \"NO\" ] && [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ]; then\n        /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" --preserve-metadata=identifier,entitlements,flags \"${destination}/${name}.framework\"\n      fi\n    fi\n  done\ndone\n";
+		};
 		8C96BAEBBE1F4269A0BADC2B /* Compile Kotlin Framework */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -350,6 +451,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		AE7A0001C0FFEE000000000A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0A1B2C3D4E5F60718293A4B9 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -375,6 +483,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		AE7A0001C0FFEE000000000D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AE7A0001C0FFEE0000000009 /* NuvioAetherKit */;
+			targetProxy = AE7A0001C0FFEE0000000004 /* PBXContainerItemProxy */;
+		};
 		0A1B2C3D4E5F60718293A4C2 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 0A1B2C3D4E5F60718293A4B8 /* DownloadsWidgetExtension */;
@@ -389,6 +502,72 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		AE7A0001C0FFEE000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DEVELOPMENT_TEAM = 8QBDZ766S3;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_MODULE_VERIFIER = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.app.NuvioAetherKit;
+				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+		AE7A0001C0FFEE000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DEVELOPMENT_TEAM = 8QBDZ766S3;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_MODULE_VERIFIER = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.media.NuvioAetherKit;
+				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_INSTALL_OBJC_HEADER = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
 		08C6158BC74ED5D18954BFD9 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReferenceAnchor = 69649F6DF5D3AF53A24CA9C3 /* Configuration */;
@@ -718,6 +897,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		AE7A0001C0FFEE0000000010 /* Build configuration list for PBXNativeTarget "NuvioAetherKit" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE7A0001C0FFEE000000000E /* Debug */,
+				AE7A0001C0FFEE000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		0A1B2C3D4E5F60718293A4BE /* Build configuration list for PBXNativeTarget "DownloadsWidgetExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -764,6 +952,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		AE7A0001C0FFEE0000000011 /* XCRemoteSwiftPackageReference "AetherEngine" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/superuser404notfound/AetherEngine";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.84.0;
+			};
+		};
 		75DBC0B8F3AD53303D6E38D2 /* XCRemoteSwiftPackageReference "sherpa-onnx" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/k2-fsa/sherpa-onnx";
@@ -775,6 +971,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		AE7A0001C0FFEE0000000012 /* AetherEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AE7A0001C0FFEE0000000011 /* XCRemoteSwiftPackageReference "AetherEngine" */;
+			productName = AetherEngine;
+		};
 		A1B2C3D4E5F6A7B8C9D0E1F2 /* MPVKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = F1E2D3C4B5A6F7E8D9C0B1A2 /* XCLocalSwiftPackageReference "../MPVKit" */;

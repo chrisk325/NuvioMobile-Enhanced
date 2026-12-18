@@ -90,7 +90,14 @@ actual fun PlatformPlayerSurface(
     LaunchedEffect(Unit) { trimImageMemoryForPlayback() }
     DisposableEffect(Unit) { onDispose { collectAfterPlayback() } }
     val bridge = remember {
-        NuvioPlayerBridgeFactory.create()
+        // AetherEngine plays one source; split video + audio streams stay on MPV.
+        val engine = if (sourceAudioUrl.isNullOrBlank()) {
+            IosPlaybackEngineSettings.effectiveEngine()
+        } else {
+            IosPlaybackEngine.Mpv
+        }
+        InAppLogger.info("Player/iOS", "internal player engine=${engine.label}")
+        NuvioPlayerBridgeFactory.create(engine)
     }
 
     if (bridge == null) {
@@ -458,7 +465,7 @@ actual fun PlatformPlayerSurface(
     }
 
     // Load file and set initial state
-    LaunchedEffect(bridge, sourceUrl, sourceAudioUrl, sourceHeaders, clearKeys, externalSubtitles) {
+    LaunchedEffect(bridge, sourceUrl, sourceAudioUrl, sourceHeaders, clearKeys, externalSubtitles, liveStream) {
         InAppLogger.info(
             "Player/iOS",
             "load mpv url=${InAppLogger.redactUrl(sourceUrl)} audio=${!sourceAudioUrl.isNullOrBlank()} " +
@@ -474,6 +481,9 @@ actual fun PlatformPlayerSurface(
             }
         }
         bridge.setDemuxerLavfOptions(mpvDemuxerLavfOptions(playbackDrm, clearKeys))
+        bridge.setLiveStream(liveStream)
+        val aetherClearKeys = playbackDrm?.clearKeys.orEmpty().ifEmpty { parseClearKeys(clearKeys.orEmpty()) }
+        bridge.setClearKeys(aetherClearKeys.entries.joinToString(",") { (kid, key) -> "$kid:$key" })
         bridge.loadFileWithAudio(
             videoUrl = sourceUrl,
             audioUrl = sourceAudioUrl,
