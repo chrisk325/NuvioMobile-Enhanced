@@ -475,9 +475,10 @@ private fun TabletHeroMetaRow(meta: MetaDetails, showImdbRating: Boolean) {
                 maxLines = 1,
             )
         }
-        meta.ageRating?.takeIf { it.isNotBlank() }?.let { rating ->
-            DetailHeroMetaBadge(text = rating)
-        }
+        DetailRatingStatusBadge(
+            ageRating = meta.ageRating?.trim()?.takeIf { it.isNotBlank() },
+            status = detailStatusBadge(meta),
+        )
         if (validImdbRating != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ImdbRatingSourceLabel(storeTextStyle = itemStyle)
