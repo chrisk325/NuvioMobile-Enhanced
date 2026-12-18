@@ -94,27 +94,20 @@ private fun MacrobenchmarkScope.installAddonOnce() {
     // Not startActivityAndWait: the link opens a trampoline activity that hands off and finishes
     // without drawing, and the library then fails waiting for its first frame.
     device.executeShellCommand("am start -a android.intent.action.VIEW -d $installLink -p $packageName")
-    // The link opens Settings > Addons while the addon installs; wait, then go home.
+    // The link opens Settings > Addons (no bottom bar) while the addon installs. Wait, then
+    // restart the app so it opens on home with the new catalogs.
     Thread.sleep(Journeys.ADDON_INSTALL_WAIT_MS)
     device.waitForIdle()
-    openTab(Journeys.HOME_TAB_LABEL)
+    startFresh()
     device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS)
-    Thread.sleep(Journeys.ADDON_INSTALL_WAIT_MS) // let the first catalog rows load their posters
-    device.waitForIdle()
 }
 
 /** Starts the app from the launcher and gets it to a ready home screen. */
 internal fun MacrobenchmarkScope.launchToHome(): Boolean {
-    pressHome()
-    try {
-        startActivityAndWait()
-    } catch (_: IllegalStateException) {
-        // The splash screen stays up until startup preloading finishes, which on a first launch
-        // (or a slow emulator) can outlast the library's wait for the first frame. Wait for the
-        // app's own window instead of failing the journey.
-        device.wait(Until.hasObject(By.pkg(packageName).depth(0)), APP_WINDOW_TIMEOUT_MS)
-    }
-    device.waitForIdle()
+    // A frame benchmark keeps the app process between iterations, so the app would come back on
+    // whatever screen the last journey left it (a details page, a tab, Settings). Start it fresh
+    // so every iteration begins on home; this is setup, outside the measured block.
+    startFresh()
     prepareApp()
     if (device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) == null) {
         Log.w(Journeys.LOG_TAG, "Home list did not appear")
@@ -126,6 +119,21 @@ internal fun MacrobenchmarkScope.launchToHome(): Boolean {
     if (!rowsReady) Log.w(Journeys.LOG_TAG, "No poster rows appeared on home")
     device.waitForIdle()
     return true
+}
+
+/** Stops the app and starts it again from the launcher, which opens it on home. */
+private fun MacrobenchmarkScope.startFresh() {
+    pressHome()
+    killProcess()
+    try {
+        startActivityAndWait()
+    } catch (_: IllegalStateException) {
+        // The splash screen stays up until startup preloading finishes, which on a first launch
+        // (or a slow emulator) can outlast the library's wait for the first frame. Wait for the
+        // app's own window instead of failing the journey.
+        device.wait(Until.hasObject(By.pkg(packageName).depth(0)), APP_WINDOW_TIMEOUT_MS)
+    }
+    device.waitForIdle()
 }
 
 private const val APP_WINDOW_TIMEOUT_MS = 60_000L
