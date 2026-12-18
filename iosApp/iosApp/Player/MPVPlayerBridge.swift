@@ -35,6 +35,9 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
 
     func loadFile(url: String) { ensurePlayerViewController().loadFile(url) }
     func setDemuxerLavfOptions(options: String) { ensurePlayerViewController().demuxerLavfOptions = options }
+    // mpv opens live channels like any other stream and takes ClearKey keys through demuxer-lavf-o.
+    func setLiveStream(enabled: Bool) {}
+    func setClearKeys(keys: String) {}
     func loadFileWithAudio(videoUrl: String, audioUrl: String?, headersJson: String?, subtitlesJson: String?) {
         ensurePlayerViewController().loadFile(
             videoUrl,
@@ -3056,7 +3059,16 @@ final class MPVPlayerBridgeCreator: NSObject, NuvioPlayerBridgeCreator {
         return MPVPlayerBridgeImpl()
     }
 
+    func createAetherBridge() -> (any NuvioPlayerBridge)? {
+        AetherPlayerBridgeImpl.makeIfAvailable()
+    }
+
+    func isAetherEngineAvailable() -> Bool {
+        AetherEngineLoader.isAvailable
+    }
+
     func closeParkedPictureInPicture() {
+        AetherPlayerBridgeImpl.closeParkedPictureInPicture()
         DispatchQueue.main.async {
             guard PlayerPictureInPictureParking.shared.hasParkedPlayer else { return }
             PlayerPictureInPictureParking.shared.closeParked()

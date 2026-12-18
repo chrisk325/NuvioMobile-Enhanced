@@ -139,6 +139,10 @@ private final class RecordingPlayerFactory: NSObject, NuvioPlayerBridgeCreator {
         return bridge
     }
 
+    func createAetherBridge() -> (any NuvioPlayerBridge)? { nil }
+
+    func isAetherEngineAvailable() -> Bool { false }
+
     func closeParkedPictureInPicture() {}
 }
 
