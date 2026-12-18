@@ -1,5 +1,6 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.core.ui.rememberLookAheadGridState
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.features.aiometadata.takesAioArtwork
@@ -33,7 +34,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.core.ui.NuvioBackButton
 import androidx.compose.material3.MaterialTheme
@@ -117,7 +117,7 @@ fun CatalogScreen(
             target = target,
         )
     }
-    val gridState = rememberLazyGridState(
+    val gridState = rememberLookAheadGridState(
         initialFirstVisibleItemIndex = initialScrollPosition.firstVisibleItemIndex,
         initialFirstVisibleItemScrollOffset = initialScrollPosition.firstVisibleItemScrollOffset,
     )

@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -153,7 +153,7 @@ fun LiveTvScreen(
         LiveTvRepository.ensureChannelsLoaded()
         LiveTvRepository.uiState
     }.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
+    val listState = rememberLookAheadLazyListState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
     var section by rememberSaveable { mutableStateOf(LiveTvSection.Channels) }
