@@ -88,6 +88,14 @@ jobs:
             echo "Release secrets not set; using a throwaway signing key."
           fi
 
+      - name: Cache AIOStreams download
+        # The build downloads a verified AIOStreams runtime from GitHub releases; reuse it between
+        # runs so a slow download cannot time out the build.
+        uses: actions/cache@v4
+        with:
+          path: native/aiostreams/prebuilt
+          key: aiostreams-${{ hashFiles('native/aiostreams/manifest.json') }}
+
       - name: Set up Rust
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
