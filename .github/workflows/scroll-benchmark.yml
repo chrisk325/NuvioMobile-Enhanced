@@ -97,6 +97,14 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
 
+      - name: Build app and benchmark before the emulator starts
+        # Gradle (up to 12 GB) and the Kotlin compiler (up to 8 GB) plus a 4 GB emulator do not fit in
+        # the runner's 16 GB; building first, then stopping the daemons, leaves the emulator step only
+        # up-to-date checks, installs and the test run.
+        run: |
+          ./gradlew :androidApp:packageFullBenchmarkRelease :baselineprofile:packageFullBenchmarkRelease --stacktrace
+          ./gradlew --stop
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -113,7 +121,7 @@ jobs:
           api-level: ${{ inputs.api_level }}
           target: google_apis
           arch: x86_64
-          ram-size: 4096M
+          ram-size: 3072M
           disk-size: 8G
           # Animations on: transitions and scroll physics are what is being measured.
           disable-animations: false
