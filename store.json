@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.361",
+          "buildVersion": "338",
+          "date": "2026-12-18T12:26:26Z",
+          "localizedDescription": "- [Smoother scrolling: lighter poster cards, background text measure (#218)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/218) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.361-beta/nuvio-1.1.361-enhanced-release.ipa",
+          "size": 98118418,
+          "sha256": "328bc37630b9513bf215f9c0dbf8593a85065125b4844335dca20c8595647ac6",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.360",
           "buildVersion": "337",
           "date": "2026-12-18T09:58:44Z",
