@@ -73,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -319,6 +320,9 @@ private fun ShortsPage(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // Each card draws only inside its own page: its scaled, parallaxed backdrop would
+            // otherwise spill onto the card above and cover it while the pager is at rest.
+            .clipToBounds()
             .pointerInput(item.key) {
                 detectTapGestures(
                     onDoubleTap = { position ->
@@ -365,20 +369,28 @@ private fun ShortsPage(
                     .shortsReveal(revealed, order = 0),
             )
             Spacer(Modifier.height(14.dp))
-            ShortsHeroMedia(
-                itemKey = item.key,
-                imageUrl = backdropUrl,
-                meta = meta,
-                playTrailer = isSettled && screenActive,
-                muted = trailerMuted,
-                backdrop = glass,
-                onToggleMute = onToggleMute,
-                onClick = onOpenDetails,
+            // The info below takes the room it needs; the trailer card fills what's left at the
+            // top, full width on tall screens and smaller (still 16:9) on short ones.
+            Box(
                 modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .shortsReveal(revealed, order = 1, rise = 40.dp),
-            )
-            Spacer(Modifier.weight(1f))
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                ShortsHeroMedia(
+                    itemKey = item.key,
+                    imageUrl = backdropUrl,
+                    meta = meta,
+                    playTrailer = isSettled && screenActive,
+                    muted = trailerMuted,
+                    backdrop = glass,
+                    onToggleMute = onToggleMute,
+                    onClick = onOpenDetails,
+                    modifier = Modifier.shortsReveal(revealed, order = 1, rise = 40.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -454,7 +466,7 @@ private fun ShortsBackground(
         }
     }
     val accent = MaterialTheme.colorScheme.primary
-    Box(modifier = modifier.background(Color.Black)) {
+    Box(modifier = modifier.clipToBounds().background(Color.Black)) {
         AsyncImage(
             model = imageUrl,
             contentDescription = null,
@@ -567,7 +579,7 @@ private fun ShortsHeroMedia(
     )
     Box(
         modifier = modifier
-            .fillMaxWidth()
+            // No fillMaxWidth: the ratio alone lets the card shrink when height runs short.
             .aspectRatio(16f / 9f)
             .shadow(elevation = 24.dp, shape = HeroShape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(HeroShape)
