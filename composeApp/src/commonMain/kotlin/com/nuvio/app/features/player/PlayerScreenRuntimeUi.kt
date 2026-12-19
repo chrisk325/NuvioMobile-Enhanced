@@ -650,13 +650,32 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else null,
             onSubtitleClick = if (!isLiveTvPlayback) {
                 {
-                    refreshTracks()
-                    showSubtitleModal = true
+                    val cinematic = playerSettingsUiState.useCinematicPlayerLayout
+                    if (cinematic && showSubtitleModal) {
+                        // A Cinematic round button closes its own menu again.
+                        showSubtitleModal = false
+                    } else {
+                        if (cinematic) {
+                            showCinematicMoreMenu = false
+                            showAudioModal = false
+                        }
+                        refreshTracks()
+                        showSubtitleModal = true
+                    }
                 }
             } else null,
             onAudioClick = {
-                refreshTracks()
-                showAudioModal = true
+                val cinematic = playerSettingsUiState.useCinematicPlayerLayout
+                if (cinematic && showAudioModal) {
+                    showAudioModal = false
+                } else {
+                    if (cinematic) {
+                        showCinematicMoreMenu = false
+                        showSubtitleModal = false
+                    }
+                    refreshTracks()
+                    showAudioModal = true
+                }
             },
             onCastClick = if (playbackSnapshot.castAvailable || playbackSnapshot.castDeviceName != null) {
                 { playerController?.showCastDialog() }
@@ -823,6 +842,23 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             seekPreview = seekPreview,
             onTimelineTouchChange = { touching -> isTouchingTimeline = touching },
             foldLayout = folded,
+            cinematicLayout = playerSettingsUiState.useCinematicPlayerLayout,
+            openCinematicMenu = when {
+                !playerSettingsUiState.useCinematicPlayerLayout -> null
+                showCinematicMoreMenu -> CinematicMenu.More
+                showAudioModal -> CinematicMenu.Audio
+                showSubtitleModal -> CinematicMenu.Subtitles
+                else -> null
+            },
+            onCinematicMoreMenuChange = { open ->
+                showCinematicMoreMenu = open
+                if (open) {
+                    showAudioModal = false
+                    showSubtitleModal = false
+                }
+                controlsActivityTick += 1
+            },
+            onCinematicMenuAnchorChange = { cinematicMenuAnchor = it },
             gestureController = gestureController,
             onWake = {
                 controlsVisible = true
@@ -1299,6 +1335,9 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         },
         showStreamInfoModal = showStreamInfoModal,
         mediaInfoJson = snapshotMediaInfoJson,
+        cinematic = playerSettingsUiState.useCinematicPlayerLayout && LocalFold.current == null,
+        cinematicMenuAnchor = cinematicMenuAnchor,
+        hasAudioButton = true,
         onStreamInfoModalDismissed = { showStreamInfoModal = false },
     )
 

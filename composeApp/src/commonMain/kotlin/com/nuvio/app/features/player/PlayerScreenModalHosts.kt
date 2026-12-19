@@ -1,6 +1,11 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.nuvio.app.isIos
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.details.MetaVideo
@@ -119,7 +124,16 @@ internal fun PlayerScreenModalHosts(
     showStreamInfoModal: Boolean,
     mediaInfoJson: String,
     onStreamInfoModalDismissed: () -> Unit,
+    cinematic: Boolean = false,
+    cinematicMenuAnchor: CinematicMenuAnchor = CinematicMenuAnchor(),
+    hasAudioButton: Boolean = true,
 ) {
+    // The Cinematic layout opens its audio and subtitle menus above their round buttons; its
+    // "Subtitle settings" row still opens the full subtitle panel below.
+    var fullSubtitleSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(showSubtitleModal) { if (!showSubtitleModal) fullSubtitleSettings = false }
+    val cinematicMenus = cinematic
+
     if (pendingP2pSwitch != null) {
         P2pConsentDialog(
             onEnableP2p = {
@@ -144,8 +158,50 @@ internal fun PlayerScreenModalHosts(
         )
     }
 
+    if (cinematicMenus) {
+        CinematicAudioMenu(
+            open = showAudioModal,
+            anchor = cinematicMenuAnchor,
+            tracks = audioTracks,
+            selectedIndex = selectedAudioIndex,
+            onTrackSelected = onAudioTrackSelected,
+            showAudioDelay = showAudioDelay,
+            audioDelayMs = audioDelayMs,
+            onAudioDelayChanged = onAudioDelayChanged,
+            showAudioAmplification = showAudioAmplification,
+            audioAmplificationDb = audioAmplificationDb,
+            keepAudioAmplification = keepAudioAmplification,
+            onAudioAmplificationChanged = onAudioAmplificationChanged,
+            onKeepAudioAmplificationChanged = onKeepAudioAmplificationChanged,
+            showCenterMix = showCenterMix,
+            centerMixLevelDb = centerMixLevelDb,
+            onCenterMixLevelChanged = onCenterMixLevelChanged,
+            onDismiss = onAudioModalDismissed,
+        )
+        CinematicSubtitleMenu(
+            open = showSubtitleModal && !fullSubtitleSettings,
+            anchor = cinematicMenuAnchor,
+            hasAudioButton = hasAudioButton,
+            subtitleTracks = subtitleTracks,
+            selectedSubtitleIndex = selectedSubtitleIndex,
+            addonSubtitles = addonSubtitles,
+            selectedAddonSubtitle = selectedAddonSubtitle ?: addonSubtitles.findSelectedAddon(selectedAddonSubtitleId),
+            isLoadingAddonSubtitles = isLoadingAddonSubtitles,
+            preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
+            secondaryPreferredSubtitleLanguage = playerSettings.secondaryPreferredSubtitleLanguage,
+            subtitleStyle = subtitleStyle,
+            subtitleDelayMs = subtitleDelayMs,
+            onBuiltInTrackSelected = onBuiltInSubtitleTrackSelected,
+            onAddonSubtitleSelected = onAddonSubtitleSelected,
+            onStyleChanged = onSubtitleStyleChanged,
+            onSubtitleDelayChanged = onSubtitleDelayChanged,
+            onOpenFullSettings = { fullSubtitleSettings = true },
+            onDismiss = onSubtitleModalDismissed,
+        )
+    }
+
     AudioTrackModal(
-        visible = showAudioModal,
+        visible = showAudioModal && !cinematicMenus,
         audioTracks = audioTracks,
         selectedIndex = selectedAudioIndex,
         onTrackSelected = onAudioTrackSelected,
@@ -164,7 +220,7 @@ internal fun PlayerScreenModalHosts(
     )
 
     SubtitleModal(
-        visible = showSubtitleModal,
+        visible = showSubtitleModal && (!cinematicMenus || fullSubtitleSettings),
         subtitleTracks = subtitleTracks,
         selectedSubtitleIndex = selectedSubtitleIndex,
         addonSubtitles = addonSubtitles,

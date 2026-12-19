@@ -22,6 +22,8 @@ import com.nuvio.app.features.player.formatPlaybackSpeedLabel
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.features.player.PlayerSettingsUiState
+import com.nuvio.app.features.player.PlayerInterfaceStyle
+import com.nuvio.app.features.player.playerInterfaceStyle
 
 @Composable
 internal fun PlaybackInterfaceSettings(
@@ -33,18 +35,18 @@ internal fun PlaybackInterfaceSettings(
     var showToolbarLayoutDialog by remember { mutableStateOf(false) }
     var showLegacyBottomButtonsDialog by remember { mutableStateOf(false) }
     var showLegacyTopButtonsDialog by remember { mutableStateOf(false) }
+    var showInterfaceStyleDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_page_interface),
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_legacy_layout),
-                    description = stringResource(Res.string.settings_playback_legacy_layout_description),
-                    checked = settings.useLegacyPlayerLayout,
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_interface_style),
+                    description = playerInterfaceStyleLabel(settings.playerInterfaceStyle),
                     isTablet = isTablet,
-                    onCheckedChange = PlayerSettingsRepository::setUseLegacyPlayerLayout,
+                    onClick = { showInterfaceStyleDialog = true },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
@@ -70,7 +72,7 @@ internal fun PlaybackInterfaceSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setShowSkipButtons,
                 )
-                if (!settings.useLegacyPlayerLayout) {
+                if (settings.playerInterfaceStyle == PlayerInterfaceStyle.New) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_playback_toolbar_layout),
@@ -78,7 +80,7 @@ internal fun PlaybackInterfaceSettings(
                         isTablet = isTablet,
                         onClick = { showToolbarLayoutDialog = true },
                     )
-                } else {
+                } else if (settings.playerInterfaceStyle == PlayerInterfaceStyle.Legacy) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_playback_legacy_top_buttons),
@@ -240,6 +242,27 @@ internal fun PlaybackInterfaceSettings(
         )
     }
 
+    if (showInterfaceStyleDialog) {
+        SettingsChoiceDialog(
+            title = stringResource(Res.string.settings_playback_interface_style),
+            options = PlayerInterfaceStyle.entries,
+            selected = settings.playerInterfaceStyle,
+            label = { playerInterfaceStyleLabel(it) },
+            description = { style ->
+                when (style) {
+                    PlayerInterfaceStyle.New -> stringResource(Res.string.settings_playback_interface_style_new_description)
+                    PlayerInterfaceStyle.Legacy -> stringResource(Res.string.settings_playback_legacy_layout_description)
+                    PlayerInterfaceStyle.Cinematic -> stringResource(Res.string.settings_playback_interface_style_cinematic_description)
+                }
+            },
+            onSelect = {
+                PlayerSettingsRepository.setPlayerInterfaceStyle(it)
+                showInterfaceStyleDialog = false
+            },
+            onDismiss = { showInterfaceStyleDialog = false },
+        )
+    }
+
     if (showLegacyTopButtonsDialog) {
         LegacyPlayerButtonsSettingsDialog(
             title = stringResource(Res.string.settings_playback_legacy_top_buttons),
@@ -359,4 +382,11 @@ private fun SkipSecondsDialog(
             )
         }
     }
+}
+
+@Composable
+private fun playerInterfaceStyleLabel(style: PlayerInterfaceStyle): String = when (style) {
+    PlayerInterfaceStyle.New -> stringResource(Res.string.settings_playback_interface_style_new)
+    PlayerInterfaceStyle.Legacy -> stringResource(Res.string.settings_playback_interface_style_legacy)
+    PlayerInterfaceStyle.Cinematic -> stringResource(Res.string.settings_playback_interface_style_cinematic)
 }
