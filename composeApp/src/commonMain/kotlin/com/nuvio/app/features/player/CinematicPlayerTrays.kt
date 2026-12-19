@@ -85,7 +85,7 @@ internal fun CinematicTrayTabs(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CinematicTray.entries.forEach { tray ->
@@ -113,19 +113,17 @@ private fun TrayPill(icon: ImageVector?, label: String, selected: Boolean, onCli
     val ink = if (lit) CinematicTokens.TextOnLight else Color.White
     Row(
         modifier = Modifier
-            .height(30.dp)
+            .height(28.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(
                 if (lit) {
                     Modifier.clip(CircleShape).background(CinematicTokens.GlassFocused, CircleShape)
-                } else if (LocalPlayerControlGlassEnabled.current) {
-                    Modifier.playerLiquidGlass(CircleShape, refractionHeight = 6.dp, refractionAmount = 8.dp)
                 } else {
-                    Modifier.clip(CircleShape).background(CinematicTokens.ControlFill, CircleShape)
+                    Modifier
                 },
             )
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -208,7 +206,7 @@ private fun InsightTray(
                 TrayText(person.name, heading = true)
                 person.role?.takeIf { it.isNotBlank() }?.let { TrayText(it) }
                 Spacer(Modifier.height(4.dp))
-                TrayPill(icon = CinematicGlyphs.ChevronLeft, label = stringResource(Res.string.player_tray_cast), selected = false) {
+                TrayPill(icon = CinematicGlyphs.ChevronLeft, label = stringResource(Res.string.player_tray_cast), selected = true) {
                     onPerson(null)
                 }
             }

@@ -318,7 +318,7 @@ internal fun CinematicPlayerControls(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(playerTimelineBottomInsets(metrics))
-                    .padding(start = sideMargin, end = sideMargin, bottom = 8.dp),
+                    .padding(start = sideMargin, end = sideMargin, bottom = 12.dp),
             ) {
                 val titleAlpha by animateFloatAsState(
                     targetValue = if (scrubbing || hideDetails) 0f else 1f,
@@ -331,7 +331,7 @@ internal fun CinematicPlayerControls(
                     exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Bottom) + fadeOut(tween(150)),
                 ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 11.5.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
@@ -400,18 +400,32 @@ internal fun CinematicPlayerControls(
                         },
                         seekPreview = seekPreview,
                     )
-                    if (trays != null) {
-                        CinematicTrayTabs(
-                            content = trays,
-                            open = openTray,
-                            onSelect = { tray ->
-                                actions.interaction()
-                                openTray = if (openTray == tray) null else tray
-                            },
-                            modifier = Modifier
-                                .padding(top = 6.dp)
-                                .graphicsLayer { alpha = if (scrubbing) 0f else 1f },
+                    // The tray pills on the left and the chapter in the middle, as on TV.
+                    Box(
+                        Modifier
+                            .padding(top = 4.dp)
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .graphicsLayer { alpha = if (scrubbing) 0f else 1f },
+                    ) {
+                        if (trays != null) {
+                            CinematicTrayTabs(
+                                content = trays,
+                                open = openTray,
+                                onSelect = { tray ->
+                                    actions.interaction()
+                                    openTray = if (openTray == tray) null else tray
+                                },
+                                modifier = Modifier.align(Alignment.CenterStart),
+                            )
+                        }
+                        PlayerChapterTitle(
+                            chapters = chapters,
+                            positionMs = displayedPositionMs,
+                            modifier = Modifier.align(Alignment.Center).widthIn(max = 220.dp),
                         )
+                    }
+                    if (trays != null) {
                         val chapterIndex = PlayerChapters.indexAt(chapters, displayedPositionMs)
                         CinematicTrayPanel(
                             content = trays,
@@ -455,7 +469,7 @@ private fun CinematicTitle(
     isHdr: Boolean,
     modifier: Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val line = if (seasonNumber != null && episodeNumber != null) {
             listOfNotNull(
                 stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber),
@@ -470,18 +484,7 @@ private fun CinematicTitle(
             "HDR".takeIf { isHdr && badges.isEmpty() },
             "${formatPlaybackSpeedLabel(playbackSpeed).removeSuffix("x")}×".takeIf { playbackSpeed != 1f },
         ).joinToString("  ·  ")
-        // The movie or show logo stands in for its name whenever there is one; the name is the fallback.
-        PlayerTitleArtwork(
-            title = title,
-            logoUrl = titleLogo,
-            showLogo = !titleLogo.isNullOrBlank(),
-            textStyle = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
-            textColor = Color.White,
-            maxLines = 1,
-            maxLogoHeight = 52.dp,
-            maxLogoWidth = 240.dp,
-        )
-        // The details sit right under the title, in one tight row.
+        // The details sit right over the title, as on TV.
         if (metadata.isNotEmpty() || badges.isNotEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -494,15 +497,23 @@ private fun CinematicTitle(
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .cinematicButtonGlass(open = false, pressed = false, refraction = 6.dp)
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
                 if (badges.isNotEmpty()) PlayerBadges(badges = badges, modifier = Modifier.widthIn(max = 240.dp))
             }
         }
+        // The movie or show logo stands in for its name whenever there is one; the name is the fallback.
+        PlayerTitleArtwork(
+            title = title,
+            logoUrl = titleLogo,
+            showLogo = !titleLogo.isNullOrBlank(),
+            textStyle = TextStyle(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+            textColor = Color.White,
+            maxLines = 1,
+            maxLogoHeight = 40.dp,
+            maxLogoWidth = 200.dp,
+        )
     }
 }
 
@@ -745,7 +756,7 @@ private fun CinematicTimeline(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(24.dp)
                 .semantics { contentDescription = description }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -825,15 +836,6 @@ private fun CinematicTimeline(
                         }
                     },
             )
-            // The chapter sits just above the bar, in the middle.
-            PlayerChapterTitle(
-                chapters = chapters,
-                positionMs = positionMs,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 120.dp)
-                    .graphicsLayer { alpha = if (scrubbing) 0f else 1f },
-            )
             SeekPreviewOverlay(
                 controller = seekPreview,
                 active = scrubbing,
@@ -844,7 +846,7 @@ private fun CinematicTimeline(
         }
         Box(
             Modifier
-                .padding(top = 3.5.dp)
+                .padding(top = 2.dp)
                 .fillMaxWidth()
                 .height(17.dp)
                 .graphicsLayer { alpha = timesAlpha },

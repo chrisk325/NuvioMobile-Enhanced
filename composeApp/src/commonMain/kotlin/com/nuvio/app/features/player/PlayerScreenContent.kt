@@ -158,7 +158,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             // Skip and next-episode pills sit above the Cinematic title and round buttons, as on TV.
             // Plus the Info, InSight and Continue Watching pills under the time line.
             playerTimelineBottomInsets(metrics).asPaddingValues().calculateBottomPadding() +
-                if (runtime.cinematicTrayOpen) 236.dp else 188.dp
+                if (runtime.cinematicTrayOpen) 236.dp else 172.dp
         } else if (playerSettingsUiState.useLegacyPlayerLayout) {
             sliderOverlayBottomPadding(metrics)
         } else {
