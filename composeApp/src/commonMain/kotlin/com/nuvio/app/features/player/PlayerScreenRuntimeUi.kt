@@ -576,6 +576,12 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         val portraitPlayback by PlayerOrientationPreference.portrait.collectAsStateWithLifecycle()
         val pipAvailable = isIos && playerSettingsUiState.miniPlayerEnabled &&
             playerController?.isPictureInPictureSupported() == true
+        val cinematicTrays = if (playerSettingsUiState.useCinematicPlayerLayout && !isLiveTvPlayback) {
+            rememberCinematicTrayContent()
+        } else {
+            null
+        }
+        CompositionLocalProvider(LocalCinematicTrays provides cinematicTrays) {
         PlayerControlsShell(
             title = title,
             titleLogo = playerTitleLogo,
@@ -865,6 +871,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 controlsActivityTick += 1
             },
         )
+        }
     }
     AnimatedVisibility(
         visible = folded && playerControlsLocked && !isInPip,
@@ -1433,3 +1440,53 @@ internal val PlayerScreenRuntime.movieRecommendationCandidates: List<MetaPreview
             .toList()
     }
 
+/** What the Cinematic Info, InSight and Continue Watching trays show. */
+@Composable
+private fun PlayerScreenRuntime.rememberCinematicTrayContent(): CinematicTrayContent {
+    val meta = playerMeta?.takeIf { it.id == parentMetaId } ?: metaUiState.meta?.takeIf { it.id == parentMetaId }
+    val durationMs = playbackSnapshot.durationMs
+    val details = listOfNotNull(
+        meta?.releaseInfo?.takeIf { it.isNotBlank() },
+        if (activeSeasonNumber != null && activeEpisodeNumber != null) "S$activeSeasonNumber E$activeEpisodeNumber" else null,
+        activeEpisodeTitle?.takeIf { it.isNotBlank() },
+        durationMs.takeIf { it > 0L }?.let { formatPlaybackTime(it) },
+        meta?.genres?.take(3)?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+    ).joinToString("  ·  ")
+    val cast = remember(meta?.cast, meta?.crew) {
+        mergeTrayCast(meta?.cast.orEmpty() + meta?.crew.orEmpty())
+    }
+    val entries = watchProgressUiState.continueWatchingEntries
+    val continueWatching = remember(entries, parentMetaId) {
+        entries
+            .filter { it.parentMetaId != parentMetaId && it.title.isNotBlank() && it.videoId.isNotBlank() }
+            .distinctBy { it.videoId }
+            .take(20)
+    }
+    val openDetails = args.onOpenMetaDetails
+    return CinematicTrayContent(
+        title = meta?.name?.takeIf { it.isNotBlank() } ?: title,
+        details = details,
+        description = activePauseDescription?.takeIf { it.isNotBlank() } ?: meta?.description,
+        cast = cast,
+        continueWatching = continueWatching,
+        onOpenTitle = openDetails?.let { open ->
+            { entry ->
+                flushWatchProgress()
+                open(
+                    com.nuvio.app.features.home.MetaPreview(
+                        id = entry.parentMetaId,
+                        type = entry.parentMetaType,
+                        name = entry.title,
+                        poster = entry.poster,
+                        banner = entry.background,
+                        logo = entry.logo,
+                    ),
+                )
+            }
+        },
+        onTrayOpenChange = { open ->
+            cinematicTrayOpen = open
+            controlsActivityTick += 1
+        },
+    )
+}

@@ -222,9 +222,11 @@ internal class PlayerScreenRuntime(
     var showCinematicMoreMenu by mutableStateOf(false)
     /** Where Cinematic menus open: over the round buttons, lined up with them. */
     var cinematicMenuAnchor by mutableStateOf(CinematicMenuAnchor())
+    /** An Info, InSight or Continue Watching tray is open under the Cinematic time line. */
+    var cinematicTrayOpen by mutableStateOf(false)
     val cinematicMenuOpen: Boolean
         get() = playerSettingsUiState.useCinematicPlayerLayout &&
-            (showCinematicMoreMenu || showAudioModal || showSubtitleModal)
+            (showCinematicMoreMenu || showAudioModal || showSubtitleModal || cinematicTrayOpen)
     var showEpisodesPanel by mutableStateOf(false)
     var showChaptersPanel by mutableStateOf(false)
     var showDiscTitlesPanel by mutableStateOf(false)
