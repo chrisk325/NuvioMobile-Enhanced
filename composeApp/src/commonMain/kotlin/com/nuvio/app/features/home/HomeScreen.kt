@@ -1154,6 +1154,7 @@ fun HomeScreen(
                                     showMdbListRatings = homeHeroState.showMdbListRatings,
                                     onItemClick = onPosterClick,
                                     onActiveArtworkChange = onActiveHeroArtworkChange,
+                                    onReachedLastItem = HomeRepository::loadNextHeroBatch,
                                 )
 
                                 else -> HomeHeroReservedSpace(

@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -224,6 +225,7 @@ internal fun HomeHeroSection(
     showMdbListRatings: Boolean = false,
     onItemClick: ((MetaPreview) -> Unit)? = null,
     onActiveArtworkChange: ((String?) -> Unit)? = null,
+    onReachedLastItem: ((batchKeys: List<String>) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -236,6 +238,22 @@ internal fun HomeHeroSection(
             },
             pageCount = { if (items.size > 1) Int.MAX_VALUE else 1 },
         )
+    }
+    val pinState = remember { HeroPinState() }
+    // Reading the pages here recomposes on every settle, which is what releases a pinned title.
+    val displayItems = pinState.resolve(
+        items = items,
+        currentPage = pagerState.currentPage,
+        settledPage = pagerState.settledPage,
+    )
+    val latestOnReachedLastItem by rememberUpdatedState(onReachedLastItem)
+    LaunchedEffect(pagerState, items.size) {
+        if (items.size <= 1) return@LaunchedEffect
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            if (page % items.size == items.size - 1) {
+                latestOnReachedLastItem?.invoke(items.map { item -> item.stableKey() })
+            }
+        }
     }
     val coroutineScope = rememberCoroutineScope()
     val autoScrollPage = pagerState.settledPage
@@ -255,8 +273,8 @@ internal fun HomeHeroSection(
         }
     }
 
-    ScreenActivityEffect(autoScrollPage, items.size, effectiveTrailerPlaybackEnabled) { active ->
-        if (!active || items.size <= 1 || effectiveTrailerPlaybackEnabled) return@ScreenActivityEffect
+    ScreenActivityEffect(autoScrollPage, displayItems.size, effectiveTrailerPlaybackEnabled) { active ->
+        if (!active || displayItems.size <= 1 || effectiveTrailerPlaybackEnabled) return@ScreenActivityEffect
         delay(HERO_AUTO_SCROLL_INTERVAL_MS)
         while (pagerState.isScrollInProgress) {
             delay(100L)
@@ -294,7 +312,7 @@ internal fun HomeHeroSection(
                 .then(cardInsetModifier)
                 .homeHeroPagerGesture(
                     pagerState = pagerState,
-                    itemCount = items.size,
+                    itemCount = displayItems.size,
                     coroutineScope = coroutineScope,
                 )
                 .clip(heroShape),
@@ -338,30 +356,30 @@ internal fun HomeHeroSection(
                 derivedStateOf { scrollOffsetPx >= heroHeightPx * 0.6f }
             }
             val currentPage = pagerState.currentPage
-            val visiblePages = remember(currentPage, pagerState.pageCount, items.size) {
+            val visiblePages = remember(currentPage, pagerState.pageCount, displayItems.size) {
                 listOf(
                     (currentPage - 1).coerceAtLeast(0),
                     (currentPage + 1).coerceAtMost(pagerState.pageCount - 1),
                     currentPage,
                 ).distinct()
-                    .map { page -> HeroPageLayer(page = page, itemIndex = page % items.size) }
+                    .map { page -> HeroPageLayer(page = page, itemIndex = page % displayItems.size) }
             }
-            val currentItem = items[currentPage % items.size]
+            val currentItem = displayItems[currentPage % displayItems.size]
 
-            val activeArtworkUrl = heroArtworkUrl(items[pagerState.targetPage % items.size], effectiveArtworkSource)
+            val activeArtworkUrl = heroArtworkUrl(displayItems[pagerState.targetPage % displayItems.size], effectiveArtworkSource)
             LaunchedEffect(onActiveArtworkChange, activeArtworkUrl) {
                 onActiveArtworkChange?.invoke(activeArtworkUrl)
             }
             if (onActiveArtworkChange != null && rememberDynamicArtworkBackgroundEnabled()) {
-                val heroArtworkUrls = remember(items, effectiveArtworkSource) {
-                    items.mapNotNull { item -> heroArtworkUrl(item, effectiveArtworkSource) }
+                val heroArtworkUrls = remember(displayItems, effectiveArtworkSource) {
+                    displayItems.mapNotNull { item -> heroArtworkUrl(item, effectiveArtworkSource) }
                 }
                 PrefetchArtworkDominantColors(heroArtworkUrls)
             }
             // Background cache: download the artwork of every hero item, not just the neighbours
             // (no-op while the background artwork cache is disabled).
-            val heroBackgroundCacheTargets = remember(items, effectiveArtworkSource) {
-                items.mapNotNull { item ->
+            val heroBackgroundCacheTargets = remember(displayItems, effectiveArtworkSource) {
+                displayItems.mapNotNull { item ->
                     heroArtworkUrl(item, effectiveArtworkSource)?.let { url ->
                         com.nuvio.app.core.cache.ImageCacheTarget(imageUrl = url)
                     }
@@ -374,11 +392,11 @@ internal fun HomeHeroSection(
             val heroArtworkImageLoader = com.nuvio.app.core.cache.rememberBackgroundImageLoader()
 
             val platformContext = LocalPlatformContext.current
-            LaunchedEffect(pagerState.settledPage, items, effectiveArtworkSource, heroArtworkImageLoader) {
+            LaunchedEffect(pagerState.settledPage, displayItems, effectiveArtworkSource, heroArtworkImageLoader) {
                 val settled = pagerState.settledPage
                 val neighbours = listOf(settled + 1, settled - 1)
-                    .filter { page -> page >= 0 && items.size > 1 }
-                    .map { page -> items[page % items.size] }
+                    .filter { page -> page >= 0 && displayItems.size > 1 }
+                    .map { page -> displayItems[page % displayItems.size] }
                     .distinct()
                 val imageLoader = SingletonImageLoader.get(platformContext)
                 neighbours.forEach { item ->
@@ -480,7 +498,7 @@ internal fun HomeHeroSection(
                             .heroStretchZoom(stretchPx),
                     ) {
                         visiblePages.forEach { layer ->
-                            val item = items[layer.itemIndex]
+                            val item = displayItems[layer.itemIndex]
                             val artworkUrl = heroArtworkUrl(item, effectiveArtworkSource)
                             val isCurrentLayer = layer.page == currentPage
                             key(effectiveArtworkSource, item.type, item.id, artworkUrl) {
@@ -664,7 +682,7 @@ internal fun HomeHeroSection(
                                 contentAlignment = Alignment.BottomStart,
                             ) {
                                 visiblePages.forEach { layer ->
-                                    val layerItem = items[layer.itemIndex]
+                                    val layerItem = displayItems[layer.itemIndex]
                                     key(layerItem.stableKey()) {
                                     Box(
                                         modifier = Modifier.graphicsLayer {
@@ -686,10 +704,10 @@ internal fun HomeHeroSection(
                                 }
                             }
 
-                            if (items.size > 1) {
+                            if (displayItems.size > 1) {
                                 Spacer(modifier = Modifier.height(if (layout.isTablet) 16.dp else 18.dp))
                                 HeroPageIndicator(
-                                    itemCount = items.size,
+                                    itemCount = displayItems.size,
                                     pagerState = pagerState,
                                     coroutineScope = coroutineScope,
                                 )
@@ -733,14 +751,59 @@ internal fun HomeHeroSection(
             }
         }
 
-        if (isCardStyle && items.size > 1) {
+        if (isCardStyle && displayItems.size > 1) {
             Spacer(modifier = Modifier.height(12.dp))
             HeroPageIndicator(
-                itemCount = items.size,
+                itemCount = displayItems.size,
                 pagerState = pagerState,
                 coroutineScope = coroutineScope,
             )
         }
+    }
+}
+
+/**
+ * Keeps the title on screen when the hero gets a new batch of titles while it is showing: the page
+ * in view goes on showing the title it had until the pager settles on another page, so a new batch
+ * slides in from the next page instead of replacing the title under the viewer.
+ */
+private class HeroPinState {
+    private var keys: List<String> = emptyList()
+    private var displayed: List<MetaPreview> = emptyList()
+    private var pinnedPage: Int? = null
+    private var pinnedItem: MetaPreview? = null
+    private var source: List<MetaPreview>? = null
+    private var displayedPin: Int? = null
+
+    fun resolve(items: List<MetaPreview>, currentPage: Int, settledPage: Int): List<MetaPreview> {
+        val newKeys = items.map { item -> item.stableKey() }
+        if (
+            pinnedPage == null &&
+            keys.isNotEmpty() &&
+            newKeys != keys &&
+            displayed.size == items.size &&
+            items.size > 1
+        ) {
+            pinnedPage = currentPage
+            pinnedItem = displayed[currentPage % items.size]
+        }
+        keys = newKeys
+        val page = pinnedPage
+        if (page != null && (settledPage != page || items.size <= 1)) {
+            pinnedPage = null
+            pinnedItem = null
+        }
+        val pinned = pinnedItem
+        val pinnedAt = pinnedPage
+        if (items === source && pinnedAt == displayedPin) return displayed
+        source = items
+        displayedPin = pinnedAt
+        displayed = if (pinned != null && pinnedAt != null) {
+            items.toMutableList().also { list -> list[pinnedAt % list.size] = pinned }
+        } else {
+            items
+        }
+        return displayed
     }
 }
 

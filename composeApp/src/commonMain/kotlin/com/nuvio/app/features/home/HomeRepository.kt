@@ -30,6 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +42,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.absoluteValue
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -68,6 +68,18 @@ object HomeRepository {
     private var snapshotSaveJob: Job? = null
     private var lastRefreshAddonSignature: List<String>? = null
     private var collectionHeroResolving: Boolean = false
+
+    /** Seeds the hero shuffle. Picked fresh on every app start, and again for every new hero batch. */
+    private var heroSeed: Int = Random.nextInt()
+    /** The catalog titles (by [stableKey]) the hero shows right now, kept so it does not reshuffle on every publish. */
+    private var heroKeys: List<String> = emptyList()
+    /** Titles the hero has already shown since its pool was last renewed, so a new batch brings different ones. */
+    private val shownHeroKeys = mutableSetOf<String>()
+    /** Titles fetched past a hero source row's first page, by row cache key, to renew the hero pool. */
+    private var heroExtraItems: Map<String, List<MetaPreview>> = emptyMap()
+    /** Where the next extra hero page of each row starts; absent when the row has no more pages. */
+    private val heroExtraNextSkip = mutableMapOf<String, Int?>()
+    private var heroAdvanceJob: Job? = null
     private val loadMoreMutex = Mutex()
     private val loadingMoreKeys = mutableSetOf<String>()
 
@@ -98,6 +110,7 @@ object HomeRepository {
         if (!force && activeRequestKey == requestKey && _uiState.value.isLoading) return
         activeRequestKey = requestKey
         snapshotGeneration++
+        if (force) resetHeroRotation()
 
         if (requests.isEmpty()) {
             activeJob?.cancel()
@@ -402,6 +415,7 @@ object HomeRepository {
         snapshotSaveJob = null
         lastRefreshAddonSignature = null
         collectionHeroResolving = false
+        resetHeroRotation()
         _uiState.value = HomeUiState()
         restoreSnapshot()
     }
@@ -501,17 +515,9 @@ object HomeRepository {
         }
 
         val catalogHeroItems = if (snapshot.heroEnabled) {
-            val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-            currentDefinitions
-                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
-                .mapNotNull { definition -> cachedSections[definition.cacheKey] }
-                // Only the preview page feeds the hero so appending pages never reshuffles it.
-                .map { section -> section.copy(items = section.items.take(HOME_CATALOG_PREVIEW_FETCH_LIMIT)) }
-                .map { section -> section.withPosterOverlay().withReleaseFilter() }
-                .flatMap { section -> section.items }
-                .distinctBy { item -> "${item.type}:${item.id}" }
-                .shuffled(heroRandom)
-                .take(HOME_HERO_ITEM_LIMIT)
+            selectCatalogHeroItems(
+                heroPool(snapshot) { section -> section.withPosterOverlay().withReleaseFilter() },
+            )
         } else {
             emptyList()
         }
@@ -537,6 +543,144 @@ object HomeRepository {
             sections = sections,
             errorMessage = if (sections.isEmpty()) lastErrorMessage else null,
         )
+    }
+
+    private fun heroSourceDefinitions(snapshot: HomeCatalogSettingsSnapshot): List<HomeCatalogDefinition> =
+        currentDefinitions.filter { definition -> snapshot.preferences[definition.key]?.heroSourceEnabled != false }
+
+    /**
+     * Every title the hero can pick from: the first page of each hero source row (row pages appended
+     * by scrolling are left out, so they never reshuffle it) plus the extra pages fetched for the hero.
+     */
+    private fun heroPool(
+        snapshot: HomeCatalogSettingsSnapshot,
+        prepare: (HomeCatalogSection) -> HomeCatalogSection,
+    ): List<MetaPreview> {
+        val extras = heroExtraItems
+        return heroSourceDefinitions(snapshot)
+            .mapNotNull { definition ->
+                val section = cachedSections[definition.cacheKey] ?: return@mapNotNull null
+                val extra = extras[definition.cacheKey].orEmpty()
+                prepare(section.copy(items = section.items.take(HOME_CATALOG_PREVIEW_FETCH_LIMIT) + extra))
+            }
+            .flatMap { section -> section.items }
+            .distinctBy { item -> item.stableKey() }
+    }
+
+    /**
+     * Keeps the hero's current titles while they are all still in [pool]; otherwise picks a new
+     * batch, preferring titles the hero has not shown yet.
+     */
+    private fun selectCatalogHeroItems(pool: List<MetaPreview>): List<MetaPreview> {
+        if (pool.isEmpty()) {
+            heroKeys = emptyList()
+            return emptyList()
+        }
+        val poolByKey = pool.associateBy { item -> item.stableKey() }
+        val kept = heroKeys.mapNotNull(poolByKey::get)
+        if (kept.isNotEmpty() && kept.size == heroKeys.size) return kept
+
+        var candidates = pool.filter { item -> item.stableKey() !in shownHeroKeys }
+        if (candidates.isEmpty()) {
+            // Everything was shown already: start over, but not with the batch just shown.
+            shownHeroKeys.clear()
+            candidates = pool.filter { item -> item.stableKey() !in heroKeys }.ifEmpty { pool }
+        }
+        val picked = candidates.shuffled(Random(heroSeed)).take(HOME_HERO_ITEM_LIMIT)
+        heroKeys = picked.map { item -> item.stableKey() }
+        shownHeroKeys += heroKeys
+        return picked
+    }
+
+    private fun resetHeroRotation() {
+        heroAdvanceJob?.cancel()
+        heroAdvanceJob = null
+        heroSeed = Random.nextInt()
+        heroKeys = emptyList()
+        shownHeroKeys.clear()
+        heroExtraItems = emptyMap()
+        heroExtraNextSkip.clear()
+    }
+
+    /**
+     * Called when the hero has gone through its whole batch [visibleKeys]: shows a new batch of
+     * titles it has not shown yet. When too few are left, fetches more from the hero source rows
+     * (their next pages, or their first pages again once every page was seen).
+     */
+    fun loadNextHeroBatch(visibleKeys: List<String>) {
+        if (heroAdvanceJob?.isActive == true) return
+        if (visibleKeys.isEmpty() || _uiState.value.heroItems.map { it.stableKey() } != visibleKeys) return
+        val snapshot = HomeCatalogSettingsRepository.snapshot()
+        if (!snapshot.heroEnabled) return
+        heroAdvanceJob = scope.launch {
+            if (heroKeys.isEmpty()) {
+                // The hero comes from the collections fallback: fetch those again.
+                if (cachedCollectionHeroItems.isEmpty()) return@launch
+                heroSeed = Random.nextInt()
+                lastPublishedCatalogHeroEmpty = true
+                ensureCollectionHeroFallback(
+                    addons = AddonRepository.uiState.value.addons.enabledAddons(),
+                    forceRefresh = true,
+                    refreshSources = true,
+                    requestKey = currentRequestKey,
+                )
+                return@launch
+            }
+            val unshown = heroPool(snapshot) { it }.count { item -> item.stableKey() !in shownHeroKeys }
+            if (unshown < HOME_HERO_ITEM_LIMIT) fetchMoreHeroTitles(snapshot)
+            heroSeed = Random.nextInt()
+            heroKeys = emptyList()
+            publishCurrentState(
+                isLoading = _uiState.value.isLoading,
+                requestKey = currentRequestKey,
+                keepVisibleHeroWhilePending = false,
+            )
+        }
+    }
+
+    private suspend fun fetchMoreHeroTitles(snapshot: HomeCatalogSettingsSnapshot): Unit = coroutineScope {
+        val definitions = heroSourceDefinitions(snapshot)
+            .filter { definition -> cachedSections[definition.cacheKey] != null }
+        if (definitions.isEmpty()) return@coroutineScope
+        val permits = Semaphore(HOME_CATALOG_MAX_CONCURRENT_FETCHES)
+        val pages = definitions.map { definition ->
+            async {
+                permits.withPermit {
+                    val cacheKey = definition.cacheKey
+                    val section = cachedSections[cacheKey] ?: return@withPermit null
+                    val skip = if (cacheKey in heroExtraNextSkip) heroExtraNextSkip[cacheKey] else section.nextSkip
+                    if (skip == null) return@withPermit null
+                    val page = runCatching {
+                        withTimeoutOrNull(HOME_CATALOG_FETCH_TIMEOUT_MS) { definition.fetchNextPage(section.target, skip) }
+                    }.getOrNull() ?: return@withPermit null
+                    Triple(cacheKey, page, skip)
+                }
+            }
+        }.awaitAll().filterNotNull()
+
+        val extras = heroExtraItems.toMutableMap()
+        var fetchedNew = false
+        pages.forEach { (cacheKey, page, skip) ->
+            val known = extras[cacheKey].orEmpty()
+            val knownKeys = (cachedSections[cacheKey]?.items.orEmpty() + known).mapTo(HashSet()) { it.stableKey() }
+            val newItems = page.items.filter { item -> knownKeys.add(item.stableKey()) }
+            if (newItems.isNotEmpty()) fetchedNew = true
+            extras[cacheKey] = known + newItems
+            // A page with nothing new, or no next page, ends this row's extra pages.
+            heroExtraNextSkip[cacheKey] = page.nextSkip?.takeIf { it > skip && newItems.isNotEmpty() }
+        }
+        heroExtraItems = extras
+        if (fetchedNew) return@coroutineScope
+
+        // No row had anything new left: fetch the hero rows again from the start, past every cache.
+        val keepOut = heroKeys
+        heroExtraItems = emptyMap()
+        heroExtraNextSkip.clear()
+        definitions.map { definition ->
+            async { permits.withPermit { refreshDefinition(definition, forceRefresh = true) } }
+        }.awaitAll()
+        shownHeroKeys.clear()
+        shownHeroKeys += keepOut
     }
 
     private fun isHeroResolutionPending(isLoading: Boolean): Boolean {
@@ -664,7 +808,7 @@ object HomeRepository {
                     }.getOrDefault(emptyList())
                 }
             }.awaitAll()
-            val random = Random((nextRequestKey.hashCode()).absoluteValue + 7)
+            val random = Random(nextRequestKey.hashCode() xor heroSeed)
             cachedCollectionHeroItems = roundRobinCollectionHeroItems(sourceResults)
                 .distinctBy { item -> item.stableKey() }
                 .shuffled(random)
