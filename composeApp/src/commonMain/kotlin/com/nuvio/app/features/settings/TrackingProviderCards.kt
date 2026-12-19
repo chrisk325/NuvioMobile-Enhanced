@@ -790,6 +790,7 @@ private fun TrackingDisconnectDialog(
                 text = stringResource(Res.string.settings_trakt_disconnect),
                 onClick = onConfirm,
                 style = DialogButtonStyle.Destructive,
+                dismissesDialog = true,
             )
         }
     }

@@ -127,6 +127,7 @@ internal fun SettingsConfigBackupSection(isTablet: Boolean) {
                         SettingsConfigTransfer.startImport(config.settings)
                     },
                     style = DialogButtonStyle.Primary,
+                    dismissesDialog = true,
                 )
             }
         }

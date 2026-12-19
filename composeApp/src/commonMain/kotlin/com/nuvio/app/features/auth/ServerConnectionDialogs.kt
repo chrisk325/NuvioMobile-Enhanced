@@ -392,6 +392,7 @@ private fun DialogActions(
             text = stringResource(Res.string.action_cancel),
             onClick = onDismiss,
             enabled = !isSwitching,
+            dismissesDialog = true,
         )
         DialogButton(
             text = if (isSwitching) stringResource(Res.string.server_switching) else confirmText,

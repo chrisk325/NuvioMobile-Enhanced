@@ -511,7 +511,7 @@ private fun AddonPickerDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = !disabled) { onPick(preset) }
+                                .clickable(enabled = !disabled) { motion.dismissThen { onPick(preset) } }
                                 .padding(vertical = 10.dp),
                         ) {
                             Text(

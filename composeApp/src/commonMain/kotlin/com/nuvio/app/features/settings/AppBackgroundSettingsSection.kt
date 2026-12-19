@@ -234,6 +234,7 @@ private fun BackgroundUrlDialog(
                 onClick = { onSave(value) },
                 style = DialogButtonStyle.Primary,
                 enabled = valid,
+                dismissesDialog = true,
             )
         }
     }

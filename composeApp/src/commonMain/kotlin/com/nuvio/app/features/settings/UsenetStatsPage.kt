@@ -221,6 +221,7 @@ internal fun LazyListScope.usenetStatsContent(isTablet: Boolean) {
                             confirmReset = false
                         },
                         style = DialogButtonStyle.Primary,
+                        dismissesDialog = true,
                     )
                 }
             }

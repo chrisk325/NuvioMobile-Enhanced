@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.closeThen
+import com.nuvio.app.core.ui.LocalNuvioDialogMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -233,6 +235,7 @@ private fun WireGuardConfigDialog(
                 }
             }
         }
+        val dialogMotion = LocalNuvioDialogMotion.current
         DialogButtons {
             DialogButton(
                 text = stringResource(Res.string.action_cancel),
@@ -243,7 +246,7 @@ private fun WireGuardConfigDialog(
                 enabled = text.isNotBlank(),
                 onClick = {
                     when (val result = WireGuardVpn.saveConfig(text)) {
-                        WireGuardSaveResult.Saved -> onDismiss()
+                        WireGuardSaveResult.Saved -> dialogMotion.closeThen(onDismiss)
                         is WireGuardSaveResult.Invalid -> error = problems.getValue(result.problem)
                         is WireGuardSaveResult.Refused -> error = refusedTemplate.replace("%s", result.reason)
                     }

@@ -153,15 +153,15 @@ internal fun ProviderTuneDialog(
                     style = DialogButtonStyle.Primary,
                 )
                 canApply -> {
-                    DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
+                    DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss, dismissesDialog = true)
                     DialogButton(text = stringResource(Res.string.usenet_provider_tune_apply), onClick = ::apply, style = DialogButtonStyle.Primary)
                 }
                 outcome != null || stopped -> {
                     DialogButton(text = stringResource(Res.string.usenet_provider_tune_again), onClick = ::start)
-                    DialogButton(text = stringResource(Res.string.usenet_provider_tune_close), onClick = onDismiss, style = DialogButtonStyle.Primary)
+                    DialogButton(text = stringResource(Res.string.usenet_provider_tune_close), onClick = onDismiss, style = DialogButtonStyle.Primary, dismissesDialog = true)
                 }
                 else -> {
-                    DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
+                    DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss, dismissesDialog = true)
                     DialogButton(text = stringResource(Res.string.usenet_provider_tune_start), onClick = ::start, style = DialogButtonStyle.Primary)
                 }
             }

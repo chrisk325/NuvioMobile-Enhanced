@@ -284,6 +284,8 @@ private fun <T> MultiChoiceDialog(
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
             DialogButton(text = stringResource(Res.string.action_done), style = DialogButtonStyle.Primary,
+                onClick = { onDone(chosen) },
+                onClick = { onDone(chosen) }    dismissesDialog = true,
                 onClick = { onDone(chosen) })
         }
     }
@@ -387,6 +389,8 @@ internal fun UsenetCustomAddonNameDialog(current: String, onSave: (String) -> Un
         DialogButtons {
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
             DialogButton(text = stringResource(Res.string.action_save), style = DialogButtonStyle.Primary,
+                onClick = { onSave(name.trim()); onDismiss() },
+                onClick = { onSave(name.trim()); onDismiss() }    dismissesDialog = true,
                 onClick = { onSave(name.trim()); onDismiss() })
         }
     }
@@ -442,6 +446,8 @@ internal fun UsenetAddonNameFormatDialog(
             DialogButton(text = stringResource(Res.string.usenet_addon_name_insert_variable), onClick = { choosingVariable = true })
             DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
             DialogButton(text = stringResource(Res.string.action_save), style = DialogButtonStyle.Primary,
+                onClick = { onSave(normalizeUsenetAddonNameFormat(draft)); onDismiss() },
+                onClick = { onSave(normalizeUsenetAddonNameFormat(draft)); onDismiss() }    dismissesDialog = true,
                 onClick = { onSave(normalizeUsenetAddonNameFormat(draft)); onDismiss() })
         }
     }

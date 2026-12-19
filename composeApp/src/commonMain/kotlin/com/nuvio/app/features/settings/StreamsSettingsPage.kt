@@ -371,12 +371,14 @@ private fun PlayerBadgesDialog(
             text = stringResource(Res.string.settings_stream_player_badges_same),
             selected = selected.isEmpty(),
             onClick = { onSourceSelected("") },
+            dismissesDialog = true,
         )
         imports.forEach { import ->
             DialogOption(
                 text = import.sourceUrl,
                 selected = import.sourceUrl == selected,
                 onClick = { onSourceSelected(import.sourceUrl) },
+                dismissesDialog = true,
             )
         }
         DialogButtons {

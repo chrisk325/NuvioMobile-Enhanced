@@ -150,10 +150,12 @@ private fun <T> TrackingPickerDialog(
                 options = options,
                 isTablet = true,
                 onSelected = { value ->
-                    onSelected(value)
-                    onDismiss()
+                    motion.dismissThen {
+                        onSelected(value)
+                        onDismiss()
+                    }
                 },
-                onDismiss = onDismiss,
+                onDismiss = motion.onDismissRequest,
             )
         }
     }

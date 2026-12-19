@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.closeThen
+import com.nuvio.app.core.ui.LocalNuvioDialogMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -350,6 +352,7 @@ private fun SentrySettingsDialog(
                     onDismiss()
                 },
                 style = DialogButtonStyle.Primary,
+                dismissesDialog = true,
             )
         }
     }
@@ -407,6 +410,7 @@ private fun DnsProviderDialog(
                     },
                     selected = provider == selected,
                     onClick = { onSelected(provider) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -455,6 +459,7 @@ private fun AppUserAgentDialog(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        val dialogMotion = LocalNuvioDialogMotion.current
         DialogButtons {
             DialogButton(
                 text = stringResource(Res.string.action_reset),
@@ -462,6 +467,7 @@ private fun AppUserAgentDialog(
                     AppUserAgentRepository.setUserAgent("")
                     onDismiss()
                 },
+                dismissesDialog = true,
             )
             DialogButton(
                 text = stringResource(Res.string.action_cancel),
@@ -473,7 +479,7 @@ private fun AppUserAgentDialog(
                 onClick = {
                     if (isValidAppUserAgent(value.trim())) {
                         AppUserAgentRepository.setUserAgent(value)
-                        onDismiss()
+                        dialogMotion.closeThen(onDismiss)
                     } else {
                         invalid = true
                     }

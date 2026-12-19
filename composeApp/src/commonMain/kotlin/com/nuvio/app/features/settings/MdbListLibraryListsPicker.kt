@@ -144,7 +144,7 @@ private fun MdbListLibraryListsDialog(
                 errorMessage = errorMessage,
                 isTablet = true,
                 onToggle = onToggle,
-                onDismiss = onDismiss,
+                onDismiss = motion.onDismissRequest,
             )
         }
     }

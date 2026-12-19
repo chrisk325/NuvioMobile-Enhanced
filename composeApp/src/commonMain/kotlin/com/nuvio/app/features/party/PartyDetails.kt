@@ -525,6 +525,7 @@ internal fun ConfirmDialog(
                     onConfirm()
                 },
                 style = confirmStyle,
+                dismissesDialog = true,
             )
         }
     }

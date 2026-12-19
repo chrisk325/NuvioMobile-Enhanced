@@ -209,9 +209,11 @@ private fun LocalAioStreamsSettingsBody(isTablet: Boolean, onConfigureClick: () 
             text = { Text(stringResource(Res.string.local_aiostreams_reset_confirm)) },
             confirmButton = {
                 TextButton(onClick = {
-                    showReset = false
-                    LocalAioStreamsPlatform.resetConfiguration()
-                    LocalAioStreamsConfigRepository.reset()
+                    motion.dismissThen {
+                        showReset = false
+                        LocalAioStreamsPlatform.resetConfiguration()
+                        LocalAioStreamsConfigRepository.reset()
+                    }
                 }) { Text(stringResource(Res.string.local_aiostreams_reset_action)) }
             },
             dismissButton = {
