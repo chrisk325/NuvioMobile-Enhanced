@@ -139,6 +139,7 @@ open class MainActivity : AppCompatActivity() {
         ServerConfigurationStorage.initialize(applicationContext)
         LibraryStorage.initialize(applicationContext)
         LiveTvStorage.initialize(applicationContext)
+        com.nuvio.app.features.shorts.ShortsStorage.initialize(applicationContext)
         AppFileCache.initialize(applicationContext)
         WatchedStorage.initialize(applicationContext)
         MetaScreenSettingsStorage.initialize(applicationContext)

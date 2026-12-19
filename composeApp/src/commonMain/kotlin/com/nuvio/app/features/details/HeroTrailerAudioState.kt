@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class HeroTrailerSurface {
     Home,
     Details,
+    Shorts,
 }
 
 object HeroTrailerAudioState {

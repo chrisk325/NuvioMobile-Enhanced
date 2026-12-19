@@ -48,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
 import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.features.shorts.ShortsRepository
+import nuvio.composeapp.generated.resources.shorts_settings_toggle
+import nuvio.composeapp.generated.resources.shorts_settings_toggle_description
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
@@ -178,6 +181,11 @@ internal fun LazyListScope.layoutSettingsContent(
         val tabBarBehavior by ThemeSettingsRepository.tabBarBehavior.collectAsStateWithLifecycle()
         val navBarPosition by ThemeSettingsRepository.navBarPosition.collectAsStateWithLifecycle()
         val navBarGlass by ThemeSettingsRepository.navBarGlass.collectAsStateWithLifecycle()
+        val shortsState by remember {
+            ShortsRepository.ensureLoaded()
+            ShortsRepository.uiState
+        }.collectAsStateWithLifecycle()
+        val shortsEnabled = shortsState.isNavigationEnabled
         val navBarDefaultIconColorEnabled by ThemeSettingsRepository.navBarDefaultIconColorEnabled.collectAsStateWithLifecycle()
         val navBarDefaultIconColor by ThemeSettingsRepository.navBarDefaultIconColor.collectAsStateWithLifecycle()
         // Upstream pins tablets to COMPACT because there the bar is a top rail. This fork puts
@@ -214,6 +222,14 @@ internal fun LazyListScope.layoutSettingsContent(
                         onClick = { showNavBarStyleSheet = true },
                     )
                 }
+                if (liquidGlassNativeTabBarSupported || navBarStyleAvailable) SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.shorts_settings_toggle),
+                    description = stringResource(Res.string.shorts_settings_toggle_description),
+                    checked = shortsEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = ShortsRepository::setNavigationEnabled,
+                )
             }
         }
         if (showTabBarBehaviorSheet) {

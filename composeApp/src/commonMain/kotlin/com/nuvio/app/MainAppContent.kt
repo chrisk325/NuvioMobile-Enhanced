@@ -145,6 +145,7 @@ import com.nuvio.app.features.library.toggleLibraryWithFeedback
 import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvRepository
+import com.nuvio.app.features.shorts.ShortsRepository
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
@@ -298,6 +299,7 @@ internal fun MainAppContent(
         val searchListState = rememberLookAheadLazyListState()
         val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val liveTvScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+        val shortsScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
         LaunchedEffect(currentRoute, posterNavigationEnabled) {
@@ -349,6 +351,10 @@ internal fun MainAppContent(
             LiveTvRepository.ensureLoaded()
             LiveTvRepository.uiState
         }.collectMappedAsState { it.showInNavigation }
+        val showShortsInNavigation by remember {
+            ShortsRepository.ensureLoaded()
+            ShortsRepository.uiState
+        }.collectMappedAsState { it.isNavigationEnabled }
         val authState by AuthRepository.state.collectAsStateWithLifecycle()
         val openPosterActions: (PosterActionTarget) -> Unit = { target ->
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -459,7 +465,10 @@ internal fun MainAppContent(
     }
 
     fun activateTab(tab: AppScreenTab) {
-        val destination = if (tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) {
+        val destination = if (
+            (tab == AppScreenTab.LiveTv && !showLiveTvInNavigation) ||
+            (tab == AppScreenTab.Shorts && !showShortsInNavigation)
+        ) {
             AppScreenTab.Home
         } else {
             tab
@@ -492,6 +501,7 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Shorts -> shortsScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.LiveTv -> liveTvScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
@@ -499,6 +509,12 @@ internal fun MainAppContent(
 
     LaunchedEffect(showLiveTvInNavigation, selectedTab) {
         if (!showLiveTvInNavigation && selectedTab == AppScreenTab.LiveTv) {
+            activateTab(AppScreenTab.Home)
+        }
+    }
+
+    LaunchedEffect(showShortsInNavigation, selectedTab) {
+        if (!showShortsInNavigation && selectedTab == AppScreenTab.Shorts) {
             activateTab(AppScreenTab.Home)
         }
     }
@@ -512,10 +528,14 @@ internal fun MainAppContent(
         currentRoute,
         selectedTab,
         showLiveTvInNavigation,
+        showShortsInNavigation,
     ) {
         NativeTabBridge.requestedTabs.collectLatest { requestedTab ->
             val requestedAppTab = requestedTab.toAppScreenTab()
             if (requestedAppTab == AppScreenTab.LiveTv && !showLiveTvInNavigation) {
+                return@collectLatest
+            }
+            if (requestedAppTab == AppScreenTab.Shorts && !showShortsInNavigation) {
                 return@collectLatest
             }
             if (
@@ -1696,9 +1716,11 @@ internal fun MainAppContent(
                         liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
                         liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
                         showLiveTvInNavigation = showLiveTvInNavigation,
+                        showShortsInNavigation = showShortsInNavigation,
                         requests = remember(
                             homeScrollToTopRequests,
                             searchScrollToTopRequests,
+                            shortsScrollToTopRequests,
                             libraryScrollToTopRequests,
                             liveTvScrollToTopRequests,
                             settingsRootActionRequests,
@@ -1706,6 +1728,7 @@ internal fun MainAppContent(
                             AppTabRequests(
                                 homeScrollToTopRequests = homeScrollToTopRequests,
                                 searchScrollToTopRequests = searchScrollToTopRequests,
+                                shortsScrollToTopRequests = shortsScrollToTopRequests,
                                 libraryScrollToTopRequests = libraryScrollToTopRequests,
                                 liveTvScrollToTopRequests = liveTvScrollToTopRequests,
                                 settingsRootActionRequests = settingsRootActionRequests,
@@ -2117,6 +2140,7 @@ internal fun MainAppContent(
                     SettingsRouteNavigationBar(
                         isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp,
                         showLiveTv = showLiveTvInNavigation,
+                        showShorts = showShortsInNavigation,
                         backdrop = settingsRouteBarBackdrop,
                         onTabSelected = ::selectTabFromSettingsRoute,
                         onProfileSelected = onNavigationProfileSelected,
