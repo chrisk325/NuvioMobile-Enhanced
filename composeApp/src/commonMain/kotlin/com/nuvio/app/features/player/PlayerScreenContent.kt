@@ -154,7 +154,10 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.horizontalSafePadding = horizontalSafePadding
         runtime.metrics = metrics
         runtime.sliderEdgePadding = horizontalSafePadding + metrics.horizontalPadding
-        runtime.overlayBottomPadding = if (playerSettingsUiState.useLegacyPlayerLayout) {
+        runtime.overlayBottomPadding = if (playerSettingsUiState.useCinematicPlayerLayout) {
+            // Skip and next-episode pills sit above the Cinematic title and round buttons, as on TV.
+            playerTimelineBottomInsets(metrics).asPaddingValues().calculateBottomPadding() + 150.dp
+        } else if (playerSettingsUiState.useLegacyPlayerLayout) {
             sliderOverlayBottomPadding(metrics)
         } else {
             playerTimelineBottomInsets(metrics).asPaddingValues().calculateBottomPadding() +

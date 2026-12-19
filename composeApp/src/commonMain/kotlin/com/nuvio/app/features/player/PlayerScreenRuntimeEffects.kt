@@ -554,9 +554,12 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         showSpeedPanel,
         showToolbarCustomizer,
         errorMessage,
+        cinematicMenuOpen,
     ) {
         if (
             !controlsVisible ||
+            // Cinematic menus open above their button, with the controls still there.
+            cinematicMenuOpen ||
             isScrubbingTimeline ||
             isTouchingTimeline ||
             !playbackSnapshot.isPlaying ||

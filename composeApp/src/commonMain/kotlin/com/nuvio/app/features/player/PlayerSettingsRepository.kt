@@ -36,6 +36,7 @@ fun snapToAllowedTimeout(value: Int): Int {
 
 data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
+    val useCinematicPlayerLayout: Boolean = false,
     val showPlayerTitleLogo: Boolean = false,
     val showLoadingOverlay: Boolean = true,
     val showPlayerLoadingStatus: Boolean = true,
@@ -186,6 +187,7 @@ object PlayerSettingsRepository {
 
     private var hasLoaded = false
     private var useLegacyPlayerLayout = false
+    private var useCinematicPlayerLayout = false
     private var showPlayerTitleLogo = false
     private var showLoadingOverlay = true
     private var showPlayerLoadingStatus = true
@@ -321,6 +323,7 @@ object PlayerSettingsRepository {
     fun clearLocalState() {
         hasLoaded = false
         useLegacyPlayerLayout = false
+        useCinematicPlayerLayout = false
         showPlayerTitleLogo = false
         showLoadingOverlay = true
         showPlayerLoadingStatus = true
@@ -449,6 +452,7 @@ object PlayerSettingsRepository {
     private fun loadFromDisk() {
         hasLoaded = true
         useLegacyPlayerLayout = PlayerSettingsStorage.loadUseLegacyPlayerLayout() ?: false
+        useCinematicPlayerLayout = PlayerSettingsStorage.loadUseCinematicPlayerLayout() ?: false
         showPlayerTitleLogo = PlayerSettingsStorage.loadShowPlayerTitleLogo() ?: false
         showLoadingOverlay = PlayerSettingsStorage.loadShowLoadingOverlay() ?: true
         showPlayerLoadingStatus = PlayerSettingsStorage.loadShowPlayerLoadingStatus() ?: true
@@ -669,6 +673,20 @@ object PlayerSettingsRepository {
         useLegacyPlayerLayout = enabled
         publish()
         PlayerSettingsStorage.saveUseLegacyPlayerLayout(enabled)
+    }
+
+    fun setUseCinematicPlayerLayout(enabled: Boolean) {
+        ensureLoaded()
+        if (useCinematicPlayerLayout == enabled) return
+        useCinematicPlayerLayout = enabled
+        publish()
+        PlayerSettingsStorage.saveUseCinematicPlayerLayout(enabled)
+    }
+
+    /** New, Legacy or Cinematic: the three player interfaces are mutually exclusive. */
+    fun setPlayerInterfaceStyle(style: PlayerInterfaceStyle) {
+        setUseLegacyPlayerLayout(style == PlayerInterfaceStyle.Legacy)
+        setUseCinematicPlayerLayout(style == PlayerInterfaceStyle.Cinematic)
     }
 
     fun setShowPlayerTitleLogo(enabled: Boolean) {
@@ -1742,6 +1760,7 @@ object PlayerSettingsRepository {
     private fun publish() {
         _uiState.value = PlayerSettingsUiState(
             useLegacyPlayerLayout = useLegacyPlayerLayout,
+            useCinematicPlayerLayout = useCinematicPlayerLayout,
             showPlayerTitleLogo = showPlayerTitleLogo,
             showLoadingOverlay = showLoadingOverlay,
             showPlayerLoadingStatus = showPlayerLoadingStatus,
@@ -1887,3 +1906,13 @@ internal fun normalizeSkipIntroOffsetSeconds(seconds: Int?): Int =
 
 internal fun normalizePlayerSkipSeconds(seconds: Int?): Int =
     seconds?.takeIf { it in PlayerSkipSecondsOptions } ?: PLAYER_SKIP_SECONDS_DEFAULT
+
+/** Which set of player controls is drawn over the video. */
+enum class PlayerInterfaceStyle { New, Legacy, Cinematic }
+
+val PlayerSettingsUiState.playerInterfaceStyle: PlayerInterfaceStyle
+    get() = when {
+        useCinematicPlayerLayout -> PlayerInterfaceStyle.Cinematic
+        useLegacyPlayerLayout -> PlayerInterfaceStyle.Legacy
+        else -> PlayerInterfaceStyle.New
+    }

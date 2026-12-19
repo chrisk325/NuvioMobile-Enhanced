@@ -218,6 +218,13 @@ internal class PlayerScreenRuntime(
     var showSourcesPanel by mutableStateOf(false)
     var showQualityPanel by mutableStateOf(false)
     var showSpeedPanel by mutableStateOf(false)
+    /** The Cinematic layout's More menu, which opens above its round button. */
+    var showCinematicMoreMenu by mutableStateOf(false)
+    /** Where Cinematic menus open: over the round buttons, lined up with them. */
+    var cinematicMenuAnchor by mutableStateOf(CinematicMenuAnchor())
+    val cinematicMenuOpen: Boolean
+        get() = playerSettingsUiState.useCinematicPlayerLayout &&
+            (showCinematicMoreMenu || showAudioModal || showSubtitleModal)
     var showEpisodesPanel by mutableStateOf(false)
     var showChaptersPanel by mutableStateOf(false)
     var showDiscTitlesPanel by mutableStateOf(false)
@@ -356,6 +363,7 @@ internal class PlayerScreenRuntime(
 
     val isAnyOverlayVisible: Boolean
         get() = showAudioModal ||
+            showCinematicMoreMenu ||
             showSubtitleModal ||
             showVideoSettingsModal ||
             showToolbarCustomizer ||
