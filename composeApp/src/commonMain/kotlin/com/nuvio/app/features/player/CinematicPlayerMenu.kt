@@ -108,6 +108,8 @@ internal fun CinematicPlayerMenu(
     onBack: (() -> Unit)? = null,
     startKey: String? = null,
     width: Dp = CinematicTokens.MenuWidth,
+    // Long labels (audio tracks) wrap onto more lines instead of being cut off.
+    wrapLabels: Boolean = false,
 ) {
     val grow by animateFloatAsState(
         targetValue = if (open) 1f else 0f,
@@ -203,6 +205,7 @@ internal fun CinematicPlayerMenu(
                                 label = row.label,
                                 small = row.detail,
                                 ticked = row.checked,
+                                wrap = wrapLabels,
                                 onClick = row.onClick,
                             )
                             is CinematicMenuRow.Open -> MenuLine(
@@ -248,6 +251,7 @@ private fun MenuLine(
     ticked: Boolean = false,
     chevron: Boolean = false,
     swatch: Color? = null,
+    wrap: Boolean = false,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -257,7 +261,13 @@ private fun MenuLine(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (tall) 45.dp else 35.dp)
+            .then(
+                if (wrap) {
+                    Modifier.heightIn(min = if (tall) 45.dp else 35.dp).padding(vertical = 4.dp)
+                } else {
+                    Modifier.height(if (tall) 45.dp else 35.dp)
+                },
+            )
             .graphicsLayer {
                 scaleX = 1f + 0.025f * lift
                 scaleY = scaleX
@@ -296,7 +306,7 @@ private fun MenuLine(
                 text = label,
                 style = TextStyle(fontSize = 12.75.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
                 color = content,
-                maxLines = 1,
+                maxLines = if (wrap) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (tall) {
