@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.363",
+          "buildVersion": "340",
+          "date": "2026-12-19T03:53:06Z",
+          "localizedDescription": "- dd7fb6539 baselineprofile: fill the Add Profile form and only count home by its tab bar @claude  \n- bd6d4ef71 baselineprofile: create and pick a guest profile on \"Who's watching?\" @claude  \n- d7a69698a baselineprofile: scroll the sign-in page to reach the guest button @claude  \n- e2e39bb51 baselineprofile: wait for home or sign-in after a cold start @claude  \n- 4321b5382 baselineprofile: save a screenshot and UI tree when a journey misses a control @claude  \n- 31fcbb0c8 baselineprofile: start the app fresh before every journey @claude  \n- dfeeeb493 baselineprofile: wait for poster rows and tabs before the journeys use them @claude  \n- 43e1aef14 fix(android): repair two glued baseline profile rules; validate rules when merging @claude  \n- 1e6990350 baselineprofile: send the addon install link with am start, not startActivityAndWait @claude  \n- [Add scroll benchmark: frame timing per screen, with and without the p (#221)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/221) @chrisk325  \n- [perf (#220)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/220) @chrisk325  \n- [aether engine + bump usenet engine (#219)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/219) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.363-beta/nuvio-1.1.363-enhanced-release.ipa",
+          "size": 109994481,
+          "sha256": "b6bc7feffc341f6c27a9520fb4c83568de42bcad74dd1e59bf10d52c73c929e3",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.361",
           "buildVersion": "338",
           "date": "2026-12-18T12:26:26Z",
