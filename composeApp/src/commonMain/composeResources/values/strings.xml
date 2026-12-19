@@ -1790,6 +1790,10 @@
     <string name="settings_playback_vod_disk_cache_auto_size">Auto Size</string>
     <string name="settings_playback_vod_disk_cache_auto_size_description">Size the cache from free disk space. Turn off to choose a size.</string>
     <string name="settings_playback_vod_disk_cache_size">Cache Size</string>
+    <string name="settings_playback_read_ahead">Read-Ahead</string>
+    <string name="settings_playback_read_ahead_description">Download ahead of playback into the disk cache, as far as the cache can hold, so the stream keeps downloading past the memory buffer. Needs a cache of about 1 GB or more. Connections: how many it downloads over at once. Start Buffer: seconds of memory buffer before it starts (it pauses below half of that; 0 runs it all the time).</string>
+    <string name="settings_playback_read_ahead_connections">Read-Ahead Connections</string>
+    <string name="settings_playback_read_ahead_start_buffer">Read-Ahead Start Buffer</string>
     <string name="settings_playback_vod_disk_cache_note">Disk writes continue while a cached stream plays. A new size applies the next time the app starts.</string>
     <string name="settings_playback_network_section">Network</string>
     <string name="settings_playback_parallel_connections">Parallel connections</string>

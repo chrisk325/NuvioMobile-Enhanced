@@ -1353,6 +1353,18 @@ actual object PlayerSettingsStorage {
 
     actual fun saveVodDiskCacheEnabled(value: Boolean) {}
 
+    actual fun loadReadAheadEnabled(): Boolean? = null
+
+    actual fun saveReadAheadEnabled(value: Boolean) {}
+
+    actual fun loadReadAheadConnections(): Int? = null
+
+    actual fun saveReadAheadConnections(value: Int) {}
+
+    actual fun loadReadAheadStartBufferSeconds(): Int? = null
+
+    actual fun saveReadAheadStartBufferSeconds(value: Int) {}
+
     actual fun loadVodDiskCacheAutoSize(): Boolean? = null
 
     actual fun saveVodDiskCacheAutoSize(value: Boolean) {}

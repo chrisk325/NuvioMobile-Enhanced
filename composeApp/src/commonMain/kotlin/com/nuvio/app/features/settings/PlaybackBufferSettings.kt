@@ -162,6 +162,37 @@ internal fun PlaybackBufferSettings(
                             onValueChange = PlayerSettingsRepository::setVodDiskCacheSizeMb,
                         )
                     }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_read_ahead),
+                        description = stringResource(Res.string.settings_playback_read_ahead_description),
+                        checked = settings.readAheadEnabled,
+                        enabled = exoOptionsEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setReadAheadEnabled,
+                    )
+                    if (settings.readAheadEnabled) {
+                        SettingsSliderRow(
+                            title = stringResource(Res.string.settings_playback_read_ahead_connections),
+                            value = settings.readAheadConnections.coerceIn(1, 8),
+                            formatValue = { "$it" },
+                            valueRange = 1..8,
+                            step = 1,
+                            isTablet = isTablet,
+                            enabled = exoOptionsEnabled,
+                            onValueChange = PlayerSettingsRepository::setReadAheadConnections,
+                        )
+                        SettingsSliderRow(
+                            title = stringResource(Res.string.settings_playback_read_ahead_start_buffer),
+                            value = settings.readAheadStartBufferSeconds.coerceIn(0, 60),
+                            formatValue = { "$it s" },
+                            valueRange = 0..60,
+                            step = 5,
+                            isTablet = isTablet,
+                            enabled = exoOptionsEnabled,
+                            onValueChange = PlayerSettingsRepository::setReadAheadStartBufferSeconds,
+                        )
+                    }
                     PlaybackSettingsNote(
                         text = stringResource(Res.string.settings_playback_vod_disk_cache_note),
                         color = MaterialTheme.colorScheme.error,
