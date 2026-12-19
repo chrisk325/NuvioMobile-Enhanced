@@ -4,6 +4,7 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
 import com.nuvio.app.core.ui.nuvioOverlayGlass
+import com.nuvio.app.core.ui.rememberNuvioDialogMotion
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.foundation.clickable
@@ -480,10 +481,11 @@ private fun AddonPickerDialog(
                 preset.description.contains(query, ignoreCase = true))
     }
     val glassBackdrop = rememberOverlayGlassBackdrop()
+    val motion = rememberNuvioDialogMotion(onDismiss)
     AlertDialog(
-        modifier = Modifier.nuvioOverlayGlass(glassBackdrop, AlertDialogDefaults.shape, AlertDialogDefaults.containerColor),
+        modifier = motion.modifier.nuvioOverlayGlass(glassBackdrop, AlertDialogDefaults.shape, AlertDialogDefaults.containerColor),
         containerColor = if (glassBackdrop != null) Color.Transparent else AlertDialogDefaults.containerColor,
-        onDismissRequest = onDismiss,
+        onDismissRequest = motion.onDismissRequest,
         title = { Text(stringResource(Res.string.aiostreams_config_add_addon)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -534,7 +536,7 @@ private fun AddonPickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.aiostreams_config_close)) } },
+        dismissButton = { TextButton(onClick = motion.onDismissRequest) { Text(stringResource(Res.string.aiostreams_config_close)) } },
     )
 }
 

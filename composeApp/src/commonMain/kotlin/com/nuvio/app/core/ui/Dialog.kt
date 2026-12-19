@@ -28,13 +28,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +48,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
-private const val DialogStartScale = 0.92f
+internal const val DialogStartScale = 0.92f
 
 enum class DialogButtonStyle {
     Primary,
@@ -68,40 +67,12 @@ fun DialogSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    // Enter: fade in while growing from slightly smaller. Exit on back/scrim: reverse it before
-    // the dialog is removed. Buttons that close the dialog themselves still close it at once.
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(reveal) { reveal.animateTo(1f, NuvioMotion.standard()) }
-    val scope = rememberCoroutineScope()
-    val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
-    var dismissing by remember { mutableStateOf(false) }
-    val animatedDismissRequest: () -> Unit = {
-        if (!dismissing) {
-            dismissing = true
-            scope.launch {
-                reveal.animateTo(0f, NuvioMotion.exit())
-                currentOnDismissRequest()
-                // Callers may ignore the request (e.g. while saving). Leaving composition cancels
-                // this scope, so still being here a couple of frames later means the dialog
-                // stayed open: bring it back.
-                withFrameNanos { }
-                withFrameNanos { }
-                dismissing = false
-                reveal.animateTo(1f, NuvioMotion.standard())
-            }
-        }
-    }
-    BasicAlertDialog(onDismissRequest = animatedDismissRequest, properties = properties) {
+    val motion = rememberNuvioDialogMotion(onDismissRequest)
+    BasicAlertDialog(onDismissRequest = motion.onDismissRequest, properties = properties) {
         val glassBackdrop = rememberOverlayGlassBackdrop()
         Surface(
             modifier = modifier
-                .graphicsLayer {
-                    val progress = reveal.value
-                    alpha = progress
-                    val scale = DialogStartScale + (1f - DialogStartScale) * progress
-                    scaleX = scale
-                    scaleY = scale
-                }
+                .then(motion.modifier)
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth)
                 .appGlassBackdrop(tokens.shapes.dialog)
@@ -132,6 +103,60 @@ fun DialogSurface(
                 content()
             }
         }
+    }
+}
+
+/**
+ * Enter/exit motion for a dialog: [modifier] fades the content in while it grows from slightly
+ * smaller (on [NuvioMotion.standard]), and [onDismissRequest] reverses that before calling the
+ * caller's dismiss handler (on [NuvioMotion.exit]).
+ *
+ * Use it with any dialog that is not built on [DialogSurface] (which already applies it):
+ * pass [onDismissRequest] to the dialog, and to in-dialog close/cancel buttons that should
+ * animate out, and put [modifier] on the dialog's root content.
+ */
+@Stable
+class NuvioDialogMotion internal constructor(
+    val onDismissRequest: () -> Unit,
+    val modifier: Modifier,
+)
+
+@Composable
+fun rememberNuvioDialogMotion(
+    onDismissRequest: () -> Unit,
+    startScale: Float = DialogStartScale,
+): NuvioDialogMotion {
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(reveal) { reveal.animateTo(1f, NuvioMotion.standard()) }
+    val scope = rememberCoroutineScope()
+    val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    return remember(reveal, scope, startScale) {
+        var dismissing = false
+        NuvioDialogMotion(
+            onDismissRequest = {
+                if (!dismissing) {
+                    dismissing = true
+                    scope.launch {
+                        reveal.animateTo(0f, NuvioMotion.exit())
+                        currentOnDismissRequest()
+                        // Callers may ignore the request (e.g. while saving). Leaving composition
+                        // cancels this scope, so still being here a couple of frames later means
+                        // the dialog stayed open: bring it back.
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        dismissing = false
+                        reveal.animateTo(1f, NuvioMotion.standard())
+                    }
+                }
+            },
+            modifier = Modifier.graphicsLayer {
+                val progress = reveal.value
+                alpha = progress
+                val scale = startScale + (1f - startScale) * progress
+                scaleX = scale
+                scaleY = scale
+            },
+        )
     }
 }
 

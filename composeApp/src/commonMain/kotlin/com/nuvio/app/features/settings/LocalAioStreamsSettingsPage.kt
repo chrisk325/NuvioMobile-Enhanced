@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.rememberNuvioDialogMotion
 import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
 import com.nuvio.app.core.ui.nuvioOverlayGlass
 import androidx.compose.ui.graphics.Color
@@ -199,10 +200,11 @@ private fun LocalAioStreamsSettingsBody(isTablet: Boolean, onConfigureClick: () 
 
     if (showReset) {
         val glassBackdrop = rememberOverlayGlassBackdrop()
+        val motion = rememberNuvioDialogMotion(onDismissRequest = { showReset = false })
         AlertDialog(
-            modifier = Modifier.nuvioOverlayGlass(glassBackdrop, AlertDialogDefaults.shape, AlertDialogDefaults.containerColor),
+            modifier = motion.modifier.nuvioOverlayGlass(glassBackdrop, AlertDialogDefaults.shape, AlertDialogDefaults.containerColor),
             containerColor = if (glassBackdrop != null) Color.Transparent else AlertDialogDefaults.containerColor,
-            onDismissRequest = { showReset = false },
+            onDismissRequest = motion.onDismissRequest,
             title = { Text(stringResource(Res.string.local_aiostreams_reset_title)) },
             text = { Text(stringResource(Res.string.local_aiostreams_reset_confirm)) },
             confirmButton = {
@@ -213,7 +215,7 @@ private fun LocalAioStreamsSettingsBody(isTablet: Boolean, onConfigureClick: () 
                 }) { Text(stringResource(Res.string.local_aiostreams_reset_action)) }
             },
             dismissButton = {
-                TextButton(onClick = { showReset = false }) {
+                TextButton(onClick = motion.onDismissRequest) {
                     Text(stringResource(Res.string.local_aiostreams_cancel))
                 }
             },

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.rememberNuvioDialogMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -508,12 +509,14 @@ private fun DiscordLoginDialog(
     onDismiss: () -> Unit,
     onTokenReceived: (String) -> Unit,
 ) {
+    // Full-screen page: fade with only a hint of scale, so it doesn't look like it shrinks away.
+    val motion = rememberNuvioDialogMotion(onDismiss, startScale = 0.98f)
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = motion.onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = motion.modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(
@@ -527,7 +530,7 @@ private fun DiscordLoginDialog(
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = motion.onDismissRequest) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = stringResource(Res.string.discord_rpc_close),
