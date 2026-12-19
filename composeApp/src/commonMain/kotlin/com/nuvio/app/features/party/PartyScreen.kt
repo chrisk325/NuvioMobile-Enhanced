@@ -1,5 +1,6 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appGlassBackdrop
 import androidx.compose.animation.AnimatedContent
@@ -101,7 +102,7 @@ fun PartyScreen(
     }
     AnimatedContent(
         targetState = linkable && companion.active,
-        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
+        transitionSpec = { fadeIn(NuvioMotion.standard()) togetherWith fadeOut(NuvioMotion.exit()) },
         modifier = Modifier.fillMaxSize(),
     ) { linked ->
         if (linked) {
@@ -139,7 +140,7 @@ private fun PartyHome(
 
     AnimatedContent(
         targetState = mode == PartyScreenMode.Party,
-        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
+        transitionSpec = { fadeIn(NuvioMotion.standard()) togetherWith fadeOut(NuvioMotion.exit()) },
         modifier = Modifier.fillMaxSize(),
     ) { inParty ->
         if (inParty) {
@@ -161,7 +162,7 @@ private fun PartyHome(
                     AnimatedContent(
                         targetState = mode,
                         transitionSpec = {
-                            (fadeIn(tween(260, delayMillis = 60)) + scaleIn(tween(320), initialScale = 0.96f)) togetherWith fadeOut(tween(140))
+                            (fadeIn(NuvioMotion.standard(delayMillis = 60)) + scaleIn(NuvioMotion.emphasized(), initialScale = 0.96f)) togetherWith fadeOut(NuvioMotion.exit())
                         },
                         modifier = Modifier
                             .widthIn(max = 520.dp)
@@ -205,7 +206,7 @@ private fun PartyRoom(
         )
         AnimatedContent(
             targetState = showChat,
-            transitionSpec = { fadeIn(tween(200, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
+            transitionSpec = { fadeIn(NuvioMotion.standard(delayMillis = 90)) togetherWith fadeOut(NuvioMotion.exit()) },
             modifier = Modifier.fillMaxSize(),
         ) { chat ->
             if (chat) {
@@ -374,7 +375,7 @@ private fun JoinContent(
             targetState = preview,
             contentKey = { it != null },
             transitionSpec = {
-                (fadeIn(tween(240, delayMillis = 60)) + slideInVertically(tween(300)) { it / 10 }) togetherWith fadeOut(tween(140))
+                (fadeIn(NuvioMotion.standard(delayMillis = 60)) + slideInVertically(NuvioMotion.standard()) { it / 10 }) togetherWith fadeOut(NuvioMotion.exit())
             },
         ) { current ->
             if (current != null) {
@@ -428,7 +429,7 @@ private fun JoinContent(
         AnimatedContent(
             targetState = shownError,
             transitionSpec = {
-                (fadeIn(tween(180)) + slideInVertically(tween(220)) { -it / 2 }) togetherWith fadeOut(tween(120))
+                (fadeIn(NuvioMotion.quick()) + slideInVertically(NuvioMotion.standard()) { -it / 2 }) togetherWith fadeOut(NuvioMotion.exit())
             },
         ) { current ->
             if (current != null) {
@@ -454,8 +455,8 @@ private fun JoinContent(
         ExperimentalNote(textAlign = TextAlign.Center)
         AnimatedVisibility(
             visible = preview == null,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(120)),
+            enter = fadeIn(NuvioMotion.quick()),
+            exit = fadeOut(NuvioMotion.exit()),
         ) {
             Text(
                 text = stringResource(Res.string.party_host_hint),

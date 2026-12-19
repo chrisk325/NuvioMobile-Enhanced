@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -17,7 +18,7 @@ internal fun Modifier.detailsContentReveal(enabled: Boolean): Modifier {
     val opacity = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        opacity.animateTo(1f, tween(350, easing = CubicBezierEasing(0.5f, 0f, 0.14f, 1f)))
+        opacity.animateTo(1f, tween(durationMillis = NuvioMotion.StandardMillis, easing = CubicBezierEasing(0.5f, 0f, 0.14f, 1f)))
     }
     return graphicsLayer {
         alpha = opacity.value

@@ -100,18 +100,19 @@ object NuvioTokens {
     }
 
     object Motion {
+        // Backed by the presets in NuvioMotion; prefer NuvioMotion.quick()/standard()/... directly.
         const val instantMillis = 0
-        const val fastMillis = 150
-        const val normalMillis = 220
-        const val sheetEnterMillis = 300
-        const val sheetExitMillis = 250
-        const val slowMillis = 400
+        const val fastMillis = NuvioMotion.QuickMillis
+        const val normalMillis = NuvioMotion.StandardMillis
+        const val sheetEnterMillis = NuvioMotion.StandardMillis
+        const val sheetExitMillis = NuvioMotion.StandardMillis
+        const val slowMillis = NuvioMotion.EmphasizedMillis
         const val cinematicMillis = 700
 
-        val standard: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-        val emphasized: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        val standard: Easing = NuvioMotion.StandardEasing
+        val emphasized: Easing = NuvioMotion.EmphasizedEasing
         val decelerate: Easing = CubicBezierEasing(0f, 0f, 0f, 1f)
-        val accelerate: Easing = CubicBezierEasing(0.3f, 0f, 1f, 1f)
+        val accelerate: Easing = NuvioMotion.ExitEasing
     }
 
     object Icon {

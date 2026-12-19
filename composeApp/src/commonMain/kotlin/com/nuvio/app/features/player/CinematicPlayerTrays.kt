@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -143,8 +144,8 @@ internal fun CinematicTrayPanel(
     var person by remember(open) { mutableStateOf<MetaPerson?>(null) }
     AnimatedVisibility(
         visible = open != null,
-        enter = expandVertically(tween(260), expandFrom = Alignment.Top) + fadeIn(tween(200)),
-        exit = shrinkVertically(tween(200), shrinkTowards = Alignment.Top) + fadeOut(tween(150)),
+        enter = expandVertically(NuvioMotion.standard(), expandFrom = Alignment.Top) + fadeIn(NuvioMotion.standard()),
+        exit = shrinkVertically(NuvioMotion.exit(), shrinkTowards = Alignment.Top) + fadeOut(NuvioMotion.exit()),
         modifier = modifier,
     ) {
         val last = remember { mutableStateOf(open ?: CinematicTray.Info) }
@@ -166,7 +167,7 @@ internal fun CinematicTrayPanel(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Crossfade(open ?: last.value, animationSpec = tween(180), label = "cinematicTray") { tray ->
+            Crossfade(open ?: last.value, animationSpec = NuvioMotion.quick(), label = "cinematicTray") { tray ->
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                     when (tray) {
                         CinematicTray.Info -> InfoTray(content)

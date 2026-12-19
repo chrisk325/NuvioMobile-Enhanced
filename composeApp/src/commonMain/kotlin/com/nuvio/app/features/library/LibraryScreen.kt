@@ -1,5 +1,7 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.rememberNuvioDialogMotion
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import androidx.compose.material.icons.rounded.CalendarMonth
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
@@ -597,7 +599,7 @@ fun LibraryScreen(
                         ) {
                             Crossfade(
                                 targetState = targetLayout,
-                                animationSpec = tween(durationMillis = 140),
+                                animationSpec = NuvioMotion.quick(),
                                 label = "libraryLayoutAction",
                             ) { animatedTargetLayout ->
                                 Icon(
@@ -1752,8 +1754,9 @@ private fun LibraryReleaseCalendarPanel(
         else -> null
     }
     val selectedDate = parseLibraryCalendarDate(selectedDateIso)
+    val motion = rememberNuvioDialogMotion(onDismiss)
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = motion.onDismissRequest,
         properties = DialogProperties(
             dismissOnClickOutside = false,
             usePlatformDefaultWidth = false,
@@ -1777,13 +1780,14 @@ private fun LibraryReleaseCalendarPanel(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable(onClick = onDismiss),
+                    .clickable(onClick = motion.onDismissRequest),
             )
 
             val glassBackdrop = rememberOverlayGlassBackdrop()
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .then(motion.modifier)
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .height(panelHeight)
@@ -1802,7 +1806,7 @@ private fun LibraryReleaseCalendarPanel(
                     LibraryCalendarTopBar(
                         title = stringResource(Res.string.library_calendar_title),
                         subtitle = stringResource(Res.string.library_calendar_exact_dates_only),
-                        onDismiss = onDismiss,
+                        onDismiss = motion.onDismissRequest,
                         isRefreshing = isLoading,
                         onRefresh = onRefresh,
                     )

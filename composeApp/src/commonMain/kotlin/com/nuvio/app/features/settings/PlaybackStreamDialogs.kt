@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.closeThen
+import com.nuvio.app.core.ui.LocalNuvioDialogMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +82,7 @@ internal fun StreamAutoPlayModeDialog(
                     description = stringResource(descriptionRes),
                     selected = isSelected,
                     onClick = { onModeSelected(mode) },
+                    dismissesDialog = true,
                 )
             }
             if (onSmartSelected != null) {
@@ -158,6 +161,7 @@ internal fun StreamAutoPlaySourceDialog(
                     description = stringResource(descriptionRes),
                     selected = isSelected,
                     onClick = { onSourceSelected(source) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -351,6 +355,7 @@ internal fun StreamAutoPlayRegexDialog(
             )
         }
 
+        val dialogMotion = LocalNuvioDialogMotion.current
         DialogButtons {
             DialogButton(
                 text = stringResource(Res.string.action_cancel),
@@ -374,7 +379,7 @@ internal fun StreamAutoPlayRegexDialog(
                             return@DialogButton
                         }
                     }
-                    onSave(value)
+                    dialogMotion.closeThen { onSave(value) }
                 },
                 style = DialogButtonStyle.Primary,
             )

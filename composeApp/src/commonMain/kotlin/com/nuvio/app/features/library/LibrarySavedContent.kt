@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.nuvioAnimateItem
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -244,12 +245,7 @@ internal fun LazyListScope.libraryVerticalSkeletonItems(columns: Int) {
     }
 }
 
-internal fun LazyItemScope.libraryContentTransitionModifier(): Modifier =
-    Modifier.animateItem(
-        fadeInSpec = tween(durationMillis = 160),
-        placementSpec = tween(durationMillis = 180),
-        fadeOutSpec = tween(durationMillis = 90),
-    )
+internal fun LazyItemScope.libraryContentTransitionModifier(): Modifier = nuvioAnimateItem()
 
 @Composable
 private fun librarySortOptionLabel(option: LibrarySortOption): String =

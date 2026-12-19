@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.rememberNuvioDialogMotion
 import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
 import com.nuvio.app.core.ui.nuvioOverlayGlass
 import androidx.compose.ui.graphics.Color
@@ -156,10 +157,11 @@ private fun AppIconPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    BasicAlertDialog(onDismissRequest = onDismiss) {
+    val motion = rememberNuvioDialogMotion(onDismiss)
+    BasicAlertDialog(onDismissRequest = motion.onDismissRequest) {
         val glassBackdrop = rememberOverlayGlassBackdrop()
         Surface(
-            modifier = Modifier
+            modifier = motion.modifier
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth)
                 .nuvioOverlayGlass(glassBackdrop, tokens.shapes.dialog, tokens.colors.surfaceDialog),

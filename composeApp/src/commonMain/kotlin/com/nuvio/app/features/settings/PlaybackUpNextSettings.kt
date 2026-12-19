@@ -263,6 +263,7 @@ private fun NextEpisodeThresholdModeDialog(
                 text = stringResource(mode.labelRes),
                 selected = isSelected,
                 onClick = { onSelect(mode) },
+                dismissesDialog = true,
             )
         }
 

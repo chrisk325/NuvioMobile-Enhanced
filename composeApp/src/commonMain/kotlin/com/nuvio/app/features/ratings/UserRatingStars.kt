@@ -1,5 +1,6 @@
 package com.nuvio.app.features.ratings
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -298,10 +299,7 @@ private fun RatingStar(
             launch {
                 fillAnim.animateTo(
                     fill,
-                    tween(
-                        durationMillis = 180,
-                        easing = NuvioTokens.Motion.standard,
-                    ),
+                    NuvioMotion.quick(),
                 )
             }
             if (popOnFill && fill > previous + 0.05f) {

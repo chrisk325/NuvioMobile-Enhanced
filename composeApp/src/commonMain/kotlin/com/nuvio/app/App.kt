@@ -15,6 +15,7 @@ import coil3.svg.SvgDecoder
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.core.ui.NuvioTheme
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.configurePlatformImageLoader
 import com.nuvio.app.core.ui.platformProvidesImageLoader
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
@@ -104,7 +105,9 @@ internal fun AppEnvironment(
             }
             com.nuvio.app.core.cache.AppImageLoaderComponents.register(addAppImageComponents)
             ImageLoader.Builder(context)
-                .crossfade(true)
+                // Images that load from disk or network fade in on the quick preset; memory-cache hits
+            // show at once (Coil skips the crossfade for them).
+            .crossfade(NuvioMotion.QuickMillis)
                 .diskCachePolicy(CachePolicy.ENABLED)
                 .memoryCachePolicy(CachePolicy.ENABLED)
                 .components(addAppImageComponents)

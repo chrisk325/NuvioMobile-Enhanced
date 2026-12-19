@@ -1,5 +1,6 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.ui.nuvioAnimateItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -196,7 +197,7 @@ private fun MessageList(
                     row = row,
                     members = members,
                     bubbleWidth = bubbleWidth,
-                    modifier = Modifier.animateItem(),
+                    modifier = nuvioAnimateItem(),
                 )
             }
         }

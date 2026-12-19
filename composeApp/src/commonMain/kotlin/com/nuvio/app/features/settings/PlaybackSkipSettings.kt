@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.closeThen
+import com.nuvio.app.core.ui.LocalNuvioDialogMotion
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -205,6 +207,7 @@ private fun AnimeSkipClientIdDialog(
                 text = stringResource(Res.string.action_save),
                 onClick = { onSave(value.trim()) },
                 style = DialogButtonStyle.Primary,
+                dismissesDialog = true,
             )
         }
     }
@@ -250,23 +253,25 @@ private fun IntroDbApiKeyDialog(
                 modifier = Modifier.padding(start = 4.dp)
             )
         }
+        val dialogMotion = LocalNuvioDialogMotion.current
         DialogButtons {
             DialogButton(
                 text = stringResource(Res.string.action_cancel),
                 onClick = onDismiss,
                 enabled = !isVerifying,
+                dismissesDialog = true,
             )
             DialogButton(
                 text = stringResource(Res.string.action_save),
                 onClick = {
                     val trimmed = value.trim()
                     if (trimmed.isEmpty()) {
-                        onSave(trimmed)
+                        dialogMotion.closeThen { onSave(trimmed) }
                         return@DialogButton
                     }
 
                     if (trimmed == initialValue) {
-                        onDismiss()
+                        dialogMotion.closeThen(onDismiss)
                         return@DialogButton
                     }
 
@@ -276,7 +281,7 @@ private fun IntroDbApiKeyDialog(
                         val isValid = com.nuvio.app.features.player.skip.SkipIntroRepository.verifyIntroDbApiKey(trimmed)
                         isVerifying = false
                         if (isValid) {
-                            onSave(trimmed)
+                            dialogMotion.closeThen { onSave(trimmed) }
                         } else {
                             errorMessage = invalidKeyMessage
                         }
@@ -406,6 +411,7 @@ private fun SkipIntroOffsetDialog(
                 text = stringResource(Res.string.action_save),
                 onClick = { onSelected(seconds) },
                 style = DialogButtonStyle.Primary,
+                dismissesDialog = true,
             )
         }
     }

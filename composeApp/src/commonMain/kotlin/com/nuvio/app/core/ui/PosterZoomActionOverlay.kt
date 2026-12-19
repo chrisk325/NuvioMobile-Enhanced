@@ -184,7 +184,7 @@ fun NuvioPosterZoomActionOverlay(
         if (slotBounds == null || phase != PosterZoomPhase.Open) return@LaunchedEffect
         lifted = source?.lift() == true
         showFallback = !lifted
-        launch { scrim.animateTo(1f, tween(durationMillis = 260, easing = NuvioTokens.Motion.standard)) }
+        launch { scrim.animateTo(1f, NuvioMotion.standard()) }
         launch { zoom.animateTo(1f, PosterZoomExpandSpring) }
         launch {
             delay(60)
@@ -198,10 +198,10 @@ fun NuvioPosterZoomActionOverlay(
         phase = PosterZoomPhase.Closing
         scope.launch {
             coroutineScope {
-                launch { menu.animateTo(0f, tween(durationMillis = 140)) }
+                launch { menu.animateTo(0f, NuvioMotion.exit()) }
                 launch {
                     delay(80)
-                    scrim.animateTo(0f, tween(durationMillis = 260, easing = NuvioTokens.Motion.standard))
+                    scrim.animateTo(0f, NuvioMotion.exit(NuvioMotion.StandardMillis))
                 }
                 launch { zoom.animateTo(0f, PosterZoomCollapseSpring) }
             }
@@ -217,8 +217,8 @@ fun NuvioPosterZoomActionOverlay(
             destructiveAction = action
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             scope.launch {
-                launch { menu.animateTo(0f, tween(durationMillis = 160)) }
-                launch { shadowFade.animateTo(0f, tween(durationMillis = 350)) }
+                launch { menu.animateTo(0f, NuvioMotion.exit()) }
+                launch { shadowFade.animateTo(0f, NuvioMotion.exit(NuvioMotion.StandardMillis)) }
             }
         } else {
             close(afterClose = action.onSelected)
@@ -405,7 +405,7 @@ fun NuvioPosterZoomActionOverlay(
                 },
                 onDisintegrated = {
                     scope.launch {
-                        scrim.animateTo(0f, tween(durationMillis = 300, easing = NuvioTokens.Motion.standard))
+                        scrim.animateTo(0f, NuvioMotion.exit(NuvioMotion.StandardMillis))
                         currentOnDismissed()
                     }
                 },

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.core.ui.nuvioAnimateItem
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.features.aiometadata.AioMetadataAddon
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -1124,7 +1127,7 @@ fun HomeScreen(
                         Crossfade(
                             targetState = showHeroSkeleton,
                             modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
-                            animationSpec = tween(320),
+                            animationSpec = NuvioMotion.standard(),
                             label = "HomeHeroLoading",
                         ) { isLoading ->
                             when {
@@ -1310,7 +1313,7 @@ fun HomeScreen(
                                     item(key = keyedSettingsItem.lazyKey, contentType = HOME_COLLECTION_ROW_CONTENT_TYPE) {
                                         HomeCollectionRowSection(
                                             collection = collection,
-                                            modifier = Modifier.padding(bottom = 12.dp),
+                                            modifier = nuvioAnimateItem().padding(bottom = 12.dp),
                                             sectionPadding = homeSectionPadding,
                                             animateGifs = animateCollectionGifs,
                                             onFolderClick = onFolderClick,
@@ -1324,11 +1327,15 @@ fun HomeScreen(
                                         // Rows of the built-in AIOMetadata addon can be fetched again on their own.
                                         val isBuiltInAio = (section.target as? CatalogTarget.Addon)
                                             ?.let { AioMetadataAddon.isBuiltInUrl(it.manifestUrl) } == true
-                                        val refreshingKeys by HomeRepository.refreshingSectionKeys.collectAsStateWithLifecycle()
+                                        val refreshingKeys = HomeRepository.refreshingSectionKeys.collectAsStateWithLifecycle()
+                                        // Only this row recomposes when its own refresh state flips.
+                                        val isRowRefreshing by remember(section.key) {
+                                            derivedStateOf { section.key in refreshingKeys.value }
+                                        }
                                         HomeCatalogRowSection(
                                             section = section,
                                             entries = section.items,
-                                            modifier = Modifier.padding(bottom = 12.dp),
+                                            modifier = nuvioAnimateItem().padding(bottom = 12.dp),
                                             sectionPadding = homeSectionPadding,
                                             onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
                                                 onCatalogClick?.let { { it(section) } }
@@ -1350,7 +1357,7 @@ fun HomeScreen(
                                             } else {
                                                 null
                                             },
-                                            isRefreshing = section.key in refreshingKeys,
+                                            isRefreshing = isRowRefreshing,
                                         )
                                     }
                                 }
@@ -1388,7 +1395,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 style = preferences.style,
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,
                 blurNextUp = preferences.blurNextUp,
-                modifier = Modifier.padding(bottom = HomeContinueWatchingSectionBottomPadding),
+                modifier = nuvioAnimateItem().padding(bottom = HomeContinueWatchingSectionBottomPadding),
                 sectionPadding = sectionPadding,
                 layout = layout,
                 listState = continueWatchingListState,
@@ -1407,7 +1414,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 style = preferences.style,
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,
                 blurNextUp = preferences.blurNextUp,
-                modifier = Modifier.padding(bottom = HomeContinueWatchingSectionBottomPadding),
+                modifier = nuvioAnimateItem().padding(bottom = HomeContinueWatchingSectionBottomPadding),
                 title = stringResource(Res.string.next_up_section_title),
                 sectionPadding = sectionPadding,
                 layout = layout,
@@ -1427,7 +1434,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 style = preferences.style,
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,
                 blurNextUp = preferences.blurNextUp,
-                modifier = Modifier.padding(bottom = HomeContinueWatchingSectionBottomPadding),
+                modifier = nuvioAnimateItem().padding(bottom = HomeContinueWatchingSectionBottomPadding),
                 title = stringResource(Res.string.upcoming_section_title),
                 sectionPadding = sectionPadding,
                 layout = layout,

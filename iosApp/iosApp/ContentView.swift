@@ -466,6 +466,7 @@ final class TabNavigationCoordinator: ObservableObject {
 enum NuvioAppTab: String, CaseIterable, Hashable {
     case home = "Home"
     case search = "Search"
+    case shorts = "Shorts"
     case library = "Library"
     case liveTv = "LiveTv"
     case settings = "Settings"
@@ -474,6 +475,8 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         switch self {
         case .liveTv:
             return "Live TV"
+        case .shorts:
+            return "Shorts"
         default:
             return String(localized: String.LocalizationValue(rawValue))
         }
@@ -483,6 +486,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         switch kotlinName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "home": return .home
         case "search": return .search
+        case "shorts": return .shorts
         case "library": return .library
         case "livetv", "live_tv", "live tv": return .liveTv
         case "settings", "profile": return .settings
@@ -494,6 +498,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         switch self {
         case .home: return "NuvioTabHome"
         case .search: return "NuvioTabSearch"
+        case .shorts: return "NuvioTabShorts"
         case .library: return "NuvioTabLibrary"
         case .liveTv: return "NuvioTabLiveTv"
         case .settings: return "NuvioTabProfile"
@@ -504,6 +509,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         switch self {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
+        case .shorts: return "play.rectangle.on.rectangle.fill"
         case .library: return "rectangle.stack.fill"
         case .liveTv: return "tv.fill"
         case .settings: return "person.crop.circle.fill"
@@ -968,6 +974,7 @@ final class NativeProfileTabInteractionCoordinator: NSObject, UIGestureRecognize
 final class AppNavigationCoordinator: ObservableObject {
     private static let nativeTabBarVisibleKey = "NuvioNativeTabBarVisible"
     private static let liveTvTabVisibleKey = "NuvioLiveTvNavigationVisible"
+    private static let shortsTabVisibleKey = "NuvioShortsNavigationVisible"
 
     @Published var selectedTab: NuvioAppTab = .home {
         didSet {
@@ -1000,6 +1007,7 @@ final class AppNavigationCoordinator: ObservableObject {
     @Published private(set) var tabBarBehavior: NuvioTabBarBehavior = NuvioTabBarBehavior.current()
     @Published private(set) var isSelectedTabAtRoot = true
     @Published private(set) var isLiveTvTabVisible = false
+    @Published private(set) var isShortsTabVisible = true
     @Published private var localizedTabTitles: [NuvioAppTab: String] = [:]
     @Published private(set) var localizedSwitchProfileTitle = ""
     @Published private(set) var localizedAddProfileTitle = ""
@@ -1009,6 +1017,7 @@ final class AppNavigationCoordinator: ObservableObject {
 
     let homeCoordinator = TabNavigationCoordinator()
     let searchCoordinator = TabNavigationCoordinator()
+    let shortsCoordinator = TabNavigationCoordinator()
     let libraryCoordinator = TabNavigationCoordinator()
     let liveTvCoordinator = TabNavigationCoordinator()
     let settingsCoordinator = TabNavigationCoordinator()
@@ -1021,6 +1030,7 @@ final class AppNavigationCoordinator: ObservableObject {
         setTabBarVisible(true)
         reloadTabBarBehavior()
         reloadLiveTvTabVisibility()
+        reloadShortsTabVisibility()
         NativeTabBridgeKt.observeNativePopToRoot { [weak self] tabName in
             guard let self, let tab = NuvioAppTab.from(kotlinName: tabName) else { return }
             self.coordinator(for: tab).popToRoot()
@@ -1048,11 +1058,20 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     private var allCoordinators: [TabNavigationCoordinator] {
-        [homeCoordinator, searchCoordinator, libraryCoordinator, liveTvCoordinator, settingsCoordinator]
+        [homeCoordinator, searchCoordinator, shortsCoordinator, libraryCoordinator, liveTvCoordinator, settingsCoordinator]
     }
 
     var availableTabs: [NuvioAppTab] {
-        NuvioAppTab.allCases.filter { $0 != .liveTv || isLiveTvTabVisible }
+        NuvioAppTab.allCases.filter { isTabVisible($0) }
+    }
+
+    /// Live TV shows once a playlist is set up; Shorts until it's turned off in settings.
+    func isTabVisible(_ tab: NuvioAppTab) -> Bool {
+        switch tab {
+        case .liveTv: return isLiveTvTabVisible
+        case .shorts: return isShortsTabVisible
+        default: return true
+        }
     }
 
     var usesGlassTabBarOverlay: Bool {
@@ -1124,10 +1143,21 @@ final class AppNavigationCoordinator: ObservableObject {
         isLiveTvTabVisible = visible
     }
 
+    func reloadShortsTabVisibility() {
+        // Shorts is on until the Kotlin side says otherwise.
+        let visible = UserDefaults.standard.object(forKey: Self.shortsTabVisibleKey) as? Bool ?? true
+        guard isShortsTabVisible != visible else { return }
+        if !visible && selectedTab == .shorts {
+            selectedTab = .home
+        }
+        isShortsTabVisible = visible
+    }
+
     func coordinator(for tab: NuvioAppTab) -> TabNavigationCoordinator {
         switch tab {
         case .home: return homeCoordinator
         case .search: return searchCoordinator
+        case .shorts: return shortsCoordinator
         case .library: return libraryCoordinator
         case .liveTv: return liveTvCoordinator
         case .settings: return settingsCoordinator
@@ -1136,7 +1166,7 @@ final class AppNavigationCoordinator: ObservableObject {
 
     func activateTab(named tabName: String) {
         guard let tab = NuvioAppTab.from(kotlinName: tabName) else { return }
-        guard tab != .liveTv || isLiveTvTabVisible else {
+        guard isTabVisible(tab) else {
             selectedTab = .home
             return
         }
@@ -1160,6 +1190,7 @@ final class AppNavigationCoordinator: ObservableObject {
         localizedTabTitles = [
             .home: home,
             .search: search,
+            .shorts: NuvioAppTab.shorts.fallbackTitle,
             .library: library,
             .liveTv: NuvioAppTab.liveTv.fallbackTitle,
             .settings: profile,
@@ -1214,7 +1245,7 @@ final class AppNavigationCoordinator: ObservableObject {
         let requestedTab = NuvioAppTab.from(kotlinName: route.preferredTabName)
             ?? tab(for: origin)
             ?? selectedTab
-        let targetTab = requestedTab == .liveTv && !isLiveTvTabVisible ? .home : requestedTab
+        let targetTab = isTabVisible(requestedTab) ? requestedTab : .home
         let target = coordinator(for: targetTab)
         selectedTab = targetTab
         target.push(route, launchSingleTop: launchSingleTop)
@@ -1985,7 +2016,7 @@ struct NativeNavContentView: View {
                 }
             }
         }
-        .id(appCoordinator.isLiveTvTabVisible)
+        .id("\(appCoordinator.isLiveTvTabVisible)-\(appCoordinator.isShortsTabVisible)")
         .tint(Color(uiColor: iconStore.accentColor))
         .tabBarMinimizeBehavior(
             appCoordinator.tabBarBehavior == .autoHide ? .onScrollDown : .never
@@ -2045,6 +2076,13 @@ struct NativeNavContentView: View {
             )
         ) { _ in
             appCoordinator.reloadLiveTvTabVisibility()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: Notification.Name("NuvioShortsNavigationVisibilityDidChange")
+            )
+        ) { _ in
+            appCoordinator.reloadShortsTabVisibility()
         }
     }
 }

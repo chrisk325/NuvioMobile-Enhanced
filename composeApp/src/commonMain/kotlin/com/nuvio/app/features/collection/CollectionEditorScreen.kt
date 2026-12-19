@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.animateDpAsState
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
@@ -70,6 +72,7 @@ import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
+import kotlinx.coroutines.launch
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.trakt.TraktPublicListSearchResult
 import nuvio.composeapp.generated.resources.*
@@ -2084,6 +2087,11 @@ private fun GenrePickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Slide the sheet away before applying the choice, instead of letting it vanish.
+    val selectAndDismiss: (String?) -> Unit = { genre ->
+        scope.launch { dismissNuvioBottomSheet(sheetState) { onSelect(genre) } }
+    }
 
     NuvioModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -2115,7 +2123,7 @@ private fun GenrePickerSheet(
                     GenrePickerOptionRow(
                         title = stringResource(Res.string.collections_editor_all_genres),
                         selected = selectedGenre == null,
-                        onClick = { onSelect(null) },
+                        onClick = { selectAndDismiss(null) },
                     )
                 }
             }
@@ -2124,7 +2132,7 @@ private fun GenrePickerSheet(
                 GenrePickerOptionRow(
                     title = genre,
                     selected = selectedGenre == genre,
-                    onClick = { onSelect(genre) },
+                    onClick = { selectAndDismiss(genre) },
                 )
             }
 

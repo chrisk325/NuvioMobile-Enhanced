@@ -635,6 +635,7 @@ private fun DebridPrepareCountDialog(
                     text = prepareCountLabel(limit),
                     selected = isSelected,
                     onClick = { onLimitSelected(limit) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -699,6 +700,7 @@ internal fun DebridTemplateDialog(
                     onDismiss()
                 },
                 style = DialogButtonStyle.Primary,
+                dismissesDialog = true,
             )
         }
     }
@@ -1033,6 +1035,7 @@ private fun <T> DebridSingleChoiceDialog(
                         onSelected(option)
                         onDismiss()
                     },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -1088,6 +1091,7 @@ private fun <T> DebridMultiChoiceDialog(
                     onDismiss()
                 },
                 style = DialogButtonStyle.Primary,
+                dismissesDialog = true,
             )
         }
     }
@@ -1138,6 +1142,7 @@ private fun DebridTextListDialog(
                     onDismiss()
                 },
                 style = DialogButtonStyle.Primary,
+                dismissesDialog = true,
             )
         }
     }
@@ -1525,6 +1530,7 @@ private fun DebridDeviceAuthDialog(
                         onDismiss()
                     },
                     style = DialogButtonStyle.Destructive,
+                    dismissesDialog = true,
                 )
             }
             if (!isConnected && !isStarting && session == null) {
@@ -1683,6 +1689,7 @@ private fun DebridApiKeyDialog(
                     onDismiss()
                 },
                 enabled = !isValidating,
+                dismissesDialog = true,
             )
             DialogButton(
                 text = if (isValidating) {

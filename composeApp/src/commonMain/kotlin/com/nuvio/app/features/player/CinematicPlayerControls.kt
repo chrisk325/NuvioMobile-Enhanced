@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
@@ -282,8 +283,8 @@ internal fun CinematicPlayerControls(
             // The play and pause button, with the skips either side.
             AnimatedVisibility(
                 visible = !trayOpen,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(150)),
+                enter = fadeIn(NuvioMotion.quick()),
+                exit = fadeOut(NuvioMotion.exit()),
                 modifier = Modifier.align(Alignment.Center).padding(bottom = 24.dp),
             ) {
             Row(
@@ -322,13 +323,13 @@ internal fun CinematicPlayerControls(
             ) {
                 val titleAlpha by animateFloatAsState(
                     targetValue = if (scrubbing || hideDetails) 0f else 1f,
-                    animationSpec = tween(200),
+                    animationSpec = NuvioMotion.standard(),
                     label = "cinematicTitle",
                 )
                 AnimatedVisibility(
                     visible = !trayOpen,
-                    enter = expandVertically(tween(260), expandFrom = Alignment.Bottom) + fadeIn(tween(200)),
-                    exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Bottom) + fadeOut(tween(150)),
+                    enter = expandVertically(NuvioMotion.standard(), expandFrom = Alignment.Bottom) + fadeIn(NuvioMotion.standard()),
+                    exit = shrinkVertically(NuvioMotion.exit(NuvioMotion.StandardMillis), shrinkTowards = Alignment.Bottom) + fadeOut(NuvioMotion.exit()),
                 ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
@@ -626,8 +627,8 @@ internal fun CinematicRoundButton(
             Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size * 0.485f))
             AnimatedVisibility(
                 visible = labelShown,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(120)),
+                enter = fadeIn(NuvioMotion.quick()),
+                exit = fadeOut(NuvioMotion.exit()),
             ) {
                 Text(label, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -751,10 +752,10 @@ private fun CinematicTimeline(
     val buffered = if (durationMs > 0) (bufferedMs.coerceIn(playedMs.coerceAtLeast(0L), durationMs).toFloat() / durationMs) else 0f
     val headHeight by animateDpAsState(
         if (scrubbing) 19.dp else if (dimmed) 7.dp else 8.dp,
-        tween(150),
+        NuvioMotion.quick(),
         label = "cinematicPlayhead",
     )
-    val timesAlpha by animateFloatAsState(if (dimmed) 0.5f else 1f, tween(150), label = "cinematicTimes")
+    val timesAlpha by animateFloatAsState(if (dimmed) 0.5f else 1f, NuvioMotion.quick(), label = "cinematicTimes")
     val latestDuration by rememberUpdatedState(durationMs)
     val latestChange by rememberUpdatedState(onScrubChange)
     val latestFinish by rememberUpdatedState(onScrubFinished)

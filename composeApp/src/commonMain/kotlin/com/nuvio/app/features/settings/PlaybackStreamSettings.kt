@@ -424,6 +424,7 @@ private fun ReuseCacheDurationDialog(
                     text = formatReuseCacheDuration(hours),
                     selected = isSelected,
                     onClick = { onDurationSelected(hours) },
+                    dismissesDialog = true,
                 )
             }
         }

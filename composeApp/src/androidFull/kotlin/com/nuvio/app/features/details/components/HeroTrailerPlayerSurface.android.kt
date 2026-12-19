@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.NuvioMotion
 import android.content.Context
 import android.graphics.Matrix
 import android.view.TextureView
@@ -96,7 +97,7 @@ actual fun HeroTrailerPlayerSurface(
     var letterboxZoom by remember(exoPlayer) { mutableFloatStateOf(1f) }
     val letterboxZoomState = animateFloatAsState(
         targetValue = letterboxZoom,
-        animationSpec = tween(durationMillis = 400),
+        animationSpec = NuvioMotion.emphasized(),
         label = "heroTrailerLetterboxZoom",
     )
 

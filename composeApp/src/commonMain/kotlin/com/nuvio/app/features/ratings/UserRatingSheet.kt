@@ -1,5 +1,6 @@
 package com.nuvio.app.features.ratings
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -250,7 +251,7 @@ fun UserRatingContent(
                 transitionSpec = {
                     (fadeIn(tween(NuvioTokens.Motion.fastMillis)) +
                         scaleIn(initialScale = 0.86f, animationSpec = tween(NuvioTokens.Motion.fastMillis))) togetherWith
-                        (fadeOut(tween(120)) + scaleOut(targetScale = 0.92f, animationSpec = tween(120)))
+                        (fadeOut(NuvioMotion.exit()) + scaleOut(targetScale = 0.92f, animationSpec = NuvioMotion.exit()))
                 },
                 label = "user_rating_value_text",
             ) { (value, loading, _) ->

@@ -385,6 +385,7 @@ private fun ContinueWatchingClickActionDialog(
                     description = stringResource(action.descriptionRes),
                     selected = action == currentAction,
                     onClick = { onActionSelected(action) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -431,6 +432,7 @@ private fun ContinueWatchingSortModeDialog(
                     description = stringResource(descriptionRes),
                     selected = isSelected,
                     onClick = { onModeSelected(mode) },
+                    dismissesDialog = true,
                 )
             }
         }

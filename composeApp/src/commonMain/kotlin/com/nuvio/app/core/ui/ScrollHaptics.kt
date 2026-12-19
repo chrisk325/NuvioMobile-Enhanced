@@ -68,6 +68,7 @@ internal fun scrollHapticsPageFor(route: AppRoute?, selectedTab: AppScreenTab): 
         null, is TabsRoute -> when (selectedTab) {
             AppScreenTab.Home -> ScrollHapticsPage.Home
             AppScreenTab.Search -> ScrollHapticsPage.Search
+            AppScreenTab.Shorts -> ScrollHapticsPage.Other
             AppScreenTab.Library -> ScrollHapticsPage.Library
             AppScreenTab.LiveTv -> ScrollHapticsPage.LiveTv
             AppScreenTab.Settings -> ScrollHapticsPage.Settings

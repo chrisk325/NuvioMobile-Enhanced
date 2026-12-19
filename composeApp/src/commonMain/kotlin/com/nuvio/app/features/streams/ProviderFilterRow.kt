@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -254,7 +255,7 @@ private fun FilterChip(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = NuvioMotion.quick(),
         label = "filter_chip_scale",
     )
     val containerColor by animateColorAsState(
@@ -263,7 +264,7 @@ private fun FilterChip(
         } else {
             backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = NuvioMotion.quick(),
         label = "filter_chip_container",
     )
     val contentColor by animateColorAsState(
@@ -272,7 +273,7 @@ private fun FilterChip(
         } else {
             MaterialTheme.colorScheme.onSurface
         },
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = NuvioMotion.quick(),
         label = "filter_chip_content",
     )
     Box(

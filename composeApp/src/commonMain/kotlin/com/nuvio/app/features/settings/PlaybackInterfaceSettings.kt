@@ -338,6 +338,7 @@ private fun HoldToSpeedValueDialog(
                     text = formatPlaybackSpeedLabel(speed),
                     selected = isSelected,
                     onClick = { onSpeedSelected(speed) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -372,6 +373,7 @@ private fun SkipSecondsDialog(
                     text = stringResource(Res.string.settings_playback_skip_seconds_value, seconds),
                     selected = seconds == selectedSeconds,
                     onClick = { onSelected(seconds) },
+                    dismissesDialog = true,
                 )
             }
         }

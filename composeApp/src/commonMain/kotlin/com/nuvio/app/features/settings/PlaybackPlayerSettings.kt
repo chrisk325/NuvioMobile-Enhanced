@@ -228,11 +228,13 @@ private fun PlayerPreferenceDialog(
                 text = stringResource(Res.string.settings_playback_player_preference_internal),
                 selected = internalSelected,
                 onClick = { onPreferenceSelected(false) },
+                dismissesDialog = true,
             )
             DialogOption(
                 text = stringResource(Res.string.settings_playback_player_preference_external),
                 selected = isExternal,
                 onClick = { onPreferenceSelected(true) },
+                dismissesDialog = true,
             )
         }
 
@@ -274,6 +276,7 @@ private fun ExternalPlayerSelectionDialog(
                         text = player.name,
                         selected = isSelected,
                         onClick = { onPlayerSelected(player.id) },
+                        dismissesDialog = true,
                     )
                 }
             }
@@ -321,6 +324,7 @@ private fun PlaybackEngineDialog(
                     description = stringResource(descriptions.getValue(engine)),
                     selected = isSelected,
                     onClick = { onEngineSelected(engine) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -353,6 +357,7 @@ private fun IosPlaybackEngineDialog(
                 description = stringResource(Res.string.settings_playback_ios_engine_mpv_description),
                 selected = selectedEngine == IosPlaybackEngine.Mpv,
                 onClick = { onEngineSelected(IosPlaybackEngine.Mpv) },
+                dismissesDialog = true,
             )
             DialogOption(
                 text = IosPlaybackEngine.Aether.label,
@@ -365,6 +370,7 @@ private fun IosPlaybackEngineDialog(
                 ),
                 selected = selectedEngine == IosPlaybackEngine.Aether,
                 onClick = { onEngineSelected(IosPlaybackEngine.Aether) },
+                dismissesDialog = true,
             )
         }
         DialogButtons {

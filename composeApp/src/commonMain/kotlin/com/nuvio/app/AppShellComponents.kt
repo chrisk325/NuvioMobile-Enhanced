@@ -75,6 +75,8 @@ import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvScreen
+import com.nuvio.app.features.shorts.ShortsScreen
+import com.nuvio.app.features.shorts.ShortsTabIcon
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.NuvioProfile
@@ -97,6 +99,7 @@ import nuvio.composeapp.generated.resources.app_brand_name
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_live_tv
+import nuvio.composeapp.generated.resources.compose_nav_shorts
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.sidebar_library
@@ -138,6 +141,7 @@ internal data class AppTabState(
 internal data class AppTabRequests(
     val homeScrollToTopRequests: Flow<Unit>,
     val searchScrollToTopRequests: Flow<Unit>,
+    val shortsScrollToTopRequests: Flow<Unit>,
     val libraryScrollToTopRequests: Flow<Unit>,
     val liveTvScrollToTopRequests: Flow<Unit>,
     val settingsRootActionRequests: Flow<Unit>,
@@ -226,6 +230,14 @@ internal fun AppTabHost(
                 )
             }
 
+            AppScreenTab.Shorts -> {
+                ShortsScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    scrollToTopRequests = requests.shortsScrollToTopRequests,
+                    onOpenDetails = { preview -> actions.onPosterClick?.invoke(preview) },
+                )
+            }
+
             AppScreenTab.Library -> {
                 LibraryScreen(
                     modifier = Modifier.fillMaxSize(),
@@ -292,6 +304,7 @@ internal fun TabletFloatingTopBar(
     onAddProfileRequested: () -> Unit,
     modifier: Modifier = Modifier,
     topInset: Dp? = null,
+    showShorts: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
     val statusBarPadding = topInset ?: (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + NuvioTokens.Space.s10)
@@ -347,6 +360,25 @@ internal fun TabletFloatingTopBar(
                         )
                     },
                 )
+                if (showShorts) {
+                    TabletTopPillItem(
+                        label = stringResource(Res.string.compose_nav_shorts),
+                        selected = selectedTab == AppScreenTab.Shorts,
+                        onClick = { onTabSelected(AppScreenTab.Shorts) },
+                        icon = {
+                            Icon(
+                                imageVector = ShortsTabIcon,
+                                contentDescription = stringResource(Res.string.compose_nav_shorts),
+                                modifier = Modifier.size(NuvioTokens.Space.s18),
+                                tint = if (selectedTab == AppScreenTab.Shorts) {
+                                    tokens.colors.textPrimary
+                                } else {
+                                    tokens.colors.textMuted
+                                },
+                            )
+                        },
+                    )
+                }
                 TabletTopPillItem(
                     label = stringResource(Res.string.compose_nav_library),
                     selected = selectedTab == AppScreenTab.Library,

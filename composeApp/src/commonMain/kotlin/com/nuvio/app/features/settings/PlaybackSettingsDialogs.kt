@@ -49,6 +49,7 @@ internal fun LanguageSelectionDialog(
                     description = option.description?.takeIf { it.isNotBlank() },
                     selected = isSelected,
                     onClick = { onSelect(option.value) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -97,6 +98,7 @@ internal fun <T> SettingsChoiceDialog(
                     description = optionDescription,
                     selected = isSelected,
                     onClick = { onSelect(option) },
+                    dismissesDialog = true,
                 )
             }
         }

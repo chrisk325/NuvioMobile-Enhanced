@@ -143,6 +143,7 @@ private fun AudioSamplingModeDialog(
                     description = audioSamplingDescription(mode),
                     selected = mode == selectedMode,
                     onClick = { onModeSelected(mode) },
+                    dismissesDialog = true,
                 )
             }
         }

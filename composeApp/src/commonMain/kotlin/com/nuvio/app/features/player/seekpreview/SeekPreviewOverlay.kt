@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.seekpreview
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -69,15 +70,15 @@ internal fun SeekPreviewOverlay(
         content = {
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(120)) + scaleIn(
+                enter = fadeIn(NuvioMotion.quick()) + scaleIn(
                     initialScale = 0.9f,
                     transformOrigin = TransformOrigin(0.5f, 1f),
-                    animationSpec = tween(120),
+                    animationSpec = NuvioMotion.quick(),
                 ),
-                exit = fadeOut(tween(160)) + scaleOut(
+                exit = fadeOut(NuvioMotion.exit()) + scaleOut(
                     targetScale = 0.9f,
                     transformOrigin = TransformOrigin(0.5f, 1f),
-                    animationSpec = tween(160),
+                    animationSpec = NuvioMotion.exit(),
                 ),
             ) {
                 SeekPreviewBubble(controller = controller, positionMs = positionMs)

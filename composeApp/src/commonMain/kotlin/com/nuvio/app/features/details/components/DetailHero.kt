@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -97,7 +98,7 @@ fun DetailHero(
         val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet)
         val trailerAlpha by animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
-            animationSpec = tween(durationMillis = 300),
+            animationSpec = NuvioMotion.standard(),
             label = "detail_hero_trailer_alpha",
         )
         val muteIconSize = if (isTablet) 20.dp else 22.dp
@@ -240,12 +241,12 @@ fun DetailHero(
                                 alpha = trailerAlpha * 0.72f
                             },
                         transitionSpec = {
-                            (fadeIn(animationSpec = tween(120)) + scaleIn(
+                            (fadeIn(animationSpec = NuvioMotion.quick()) + scaleIn(
                                 initialScale = 0.82f,
-                                animationSpec = tween(160),
-                            )) togetherWith (fadeOut(animationSpec = tween(90)) + scaleOut(
+                                animationSpec = NuvioMotion.quick(),
+                            )) togetherWith (fadeOut(animationSpec = NuvioMotion.exit()) + scaleOut(
                                 targetScale = 1.12f,
-                                animationSpec = tween(100),
+                                animationSpec = NuvioMotion.exit(),
                             ))
                         },
                         label = "detail_hero_trailer_mute_icon",

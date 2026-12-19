@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -249,7 +250,7 @@ private fun MiniPlayerFrame(
             val dock: () -> Unit = {
                 dockedToEnd = offsetX.value + cardWidthPx / 2f > containerWidthPx / 2f
                 scope.launch {
-                    offsetX.animateTo(if (dockedToEnd) maxX else minX, tween(durationMillis = 220))
+                    offsetX.animateTo(if (dockedToEnd) maxX else minX, NuvioMotion.standard())
                 }
             }
             detectDragGestures(

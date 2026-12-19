@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.nuvioAnimateItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,7 @@ internal fun LibraryListRows(
     }
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(tabs, key = { it.key }) { tab ->
-            Surface(onClick = { onEdit(tab) }, shape = tokens.shapes.compactCard,
+            Surface(onClick = { onEdit(tab) }, modifier = nuvioAnimateItem(), shape = tokens.shapes.compactCard,
                 color = tokens.colors.surfaceCard, contentColor = tokens.colors.textPrimary) {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),

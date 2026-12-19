@@ -510,6 +510,11 @@ fun NuvioStatusModal(
     dismissText: String? = null,
     onConfirm: () -> Unit,
     onDismiss: (() -> Unit)? = null,
+    /**
+     * Whether [onConfirm] closes the modal right away, so it animates out first. Pass false when
+     * confirming keeps it open (e.g. it shows [isBusy] while work runs).
+     */
+    confirmClosesDialog: Boolean = true,
 ) {
     if (!isVisible) return
 
@@ -525,13 +530,14 @@ fun NuvioStatusModal(
     ) {
         DialogButtons {
             if (!isBusy && dismissText != null && onDismiss != null) {
-                DialogButton(text = dismissText, onClick = onDismiss)
+                DialogButton(text = dismissText, onClick = onDismiss, dismissesDialog = true)
             }
             DialogButton(
                 text = confirmText,
                 onClick = onConfirm,
                 style = if (destructive) DialogButtonStyle.Destructive else DialogButtonStyle.Primary,
                 loading = isBusy,
+                dismissesDialog = confirmClosesDialog,
             )
         }
     }

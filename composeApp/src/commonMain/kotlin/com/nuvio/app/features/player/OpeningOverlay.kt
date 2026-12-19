@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -216,7 +217,7 @@ internal fun OpeningOverlay(
                     Spacer(modifier = Modifier.height(16.dp))
                     Crossfade(
                         targetState = message?.takeIf { it.isNotBlank() },
-                        animationSpec = tween(260),
+                        animationSpec = NuvioMotion.standard(),
                         label = "openingLoadingMessage",
                         modifier = Modifier
                             .fillMaxWidth()

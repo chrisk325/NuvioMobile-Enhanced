@@ -325,6 +325,7 @@ private fun LibassRenderScaleDialog(
                     text = label,
                     selected = isSelected,
                     onClick = { onScaleSelected(value) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -370,6 +371,7 @@ private fun LibassRenderModeDialog(
                     description = stringResource(res.second),
                     selected = value == selectedMode,
                     onClick = { onModeSelected(value) },
+                    dismissesDialog = true,
                 )
             }
         }
@@ -420,6 +422,7 @@ internal fun SubtitleColorDialog(
                             ),
                         ) {}
                     },
+                    dismissesDialog = true,
                 )
             }
         }

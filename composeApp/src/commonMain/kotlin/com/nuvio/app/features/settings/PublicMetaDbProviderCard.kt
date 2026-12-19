@@ -154,6 +154,7 @@ private fun PublicMetaDbApiKeyDialog(
                 text = stringResource(Res.string.action_cancel),
                 onClick = onDismiss,
                 enabled = !isBusy,
+                dismissesDialog = true,
             )
             DialogButton(
                 text = stringResource(Res.string.settings_publicmetadb_connect_action),

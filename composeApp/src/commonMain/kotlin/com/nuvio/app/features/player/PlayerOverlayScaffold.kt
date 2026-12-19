@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -32,8 +33,8 @@ internal fun PlayerOverlayScaffold(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(250)),
-        exit = fadeOut(tween(200)),
+        enter = fadeIn(NuvioMotion.standard()),
+        exit = fadeOut(NuvioMotion.exit()),
         modifier = modifier,
     ) {
         val interactionSource = remember { MutableInteractionSource() }

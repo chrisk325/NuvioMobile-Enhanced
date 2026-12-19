@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.closeThen
+import com.nuvio.app.core.ui.LocalNuvioDialogMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -678,7 +680,7 @@ private fun UsenetDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         )
         DialogButtons {
             DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
-            DialogButton(text = stringResource(Res.string.usenet_delete), onClick = onConfirm, style = DialogButtonStyle.Primary)
+            DialogButton(text = stringResource(Res.string.usenet_delete), onClick = onConfirm, style = DialogButtonStyle.Primary, dismissesDialog = true)
         }
     }
 }
@@ -716,12 +718,13 @@ internal fun UsenetUserAgentDialog(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        val dialogMotion = LocalNuvioDialogMotion.current
         DialogButtons {
-            DialogButton(text = stringResource(Res.string.usenet_user_agent_reset), onClick = { save("") })
+            DialogButton(text = stringResource(Res.string.usenet_user_agent_reset), onClick = { save("") }, dismissesDialog = true)
             DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
             DialogButton(
                 text = stringResource(Res.string.usenet_save),
-                onClick = { if (isValidUserAgent(value.trim())) save(value) else invalid = true },
+                onClick = { if (isValidUserAgent(value.trim())) dialogMotion.closeThen { save(value) } else invalid = true },
                 style = DialogButtonStyle.Primary,
             )
         }
@@ -755,12 +758,13 @@ internal fun UsenetRemuxDbUrlDialog(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        val dialogMotion = LocalNuvioDialogMotion.current
         DialogButtons {
-            DialogButton(text = stringResource(Res.string.usenet_user_agent_reset), onClick = { save("") })
+            DialogButton(text = stringResource(Res.string.usenet_user_agent_reset), onClick = { save("") }, dismissesDialog = true)
             DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
             DialogButton(
                 text = stringResource(Res.string.usenet_save),
-                onClick = { if (isValidRemuxDbUrl(value.trim().trimEnd('/'))) save(value) else invalid = true },
+                onClick = { if (isValidRemuxDbUrl(value.trim().trimEnd('/'))) dialogMotion.closeThen { save(value) } else invalid = true },
                 style = DialogButtonStyle.Primary,
             )
         }
@@ -859,16 +863,17 @@ internal fun UsenetIndexerProxyDialog(
                 color = if (testPassed == true) tokens.colors.accent else tokens.colors.danger,
             )
         }
+        val dialogMotion = LocalNuvioDialogMotion.current
         DialogButtons {
             if (current != null) {
-                DialogButton(text = stringResource(Res.string.usenet_indexer_proxy_turn_off), onClick = { onSave(""); onDismiss() })
+                DialogButton(text = stringResource(Res.string.usenet_indexer_proxy_turn_off), onClick = { onSave(""); onDismiss() }, dismissesDialog = true)
             }
             DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
             DialogButton(
                 text = stringResource(Res.string.usenet_save),
                 onClick = {
                     val proxy = entered()
-                    if (proxy == null) invalid = true else { onSave(proxy.url()); onDismiss() }
+                    if (proxy == null) invalid = true else dialogMotion.closeThen { onSave(proxy.url()); onDismiss() }
                 },
                 style = DialogButtonStyle.Primary,
             )

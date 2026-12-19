@@ -1,5 +1,6 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -178,7 +179,7 @@ fun ProfileSelectionScreen(
     }
 
     LaunchedEffect(contentVisible) {
-        contentFadeAlpha.animateTo(if (contentVisible) 1f else 0f, tween(180))
+        contentFadeAlpha.animateTo(if (contentVisible) 1f else 0f, NuvioMotion.quick())
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -443,7 +444,7 @@ private fun ProfileAvatarCard(
 
     LaunchedEffect(Unit) {
         delay(animDelay.toLong() + 150)
-        launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+        launch { animAlpha.animateTo(1f, NuvioMotion.emphasized()) }
         launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
         launch { animOffset.animateTo(0f, tween(500, easing = FastOutSlowInEasing)) }
     }
@@ -615,7 +616,7 @@ private fun AddProfileCard(
 
     LaunchedEffect(Unit) {
         delay(animDelay.toLong() + 150)
-        launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
+        launch { animAlpha.animateTo(1f, NuvioMotion.emphasized()) }
         launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
         launch { animOffset.animateTo(0f, tween(500, easing = FastOutSlowInEasing)) }
     }

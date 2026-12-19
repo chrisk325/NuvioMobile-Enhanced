@@ -3,14 +3,13 @@ package com.nuvio.app.navigation
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.unit.IntOffset
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.navigation3.ui.NavDisplay
 
 /**
@@ -35,11 +34,8 @@ internal object PageSlideTransition {
      * no overshoot, the motion settles gently, and if the user goes back while a push is still
      * running the slide reverses from its current velocity instead of jumping.
      */
-    private val tapSpec: FiniteAnimationSpec<IntOffset> = spring(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 450f,
-        visibilityThreshold = IntOffset.VisibilityThreshold,
-    )
+    private val tapSpec: FiniteAnimationSpec<IntOffset> =
+        NuvioMotion.spring(visibilityThreshold = IntOffset.VisibilityThreshold)
 
     /**
      * Predictive back seeks the transition directly by gesture progress, which Android already

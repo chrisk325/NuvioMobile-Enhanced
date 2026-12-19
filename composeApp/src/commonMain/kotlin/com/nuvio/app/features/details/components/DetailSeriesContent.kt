@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.animation.AnimatedContent
@@ -214,9 +215,9 @@ fun DetailSeriesContent(
                     val fromIdx = seasons.indexOf(initialState).takeIf { it >= 0 } ?: 0
                     val toIdx = seasons.indexOf(targetState).takeIf { it >= 0 } ?: 0
                     val dir = if (toIdx >= fromIdx) 1 else -1
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { dir * it / 5 })
+                    (fadeIn(NuvioMotion.standard()) + slideInHorizontally(NuvioMotion.standard()) { dir * it / 5 })
                         .togetherWith(
-                            fadeOut(tween(170)) + slideOutHorizontally(tween(170)) { -dir * it / 5 },
+                            fadeOut(NuvioMotion.exit()) + slideOutHorizontally(NuvioMotion.exit()) { -dir * it / 5 },
                         )
                 },
                 label = "season_episodes",
@@ -512,7 +513,7 @@ private fun SeriesSeasonSelector(
         ) != null
     }
     Column(
-        modifier = Modifier.animateContentSize(animationSpec = tween(280)),
+        modifier = Modifier.animateContentSize(animationSpec = NuvioMotion.standard()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -544,7 +545,7 @@ private fun SeriesSeasonSelector(
         if (hasSeasonPosters) {
             Crossfade(
                 targetState = seasonViewMode,
-                animationSpec = tween(280),
+                animationSpec = NuvioMotion.standard(),
                 label = "season_selector_layout",
             ) { mode ->
                 when (mode) {

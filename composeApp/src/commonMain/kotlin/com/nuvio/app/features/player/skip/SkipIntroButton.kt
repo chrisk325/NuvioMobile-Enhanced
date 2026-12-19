@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -107,8 +108,8 @@ fun SkipIntroButton(
 
     AnimatedVisibility(
         visible = isVisible,
-        enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.8f),
-        exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.8f),
+        enter = fadeIn(NuvioMotion.standard()) + scaleIn(NuvioMotion.standard(), initialScale = 0.8f),
+        exit = fadeOut(NuvioMotion.exit()) + scaleOut(NuvioMotion.exit(), targetScale = 0.8f),
         modifier = modifier,
     ) {
         val shape = RoundedCornerShape(16.dp)

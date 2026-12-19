@@ -280,6 +280,7 @@ private fun DecoderPriorityDialog(
                     text = stringResource(labelRes),
                     selected = isSelected,
                     onClick = { onPrioritySelected(priority) },
+                    dismissesDialog = true,
                 )
             }
         }

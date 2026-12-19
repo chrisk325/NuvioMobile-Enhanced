@@ -190,6 +190,7 @@ fun PluginSettingsDialog(
                     onDismiss()
                 },
                 style = DialogButtonStyle.Primary,
+                dismissesDialog = true,
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -119,7 +120,7 @@ fun EpisodeDescriptionOverlay(
     val glassAvailable = remember { backdrop != null && isLiquidGlassAvailable() }
 
     LaunchedEffect(Unit) {
-        launch { scrim.animateTo(1f, tween(durationMillis = 280, easing = NuvioTokens.Motion.standard)) }
+        launch { scrim.animateTo(1f, NuvioMotion.standard()) }
         launch { image.animateTo(1f, DescriptionEnterSpring) }
         launch {
             delay(70)
@@ -132,14 +133,14 @@ fun EpisodeDescriptionOverlay(
         closing = true
         scope.launch {
             coroutineScope {
-                launch { card.animateTo(0f, tween(durationMillis = 160, easing = NuvioTokens.Motion.accelerate)) }
+                launch { card.animateTo(0f, NuvioMotion.exit()) }
                 launch {
                     delay(50)
-                    image.animateTo(0f, tween(durationMillis = 200, easing = NuvioTokens.Motion.accelerate))
+                    image.animateTo(0f, NuvioMotion.exit())
                 }
                 launch {
                     delay(90)
-                    scrim.animateTo(0f, tween(durationMillis = 240, easing = NuvioTokens.Motion.standard))
+                    scrim.animateTo(0f, NuvioMotion.exit(NuvioMotion.StandardMillis))
                 }
             }
             currentOnDismissed()
