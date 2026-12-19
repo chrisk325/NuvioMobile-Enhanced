@@ -41,6 +41,10 @@ internal object Journeys {
     const val CONTINUE_WITHOUT_ACCOUNT = "Continue Without Account"
     const val SIGN_IN_TITLE = "Welcome Back"
     const val SIGN_IN_BUTTON = "Sign In"
+    const val WHO_IS_WATCHING = "Who's watching?"
+    const val MANAGE_PROFILES = "Manage Profiles"
+    const val ADD_PROFILE = "Add Profile"
+    const val DONE = "Done"
     const val CREATE_PROFILE = "Create Profile"
     const val PROFILE_NAME = "Profile"
     const val VIEW_ALL = "View All"
@@ -92,31 +96,28 @@ internal fun MacrobenchmarkScope.prepareApp() {
  */
 private fun MacrobenchmarkScope.passGuestOnboarding() {
     val deadline = SystemClock.uptimeMillis() + Journeys.HOME_TIMEOUT_MS
-    var attempts = 0
+    var guestAttempts = 0
+    var profileAttempts = 0
     while (SystemClock.uptimeMillis() < deadline) {
         if (isOnHome()) return
-        val continueAsGuest = device.findObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT))
-        if (continueAsGuest != null && attempts < MAX_ONBOARDING_ATTEMPTS) {
-            attempts++
-            continueAsGuestOnce(continueAsGuest)
-            continue
-        }
-        if (continueAsGuest == null && isOnSignIn()) {
-            // On a short screen the guest button is below the fold, and UI Automator only sees
-            // what is on screen: scroll the sign-in page down to bring it into view.
-            try {
-                device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 1f)
-            } catch (_: StaleObjectException) {
+        when {
+            // The profile form (name field and "Create Profile").
+            device.hasObject(By.text(Journeys.CREATE_PROFILE)) && profileAttempts < MAX_ONBOARDING_ATTEMPTS -> {
+                profileAttempts++
+                fillProfileForm()
             }
-            device.waitForIdle()
-            continue
-        }
-        // A profile picker instead of home: pick the profile made as a guest.
-        device.findObject(By.text(Journeys.PROFILE_NAME))?.let { profile ->
-            try {
-                profile.click()
-                device.waitForIdle()
-            } catch (_: StaleObjectException) {
+            // "Who's watching?": pick the guest profile, or make one if there is none yet.
+            device.hasObject(By.text(Journeys.WHO_IS_WATCHING)) -> pickOrAddProfile()
+            isOnSignIn() -> {
+                val continueAsGuest = device.findObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT))
+                if (continueAsGuest == null) {
+                    // On a short screen the guest button is below the fold, and UI Automator only
+                    // sees what is on screen: scroll the sign-in page down to bring it into view.
+                    scrollDown()
+                } else if (guestAttempts < MAX_ONBOARDING_ATTEMPTS) {
+                    guestAttempts++
+                    clickSafely(continueAsGuest)
+                }
             }
         }
         SystemClock.sleep(Journeys.POLL_INTERVAL_MS)
@@ -125,19 +126,60 @@ private fun MacrobenchmarkScope.passGuestOnboarding() {
     captureDiagnostics("home-after-onboarding")
 }
 
-private fun MacrobenchmarkScope.continueAsGuestOnce(continueAsGuest: UiObject2) {
+private fun MacrobenchmarkScope.pickOrAddProfile() {
+    device.findObject(By.text(Journeys.PROFILE_NAME))?.let { profile ->
+        // In edit mode a tap edits the profile instead of opening it: leave edit mode first.
+        device.findObject(By.text(Journeys.DONE))?.let { clickSafely(it) }
+        device.findObject(By.text(Journeys.PROFILE_NAME))?.let { clickSafely(it) } ?: clickSafely(profile)
+        return
+    }
+    // No profile yet (a fresh guest): Manage Profiles, then Add Profile opens the profile form.
+    val add = device.findObject(By.text(Journeys.ADD_PROFILE))
+        ?: device.findObject(By.desc(Journeys.ADD_PROFILE))
+    if (add != null) {
+        clickSafely(add)
+        device.wait(Until.hasObject(By.text(Journeys.CREATE_PROFILE)), Journeys.UI_TIMEOUT_MS)
+        return
+    }
+    device.findObject(By.text(Journeys.MANAGE_PROFILES))?.let { manage ->
+        clickSafely(manage)
+        device.wait(Until.hasObject(By.text(Journeys.ADD_PROFILE)), Journeys.ONBOARDING_TIMEOUT_MS)
+    }
+}
+
+private fun MacrobenchmarkScope.fillProfileForm() {
     try {
-        continueAsGuest.click()
-        device.waitForIdle()
         device.wait(Until.findObject(By.clazz(Journeys.EDIT_TEXT_CLASS)), Journeys.ONBOARDING_TIMEOUT_MS)?.let { nameField ->
             nameField.click()
             nameField.text = Journeys.PROFILE_NAME
-            device.pressBack() // hide the keyboard so the create button is on screen
         }
-        device.wait(Until.findObject(By.text(Journeys.CREATE_PROFILE)), Journeys.ONBOARDING_TIMEOUT_MS)?.click()
         device.waitForIdle()
+        // The keyboard can cover the button; hide it only if the button is not on screen, since
+        // back with no keyboard up would leave the form.
+        val create = device.findObject(By.text(Journeys.CREATE_PROFILE)) ?: run {
+            device.pressBack()
+            device.wait(Until.findObject(By.text(Journeys.CREATE_PROFILE)), Journeys.ONBOARDING_TIMEOUT_MS)
+        }
+        create?.let { clickSafely(it) }
+        device.wait(Until.gone(By.text(Journeys.CREATE_PROFILE)), Journeys.UI_TIMEOUT_MS)
     } catch (_: StaleObjectException) {
     }
+}
+
+private fun MacrobenchmarkScope.clickSafely(target: UiObject2) {
+    try {
+        target.click()
+    } catch (_: StaleObjectException) {
+    }
+    device.waitForIdle()
+}
+
+private fun MacrobenchmarkScope.scrollDown() {
+    try {
+        device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 1f)
+    } catch (_: StaleObjectException) {
+    }
+    device.waitForIdle()
 }
 
 /**
@@ -147,6 +189,7 @@ private fun MacrobenchmarkScope.continueAsGuestOnce(continueAsGuest: UiObject2) 
 private fun MacrobenchmarkScope.isOnHome(): Boolean {
     if (device.hasObject(By.desc(Journeys.HOME_TAB_LABEL))) return true
     if (isOnSignIn()) return false
+    if (device.hasObject(By.text(Journeys.WHO_IS_WATCHING)) || device.hasObject(By.text(Journeys.CREATE_PROFILE))) return false
     return device.hasObject(By.scrollable(true))
 }
 
@@ -155,7 +198,7 @@ private fun MacrobenchmarkScope.isOnSignIn(): Boolean =
         device.hasObject(By.text(Journeys.SIGN_IN_TITLE)) ||
         device.hasObject(By.text(Journeys.SIGN_IN_BUTTON))
 
-private const val MAX_ONBOARDING_ATTEMPTS = 2
+private const val MAX_ONBOARDING_ATTEMPTS = 3
 
 private fun MacrobenchmarkScope.installAddonOnce() {
     if (Journeys.addonInstallAttempted) return
