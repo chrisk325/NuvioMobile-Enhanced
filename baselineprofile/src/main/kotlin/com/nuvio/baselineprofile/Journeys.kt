@@ -31,6 +31,8 @@ internal object Journeys {
     const val DETAIL_VISITS = 2
     const val PAGE_FLINGS = 2
     const val HOME_TAB_LABEL = "Home"
+    const val SEARCH_TAB_LABEL = "Search"
+    const val PROFILE_NAME_PLACEHOLDER = "Profile name"
 
     /** The bottom bar's labels in the default (English) locale; a tab not found is skipped. */
     val TAB_LABELS = listOf("Search", "Library")
@@ -102,7 +104,7 @@ private fun MacrobenchmarkScope.passGuestOnboarding() {
         if (isOnHome()) return
         when {
             // The profile form (name field and "Create Profile").
-            device.hasObject(By.text(Journeys.CREATE_PROFILE)) && profileAttempts < MAX_ONBOARDING_ATTEMPTS -> {
+            isOnProfileForm() && profileAttempts < MAX_ONBOARDING_ATTEMPTS -> {
                 profileAttempts++
                 fillProfileForm()
             }
@@ -138,7 +140,7 @@ private fun MacrobenchmarkScope.pickOrAddProfile() {
         ?: device.findObject(By.desc(Journeys.ADD_PROFILE))
     if (add != null) {
         clickSafely(add)
-        device.wait(Until.hasObject(By.text(Journeys.CREATE_PROFILE)), Journeys.UI_TIMEOUT_MS)
+        device.wait(Until.hasObject(By.desc(Journeys.CREATE_PROFILE)), Journeys.UI_TIMEOUT_MS)
         return
     }
     device.findObject(By.text(Journeys.MANAGE_PROFILES))?.let { manage ->
@@ -147,21 +149,36 @@ private fun MacrobenchmarkScope.pickOrAddProfile() {
     }
 }
 
+/** The profile form: titled "Add Profile", saved with the "Create Profile" icon in its top bar. */
+private fun MacrobenchmarkScope.isOnProfileForm(): Boolean =
+    device.hasObject(By.desc(Journeys.CREATE_PROFILE)) ||
+        device.hasObject(By.text(Journeys.CREATE_PROFILE)) ||
+        (device.hasObject(By.text(Journeys.ADD_PROFILE)) && device.hasObject(By.clazz(Journeys.EDIT_TEXT_CLASS)))
+
 private fun MacrobenchmarkScope.fillProfileForm() {
     try {
-        device.wait(Until.findObject(By.clazz(Journeys.EDIT_TEXT_CLASS)), Journeys.ONBOARDING_TIMEOUT_MS)?.let { nameField ->
-            nameField.click()
-            nameField.text = Journeys.PROFILE_NAME
+        // The name field is at the top of a long form; scroll back up to it.
+        repeat(3) {
+            device.findObject(By.scrollable(true))?.scroll(Direction.UP, 1f)
         }
         device.waitForIdle()
-        // The keyboard can cover the button; hide it only if the button is not on screen, since
-        // back with no keyboard up would leave the form.
-        val create = device.findObject(By.text(Journeys.CREATE_PROFILE)) ?: run {
-            device.pressBack()
-            device.wait(Until.findObject(By.text(Journeys.CREATE_PROFILE)), Journeys.ONBOARDING_TIMEOUT_MS)
+        val nameField = device.findObject(By.clazz(Journeys.EDIT_TEXT_CLASS).hasDescendant(By.text(Journeys.PROFILE_NAME_PLACEHOLDER)))
+            ?: device.findObject(By.clazz(Journeys.EDIT_TEXT_CLASS))
+        nameField?.let {
+            it.click()
+            it.text = Journeys.PROFILE_NAME
         }
+        device.waitForIdle()
+        // The save action is an icon in the top bar ("Create Profile" is its description), which
+        // the keyboard does not cover.
+        val create = device.findObject(By.desc(Journeys.CREATE_PROFILE))
+            ?: device.findObject(By.text(Journeys.CREATE_PROFILE))
+            ?: run {
+                device.pressBack() // hide the keyboard
+                device.wait(Until.findObject(By.desc(Journeys.CREATE_PROFILE)), Journeys.ONBOARDING_TIMEOUT_MS)
+            }
         create?.let { clickSafely(it) }
-        device.wait(Until.gone(By.text(Journeys.CREATE_PROFILE)), Journeys.UI_TIMEOUT_MS)
+        device.wait(Until.gone(By.desc(Journeys.CREATE_PROFILE)), Journeys.UI_TIMEOUT_MS)
     } catch (_: StaleObjectException) {
     }
 }
@@ -183,15 +200,11 @@ private fun MacrobenchmarkScope.scrollDown() {
 }
 
 /**
- * Home is on screen when the bottom bar's Home tab is, or when something scrolls and it is not the
- * sign-in page (which is a scroll view too).
+ * Home is on screen when the bottom bar is: its tabs are labelled for accessibility. Anything else
+ * that merely scrolls (sign-in, the profile picker, the profile form) is not home.
  */
-private fun MacrobenchmarkScope.isOnHome(): Boolean {
-    if (device.hasObject(By.desc(Journeys.HOME_TAB_LABEL))) return true
-    if (isOnSignIn()) return false
-    if (device.hasObject(By.text(Journeys.WHO_IS_WATCHING)) || device.hasObject(By.text(Journeys.CREATE_PROFILE))) return false
-    return device.hasObject(By.scrollable(true))
-}
+private fun MacrobenchmarkScope.isOnHome(): Boolean =
+    device.hasObject(By.desc(Journeys.HOME_TAB_LABEL)) || device.hasObject(By.desc(Journeys.SEARCH_TAB_LABEL))
 
 private fun MacrobenchmarkScope.isOnSignIn(): Boolean =
     device.hasObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT)) ||
