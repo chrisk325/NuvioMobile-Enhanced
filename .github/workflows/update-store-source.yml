@@ -82,6 +82,42 @@ jobs:
             exit 1
           fi
 
+      - name: Strip prebuilt framework signatures
+        # Prebuilt vendor frameworks (the Aether player libraries) can arrive signed inside an IPA
+        # built before scripts/build-ios-ipa.sh stripped them. The sideload IPA must be unsigned,
+        # so remove those framework signatures, republish the IPA and verify the new asset. A
+        # signed application or extension bundle is left alone and still fails the next step.
+        run: |
+          release_json="${RUNNER_TEMP}/release.json"
+          ipa_name="$(jq -r '.assets[] | select(.name | endswith(".ipa")) | .name' "${release_json}")"
+          ipa_file="source-assets/${ipa_name}"
+          mapfile -t framework_signatures < <(
+            unzip -Z1 "${ipa_file}" | grep -E '^Payload/[^/]+\.app/Frameworks/[^/]+\.framework/_CodeSignature/' || true
+          )
+          if (( ${#framework_signatures[@]} == 0 )); then
+            echo "No framework signatures in ${ipa_name}."
+            exit 0
+          fi
+          printf 'Removing %s\n' "${framework_signatures[@]}"
+          zip -q -d "${ipa_file}" "${framework_signatures[@]}"
+          unzip -tq "${ipa_file}"
+          gh release upload "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --clobber "${ipa_file}"
+
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" > "${release_json}"
+          remote_size="$(jq -r --arg name "${ipa_name}" '.assets[] | select(.name == $name) | .size' "${release_json}")"
+          remote_digest="$(jq -r --arg name "${ipa_name}" '.assets[] | select(.name == $name) | .digest // empty' "${release_json}")"
+          local_size="$(stat -c '%s' "${ipa_file}")"
+          local_digest="$(sha256sum "${ipa_file}" | awk '{print $1}')"
+          if [[ "${remote_size}" != "${local_size}" ]]; then
+            echo "Republished IPA size ${remote_size} does not match local size ${local_size}." >&2
+            exit 1
+          fi
+          if [[ -n "${remote_digest}" && "${remote_digest}" != "sha256:${local_digest}" ]]; then
+            echo "Republished IPA digest ${remote_digest} does not match sha256:${local_digest}." >&2
+            exit 1
+          fi
+          echo "Republished ${ipa_name} without framework signatures (${local_size} bytes)."
+
       - name: Update sideload source
         run: |
           release_json="${RUNNER_TEMP}/release.json"
