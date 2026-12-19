@@ -1,5 +1,6 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -106,12 +107,12 @@ fun AppUpdaterHost(
             visible = showBanner,
             enter = expandVertically(
                 expandFrom = Alignment.Top,
-                animationSpec = tween(durationMillis = 300),
-            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                animationSpec = NuvioMotion.standard(),
+            ) + fadeIn(animationSpec = NuvioMotion.quick()),
             exit = shrinkVertically(
                 shrinkTowards = Alignment.Top,
-                animationSpec = tween(durationMillis = 240),
-            ) + fadeOut(animationSpec = tween(durationMillis = 150)),
+                animationSpec = NuvioMotion.standard(),
+            ) + fadeOut(animationSpec = NuvioMotion.exit()),
         ) {
             update?.let { availableUpdate ->
                 AppUpdateBanner(
@@ -173,7 +174,7 @@ private fun AppUpdateBanner(
     }.coerceIn(0f, 1f)
     val progress by animateFloatAsState(
         targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 180),
+        animationSpec = NuvioMotion.quick(),
         label = "updateBannerProgress",
     )
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -87,10 +88,10 @@ fun MovieRecommendationCard(
 
     AnimatedVisibility(
         visible = visible,
-        enter = slideInHorizontally(animationSpec = tween(260), initialOffsetX = { it / 2 }) +
-            fadeIn(animationSpec = tween(220)),
-        exit = slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { it / 2 }) +
-            fadeOut(animationSpec = tween(160)),
+        enter = slideInHorizontally(animationSpec = NuvioMotion.standard(), initialOffsetX = { it / 2 }) +
+            fadeIn(animationSpec = NuvioMotion.standard()),
+        exit = slideOutHorizontally(animationSpec = NuvioMotion.exit(), targetOffsetX = { it / 2 }) +
+            fadeOut(animationSpec = NuvioMotion.exit()),
         modifier = modifier,
     ) {
         val shape = RoundedCornerShape(16.dp)

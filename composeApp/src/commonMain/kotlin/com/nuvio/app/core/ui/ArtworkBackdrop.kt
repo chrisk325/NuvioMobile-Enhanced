@@ -89,7 +89,7 @@ internal fun ArtworkBackdrop(
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Crossfade(
             targetState = image,
-            animationSpec = tween(320, easing = FastOutSlowInEasing),
+            animationSpec = NuvioMotion.emphasized(),
             label = "artwork_backdrop",
         ) { bitmap ->
             if (bitmap != null) {

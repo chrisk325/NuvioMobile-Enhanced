@@ -11,6 +11,7 @@ import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import com.nuvio.app.core.ui.NuvioMotion
 import coil3.svg.SvgDecoder
 import com.nuvio.app.core.network.AppUserAgentPlugin
 import com.nuvio.app.core.network.AppUserAgentStorage
@@ -75,7 +76,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: android.content.Context): ImageLoader {
         AppImageLoaderComponents.register { addAppImageComponents() }
         return ImageLoader.Builder(context)
-            .crossfade(true)
+            .crossfade(NuvioMotion.QuickMillis)
             .diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .components { addAppImageComponents() }

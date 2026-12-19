@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -37,7 +38,7 @@ internal fun AppBrandWordmark(
 
     Crossfade(
         targetState = resource,
-        animationSpec = tween(durationMillis = 350),
+        animationSpec = NuvioMotion.emphasized(),
         label = "AppBrandWordmarkCrossfade",
         modifier = modifier,
     ) { targetResource ->

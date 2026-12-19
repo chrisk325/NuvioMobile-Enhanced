@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import androidx.compose.material.icons.rounded.CalendarMonth
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
@@ -597,7 +598,7 @@ fun LibraryScreen(
                         ) {
                             Crossfade(
                                 targetState = targetLayout,
-                                animationSpec = tween(durationMillis = 140),
+                                animationSpec = NuvioMotion.quick(),
                                 label = "libraryLayoutAction",
                             ) { animatedTargetLayout ->
                                 Icon(

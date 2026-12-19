@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
@@ -110,9 +111,9 @@ internal fun SupporterBadgeIfPresent(
     val tier = access.tier
     AnimatedVisibility(
         visible = tier != null,
-        enter = fadeIn(tween(360)) +
-            expandHorizontally(tween(420), expandFrom = Alignment.Start) +
-            scaleIn(tween(420), initialScale = 0.94f),
+        enter = fadeIn(NuvioMotion.emphasized()) +
+            expandHorizontally(NuvioMotion.emphasized(), expandFrom = Alignment.Start) +
+            scaleIn(NuvioMotion.emphasized(), initialScale = 0.94f),
         modifier = modifier,
     ) {
         if (tier != null) {

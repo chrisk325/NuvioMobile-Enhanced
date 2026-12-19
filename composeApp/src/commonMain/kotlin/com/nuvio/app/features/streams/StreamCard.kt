@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -298,14 +299,14 @@ private fun StreamNameWithInstantService(
         )
         AnimatedVisibility(
             visibleState = visibleState,
-            enter = fadeIn(animationSpec = tween(durationMillis = 260)) +
+            enter = fadeIn(animationSpec = NuvioMotion.standard()) +
                 expandHorizontally(
-                    animationSpec = tween(durationMillis = 260),
+                    animationSpec = NuvioMotion.standard(),
                     expandFrom = Alignment.Start,
                 ),
-            exit = fadeOut(animationSpec = tween(durationMillis = 120)) +
+            exit = fadeOut(animationSpec = NuvioMotion.exit()) +
                 shrinkHorizontally(
-                    animationSpec = tween(durationMillis = 120),
+                    animationSpec = NuvioMotion.exit(),
                     shrinkTowards = Alignment.Start,
                 ),
             label = "streamNameInstantService",

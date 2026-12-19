@@ -120,7 +120,7 @@ internal fun FloatingNavigationBar(
     val showGlow = !floatingNavigationGlowSupported || glowEnabled
     val glowStrength by animateFloatAsState(
         targetValue = if (showGlow) 1f else 0f,
-        animationSpec = tween(420, easing = NuvioTokens.Motion.standard),
+        animationSpec = NuvioMotion.emphasized(),
         label = "nav_glow_strength",
     )
     val tokens = MaterialTheme.nuvio

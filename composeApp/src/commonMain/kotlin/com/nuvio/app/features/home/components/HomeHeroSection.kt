@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -565,7 +566,7 @@ internal fun HomeHeroSection(
                         if (heroTrailerSourceUrl != null) {
                             val trailerReadyAlpha by animateFloatAsState(
                                 targetValue = if (heroTrailerReady) 1f else 0f,
-                                animationSpec = tween(durationMillis = 300),
+                                animationSpec = NuvioMotion.standard(),
                                 label = "home_hero_trailer_alpha",
                             )
                             HeroTrailerPlayerSurface(

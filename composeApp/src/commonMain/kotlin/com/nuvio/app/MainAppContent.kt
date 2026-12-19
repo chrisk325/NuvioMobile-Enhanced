@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -1918,11 +1919,11 @@ internal fun MainAppContent(
                 entry<PlayerRoute>(
                     metadata = if (isIos) {
                         NavDisplay.transitionSpec {
-                            fadeIn(animationSpec = tween(220)) togetherWith
-                                fadeOut(animationSpec = tween(220))
+                            fadeIn(animationSpec = NuvioMotion.standard()) togetherWith
+                                fadeOut(animationSpec = NuvioMotion.exit(NuvioMotion.StandardMillis))
                         } + NavDisplay.popTransitionSpec {
-                            fadeIn(animationSpec = tween(220)) togetherWith
-                                fadeOut(animationSpec = tween(220))
+                            fadeIn(animationSpec = NuvioMotion.standard()) togetherWith
+                                fadeOut(animationSpec = NuvioMotion.exit(NuvioMotion.StandardMillis))
                         }
                     } else {
                         emptyMap()
@@ -2573,7 +2574,7 @@ internal fun MainAppContent(
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = launchOverlayState,
                 enter = fadeIn(),
-                exit = fadeOut(androidx.compose.animation.core.tween(400)),
+                exit = fadeOut(NuvioMotion.standard()),
             ) {
                 AppLaunchOverlay(
                     profile = launchOverlayProfile,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -1236,10 +1237,7 @@ fun MetaDetailsScreen(
                     }
                     val dominantBackdropColor by animateColorAsState(
                         targetValue = dominantBackdropTargetColor,
-                        animationSpec = tween(
-                            durationMillis = 320,
-                            easing = LinearOutSlowInEasing,
-                        ),
+                        animationSpec = NuvioMotion.emphasized(),
                         label = "detail_dominant_backdrop_color",
                     )
                     val heroGradientColor = dominantBackdropColor.takeIf { dominantColorEnabled }
@@ -2814,7 +2812,7 @@ private fun TabbedSectionGroup(
 
         Crossfade(
             targetState = tabs[selectedIndex].first,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = NuvioMotion.standard(),
             label = "tabbedSectionCrossfade",
         ) { activeKey ->
             content(activeKey)

@@ -1,21 +1,15 @@
 package com.nuvio.app.features.streams
 
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.ui.Modifier
-
-private const val StreamItemFadeInMillis = 260
+import com.nuvio.app.core.ui.nuvioAnimateItem
 
 /**
  * Motion for a stream list item: a new result fades in, and results already shown glide to their
- * new place (the default placement spring) instead of jumping when an addon answers. Removed
+ * new place (the app's list placement spring) instead of jumping when an addon answers. Removed
  * results leave at once, so a fading-out card never overlaps the card taking its place.
  */
-internal fun LazyItemScope.streamItemMotion(): Modifier =
-    Modifier.animateItem(
-        fadeInSpec = tween(durationMillis = StreamItemFadeInMillis),
-        fadeOutSpec = null,
-    )
+internal fun LazyItemScope.streamItemMotion(): Modifier = nuvioAnimateItem(fadeOut = false)
 
 /**
  * Lazy-list keys for [streams] that follow each stream rather than its position, so a result keeps

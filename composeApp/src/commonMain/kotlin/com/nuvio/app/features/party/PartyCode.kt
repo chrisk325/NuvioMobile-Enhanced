@@ -1,5 +1,6 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -134,9 +135,9 @@ private fun CodeSlot(
             char != null -> tokens.colors.textSecondary
             else -> tokens.colors.borderDefault
         },
-        animationSpec = tween(180),
+        animationSpec = NuvioMotion.quick(),
     )
-    val lineHeight by animateDpAsState(if (active) 3.dp else 2.dp, tween(180))
+    val lineHeight by animateDpAsState(if (active) 3.dp else 2.dp, NuvioMotion.quick())
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -150,8 +151,8 @@ private fun CodeSlot(
             AnimatedContent(
                 targetState = char,
                 transitionSpec = {
-                    (fadeIn(tween(120)) + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), initialScale = 0.5f)) togetherWith
-                        fadeOut(tween(90))
+                    (fadeIn(NuvioMotion.quick()) + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), initialScale = 0.5f)) togetherWith
+                        fadeOut(NuvioMotion.exit())
                 },
             ) { value ->
                 if (value != null) {

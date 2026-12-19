@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -81,8 +82,8 @@ internal fun PlayerSidePanel(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(160)),
+        enter = fadeIn(NuvioMotion.standard()),
+        exit = fadeOut(NuvioMotion.exit()),
         modifier = modifier,
     ) {
         BoxWithConstraints(
@@ -109,8 +110,8 @@ internal fun PlayerSidePanel(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .animateEnterExit(
-                        enter = slideInHorizontally(tween(250)) { it * slideDirection },
-                        exit = slideOutHorizontally(tween(200)) { it * slideDirection },
+                        enter = slideInHorizontally(NuvioMotion.standard()) { it * slideDirection },
+                        exit = slideOutHorizontally(NuvioMotion.exit()) { it * slideDirection },
                     )
                     .width(resolvedWidth)
                     .fillMaxHeight()

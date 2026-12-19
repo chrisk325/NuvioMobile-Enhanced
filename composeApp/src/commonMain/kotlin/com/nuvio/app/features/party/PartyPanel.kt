@@ -1,5 +1,6 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -157,7 +158,7 @@ internal fun PartyPanel(
                 AnimatedContent(
                     targetState = PanelTarget(page, party),
                     contentKey = { it.page },
-                    transitionSpec = { fadeIn(tween(200, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
+                    transitionSpec = { fadeIn(NuvioMotion.standard(delayMillis = 90)) togetherWith fadeOut(NuvioMotion.exit()) },
                     modifier = Modifier.fillMaxSize(),
                 ) { target ->
                     val current = target.party

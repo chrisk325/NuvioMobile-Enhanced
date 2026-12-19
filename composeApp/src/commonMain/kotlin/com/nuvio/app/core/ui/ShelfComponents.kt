@@ -113,7 +113,7 @@ fun <T> NuvioShelfSection(
                     key = { entry -> entry.lazyKey },
                 ) { keyedEntry ->
                     if (animatePlacement) {
-                        Box(modifier = Modifier.animateItem()) { itemContent(keyedEntry.value) }
+                        Box(modifier = nuvioAnimateItem()) { itemContent(keyedEntry.value) }
                     } else {
                         itemContent(keyedEntry.value)
                     }
@@ -121,7 +121,7 @@ fun <T> NuvioShelfSection(
             } else {
                 items(entries) { entry ->
                     if (animatePlacement) {
-                        Box(modifier = Modifier.animateItem()) { itemContent(entry) }
+                        Box(modifier = nuvioAnimateItem()) { itemContent(entry) }
                     } else {
                         itemContent(entry)
                     }

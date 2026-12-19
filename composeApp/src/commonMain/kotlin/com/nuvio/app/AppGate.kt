@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.features.settings.PreloadAppBrandWordmark
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import androidx.compose.animation.AnimatedContent
@@ -564,8 +565,8 @@ internal fun AppGate(
             targetState = gateScreen,
             label = "app_gate",
             transitionSpec = {
-                (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f))
-                    .togetherWith(fadeOut(tween(250)))
+                (fadeIn(NuvioMotion.emphasized()) + scaleIn(NuvioMotion.emphasized(), initialScale = 0.94f))
+                    .togetherWith(fadeOut(NuvioMotion.standard()))
             },
         ) { currentGate ->
             when (currentGate) {
@@ -655,8 +656,8 @@ internal fun AppGate(
 
         androidx.compose.animation.AnimatedVisibility(
             visibleState = launchOverlayState,
-            enter = fadeIn(tween(400)),
-            exit = fadeOut(tween(400)),
+            enter = fadeIn(NuvioMotion.emphasized()),
+            exit = fadeOut(NuvioMotion.standard()),
             modifier = Modifier.fillMaxSize(),
         ) {
             AppLaunchOverlay(
@@ -670,9 +671,9 @@ internal fun AppGate(
             enter = if (skipProfileSelectionEnterAnimation) {
                 androidx.compose.animation.EnterTransition.None
             } else {
-                fadeIn(tween(400))
+                fadeIn(NuvioMotion.emphasized())
             },
-            exit = fadeOut(tween(400)),
+            exit = fadeOut(NuvioMotion.standard()),
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(NuvioTokens.Z.dialog),
@@ -745,8 +746,8 @@ internal fun AppGate(
                 )
                 androidx.compose.animation.AnimatedVisibility(
                     visible = profileSelectionTransitionActive,
-                    enter = fadeIn(tween(180)),
-                    exit = fadeOut(tween(450)),
+                    enter = fadeIn(NuvioMotion.quick()),
+                    exit = fadeOut(NuvioMotion.standard()),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     AppLoadingContent(

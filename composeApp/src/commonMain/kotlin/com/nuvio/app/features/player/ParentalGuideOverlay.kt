@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -64,26 +65,26 @@ internal fun ParentalGuideOverlay(
         if (isVisible && !animating) {
             animating = true
 
-            containerAlpha.animateTo(1f, tween(300))
-            lineHeightFraction.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
+            containerAlpha.animateTo(1f, NuvioMotion.standard())
+            lineHeightFraction.animateTo(1f, NuvioMotion.emphasized())
 
             for (i in 0 until count) {
                 delay(80)
-                itemAlphas[i].animateTo(1f, tween(200))
+                itemAlphas[i].animateTo(1f, NuvioMotion.standard())
             }
 
             delay(5000)
 
             for (i in (count - 1) downTo 0) {
                 delay(60)
-                itemAlphas[i].animateTo(0f, tween(150))
+                itemAlphas[i].animateTo(0f, NuvioMotion.exit())
             }
 
             delay(100)
-            lineHeightFraction.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
+            lineHeightFraction.animateTo(0f, NuvioMotion.exit(NuvioMotion.StandardMillis))
 
             delay(200)
-            containerAlpha.animateTo(0f, tween(200))
+            containerAlpha.animateTo(0f, NuvioMotion.exit())
 
             animating = false
             onAnimationComplete()

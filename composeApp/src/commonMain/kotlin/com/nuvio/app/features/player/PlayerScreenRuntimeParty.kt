@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import com.nuvio.app.features.party.OwnSeek
 import com.nuvio.app.features.party.PartyMember
@@ -637,8 +638,8 @@ private fun PartyStatusPill(
             AnimatedContent(
                 targetState = message,
                 transitionSpec = {
-                    (fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 }) togetherWith
-                        (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 2 })
+                    (fadeIn(NuvioMotion.standard()) + slideInVertically(NuvioMotion.standard()) { it / 2 }) togetherWith
+                        (fadeOut(NuvioMotion.exit()) + slideOutVertically(NuvioMotion.exit()) { -it / 2 })
                 },
             ) { text ->
                 if (text != null) {

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -122,10 +123,10 @@ internal fun ProfilePopupContent(
                 AnimatedContent(
                     targetState = pinProfile,
                     transitionSpec = {
-                        (fadeIn(tween(180, delayMillis = 20, easing = LinearOutSlowInEasing)) togetherWith
-                            fadeOut(tween(120, easing = FastOutSlowInEasing)))
+                        (fadeIn(NuvioMotion.quick(delayMillis = 20)) togetherWith
+                            fadeOut(NuvioMotion.exit()))
                             .using(SizeTransform(sizeAnimationSpec = { _, _ ->
-                                tween(220, easing = FastOutSlowInEasing)
+                                NuvioMotion.standard()
                             }))
                     },
                     contentAlignment = panelAlignment,
@@ -206,7 +207,7 @@ private fun ProfilePopupItem(
     avatar: @Composable () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val scale by animateFloatAsState(if (isHovered) 1.04f else 1f, tween(90), label = "profile_hover")
+    val scale by animateFloatAsState(if (isHovered) 1.04f else 1f, NuvioMotion.quick(), label = "profile_hover")
     Column(
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(tokens.shapes.compactCard)

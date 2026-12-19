@@ -1,5 +1,6 @@
 package com.nuvio.app.features.profiles
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -222,19 +223,19 @@ fun ProfileSwitcherTab(
     LaunchedEffect(showPopup) {
         if (showPopup) {
             popupVisible = true
-            launch { popupAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
+            launch { popupAlpha.animateTo(1f, NuvioMotion.quick()) }
             launch {
                 popupScale.animateTo(
                     1f,
-                    tween(180, easing = FastOutSlowInEasing),
+                    NuvioMotion.quick(),
                 )
             }
         } else {
             ProfileHoverHapticFeedback.release()
             // Animate out
-            launch { popupAlpha.animateTo(0f, tween(140, easing = FastOutSlowInEasing)) }
+            launch { popupAlpha.animateTo(0f, NuvioMotion.exit()) }
             launch {
-                popupScale.animateTo(0.96f, tween(160, easing = FastOutSlowInEasing))
+                popupScale.animateTo(0.96f, NuvioMotion.exit())
                 // Remove from composition after animation completes
                 popupVisible = false
                 pinProfile = null
@@ -462,7 +463,7 @@ fun NativeProfileSwitcherPopup(
     LaunchedEffect(showPopup) {
         if (showPopup) {
             popupVisible = true
-            launch { popupAlpha.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+            launch { popupAlpha.animateTo(1f, NuvioMotion.standard()) }
             launch {
                 popupScale.animateTo(
                     1f,
@@ -482,10 +483,10 @@ fun NativeProfileSwitcherPopup(
                 )
             }
         } else if (popupVisible) {
-            launch { popupAlpha.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) }
-            launch { popupScale.animateTo(0.85f, tween(200, easing = FastOutSlowInEasing)) }
+            launch { popupAlpha.animateTo(0f, NuvioMotion.exit()) }
+            launch { popupScale.animateTo(0.85f, NuvioMotion.exit()) }
             launch {
-                popupTranslateY.animateTo(30f, tween(200, easing = FastOutSlowInEasing))
+                popupTranslateY.animateTo(30f, NuvioMotion.exit())
                 popupVisible = false
                 pinProfile = null
             }
@@ -560,8 +561,8 @@ fun NativeProfileSwitcherPopup(
                                         dampingRatio = Spring.DampingRatioLowBouncy,
                                         stiffness = Spring.StiffnessMediumLow,
                                     ),
-                                ) + fadeIn(tween(200)),
-                                exit = shrinkVertically(tween(150)) + fadeOut(tween(100)),
+                                ) + fadeIn(NuvioMotion.standard()),
+                                exit = shrinkVertically(NuvioMotion.exit()) + fadeOut(NuvioMotion.exit()),
                             ) {
                                 pinProfile?.let { profile ->
                                     InlinePinEntry(
@@ -599,7 +600,7 @@ private fun PopupAddProfileBubble(
 
     LaunchedEffect(Unit) {
         delay(delayMs.toLong())
-        launch { itemAlpha.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+        launch { itemAlpha.animateTo(1f, NuvioMotion.standard()) }
         launch {
             itemScale.animateTo(
                 1f,
@@ -681,7 +682,7 @@ private fun PopupProfileBubble(
     val itemScale = remember { Animatable(0.4f) }
     LaunchedEffect(Unit) {
         delay(delayMs.toLong())
-        launch { itemAlpha.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+        launch { itemAlpha.animateTo(1f, NuvioMotion.standard()) }
         launch {
             itemScale.animateTo(
                 1f,

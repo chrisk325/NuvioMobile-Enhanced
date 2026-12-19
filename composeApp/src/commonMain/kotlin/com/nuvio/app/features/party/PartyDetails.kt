@@ -1,5 +1,6 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -161,7 +162,7 @@ private fun CodeSection(
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedContent(
                 targetState = connected,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
+                transitionSpec = { fadeIn(NuvioMotion.standard()) togetherWith fadeOut(NuvioMotion.exit()) },
                 modifier = Modifier.weight(1f),
             ) { isConnected ->
                 if (isConnected) {
@@ -233,7 +234,7 @@ private fun MembersSection(
                 val appear = remember { MutableTransitionState(member.id in initialIds).apply { targetState = true } }
                 AnimatedVisibility(
                     visibleState = appear,
-                    enter = fadeIn(tween(240)) + expandVertically(tween(280)),
+                    enter = fadeIn(NuvioMotion.standard()) + expandVertically(NuvioMotion.standard()),
                 ) {
                     MemberRow(
                         party = party,
@@ -313,8 +314,8 @@ private fun MemberRow(
             AnimatedContent(
                 targetState = status,
                 transitionSpec = {
-                    (fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 }) togetherWith
-                        (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 2 })
+                    (fadeIn(NuvioMotion.standard()) + slideInVertically(NuvioMotion.standard()) { it / 2 }) togetherWith
+                        (fadeOut(NuvioMotion.exit()) + slideOutVertically(NuvioMotion.exit()) { -it / 2 })
                 },
             ) { label ->
                 Text(
@@ -364,7 +365,7 @@ private fun SeatDots(filled: Int, total: Int) {
         repeat(total) { index ->
             val color by animateColorAsState(
                 targetValue = if (index < filled) tokens.colors.accent else tokens.colors.borderDefault,
-                animationSpec = tween(300),
+                animationSpec = NuvioMotion.standard(),
             )
             Box(
                 modifier = Modifier

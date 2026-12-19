@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -91,7 +92,7 @@ fun NextEpisodeCard(
     var dragging by remember(nextEpisode.videoId) { mutableStateOf(false) }
     val animatedOffsetX by animateFloatAsState(
         targetValue = dragOffsetX,
-        animationSpec = if (dragging) snap() else tween(160),
+        animationSpec = if (dragging) snap() else NuvioMotion.quick(),
         label = "next_episode_swipe",
     )
     val dismissThreshold = with(LocalDensity.current) { 60.dp.toPx() }
@@ -106,10 +107,10 @@ fun NextEpisodeCard(
 
     AnimatedVisibility(
         visible = visible,
-        enter = slideInHorizontally(animationSpec = tween(260), initialOffsetX = { it / 2 }) +
-            fadeIn(animationSpec = tween(220)),
-        exit = slideOutHorizontally(animationSpec = tween(200), targetOffsetX = { it / 2 }) +
-            fadeOut(animationSpec = tween(160)),
+        enter = slideInHorizontally(animationSpec = NuvioMotion.standard(), initialOffsetX = { it / 2 }) +
+            fadeIn(animationSpec = NuvioMotion.standard()),
+        exit = slideOutHorizontally(animationSpec = NuvioMotion.exit(), targetOffsetX = { it / 2 }) +
+            fadeOut(animationSpec = NuvioMotion.exit()),
         modifier = modifier,
     ) {
         val shape = RoundedCornerShape(16.dp)

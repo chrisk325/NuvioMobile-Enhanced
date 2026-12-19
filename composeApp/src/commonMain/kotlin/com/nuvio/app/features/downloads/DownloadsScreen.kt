@@ -39,6 +39,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioAnimateItem
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.settings.DownloadsSettingsScreen
 import com.nuvio.app.features.watched.WatchedRepository
@@ -266,13 +267,15 @@ private fun LazyListScope.downloadsRootContent(
             )
         }
         items(items = activeItems, key = { it.id }) { item ->
-            ActiveDownloadRow(
-                item = item,
-                speedBytesPerSecond = speeds[item.id],
-                inShowPage = false,
-                onToggle = item::toggleTransfer,
-                onOpenActions = { onOpenActions(item) },
-            )
+            Box(modifier = nuvioAnimateItem()) {
+                ActiveDownloadRow(
+                    item = item,
+                    speedBytesPerSecond = speeds[item.id],
+                    inShowPage = false,
+                    onToggle = item::toggleTransfer,
+                    onOpenActions = { onOpenActions(item) },
+                )
+            }
         }
     }
 
@@ -281,20 +284,22 @@ private fun LazyListScope.downloadsRootContent(
             SectionHeader(title = stringResource(Res.string.downloads_section_downloaded))
         }
         items(items = entries, key = { it.key }) { entry ->
-            when (entry) {
-                is DownloadedEntry.Movie -> DownloadedMovieRow(
-                    item = entry.item,
-                    watchStatus = watchStatusOf(entry.item),
-                    onPlay = { onPlay(entry.item) },
-                    onOpenActions = { onOpenActions(entry.item) },
-                )
-                is DownloadedEntry.Show -> DownloadedShowRow(
-                    cover = entry.episodes.first(),
-                    episodeCount = entry.episodes.size,
-                    sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
-                    downloadingCount = entry.downloadingCount,
-                    onOpen = { onOpenShow(entry.episodes.first()) },
-                )
+            Box(modifier = nuvioAnimateItem()) {
+                when (entry) {
+                    is DownloadedEntry.Movie -> DownloadedMovieRow(
+                        item = entry.item,
+                        watchStatus = watchStatusOf(entry.item),
+                        onPlay = { onPlay(entry.item) },
+                        onOpenActions = { onOpenActions(entry.item) },
+                    )
+                    is DownloadedEntry.Show -> DownloadedShowRow(
+                        cover = entry.episodes.first(),
+                        episodeCount = entry.episodes.size,
+                        sizeBytes = entry.episodes.sumOf { it.sizeOnDiskBytes },
+                        downloadingCount = entry.downloadingCount,
+                        onOpen = { onOpenShow(entry.episodes.first()) },
+                    )
+                }
             }
         }
     }
@@ -344,21 +349,23 @@ private fun LazyListScope.downloadsShowContent(
                 )
             }
             items(items = seasonEpisodes, key = { it.id }) { item ->
-                if (item.status == DownloadStatus.Completed) {
-                    DownloadedEpisodeRow(
-                        item = item,
-                        watchStatus = watchStatusOf(item),
-                        onPlay = { onPlay(item) },
-                        onOpenActions = { onOpenActions(item) },
-                    )
-                } else {
-                    ActiveDownloadRow(
-                        item = item,
-                        speedBytesPerSecond = speeds[item.id],
-                        inShowPage = true,
-                        onToggle = item::toggleTransfer,
-                        onOpenActions = { onOpenActions(item) },
-                    )
+                Box(modifier = nuvioAnimateItem()) {
+                    if (item.status == DownloadStatus.Completed) {
+                        DownloadedEpisodeRow(
+                            item = item,
+                            watchStatus = watchStatusOf(item),
+                            onPlay = { onPlay(item) },
+                            onOpenActions = { onOpenActions(item) },
+                        )
+                    } else {
+                        ActiveDownloadRow(
+                            item = item,
+                            speedBytesPerSecond = speeds[item.id],
+                            inShowPage = true,
+                            onToggle = item::toggleTransfer,
+                            onOpenActions = { onOpenActions(item) },
+                        )
+                    }
                 }
             }
         }

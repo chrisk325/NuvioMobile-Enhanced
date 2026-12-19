@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.network.LastPlayedStreamRepository
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.home.MetaPreview
@@ -425,8 +426,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         if (!isMiniPresentation) {
         AnimatedVisibility(
             visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
-            enter = fadeIn(animationSpec = tween(durationMillis = 220)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 180)),
+            enter = fadeIn(animationSpec = NuvioMotion.standard()),
+            exit = fadeOut(animationSpec = NuvioMotion.exit()),
         ) {
             PauseMetadataOverlay(
                 title = if (isLiveTvPlayback) activeStreamTitle else title,

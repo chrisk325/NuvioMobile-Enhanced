@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -1209,17 +1210,17 @@ private fun PosterCardLivePreview(
     val previewFrameMinHeight = 210.dp
     val animatedWidth = animateDpAsState(
         targetValue = widthDp.dp,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = NuvioMotion.standard(),
         label = "posterPreviewWidth",
     )
     val animatedHeight = animateDpAsState(
         targetValue = targetHeightDp.dp,
-        animationSpec = tween(durationMillis = 280),
+        animationSpec = NuvioMotion.standard(),
         label = "posterPreviewHeight",
     )
     val animatedCornerRadius = animateDpAsState(
         targetValue = cornerRadiusDp.dp,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = NuvioMotion.standard(),
         label = "posterPreviewCornerRadius",
     )
 

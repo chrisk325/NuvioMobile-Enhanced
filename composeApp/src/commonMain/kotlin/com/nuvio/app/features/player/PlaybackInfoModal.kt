@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -71,8 +72,8 @@ internal fun PlaybackInfoModal(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(200)),
+        enter = fadeIn(NuvioMotion.standard()),
+        exit = fadeOut(NuvioMotion.exit()),
     ) {
         Box(
             modifier = modifier
@@ -87,8 +88,8 @@ internal fun PlaybackInfoModal(
         ) {
             AnimatedVisibility(
                 visible = visible,
-                enter = slideInVertically(tween(300)) { it / 3 } + fadeIn(tween(300)),
-                exit = slideOutVertically(tween(250)) { it / 3 } + fadeOut(tween(250)),
+                enter = slideInVertically(NuvioMotion.standard()) { it / 3 } + fadeIn(NuvioMotion.standard()),
+                exit = slideOutVertically(NuvioMotion.exit(NuvioMotion.StandardMillis)) { it / 3 } + fadeOut(NuvioMotion.exit(NuvioMotion.StandardMillis)),
             ) {
                 Box(
                     modifier = Modifier
