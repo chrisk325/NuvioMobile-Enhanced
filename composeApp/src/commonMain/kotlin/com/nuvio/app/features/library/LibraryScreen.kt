@@ -148,6 +148,10 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerFavorites
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
+import com.nuvio.app.core.ui.nuvioOverlayGlass
+import com.nuvio.app.features.home.components.landscapeAwareGridColumns
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
@@ -660,10 +664,14 @@ fun LibraryScreen(
             val density = LocalDensity.current
             val windowShortSide = with(density) { minOf(windowSize.width, windowSize.height).toDp() }
             val isLandscape = maxWidth > maxHeight
-            val gridColumns = remember(isLandscape, windowShortSide) {
-                libraryGridColumnCount(
-                    isLandscape = isLandscape,
-                    isTablet = windowShortSide >= 600.dp,
+            val landscapePosters = rememberPosterCardStyleUiState().catalogLandscapeModeEnabled
+            val gridColumns = remember(isLandscape, windowShortSide, landscapePosters) {
+                landscapeAwareGridColumns(
+                    columns = libraryGridColumnCount(
+                        isLandscape = isLandscape,
+                        isTablet = windowShortSide >= 600.dp,
+                    ),
+                    landscape = landscapePosters,
                 )
             }
 
@@ -1772,6 +1780,7 @@ private fun LibraryReleaseCalendarPanel(
                     .clickable(onClick = onDismiss),
             )
 
+            val glassBackdrop = rememberOverlayGlassBackdrop()
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -1779,10 +1788,11 @@ private fun LibraryReleaseCalendarPanel(
                     .fillMaxWidth()
                     .height(panelHeight)
                     .appGlassBackdrop(RoundedCornerShape(28.dp))
+                    .nuvioOverlayGlass(glassBackdrop, RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surface)
                     .clickable(onClick = {}),
-                color = MaterialTheme.colorScheme.surface,
+                color = if (glassBackdrop != null) Color.Transparent else MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(28.dp),
-                shadowElevation = if (isGlassUiActive()) 0.dp else 18.dp,
+                shadowElevation = if (isGlassUiActive() || glassBackdrop != null) 0.dp else 18.dp,
             ) {
                 Column(
                     modifier = Modifier

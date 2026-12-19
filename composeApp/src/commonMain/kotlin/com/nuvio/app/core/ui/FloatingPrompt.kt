@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -165,12 +166,21 @@ fun NuvioFloatingPrompt(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
+            // Composed only while the prompt shows, so the app content is captured only then.
+            val glassBackdrop = rememberOverlayGlassBackdrop()
             Surface(
-                modifier = Modifier.onSizeChanged { promptHeightPx = it.height },
+                modifier = Modifier
+                    .onSizeChanged { promptHeightPx = it.height }
+                    .nuvioOverlayGlass(
+                        backdrop = glassBackdrop,
+                        shape = tokens.shapes.card,
+                        containerColor = tokens.colors.surfacePopover,
+                        withShadow = true,
+                    ),
                 shape = tokens.shapes.card,
-                color = tokens.colors.surfacePopover,
+                color = Color.Transparent,
                 tonalElevation = tokens.elevation.playerControls,
-                shadowElevation = tokens.elevation.modal,
+                shadowElevation = if (glassBackdrop != null) NuvioTokens.Space.none else tokens.elevation.modal,
             ) {
                 Column(
                     modifier = Modifier.padding(tokens.spacing.cardPaddingCompact),

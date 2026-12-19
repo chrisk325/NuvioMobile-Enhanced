@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
+import com.nuvio.app.core.ui.nuvioOverlayGlass
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -194,7 +198,10 @@ private fun LocalAioStreamsSettingsBody(isTablet: Boolean, onConfigureClick: () 
     }
 
     if (showReset) {
+        val glassBackdrop = rememberOverlayGlassBackdrop()
         AlertDialog(
+            modifier = Modifier.nuvioOverlayGlass(glassBackdrop, AlertDialogDefaults.shape, AlertDialogDefaults.containerColor),
+            containerColor = if (glassBackdrop != null) Color.Transparent else AlertDialogDefaults.containerColor,
             onDismissRequest = { showReset = false },
             title = { Text(stringResource(Res.string.local_aiostreams_reset_title)) },
             text = { Text(stringResource(Res.string.local_aiostreams_reset_confirm)) },

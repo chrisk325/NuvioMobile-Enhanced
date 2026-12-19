@@ -583,11 +583,20 @@ fun NuvioToastHost(
                 .padding(horizontal = tokens.spacing.screenHorizontal),
             contentAlignment = Alignment.TopCenter,
         ) {
+            // Composed only while the toast shows, so the app content is captured only then.
+            val glassBackdrop = rememberOverlayGlassBackdrop()
+            val toastShape = RoundedCornerShape(NuvioTokens.Radius.xl)
             Surface(
-                shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-                color = tokens.colors.surfacePopover,
+                modifier = Modifier.nuvioOverlayGlass(
+                    backdrop = glassBackdrop,
+                    shape = toastShape,
+                    containerColor = tokens.colors.surfacePopover,
+                    withShadow = true,
+                ),
+                shape = toastShape,
+                color = Color.Transparent,
                 tonalElevation = tokens.elevation.raised,
-                shadowElevation = tokens.elevation.overlay,
+                shadowElevation = if (glassBackdrop != null) NuvioTokens.Space.none else tokens.elevation.overlay,
             ) {
                 Text(
                     text = currentToast.message,

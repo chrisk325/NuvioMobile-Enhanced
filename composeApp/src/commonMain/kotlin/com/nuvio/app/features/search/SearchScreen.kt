@@ -78,10 +78,10 @@ import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.home.components.rememberPosterGridColumnCount
+import com.nuvio.app.features.home.components.landscapeAwareGridColumns
 import com.nuvio.app.features.home.components.toPosterCacheTargets
 import com.nuvio.app.core.cache.CacheType
 import com.nuvio.app.core.cache.ImageCachePrefetchEffect
-import com.nuvio.app.core.cache.ImageCacheTarget
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
@@ -278,21 +278,18 @@ fun SearchScreen(
     ) {
         val posterCardStyle = rememberPosterCardStyleUiState()
         val discoverPosterSize = posterCardStyle.discoverPosterSize
-        val discoverColumns = discoverPosterSize.columnsFor(rememberPosterGridColumnCount(maxWidth))
+        val discoverColumns = landscapeAwareGridColumns(
+            columns = discoverPosterSize.columnsFor(rememberPosterGridColumnCount(maxWidth)),
+            landscape = posterCardStyle.catalogLandscapeModeEnabled,
+        )
         // Poster cache: download every poster listed in search results and Discover, not just
         // the visible ones (no-op while the poster cache is disabled).
         val searchPosterCacheTargets = remember(uiState.sections, posterCardStyle) {
             uiState.sections.flatMap { section -> section.items }.toPosterCacheTargets(posterCardStyle)
         }
         ImageCachePrefetchEffect(CacheType.Posters, searchPosterCacheTargets)
-        val discoverPosterCacheTargets = remember(discoverUiState.items) {
-            discoverUiState.items.mapNotNull { item ->
-                val poster = item.poster?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                ImageCacheTarget(
-                    imageUrl = poster,
-                    fallbackImageUrl = item.rawPosterUrl?.takeIf { it.isNotBlank() && it != poster },
-                )
-            }
+        val discoverPosterCacheTargets = remember(discoverUiState.items, posterCardStyle) {
+            discoverUiState.items.toPosterCacheTargets(posterCardStyle)
         }
         ImageCachePrefetchEffect(CacheType.Posters, discoverPosterCacheTargets)
         val homeSectionPadding = remember(maxWidth) {

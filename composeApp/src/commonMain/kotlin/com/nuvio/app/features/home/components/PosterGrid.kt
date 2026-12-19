@@ -40,8 +40,13 @@ import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.watching.application.WatchingState
+import com.nuvio.app.core.ui.NuvioPosterShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
 
 @Composable
 internal fun rememberPosterGridColumnCount(availableWidth: Dp): Int {
@@ -65,6 +70,20 @@ internal fun posterGridColumnCountForWidth(screenWidth: Dp): Int =
         screenWidth >= 1000.dp -> 5
         screenWidth >= 840.dp -> 4
         else -> 3
+    }
+
+/**
+ * Landscape cards are about 2.6 times as wide for the same height, so a grid shows fewer of
+ * them in a row when landscape posters are on.
+ */
+internal fun landscapeAwareGridColumns(columns: Int, landscape: Boolean): Int =
+    if (landscape) (columns * 0.6f).roundToInt().coerceAtLeast(minOf(2, columns)) else columns
+
+internal fun NuvioPosterShape.gridAspectRatio(): Float =
+    when (this) {
+        NuvioPosterShape.Poster -> 0.68f
+        NuvioPosterShape.Square -> 1f
+        NuvioPosterShape.Landscape -> 1.78f
     }
 
 @Composable
@@ -134,6 +153,7 @@ internal fun PosterGridSkeletonRow(
         repeat(columns) {
             SkeletonPoster(
                 modifier = Modifier.weight(1f),
+                aspectRatio = if (posterCardStyle.catalogLandscapeModeEnabled) 1.78f else 0.68f,
                 cornerRadius = posterCardStyle.cornerRadiusDp.dp,
                 showLabels = !posterCardStyle.hideLabelsEnabled,
             )
@@ -143,7 +163,7 @@ internal fun PosterGridSkeletonRow(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PosterGridTile(
+internal fun PosterGridTile(
     item: MetaPreview,
     cornerRadiusDp: Int,
     hideLabels: Boolean,
@@ -153,6 +173,18 @@ private fun PosterGridTile(
     onLongClick: (() -> Unit)? = null,
     usePosterCache: Boolean = false,
 ) {
+    val posterCardStyle = rememberPosterCardStyleUiState()
+    val isLandscapeMode = posterCardStyle.catalogLandscapeModeEnabled
+    val images = remember(item, posterCardStyle) {
+        item.homePosterImages(posterCardStyle, useLandscapeBackdropMode = isLandscapeMode)
+    }
+    val imageUrl = images.imageUrl
+    val fallbackImageUrl = images.fallbackImageUrl
+    // Without landscape artwork of its own, a backdrop carries the title's logo, as on Home.
+    val effectiveLandscapePoster = if (posterCardStyle.alwaysShowLandscapeClearlogo) null else item.landscapePoster
+    val overlayLogoUrl = item.logo?.takeIf {
+        isLandscapeMode && effectiveLandscapePoster.isNullOrBlank() && it.isNotBlank()
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -160,7 +192,7 @@ private fun PosterGridTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(item.posterShape.posterGridAspectRatio())
+                .aspectRatio(images.shape.gridAspectRatio())
                 .clip(RoundedCornerShape(cornerRadiusDp.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .nuvioCardDepth(
@@ -170,7 +202,7 @@ private fun PosterGridTile(
                 .posterCardClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
-                    zoomImageUrl = item.poster,
+                    zoomImageUrl = imageUrl,
                     zoomCornerRadius = cornerRadiusDp.dp,
                     // A card opens its title's page, so its details start loading as it is pressed.
                     onPress = if (onClick != null) {
@@ -180,19 +212,19 @@ private fun PosterGridTile(
                     },
                 ),
         ) {
-            if (item.poster != null) {
+            if (imageUrl != null) {
                 val platformContext = coil3.compose.LocalPlatformContext.current
-                val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
+                val hasFallback = !fallbackImageUrl.isNullOrBlank() && fallbackImageUrl != imageUrl
+                val imageModel = remember(imageUrl, fallbackImageUrl, platformContext) {
                     if (hasFallback) {
                         coil3.request.ImageRequest.Builder(platformContext)
-                            .data(item.poster)
+                            .data(imageUrl)
                             .memoryCacheKeyExtras(
-                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
+                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackImageUrl!!)
                             )
                             .build()
                     } else {
-                        item.poster
+                        imageUrl
                     }
                 }
                 val imageLoader = if (usePosterCache) {
@@ -208,6 +240,33 @@ private fun PosterGridTile(
                     contentScale = ContentScale.Crop,
                 )
             }
+            if (overlayLogoUrl != null) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithCache {
+                            val gradient = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.58f to Color.Transparent,
+                                    1.0f to Color.Black.copy(alpha = 0.75f),
+                                ),
+                            )
+                            onDrawBehind { drawRect(gradient) }
+                        },
+                )
+                AsyncImage(
+                    model = overlayLogoUrl,
+                    contentDescription = item.name,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                        .fillMaxWidth(0.55f)
+                        .aspectRatio(3.6f),
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.CenterStart,
+                )
+            }
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (!hideLabels) {
@@ -218,7 +277,7 @@ private fun PosterGridTile(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
+            val detail = if (isLandscapeMode) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
             if (detail != null) {
                 Text(
                     text = detail,
@@ -233,10 +292,3 @@ private fun PosterGridTile(
         }
     }
 }
-
-private fun PosterShape.posterGridAspectRatio(): Float =
-    when (this) {
-        PosterShape.Poster -> 0.68f
-        PosterShape.Square -> 1f
-        PosterShape.Landscape -> 1.78f
-    }

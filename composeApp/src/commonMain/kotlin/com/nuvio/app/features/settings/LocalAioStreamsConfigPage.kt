@@ -2,6 +2,10 @@
 
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
+import com.nuvio.app.core.ui.nuvioOverlayGlass
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -475,7 +479,10 @@ private fun AddonPickerDialog(
             (query.isBlank() || preset.name.contains(query, ignoreCase = true) ||
                 preset.description.contains(query, ignoreCase = true))
     }
+    val glassBackdrop = rememberOverlayGlassBackdrop()
     AlertDialog(
+        modifier = Modifier.nuvioOverlayGlass(glassBackdrop, AlertDialogDefaults.shape, AlertDialogDefaults.containerColor),
+        containerColor = if (glassBackdrop != null) Color.Transparent else AlertDialogDefaults.containerColor,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.aiostreams_config_add_addon)) },
         text = {

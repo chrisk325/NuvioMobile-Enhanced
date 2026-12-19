@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -55,15 +56,17 @@ fun DialogSurface(
 ) {
     val tokens = MaterialTheme.nuvio
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
+        val glassBackdrop = rememberOverlayGlassBackdrop()
         Surface(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth)
-                .appGlassBackdrop(tokens.shapes.dialog),
+                .appGlassBackdrop(tokens.shapes.dialog)
+                .nuvioOverlayGlass(glassBackdrop, tokens.shapes.dialog, tokens.colors.surfaceDialog),
             shape = tokens.shapes.dialog,
-            color = tokens.colors.surfaceDialog,
+            color = if (glassBackdrop != null) Color.Transparent else tokens.colors.surfaceDialog,
             contentColor = tokens.colors.textPrimary,
-            border = BorderStroke(tokens.borders.thin, SurfaceEdge),
+            border = if (glassBackdrop != null) null else BorderStroke(tokens.borders.thin, SurfaceEdge),
         ) {
             Column(
                 modifier = Modifier.padding(tokens.spacing.dialogPadding),
