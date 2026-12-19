@@ -160,6 +160,9 @@ actual object PlayerSettingsStorage {
     private const val libmpvAssGpuKey = "libmpv_ass_gpu"
     private const val vodDiskCacheAutoSizeKey = "vod_disk_cache_auto_size"
     private const val vodDiskCacheEnabledKey = "vod_disk_cache_enabled"
+    private const val readAheadEnabledKey = "read_ahead_enabled"
+    private const val readAheadConnectionsKey = "read_ahead_connections"
+    private const val readAheadStartBufferSecondsKey = "read_ahead_start_buffer_seconds"
     private const val vodDiskCacheSizeMbKey = "vod_disk_cache_size_mb"
     private const val parallelConnectionsEnabledKey = "parallel_connections_enabled"
     private const val parallelConnectionCountKey = "parallel_connection_count"
@@ -1330,6 +1333,36 @@ actual object PlayerSettingsStorage {
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(vodDiskCacheEnabledKey), value)
             ?.apply()
+    }
+
+    actual fun loadReadAheadEnabled(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(readAheadEnabledKey)
+            if (sharedPreferences.contains(key)) sharedPreferences.getBoolean(key, true) else null
+        }
+
+    actual fun saveReadAheadEnabled(value: Boolean) {
+        preferences?.edit()?.putBoolean(ProfileScopedKey.of(readAheadEnabledKey), value)?.apply()
+    }
+
+    actual fun loadReadAheadConnections(): Int? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(readAheadConnectionsKey)
+            if (sharedPreferences.contains(key)) sharedPreferences.getInt(key, 1) else null
+        }
+
+    actual fun saveReadAheadConnections(value: Int) {
+        preferences?.edit()?.putInt(ProfileScopedKey.of(readAheadConnectionsKey), value)?.apply()
+    }
+
+    actual fun loadReadAheadStartBufferSeconds(): Int? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(readAheadStartBufferSecondsKey)
+            if (sharedPreferences.contains(key)) sharedPreferences.getInt(key, 20) else null
+        }
+
+    actual fun saveReadAheadStartBufferSeconds(value: Int) {
+        preferences?.edit()?.putInt(ProfileScopedKey.of(readAheadStartBufferSecondsKey), value)?.apply()
     }
 
     actual fun loadVodDiskCacheAutoSize(): Boolean? =

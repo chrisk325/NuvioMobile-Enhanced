@@ -156,6 +156,12 @@ internal expect object PlayerSettingsStorage {
     fun saveCustomPlaybackBuffersEnabled(value: Boolean)
     fun loadVodDiskCacheEnabled(): Boolean?
     fun saveVodDiskCacheEnabled(value: Boolean)
+    fun loadReadAheadEnabled(): Boolean?
+    fun saveReadAheadEnabled(value: Boolean)
+    fun loadReadAheadConnections(): Int?
+    fun saveReadAheadConnections(value: Int)
+    fun loadReadAheadStartBufferSeconds(): Int?
+    fun saveReadAheadStartBufferSeconds(value: Int)
     fun loadVodDiskCacheAutoSize(): Boolean?
     fun saveVodDiskCacheAutoSize(value: Boolean)
     fun loadPlaybackMinBufferSeconds(): Int?

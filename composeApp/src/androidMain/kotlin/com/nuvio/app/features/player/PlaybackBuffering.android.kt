@@ -169,7 +169,7 @@ internal fun DataSource.Factory.withPlaybackBuffering(
  * once what is kept behind the playhead is set aside.
  */
 internal fun diskReadAheadEnabled(context: Context, settings: PlayerSettingsUiState): Boolean =
-    settings.vodDiskCacheEnabled &&
+    settings.vodDiskCacheEnabled && settings.readAheadEnabled &&
         diskReadAheadLeadCapBytes(PlaybackDiskCache.maxBytes(context, settings)) >= VodReadAhead.MIN_LEAD_CAP_BYTES
 
 /** Starts the disk read-ahead for [url]; the caller stops it with [VodReadAhead.stop]. */
@@ -189,6 +189,8 @@ internal fun startDiskReadAhead(
         key = url,
         leadCapBytes = diskReadAheadLeadCapBytes(maxBytes),
         retainBehindBytes = diskReadAheadRetainBehindBytes(maxBytes),
+        workers = settings.readAheadConnections,
+        startBufferSeconds = settings.readAheadStartBufferSeconds,
     )
 }
 

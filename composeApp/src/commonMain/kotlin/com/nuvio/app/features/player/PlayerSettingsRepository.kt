@@ -98,6 +98,9 @@ data class PlayerSettingsUiState(
     val exoNativeMemoryEnabled: Boolean = false,
     val customPlaybackBuffersEnabled: Boolean = false,
     val vodDiskCacheEnabled: Boolean = false,
+    val readAheadEnabled: Boolean = true,
+    val readAheadConnections: Int = 1,
+    val readAheadStartBufferSeconds: Int = 20,
     val vodDiskCacheAutoSize: Boolean = true,
     val playbackMinBufferSeconds: Int = 50,
     val playbackMaxBufferSeconds: Int = 50,
@@ -244,6 +247,9 @@ object PlayerSettingsRepository {
     private var exoNativeMemoryEnabled = false
     private var customPlaybackBuffersEnabled = false
     private var vodDiskCacheEnabled = false
+    private var readAheadEnabled = true
+    private var readAheadConnections = 1
+    private var readAheadStartBufferSeconds = 20
     private var vodDiskCacheAutoSize = true
     private var playbackMinBufferSeconds = 50
     private var playbackMaxBufferSeconds = 50
@@ -376,6 +382,9 @@ object PlayerSettingsRepository {
         exoNativeMemoryEnabled = false
         customPlaybackBuffersEnabled = false
         vodDiskCacheEnabled = false
+        readAheadEnabled = true
+        readAheadConnections = 1
+        readAheadStartBufferSeconds = 20
         vodDiskCacheAutoSize = true
         playbackMinBufferSeconds = 50
         playbackMaxBufferSeconds = 50
@@ -550,6 +559,9 @@ object PlayerSettingsRepository {
         exoNativeMemoryEnabled = PlayerSettingsStorage.loadExoNativeMemoryEnabled() ?: false
         customPlaybackBuffersEnabled = PlayerSettingsStorage.loadCustomPlaybackBuffersEnabled() ?: false
         vodDiskCacheEnabled = PlayerSettingsStorage.loadVodDiskCacheEnabled() ?: false
+        readAheadEnabled = PlayerSettingsStorage.loadReadAheadEnabled() ?: true
+        readAheadConnections = (PlayerSettingsStorage.loadReadAheadConnections() ?: 1).coerceIn(1, 8)
+        readAheadStartBufferSeconds = (PlayerSettingsStorage.loadReadAheadStartBufferSeconds() ?: 20).coerceIn(0, 60)
         vodDiskCacheAutoSize = PlayerSettingsStorage.loadVodDiskCacheAutoSize() ?: true
         playbackMinBufferSeconds = PlayerSettingsStorage.loadPlaybackMinBufferSeconds() ?: 50
         playbackMaxBufferSeconds = PlayerSettingsStorage.loadPlaybackMaxBufferSeconds() ?: 50
@@ -1185,6 +1197,32 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveVodDiskCacheEnabled(value)
     }
 
+    fun setReadAheadEnabled(value: Boolean) {
+        ensureLoaded()
+        if (readAheadEnabled == value) return
+        readAheadEnabled = value
+        publish()
+        PlayerSettingsStorage.saveReadAheadEnabled(value)
+    }
+
+    fun setReadAheadConnections(value: Int) {
+        ensureLoaded()
+        val clamped = value.coerceIn(1, 8)
+        if (readAheadConnections == clamped) return
+        readAheadConnections = clamped
+        publish()
+        PlayerSettingsStorage.saveReadAheadConnections(clamped)
+    }
+
+    fun setReadAheadStartBufferSeconds(value: Int) {
+        ensureLoaded()
+        val clamped = value.coerceIn(0, 60)
+        if (readAheadStartBufferSeconds == clamped) return
+        readAheadStartBufferSeconds = clamped
+        publish()
+        PlayerSettingsStorage.saveReadAheadStartBufferSeconds(clamped)
+    }
+
     fun setVodDiskCacheAutoSize(value: Boolean) {
         ensureLoaded()
         if (vodDiskCacheAutoSize == value) return
@@ -1765,6 +1803,9 @@ object PlayerSettingsRepository {
             exoNativeMemoryEnabled = exoNativeMemoryEnabled,
             customPlaybackBuffersEnabled = customPlaybackBuffersEnabled,
             vodDiskCacheEnabled = vodDiskCacheEnabled,
+            readAheadEnabled = readAheadEnabled,
+            readAheadConnections = readAheadConnections,
+            readAheadStartBufferSeconds = readAheadStartBufferSeconds,
             vodDiskCacheAutoSize = vodDiskCacheAutoSize,
             playbackMinBufferSeconds = playbackMinBufferSeconds,
             playbackMaxBufferSeconds = playbackMaxBufferSeconds,
