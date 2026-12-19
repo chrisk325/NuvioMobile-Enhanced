@@ -40,6 +40,7 @@ internal object Journeys {
     const val ONBOARDING_TIMEOUT_MS = 5_000L
     const val CONTINUE_WITHOUT_ACCOUNT = "Continue Without Account"
     const val SIGN_IN_TITLE = "Welcome Back"
+    const val SIGN_IN_BUTTON = "Sign In"
     const val CREATE_PROFILE = "Create Profile"
     const val PROFILE_NAME = "Profile"
     const val VIEW_ALL = "View All"
@@ -100,6 +101,16 @@ private fun MacrobenchmarkScope.passGuestOnboarding() {
             continueAsGuestOnce(continueAsGuest)
             continue
         }
+        if (continueAsGuest == null && isOnSignIn()) {
+            // On a short screen the guest button is below the fold, and UI Automator only sees
+            // what is on screen: scroll the sign-in page down to bring it into view.
+            try {
+                device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 1f)
+            } catch (_: StaleObjectException) {
+            }
+            device.waitForIdle()
+            continue
+        }
         // A profile picker instead of home: pick the profile made as a guest.
         device.findObject(By.text(Journeys.PROFILE_NAME))?.let { profile ->
             try {
@@ -111,7 +122,7 @@ private fun MacrobenchmarkScope.passGuestOnboarding() {
         SystemClock.sleep(Journeys.POLL_INTERVAL_MS)
     }
     Log.w(Journeys.LOG_TAG, "Home did not appear after onboarding")
-    captureDiagnostics("home")
+    captureDiagnostics("home-after-onboarding")
 }
 
 private fun MacrobenchmarkScope.continueAsGuestOnce(continueAsGuest: UiObject2) {
@@ -140,7 +151,9 @@ private fun MacrobenchmarkScope.isOnHome(): Boolean {
 }
 
 private fun MacrobenchmarkScope.isOnSignIn(): Boolean =
-    device.hasObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT)) || device.hasObject(By.text(Journeys.SIGN_IN_TITLE))
+    device.hasObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT)) ||
+        device.hasObject(By.text(Journeys.SIGN_IN_TITLE)) ||
+        device.hasObject(By.text(Journeys.SIGN_IN_BUTTON))
 
 private const val MAX_ONBOARDING_ATTEMPTS = 2
 
