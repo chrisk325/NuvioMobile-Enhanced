@@ -3523,4 +3523,11 @@
         <item quantity="other">airs in %1$d months</item>
     </plurals>
     <string name="details_next_episode_content_description">Next episode %1$s %2$s, %3$s</string>
+    <string name="player_tray_info">Info</string>
+    <string name="player_tray_insight">InSight</string>
+    <string name="player_tray_continue_watching">Continue Watching</string>
+    <string name="player_tray_cast">Cast</string>
+    <string name="player_tray_no_cast">Cast details are unavailable for this title.</string>
+    <string name="player_tray_no_info">No description for this title.</string>
+    <string name="player_tray_empty">No other titles to resume.</string>
 </resources>

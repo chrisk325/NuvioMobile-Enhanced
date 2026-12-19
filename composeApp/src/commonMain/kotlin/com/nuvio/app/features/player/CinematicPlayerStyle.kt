@@ -167,6 +167,25 @@ internal object CinematicGlyphs {
         fill("M3.6 2.700 Q2.5 2.2 2.5 3.4 V9 Q2.5 9.9 3.4 9.9 H9 Q10.200 9.9 9.3 9 Z")
     }
 
+    val Info by symbol("Info") {
+        line(2.5f, "M2.4 12 A9.6 9.6 0 1 0 21.6 12 A9.6 9.6 0 1 0 2.4 12 Z")
+        fill("M10.75 7.7 A1.35 1.35 0 1 0 13.45 7.7 A1.35 1.35 0 1 0 10.75 7.7 Z")
+        line(1.75f, "M10.6 11 H12.2 V16.3 M10.2 16.3 H14.2")
+    }
+    val Eye by symbol("Eye") {
+        line(1.9f, "M1.8 12 C4.2 7.700 7.8 5.3 12 5.3 C16.2 5.3 19.8 7.7 22.2 12 C19.8 16.3 16.2 18.7 12 18.7 C7.8 18.7 4.2 16.3 1.8 12 Z")
+        fill("M8.7 12 A3.3 3.3 0 1 0 15.3 12 A3.3 3.3 0 1 0 8.7 12 Z")
+    }
+    val History by symbol("History") {
+        line(2.2f, "M4.4 6.6 A9.400 9.4 0 1 1 2.700 13")
+        line(2.1f, "M4 2.600 V7.2 H8.6 M12.2 7 V12.4 L15.800 14.4")
+    }
+    val Person by symbol("Person") {
+        line(2.08f, "M2.04 12 A9.96 9.96 0 1 0 21.96 12 A9.96 9.96 0 1 0 2.04 12 Z")
+        fill("M8.33 9.92 A3.67 4.01 0 1 0 15.67 9.92 A3.67 4.01 0 1 0 8.33 9.92 Z")
+        fill("M5.1 18.15 C6.9 16.5 9.3 15.700 12 15.7 C14.7 15.7 17.1 16.5 18.9 18.15 A9.24 9.24 0 0 1 5.1 18.15 Z")
+    }
+
     private fun symbol(name: String, mirror: Boolean = false, draw: ImageVector.Builder.() -> Unit) =
         lazy {
             ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror).apply(draw).build()

@@ -1,6 +1,11 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -36,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +50,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -171,6 +178,17 @@ internal fun CinematicPlayerControls(
         if (!showPlaybackControls && openMenu == CinematicMenu.More) onMoreMenuOpenChange(false)
     }
 
+    // Info, InSight and Continue Watching open under the time line; they hold the controls on screen.
+    val trays = LocalCinematicTrays.current
+    var openTray by remember { mutableStateOf<CinematicTray?>(null) }
+    LaunchedEffect(showPlaybackControls, openMenu) {
+        if (!showPlaybackControls || openMenu != null) openTray = null
+    }
+    val latestTrays by rememberUpdatedState(trays)
+    LaunchedEffect(openTray) { latestTrays?.onTrayOpenChange(openTray != null) }
+    DisposableEffect(Unit) { onDispose { latestTrays?.onTrayOpenChange(false) } }
+    val trayOpen = openTray != null && !isLive
+
     var boxBottomPx by remember { mutableStateOf(0f) }
     var anchor by remember { mutableStateOf(CinematicMenuAnchor()) }
     BoxWithConstraints(
@@ -262,8 +280,13 @@ internal fun CinematicPlayerControls(
             }
 
             // The play and pause button, with the skips either side.
-            Row(
+            AnimatedVisibility(
+                visible = !trayOpen,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(150)),
                 modifier = Modifier.align(Alignment.Center).padding(bottom = 24.dp),
+            ) {
+            Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
             ) {
@@ -288,21 +311,27 @@ internal fun CinematicPlayerControls(
                     }
                 }
             }
+            }
 
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(playerTimelineBottomInsets(metrics))
-                    .padding(start = sideMargin, end = sideMargin, bottom = 8.dp),
+                    .padding(start = sideMargin, end = sideMargin, bottom = 12.dp),
             ) {
                 val titleAlpha by animateFloatAsState(
                     targetValue = if (scrubbing || hideDetails) 0f else 1f,
                     animationSpec = tween(200),
                     label = "cinematicTitle",
                 )
+                AnimatedVisibility(
+                    visible = !trayOpen,
+                    enter = expandVertically(tween(260), expandFrom = Alignment.Bottom) + fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(220), shrinkTowards = Alignment.Bottom) + fadeOut(tween(150)),
+                ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
@@ -342,7 +371,7 @@ internal fun CinematicPlayerControls(
                             },
                     )
                 }
-                Spacer(Modifier.height(11.5.dp))
+                }
                 if (isLive) {
                     Text(
                         text = formatPlaybackTime(displayedPositionMs),
@@ -371,6 +400,39 @@ internal fun CinematicPlayerControls(
                         },
                         seekPreview = seekPreview,
                     )
+                    // The tray pills on the left and the chapter in the middle, as on TV.
+                    Box(
+                        Modifier
+                            .padding(top = 4.dp)
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .graphicsLayer { alpha = if (scrubbing) 0f else 1f },
+                    ) {
+                        if (trays != null) {
+                            CinematicTrayTabs(
+                                content = trays,
+                                open = openTray,
+                                onSelect = { tray ->
+                                    actions.interaction()
+                                    openTray = if (openTray == tray) null else tray
+                                },
+                                modifier = Modifier.align(Alignment.CenterStart),
+                            )
+                        }
+                        PlayerChapterTitle(
+                            chapters = chapters,
+                            positionMs = displayedPositionMs,
+                            modifier = Modifier.align(Alignment.Center).widthIn(max = 220.dp),
+                        )
+                    }
+                    if (trays != null) {
+                        val chapterIndex = PlayerChapters.indexAt(chapters, displayedPositionMs)
+                        CinematicTrayPanel(
+                            content = trays,
+                            open = openTray,
+                            chapterTitle = chapters.getOrNull(chapterIndex)?.title,
+                        )
+                    }
                 }
             }
         }
@@ -407,7 +469,7 @@ private fun CinematicTitle(
     isHdr: Boolean,
     modifier: Modifier,
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val line = if (seasonNumber != null && episodeNumber != null) {
             listOfNotNull(
                 stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber),
@@ -422,33 +484,23 @@ private fun CinematicTitle(
             "HDR".takeIf { isHdr && badges.isEmpty() },
             "${formatPlaybackSpeedLabel(playbackSpeed).removeSuffix("x")}×".takeIf { playbackSpeed != 1f },
         ).joinToString("  ·  ")
+        // The details sit right over the title, as on TV.
         if (metadata.isNotEmpty() || badges.isNotEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (metadata.isNotEmpty()) {
                     Text(
                         text = metadata,
-                        style = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .cinematicGlass(
-                                shape = CircleShape,
-                                tint = CinematicTokens.ControlGlassTint,
-                                fallback = CinematicTokens.ControlFill,
-                                blurRadius = 16.dp,
-                                rim = CinematicTokens.GlassRim,
-                                isControl = true,
-                            )
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                if (badges.isNotEmpty()) PlayerBadges(badges = badges, modifier = Modifier.widthIn(max = 220.dp))
+                if (badges.isNotEmpty()) PlayerBadges(badges = badges, modifier = Modifier.widthIn(max = 240.dp))
             }
         }
         // The movie or show logo stands in for its name whenever there is one; the name is the fallback.
@@ -456,12 +508,11 @@ private fun CinematicTitle(
             title = title,
             logoUrl = titleLogo,
             showLogo = !titleLogo.isNullOrBlank(),
-            textStyle = TextStyle(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold),
+            textStyle = TextStyle(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
             textColor = Color.White,
             maxLines = 1,
-            maxLogoHeight = 64.dp,
-            maxLogoWidth = 260.dp,
-            modifier = Modifier.padding(top = 4.dp),
+            maxLogoHeight = 40.dp,
+            maxLogoWidth = 200.dp,
         )
     }
 }
@@ -520,7 +571,7 @@ internal fun cinematicMenuButtonFromEnd(menu: CinematicMenu, hasAudio: Boolean):
 }
 
 /**
- * A round glass button: lit while its menu is open, white with dark ink while pressed, as the TV
+ * A round Kyant liquid glass button: lit while its menu is open, brighter while pressed. As the TV
  * buttons are while focused. [showLabel] spells out the Sources and Episodes buttons, which on TV
  * show their name on focus.
  */
@@ -541,31 +592,17 @@ internal fun CinematicRoundButton(
         CinematicTokens.press(pressed),
         label = "cinematicButton",
     )
-    val lit = pressed
     Box(
         modifier = modifier
             .height(size)
             .widthIn(min = size, max = 160.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .then(
-                if (lit) {
-                    Modifier.background(CinematicTokens.GlassFocused, CircleShape)
-                } else {
-                    Modifier.cinematicGlass(
-                        shape = CircleShape,
-                        tint = if (open) CinematicTokens.ControlOpen else CinematicTokens.ControlGlassTint,
-                        fallback = if (open) CinematicTokens.ControlOpen else CinematicTokens.ControlFill,
-                        blurRadius = 16.dp,
-                        rim = if (open) Color.Transparent else CinematicTokens.GlassRim,
-                        isControl = !open,
-                    )
-                },
-            )
+            .cinematicButtonGlass(open = open, pressed = pressed, refraction = 6.dp)
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        val ink = if (lit) CinematicTokens.TextOnLight else Color.White
+        val ink = Color.White
         Row(
             Modifier
                 .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 150f))
@@ -579,6 +616,26 @@ internal fun CinematicRoundButton(
             }
         }
     }
+}
+
+/**
+ * Kyant liquid glass for the Cinematic buttons, the same lens, highlight and vibrancy as the other
+ * player layouts. Lit while its menu is open, brighter while pressed. With "Glass Backgrounds on
+ * Controls" off the buttons keep a quiet solid fill so their icons stay readable.
+ */
+@Composable
+private fun Modifier.cinematicButtonGlass(open: Boolean, pressed: Boolean, refraction: Dp): Modifier {
+    val glass = if (LocalPlayerControlGlassEnabled.current) {
+        playerLiquidGlass(
+            shape = CircleShape,
+            refractionHeight = refraction,
+            refractionAmount = refraction * 1.5f,
+            tint = if (open) Color.White.copy(alpha = 0.28f) else PlayerGlassSurfaceTint,
+        )
+    } else {
+        clip(CircleShape).background(if (open) CinematicTokens.ControlOpen else CinematicTokens.ControlFill, CircleShape)
+    }
+    return if (pressed) glass.background(Color.White.copy(alpha = 0.22f), CircleShape) else glass
 }
 
 @Composable
@@ -595,20 +652,7 @@ private fun CinematicPlayPauseButton(isPlaying: Boolean, isBuffering: Boolean, o
         modifier = Modifier
             .size(68.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .then(
-                if (pressed) {
-                    Modifier.background(CinematicTokens.GlassFocused, CircleShape)
-                } else {
-                    Modifier.cinematicGlass(
-                        shape = CircleShape,
-                        tint = CinematicTokens.ControlGlassTint,
-                        fallback = CinematicTokens.ControlFill,
-                        blurRadius = 18.dp,
-                        rim = CinematicTokens.GlassRim,
-                        isControl = false,
-                    )
-                },
-            )
+            .cinematicButtonGlass(open = false, pressed = pressed, refraction = 12.dp)
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -619,7 +663,7 @@ private fun CinematicPlayPauseButton(isPlaying: Boolean, isBuffering: Boolean, o
             Icon(
                 imageVector = if (isPlaying) CinematicGlyphs.Pause else CinematicGlyphs.Play,
                 contentDescription = null,
-                tint = if (pressed) CinematicTokens.TextOnLight else Color.White,
+                tint = Color.White,
                 modifier = Modifier.size(28.dp).offset(x = if (isPlaying) 0.dp else 1.5.dp),
             )
         }
@@ -634,30 +678,24 @@ private fun CinematicSkipButton(seconds: Int, forward: Boolean, onClick: () -> U
         if (forward) Res.string.compose_player_seek_forward_seconds else Res.string.compose_player_seek_back_seconds,
         seconds,
     )
-    val ink = if (pressed) CinematicTokens.TextOnLight else Color.White
+    val ink = Color.White
+    val scale by animateFloatAsState(
+        if (pressed) CinematicTokens.PRESSED_SCALE else 1f,
+        CinematicTokens.press(pressed),
+        label = "cinematicSkip",
+    )
     Box(
         modifier = Modifier
             .size(48.dp)
-            .then(
-                if (pressed) {
-                    Modifier.background(CinematicTokens.GlassFocused, CircleShape)
-                } else {
-                    Modifier.cinematicGlass(
-                        shape = CircleShape,
-                        tint = CinematicTokens.ControlGlassTint,
-                        fallback = CinematicTokens.ControlFill,
-                        blurRadius = 16.dp,
-                        rim = CinematicTokens.GlassRim,
-                        isControl = true,
-                    )
-                },
-            )
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .cinematicButtonGlass(open = false, pressed = pressed, refraction = 8.dp)
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = if (forward) CinematicGlyphs.Forward else CinematicGlyphs.Replay,
+            // Back turns counter-clockwise, forward clockwise.
+            imageVector = if (forward) CinematicGlyphs.Replay else CinematicGlyphs.Forward,
             contentDescription = null,
             tint = ink,
             modifier = Modifier.size(30.dp),
@@ -718,7 +756,7 @@ private fun CinematicTimeline(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(24.dp)
                 .semantics { contentDescription = description }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -808,7 +846,7 @@ private fun CinematicTimeline(
         }
         Box(
             Modifier
-                .padding(top = 3.5.dp)
+                .padding(top = 2.dp)
                 .fillMaxWidth()
                 .height(17.dp)
                 .graphicsLayer { alpha = timesAlpha },
@@ -827,14 +865,6 @@ private fun CinematicTimeline(
                 Text(formatPlaybackTime(positionMs), style = CinematicTokens.TimeText, color = Color.White, maxLines = 1)
                 if (paused) Icon(CinematicGlyphs.PauseRing, null, Modifier.size(15.dp), tint = Color.White)
             }
-            PlayerChapterTitle(
-                chapters = chapters,
-                positionMs = positionMs,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 20.dp)
-                    .padding(horizontal = 120.dp),
-            )
             Text(
                 text = "-" + formatPlaybackTime((durationMs - positionMs).coerceAtLeast(0L)),
                 style = CinematicTokens.TimeText,
