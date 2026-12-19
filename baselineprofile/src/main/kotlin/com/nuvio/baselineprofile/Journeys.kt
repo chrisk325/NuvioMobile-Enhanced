@@ -22,6 +22,8 @@ internal object Journeys {
     const val UI_TIMEOUT_MS = 10_000L
     /** Catalog rows load from the network after the home list itself is on screen. */
     const val CONTENT_TIMEOUT_MS = 20_000L
+    /** A cold start on the CI emulator can take this long to show home or sign-in. */
+    const val HOME_TIMEOUT_MS = 30_000L
     const val POLL_INTERVAL_MS = 500L
     const val LOG_TAG = "NuvioJourneys"
     const val VERTICAL_FLINGS = 3
@@ -37,6 +39,7 @@ internal object Journeys {
     const val ADDON_INSTALL_WAIT_MS = 8_000L
     const val ONBOARDING_TIMEOUT_MS = 5_000L
     const val CONTINUE_WITHOUT_ACCOUNT = "Continue Without Account"
+    const val SIGN_IN_TITLE = "Welcome Back"
     const val CREATE_PROFILE = "Create Profile"
     const val PROFILE_NAME = "Profile"
     const val VIEW_ALL = "View All"
@@ -81,29 +84,65 @@ internal fun MacrobenchmarkScope.prepareApp() {
     installAddonOnce()
 }
 
+/**
+ * Gets past the sign-in screen as a guest. After a cold start the app can take a while to show
+ * either home or sign-in, so this waits for one of them instead of looking once: a journey that
+ * gave up early mistook the sign-in page's scroll view for the home list.
+ */
 private fun MacrobenchmarkScope.passGuestOnboarding() {
-    val continueAsGuest = device.wait(
-        Until.findObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT)),
-        Journeys.ONBOARDING_TIMEOUT_MS,
-    ) ?: return
+    val deadline = SystemClock.uptimeMillis() + Journeys.HOME_TIMEOUT_MS
+    var attempts = 0
+    while (SystemClock.uptimeMillis() < deadline) {
+        if (isOnHome()) return
+        val continueAsGuest = device.findObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT))
+        if (continueAsGuest != null && attempts < MAX_ONBOARDING_ATTEMPTS) {
+            attempts++
+            continueAsGuestOnce(continueAsGuest)
+            continue
+        }
+        // A profile picker instead of home: pick the profile made as a guest.
+        device.findObject(By.text(Journeys.PROFILE_NAME))?.let { profile ->
+            try {
+                profile.click()
+                device.waitForIdle()
+            } catch (_: StaleObjectException) {
+            }
+        }
+        SystemClock.sleep(Journeys.POLL_INTERVAL_MS)
+    }
+    Log.w(Journeys.LOG_TAG, "Home did not appear after onboarding")
+    captureDiagnostics("home")
+}
+
+private fun MacrobenchmarkScope.continueAsGuestOnce(continueAsGuest: UiObject2) {
     try {
         continueAsGuest.click()
         device.waitForIdle()
-        device.wait(Until.findObject(By.clazz(Journeys.EDIT_TEXT_CLASS)), Journeys.UI_TIMEOUT_MS)?.let { nameField ->
+        device.wait(Until.findObject(By.clazz(Journeys.EDIT_TEXT_CLASS)), Journeys.ONBOARDING_TIMEOUT_MS)?.let { nameField ->
             nameField.click()
             nameField.text = Journeys.PROFILE_NAME
             device.pressBack() // hide the keyboard so the create button is on screen
         }
-        device.wait(Until.findObject(By.text(Journeys.CREATE_PROFILE)), Journeys.UI_TIMEOUT_MS)?.click()
+        device.wait(Until.findObject(By.text(Journeys.CREATE_PROFILE)), Journeys.ONBOARDING_TIMEOUT_MS)?.click()
         device.waitForIdle()
-        // If the profile picker shows instead of home, pick the profile just made.
-        if (device.wait(Until.findObject(By.scrollable(true)), Journeys.ONBOARDING_TIMEOUT_MS) == null) {
-            device.findObject(By.text(Journeys.PROFILE_NAME))?.click()
-            device.waitForIdle()
-        }
     } catch (_: StaleObjectException) {
     }
 }
+
+/**
+ * Home is on screen when the bottom bar's Home tab is, or when something scrolls and it is not the
+ * sign-in page (which is a scroll view too).
+ */
+private fun MacrobenchmarkScope.isOnHome(): Boolean {
+    if (device.hasObject(By.desc(Journeys.HOME_TAB_LABEL))) return true
+    if (isOnSignIn()) return false
+    return device.hasObject(By.scrollable(true))
+}
+
+private fun MacrobenchmarkScope.isOnSignIn(): Boolean =
+    device.hasObject(By.text(Journeys.CONTINUE_WITHOUT_ACCOUNT)) || device.hasObject(By.text(Journeys.SIGN_IN_TITLE))
+
+private const val MAX_ONBOARDING_ATTEMPTS = 2
 
 private fun MacrobenchmarkScope.installAddonOnce() {
     if (Journeys.addonInstallAttempted) return
@@ -131,7 +170,7 @@ internal fun MacrobenchmarkScope.launchToHome(): Boolean {
     // so every iteration begins on home; this is setup, outside the measured block.
     startFresh()
     prepareApp()
-    if (device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) == null) {
+    if (!isOnHome() || device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) == null) {
         Log.w(Journeys.LOG_TAG, "Home list did not appear")
         return false
     }
