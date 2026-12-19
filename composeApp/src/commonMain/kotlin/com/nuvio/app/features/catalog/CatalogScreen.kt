@@ -78,7 +78,8 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
-import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.home.components.PosterGridTile
+import com.nuvio.app.features.home.components.landscapeAwareGridColumns
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
@@ -201,7 +202,12 @@ fun CatalogScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val columns = remember(maxWidth) { catalogGridColumnsForWidth(maxWidth) }
+        val columns = remember(maxWidth, posterCardStyle.catalogLandscapeModeEnabled) {
+            landscapeAwareGridColumns(
+                columns = catalogGridColumnsForWidth(maxWidth),
+                landscape = posterCardStyle.catalogLandscapeModeEnabled,
+            )
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
@@ -222,6 +228,7 @@ fun CatalogScreen(
                     items(columns * 3) {
                         SkeletonPoster(
                             modifier = Modifier.fillMaxWidth(),
+                            aspectRatio = if (posterCardStyle.catalogLandscapeModeEnabled) 1.78f else 0.68f,
                             cornerRadius = posterCardStyle.cornerRadiusDp.dp,
                             showLabels = !posterCardStyle.hideLabelsEnabled,
                         )
@@ -254,7 +261,7 @@ fun CatalogScreen(
                         val displayItem = remember(item, addonArtwork, preserveCustomPoster) {
                             item.withAddonArtwork(addonArtwork, preserveCustomPoster = preserveCustomPoster)
                         }
-                        CatalogPosterTile(
+                        PosterGridTile(
                             item = displayItem,
                             cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                             hideLabels = posterCardStyle.hideLabelsEnabled,
@@ -382,89 +389,6 @@ private fun CatalogHeader(
 }
 
 @Composable
-private fun CatalogPosterTile(
-    item: MetaPreview,
-    cornerRadiusDp: Int,
-    hideLabels: Boolean,
-    isWatched: Boolean,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(item.posterShape.catalogAspectRatio())
-                .clip(RoundedCornerShape(cornerRadiusDp.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .nuvioCardDepth(
-                    shape = RoundedCornerShape(cornerRadiusDp.dp),
-                    surface = NuvioCardDepthSurface.Posters,
-                )
-                .posterCardClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    zoomImageUrl = item.poster,
-                    zoomCornerRadius = cornerRadiusDp.dp,
-                    // A card opens its title's page, so its details start loading as it is pressed.
-                    onPress = if (onClick != null) {
-                        { com.nuvio.app.features.details.MetaDetailsRepository.prefetch(item) }
-                    } else {
-                        null
-                    },
-                ),
-        ) {
-            if (item.poster != null) {
-                val platformContext = coil3.compose.LocalPlatformContext.current
-                val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
-                    if (hasFallback) {
-                        coil3.request.ImageRequest.Builder(platformContext)
-                            .data(item.poster)
-                            .memoryCacheKeyExtras(
-                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
-                            )
-                            .build()
-                    } else {
-                        item.poster
-                    }
-                }
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = item.name,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            NuvioPosterWatchedOverlay(isWatched = isWatched)
-        }
-        if (!hideLabels) {
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
-            if (detail != null) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-    }
-}
-
-@Composable
 private fun CatalogEmptyState(
     errorMessage: String?,
     networkCondition: NetworkCondition,
@@ -505,13 +429,6 @@ private fun CatalogLoadingFooter() {
         )
     }
 }
-
-private fun PosterShape.catalogAspectRatio(): Float =
-    when (this) {
-        PosterShape.Poster -> 0.68f
-        PosterShape.Square -> 1f
-        PosterShape.Landscape -> 1.78f
-    }
 
 private fun catalogGridColumnsForWidth(screenWidth: Dp): Int =
     when {

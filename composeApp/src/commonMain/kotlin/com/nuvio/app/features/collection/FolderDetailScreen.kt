@@ -50,10 +50,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioPosterShape
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.home.components.rememberPosterGridColumnCount
+import com.nuvio.app.features.home.components.PosterGridTile
+import com.nuvio.app.features.home.components.landscapeAwareGridColumns
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
@@ -284,7 +286,8 @@ private fun TabbedGridContent(
         if (selectedTab == null) return
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val columns = rememberPosterGridColumnCount(maxWidth)
+            val landscapePosters = rememberPosterCardStyleUiState().catalogLandscapeModeEnabled
+            val columns = landscapeAwareGridColumns(rememberPosterGridColumnCount(maxWidth), landscapePosters)
 
             when {
                 selectedTab.isLoading && selectedTab.items.isEmpty() -> LoadingIndicator()
@@ -309,12 +312,11 @@ private fun TabbedGridContent(
                             key = { item -> item.lazyKey },
                         ) { keyedItem ->
                             val item = keyedItem.value
-                            NuvioPosterCard(
-                                title = item.name,
-                                imageUrl = item.poster,
-                                fallbackImageUrl = item.rawPosterUrl,
-                                shape = NuvioPosterShape.Poster,
-                                detailLine = item.releaseInfo,
+                            val posterCardStyle = rememberPosterCardStyleUiState()
+                            PosterGridTile(
+                                item = item,
+                                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
+                                hideLabels = posterCardStyle.hideLabelsEnabled,
                                 isWatched = WatchingState.isPosterWatched(
                                     watchedKeys = watchedKeys,
                                     item = item,
