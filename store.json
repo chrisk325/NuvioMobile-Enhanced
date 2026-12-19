@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.374",
+          "buildVersion": "351",
+          "date": "2026-12-19T22:04:46Z",
+          "localizedDescription": "- [Install the Android NDK before the release build, with retries (#232)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/232) @chrisk325  \n- [fix shorts (#231)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/231) @chrisk325  \n- [Fix corrupted DialogButton calls in UsenetFilterDialogs (#230)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/230) @chrisk325  \n- [shorts + fixes (#229)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/229) @chrisk325  \n- 6566ee8a1 fix @chrisk325  \n- [fixes (#228)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/228) @chrisk325  \n- [Cinematic player: wider audio menu with wrapping track names (#227)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/227) @chrisk325  \n- [Cinematic player: badges under the title, buttons expand only when ta… (#226)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/226) @chrisk325  \n- [fix new player ui (#225)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/225) @chrisk325  \n- [Add Cinematic player interface ported from the TV cinema player (#224)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/224) @chrisk325  \n- [Refresh home hero titles on every app open and after each full cycle (#223)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/223) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.374-beta/nuvio-1.1.374-enhanced-release.ipa",
+          "size": 110450065,
+          "sha256": "e0fe525926c2eb6639b74c115aea91fc10bac63d5a31329034d188d45a4cdaf7",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.364",
           "buildVersion": "341",
           "date": "2026-12-19T10:09:04Z",
