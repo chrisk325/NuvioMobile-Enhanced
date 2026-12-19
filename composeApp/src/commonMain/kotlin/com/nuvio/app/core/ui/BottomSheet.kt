@@ -46,6 +46,8 @@ import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import androidx.compose.runtime.remember
 
 private val SheetShape = RoundedCornerShape(NuvioTokens.Space.s28)
 
@@ -54,6 +56,7 @@ internal fun Modifier.nuvioSheetSurface(
     shape: Shape,
     containerColor: Color,
     withHighlight: Boolean = true,
+    withShadow: Boolean = false,
 ): Modifier {
     val readyBackdrop = backdrop?.takeIf { it.isReady && isLiquidGlassSupported() }
     return liquidGlassSurface(
@@ -65,8 +68,26 @@ internal fun Modifier.nuvioSheetSurface(
         refractionHeight = 16.dp,
         refractionAmount = 32.dp,
         withHighlight = withHighlight,
+        withShadow = withShadow,
     )
 }
+
+/**
+ * Kyant liquid glass for an overlay (dialog, menu, popup, toast) over [backdrop] from
+ * [rememberOverlayGlassBackdrop]: blurred, refracting at the edges, tinted with
+ * [containerColor]. Without a backdrop it draws [containerColor] as before.
+ */
+fun Modifier.nuvioOverlayGlass(
+    backdrop: NuvioBackdrop?,
+    shape: Shape,
+    containerColor: Color,
+    withShadow: Boolean = false,
+): Modifier = nuvioSheetSurface(
+    backdrop = backdrop,
+    shape = shape,
+    containerColor = containerColor,
+    withShadow = withShadow,
+)
 
 @Stable
 class NuvioSheetBackdrop(val backdrop: NuvioBackdrop) {
@@ -74,6 +95,41 @@ class NuvioSheetBackdrop(val backdrop: NuvioBackdrop) {
 }
 
 val LocalNuvioSheetBackdrop = staticCompositionLocalOf<NuvioSheetBackdrop?> { null }
+
+@Composable
+fun rememberNuvioSheetBackdrop(): NuvioSheetBackdrop {
+    val backdrop = rememberNuvioBackdrop()
+    return remember(backdrop) { NuvioSheetBackdrop(backdrop) }
+}
+
+/**
+ * Captures the app content for overlay glass, only while an overlay that samples it is showing,
+ * so the content is not recorded twice a frame the rest of the time.
+ */
+fun Modifier.nuvioOverlayGlassSource(sheetBackdrop: NuvioSheetBackdrop): Modifier =
+    if (sheetBackdrop.activeSheets > 0 && isLiquidGlassSupported()) {
+        nuvioBackdropSource(sheetBackdrop.backdrop)
+    } else {
+        this
+    }
+
+/**
+ * The app-wide glass backdrop for an overlay: a dialog, menu, sheet, popup or toast.
+ *
+ * Registers the caller as showing for as long as it stays composed, which makes the host record
+ * the app content behind it, and returns the backdrop once it holds a frame (null until then, or
+ * without glass support). Only call it from content drawn outside the captured content, such as
+ * a dialog/popup window or a sibling layered above it, never from inside the screen content.
+ */
+@Composable
+fun rememberOverlayGlassBackdrop(): NuvioBackdrop? {
+    val sheetBackdrop = LocalNuvioSheetBackdrop.current
+    DisposableEffect(sheetBackdrop) {
+        sheetBackdrop?.let { it.activeSheets += 1 }
+        onDispose { sheetBackdrop?.let { it.activeSheets -= 1 } }
+    }
+    return sheetBackdrop?.backdrop?.takeIf { it.isReady && isLiquidGlassSupported() }
+}
 
 @Composable
 fun NuvioSheetBackdropHost(
@@ -84,7 +140,7 @@ fun NuvioSheetBackdropHost(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (sheetBackdrop.activeSheets > 0 && isLiquidGlassSupported()) Modifier.nuvioBackdropSource(sheetBackdrop.backdrop) else Modifier),
+                .nuvioOverlayGlassSource(sheetBackdrop),
         ) {
             content()
         }
@@ -115,14 +171,8 @@ fun NuvioModalBottomSheet(
         )
     } else {
         val tokens = MaterialTheme.nuvio
-        val sheetBackdrop = LocalNuvioSheetBackdrop.current
-        if (sheetBackdrop != null) {
-            DisposableEffect(sheetBackdrop) {
-                sheetBackdrop.activeSheets += 1
-                onDispose { sheetBackdrop.activeSheets -= 1 }
-            }
-        }
-        val sheetGlassReady = sheetBackdrop != null && sheetBackdrop.backdrop.isReady && isLiquidGlassSupported()
+        val glassBackdrop = rememberOverlayGlassBackdrop()
+        val sheetGlassReady = glassBackdrop != null
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
@@ -139,7 +189,7 @@ fun NuvioModalBottomSheet(
                         .appGlassBackdrop(SheetShape)
                         .clip(SheetShape)
                         .nuvioSheetSurface(
-                            backdrop = sheetBackdrop?.backdrop,
+                            backdrop = glassBackdrop,
                             shape = SheetShape,
                             containerColor = containerColor,
                         )

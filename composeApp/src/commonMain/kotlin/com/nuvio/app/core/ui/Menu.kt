@@ -40,16 +40,20 @@ fun Menu(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    // Registered only while the menu is open, so the app content is captured only then.
+    val glassBackdrop = if (expanded) rememberOverlayGlassBackdrop() else null
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.widthIn(min = MenuMinWidth),
+        modifier = modifier
+            .widthIn(min = MenuMinWidth)
+            .nuvioOverlayGlass(glassBackdrop, MenuShape, tokens.colors.surfacePopover),
         offset = offset,
         shape = MenuShape,
-        containerColor = tokens.colors.surfacePopover,
+        containerColor = Color.Transparent,
         tonalElevation = tokens.elevation.flat,
-        shadowElevation = tokens.elevation.overlay,
-        border = BorderStroke(tokens.borders.thin, SurfaceEdge),
+        shadowElevation = if (glassBackdrop != null) NuvioTokens.Space.none else tokens.elevation.overlay,
+        border = if (glassBackdrop != null) null else BorderStroke(tokens.borders.thin, SurfaceEdge),
         content = content,
     )
 }

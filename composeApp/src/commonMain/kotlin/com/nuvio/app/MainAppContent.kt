@@ -215,6 +215,9 @@ import com.nuvio.app.features.watchprogress.nextUpDismissKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.navigation.*
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.LocalNuvioSheetBackdrop
+import com.nuvio.app.core.ui.rememberNuvioSheetBackdrop
+import com.nuvio.app.core.ui.nuvioOverlayGlassSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.features.servers.ServerFavoriteResult
 import com.nuvio.app.features.servers.ServerFavorites
@@ -316,6 +319,8 @@ internal fun MainAppContent(
         var selectedPosterActionTarget by remember { mutableStateOf<PosterActionTarget?>(null) }
         var selectedPosterAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
         val posterOverlayBackdrop = rememberNuvioBackdrop()
+        // Every dialog, menu, sheet, popup and toast samples the app content through this backdrop.
+        val overlayGlassBackdrop = rememberNuvioSheetBackdrop()
         var selectedContinueWatchingForActions by remember { mutableStateOf<ContinueWatchingItem?>(null) }
         var selectedContinueWatchingZoomAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
         val libraryDisintegrationRequests = remember { DisintegrationRequestController<String>() }
@@ -1623,6 +1628,7 @@ internal fun MainAppContent(
             navController.navigate(PlayerRoute(launchId = launchId))
         }
 
+        CompositionLocalProvider(LocalNuvioSheetBackdrop provides overlayGlassBackdrop) {
         AppUpdaterHost(
             controller = appUpdaterController,
             modifier = Modifier.fillMaxSize(),
@@ -1652,6 +1658,7 @@ internal fun MainAppContent(
                             Modifier
                         },
                     )
+                    .nuvioOverlayGlassSource(overlayGlassBackdrop)
                     .background(MaterialTheme.nuvio.colors.background),
             ) {
             val verticalBarPadding = LocalVerticalBarPadding.current
@@ -2606,6 +2613,7 @@ internal fun MainAppContent(
             )
 
             }
+        }
         }
 }
 

@@ -54,6 +54,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +80,11 @@ import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.components.PosterGridTile
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
+import com.nuvio.app.core.ui.glass.liquidGlassSurface
+import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.features.home.components.landscapeAwareGridColumns
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.stableKey
@@ -209,12 +215,17 @@ fun CatalogScreen(
             )
         }
 
+        // The header floats over the grid as frosted glass of the posters scrolling under it.
+        val headerBackdrop = rememberNuvioBackdrop()
+        val headerGlass = isLiquidGlassSupported()
         Box(modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 flingBehavior = rememberGlideFlingBehavior(),
                 columns = GridCells.Fixed(columns),
                 state = gridState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (headerGlass) Modifier.nuvioBackdropSource(headerBackdrop) else Modifier),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() } + 12.dp,
@@ -286,6 +297,7 @@ fun CatalogScreen(
             CatalogHeader(
                 title = title,
                 subtitle = subtitle,
+                glassBackdrop = if (headerGlass) headerBackdrop else null,
                 modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
                 onBack = onBack,
                 // The built-in AIOMetadata catalogs can be fetched again past every cache.
@@ -307,6 +319,7 @@ private fun CatalogHeader(
     subtitle: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    glassBackdrop: NuvioBackdrop? = null,
     onRefresh: (() -> Unit)? = null,
     isRefreshing: Boolean = false,
 ) {
@@ -323,7 +336,20 @@ private fun CatalogHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .appBackgroundCover(MaterialTheme.colorScheme.background)
+            .then(
+                if (glassBackdrop != null) {
+                    Modifier.liquidGlassSurface(
+                        backdrop = glassBackdrop,
+                        shape = RectangleShape,
+                        tint = MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                        fallback = MaterialTheme.colorScheme.background,
+                        blurRadius = 28.dp,
+                        withHighlight = false,
+                    )
+                } else {
+                    Modifier.appBackgroundCover(MaterialTheme.colorScheme.background)
+                },
+            )
             .padding(horizontal = 16.dp)
             .padding(top = 52.dp, bottom = 12.dp),
     ) {

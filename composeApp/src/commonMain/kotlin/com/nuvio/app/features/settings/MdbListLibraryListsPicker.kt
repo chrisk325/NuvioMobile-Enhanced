@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
+import com.nuvio.app.core.ui.nuvioOverlayGlass
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,13 +125,15 @@ private fun MdbListLibraryListsDialog(
 ) {
     val tokens = MaterialTheme.nuvio
     BasicAlertDialog(onDismissRequest = onDismiss) {
+        val glassBackdrop = rememberOverlayGlassBackdrop()
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = tokens.components.dialogMaxWidth),
+                .widthIn(max = tokens.components.dialogMaxWidth)
+                .nuvioOverlayGlass(glassBackdrop, tokens.shapes.dialog, tokens.colors.surfaceDialog),
             shape = tokens.shapes.dialog,
-            color = tokens.colors.surfaceDialog,
-            border = BorderStroke(tokens.borders.thin, SurfaceEdge),
+            color = if (glassBackdrop != null) Color.Transparent else tokens.colors.surfaceDialog,
+            border = if (glassBackdrop != null) null else BorderStroke(tokens.borders.thin, SurfaceEdge),
         ) {
             MdbListLibraryListsContent(
                 options = options,
