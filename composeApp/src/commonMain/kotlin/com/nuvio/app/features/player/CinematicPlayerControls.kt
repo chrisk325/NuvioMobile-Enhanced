@@ -485,23 +485,14 @@ private fun CinematicTitle(
             "${formatPlaybackSpeedLabel(playbackSpeed).removeSuffix("x")}×".takeIf { playbackSpeed != 1f },
         ).joinToString("  ·  ")
         // The details sit right over the title, as on TV.
-        if (metadata.isNotEmpty() || badges.isNotEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (metadata.isNotEmpty()) {
-                    Text(
-                        text = metadata,
-                        style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                if (badges.isNotEmpty()) PlayerBadges(badges = badges, modifier = Modifier.widthIn(max = 240.dp))
-            }
+        if (metadata.isNotEmpty()) {
+            Text(
+                text = metadata,
+                style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         // The movie or show logo stands in for its name whenever there is one; the name is the fallback.
         PlayerTitleArtwork(
@@ -514,6 +505,10 @@ private fun CinematicTitle(
             maxLogoHeight = 40.dp,
             maxLogoWidth = 200.dp,
         )
+        // The stream's badges sit under the title, just above the time line.
+        if (badges.isNotEmpty()) {
+            PlayerBadges(badges = badges, modifier = Modifier.padding(top = 2.dp).widthIn(max = 320.dp))
+        }
     }
 }
 
@@ -530,13 +525,13 @@ private fun RoundButtons(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.liveChannels?.let {
-            CinematicRoundButton(CinematicGlyphs.Layers, stringResource(Res.string.compose_player_channels), it, showLabel = true)
+            CinematicRoundButton(CinematicGlyphs.Layers, stringResource(Res.string.compose_player_channels), it, expandOnTap = true)
         }
         actions.sources?.let {
-            CinematicRoundButton(CinematicGlyphs.Layers, stringResource(Res.string.compose_player_sources), it, showLabel = true)
+            CinematicRoundButton(CinematicGlyphs.Layers, stringResource(Res.string.compose_player_sources), it, expandOnTap = true)
         }
         actions.episodes?.let {
-            CinematicRoundButton(CinematicGlyphs.Episodes, stringResource(Res.string.compose_player_episodes), it, showLabel = true)
+            CinematicRoundButton(CinematicGlyphs.Episodes, stringResource(Res.string.compose_player_episodes), it, expandOnTap = true)
         }
         actions.subtitles?.let {
             CinematicRoundButton(
@@ -544,6 +539,7 @@ private fun RoundButtons(
                 stringResource(Res.string.compose_player_subtitles),
                 it,
                 open = open == CinematicMenu.Subtitles,
+                expandOnTap = true,
             )
         }
         actions.audio?.let {
@@ -552,6 +548,7 @@ private fun RoundButtons(
                 stringResource(Res.string.compose_player_audio),
                 it,
                 open = open == CinematicMenu.Audio,
+                expandOnTap = true,
             )
         }
         CinematicRoundButton(
@@ -559,6 +556,7 @@ private fun RoundButtons(
             stringResource(Res.string.compose_player_more_actions),
             onMore,
             open = open == CinematicMenu.More,
+            expandOnTap = true,
         )
     }
 }
@@ -572,8 +570,9 @@ internal fun cinematicMenuButtonFromEnd(menu: CinematicMenu, hasAudio: Boolean):
 
 /**
  * A round Kyant liquid glass button: lit while its menu is open, brighter while pressed. As the TV
- * buttons are while focused. [showLabel] spells out the Sources and Episodes buttons, which on TV
- * show their name on focus.
+ * buttons are while focused. [showLabel] always spells out its name; with [expandOnTap] the button
+ * stays a round icon and only grows into a pill with its name once tapped (and while its menu is
+ * open), as the TV buttons show their name on focus.
  */
 @Composable
 internal fun CinematicRoundButton(
@@ -583,10 +582,21 @@ internal fun CinematicRoundButton(
     modifier: Modifier = Modifier,
     open: Boolean = false,
     showLabel: Boolean = false,
+    expandOnTap: Boolean = false,
     size: Dp = 33.dp,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
+    var tapTick by remember { mutableStateOf(0) }
+    var tapped by remember { mutableStateOf(false) }
+    LaunchedEffect(tapTick) {
+        if (tapTick > 0) {
+            tapped = true
+            delay(2_500)
+            tapped = false
+        }
+    }
+    val labelShown = showLabel || (expandOnTap && (open || tapped))
     val scale by animateFloatAsState(
         if (pressed) CinematicTokens.PRESSED_SCALE else 1f,
         CinematicTokens.press(pressed),
@@ -598,7 +608,10 @@ internal fun CinematicRoundButton(
             .widthIn(min = size, max = 160.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .cinematicButtonGlass(open = open, pressed = pressed, refraction = 6.dp)
-            .clickable(interactionSource = interactions, indication = null, onClick = onClick)
+            .clickable(interactionSource = interactions, indication = null) {
+                if (expandOnTap) tapTick++
+                onClick()
+            }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -606,12 +619,16 @@ internal fun CinematicRoundButton(
         Row(
             Modifier
                 .animateContentSize(spring(dampingRatio = 0.82f, stiffness = 150f))
-                .padding(horizontal = if (showLabel) 11.dp else 8.dp),
+                .padding(horizontal = if (labelShown) 11.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(size * 0.485f))
-            if (showLabel) {
+            AnimatedVisibility(
+                visible = labelShown,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(120)),
+            ) {
                 Text(label, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
