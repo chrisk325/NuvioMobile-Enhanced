@@ -40,15 +40,17 @@ internal object CinematicTokens {
     val GlassFocused = Color(0xFFE8EAEB)
     val TextOnLight = Color(0xFF111113)
 
-    val MenuFill = Color(0xF01B1D21)
+    val MenuFill = Color(0xD91B1D21)
     val MenuMuted = Color(0xFF8D8F8E)
     val MenuMutedOnLight = Color(0xFF5E605F)
     val MenuShape = RoundedCornerShape(25.dp)
     val MenuRowShape = RoundedCornerShape(22.5.dp)
     val MenuWidth = 360.dp
+    /** Audio tracks carry long names (language, channels, codec, title): room for all of it. */
+    val WideMenuWidth = 600.dp
 
     /** Tint laid over the blurred video inside a glass menu: dark enough to read, light enough to see through. */
-    val MenuGlassTint = Color(0xFF1B1D21).copy(alpha = 0.62f)
+    val MenuGlassTint = Color(0xFF1B1D21).copy(alpha = 0.34f)
     /** Tint for the round buttons and the metadata pill. */
     val ControlGlassTint = Color(0xFF202121).copy(alpha = 0.48f)
     val GlassRim = Color.White.copy(alpha = 0.07f)

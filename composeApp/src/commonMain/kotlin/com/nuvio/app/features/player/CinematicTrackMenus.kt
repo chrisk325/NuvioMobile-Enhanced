@@ -211,6 +211,8 @@ internal fun CinematicAudioMenu(
         onDismiss = onDismiss,
         fromEnd = cinematicMenuButtonFromEnd(CinematicMenu.Audio, hasAudio = true),
         anchor = anchor,
+        width = CinematicTokens.WideMenuWidth,
+        wrapLabels = true,
     )
 }
 
