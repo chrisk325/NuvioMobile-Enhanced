@@ -260,6 +260,32 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
 
+      # Gradle downloads the NDK on its own while configuring :androidApp when the runner lacks
+      # it, and a bad download fails the whole build with no retry. Install it here instead,
+      # with retries, so Gradle finds it in place. Keep in step with AGP's default NDK.
+      - name: Install Android NDK
+        env:
+          NDK_VERSION: 28.2.13676358
+        run: |
+          sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          ndk_dir="${ANDROID_HOME}/ndk/${NDK_VERSION}"
+          if [[ -f "${ndk_dir}/source.properties" ]]; then
+            echo "NDK ${NDK_VERSION} is already installed."
+            exit 0
+          fi
+          yes | "${sdkmanager}" --licenses > /dev/null || true
+          for attempt in 1 2 3 4; do
+            rm -rf "${ndk_dir}"
+            if "${sdkmanager}" --install "ndk;${NDK_VERSION}" && [[ -f "${ndk_dir}/source.properties" ]]; then
+              echo "Installed NDK ${NDK_VERSION}."
+              exit 0
+            fi
+            echo "NDK install attempt ${attempt} failed; retrying." >&2
+            sleep $((attempt * 15))
+          done
+          echo "Could not install NDK ${NDK_VERSION}." >&2
+          exit 1
+
       - name: Build full release APKs
         run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName="${RELEASE_VERSION}" --stacktrace
 
