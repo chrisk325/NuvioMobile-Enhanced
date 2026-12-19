@@ -8,12 +8,12 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.MotionDurationScale
 
-/** Every animation in the app plays 25% slower than its spec, so transitions look smoother. */
-internal actual val nuvioAnimationSlowdown: Float = 1.25f
+/** Animations play at their spec speed (the NuvioMotion presets); the system animator scale still applies. */
+internal actual val nuvioAnimationSlowdown: Float = 1f
 
 /**
  * App-wide [MotionDurationScale] handed to MainActivity's recomposer. Compose multiplies every
- * animation's play time by [scaleFactor], so this slows all of them at once without touching
+ * animation's play time by [scaleFactor], so this can scale all of them at once without touching
  * individual specs.
  *
  * It replaces Compose's default scale, which follows the system "Animator duration scale"
