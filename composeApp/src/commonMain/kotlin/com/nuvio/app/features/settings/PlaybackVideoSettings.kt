@@ -8,6 +8,11 @@ import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.font.FontFamily
+import com.nuvio.app.core.ui.DialogButtonStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +39,7 @@ internal fun PlaybackVideoSettings(
     settings: PlayerSettingsUiState,
 ) {
     var showLibmpvVideoOutputDialog by remember { mutableStateOf(false) }
+    var showLibmpvUserConfigDialog by remember { mutableStateOf(false) }
     var showDecoderPriorityDialog by remember { mutableStateOf(false) }
     var showIosHardwareDecoderDialog by remember { mutableStateOf(false) }
     var showIosTargetPrimariesDialog by remember { mutableStateOf(false) }
@@ -74,6 +80,20 @@ internal fun PlaybackVideoSettings(
                             enabled = libmpvOptionsEnabled,
                             isTablet = isTablet,
                             onCheckedChange = PlayerSettingsRepository::setAndroidLibmpvYuv420pEnabled,
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        val userConfigLines = settings.androidLibmpvUserConfig.lineSequence()
+                            .count { it.isNotBlank() && !it.trimStart().startsWith("#") }
+                        SettingsNavigationRow(
+                            title = stringResource(Res.string.settings_playback_libmpv_user_config),
+                            description = if (userConfigLines == 0) {
+                                stringResource(Res.string.settings_playback_libmpv_user_config_description)
+                            } else {
+                                stringResource(Res.string.settings_playback_libmpv_user_config_lines, userConfigLines)
+                            },
+                            enabled = libmpvOptionsEnabled,
+                            isTablet = isTablet,
+                            onClick = { showLibmpvUserConfigDialog = true },
                         )
                     }
                     if (libmpvOptionsVisible) SettingsGroupDivider(isTablet = isTablet)
@@ -210,6 +230,14 @@ internal fun PlaybackVideoSettings(
         )
     }
 
+    if (showLibmpvUserConfigDialog) {
+        LibmpvUserConfigDialog(
+            config = settings.androidLibmpvUserConfig,
+            onSave = PlayerSettingsRepository::setAndroidLibmpvUserConfig,
+            onDismiss = { showLibmpvUserConfigDialog = false },
+        )
+    }
+
     if (showIosHardwareDecoderDialog) {
         SettingsChoiceDialog(
             title = stringResource(Res.string.settings_playback_ios_hw_decoder_dialog),
@@ -303,3 +331,38 @@ private fun decoderPriorityRes(priority: Int): StringResource = when (priority) 
 
 @Composable
 private fun decoderPriorityLabel(priority: Int): String = stringResource(decoderPriorityRes(priority))
+
+/** Free-form mpv.conf lines, applied by the libmpv player after its own options. */
+@Composable
+private fun LibmpvUserConfigDialog(
+    config: String,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember(config) { mutableStateOf(config) }
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.settings_playback_libmpv_user_config),
+        message = stringResource(Res.string.settings_playback_libmpv_user_config_hint),
+    ) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            label = { Text(stringResource(Res.string.settings_playback_libmpv_user_config_field)) },
+            placeholder = { Text("deband=yes\nscale=ewa_lanczossharp") },
+            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace),
+            minLines = 6,
+            maxLines = 12,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        DialogButtons {
+            DialogButton(text = stringResource(Res.string.action_cancel), onClick = onDismiss)
+            DialogButton(
+                text = stringResource(Res.string.action_save),
+                style = DialogButtonStyle.Primary,
+                onClick = { onSave(draft); onDismiss() },
+                dismissesDialog = true,
+            )
+        }
+    }
+}

@@ -63,6 +63,7 @@ actual object PlayerSettingsStorage {
     private const val androidExoChaptersEnabledKey = "android_exo_chapters_enabled"
     private const val androidLibmpvHardwareDecodingEnabledKey = "android_libmpv_hardware_decoding_enabled"
     private const val androidLibmpvVideoOutputKey = "android_libmpv_video_output"
+    private const val androidLibmpvUserConfigKey = "android_libmpv_user_config"
     private const val androidLibmpvYuv420pEnabledKey = "android_libmpv_yuv420p_enabled"
     private const val androidAnimeUpscaleEnabledKey = "android_anime_upscale_enabled"
     private const val androidAnimeLineSharpenEnabledKey = "android_anime_line_sharpen_enabled"
@@ -173,6 +174,7 @@ actual object PlayerSettingsStorage {
         streamAutoPlayFallbackMaxSourcesKey,
         streamAutoPlayFallbackStartupTimeoutSecondsKey,
         androidLibmpvVideoOutputKey,
+        androidLibmpvUserConfigKey,
         androidLibmpvHardwareDecodingEnabledKey,
         androidLibmpvYuv420pEnabledKey,
         androidExoChaptersEnabledKey,
@@ -774,6 +776,13 @@ actual object PlayerSettingsStorage {
 
     actual fun saveAndroidLibmpvVideoOutput(output: String) {
         NSUserDefaults.standardUserDefaults.setObject(output, forKey = ProfileScopedKey.of(androidLibmpvVideoOutputKey))
+    }
+
+    actual fun loadAndroidLibmpvUserConfig(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(androidLibmpvUserConfigKey))
+
+    actual fun saveAndroidLibmpvUserConfig(config: String) {
+        NSUserDefaults.standardUserDefaults.setObject(config, forKey = ProfileScopedKey.of(androidLibmpvUserConfigKey))
     }
 
     actual fun loadAndroidLibmpvHardwareDecodingEnabled(): Boolean? {
@@ -1606,6 +1615,7 @@ actual object PlayerSettingsStorage {
             put(streamAutoPlayFallbackStartupTimeoutSecondsKey, encodeSyncInt(it))
         }
         loadAndroidLibmpvVideoOutput()?.let { put(androidLibmpvVideoOutputKey, encodeSyncString(it)) }
+        loadAndroidLibmpvUserConfig()?.let { put(androidLibmpvUserConfigKey, encodeSyncString(it)) }
         loadAndroidLibmpvHardwareDecodingEnabled()?.let {
             put(androidLibmpvHardwareDecodingEnabledKey, encodeSyncBoolean(it))
         }
@@ -1700,6 +1710,7 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncInt(streamAutoPlayFallbackStartupTimeoutSecondsKey)
             ?.let(::saveStreamAutoPlayFallbackStartupTimeoutSeconds)
         payload.decodeSyncString(androidLibmpvVideoOutputKey)?.let(::saveAndroidLibmpvVideoOutput)
+        payload.decodeSyncString(androidLibmpvUserConfigKey)?.let(::saveAndroidLibmpvUserConfig)
         payload.decodeSyncBoolean(androidLibmpvHardwareDecodingEnabledKey)
             ?.let(::saveAndroidLibmpvHardwareDecodingEnabled)
         payload.decodeSyncBoolean(androidLibmpvYuv420pEnabledKey)?.let(::saveAndroidLibmpvYuv420pEnabled)

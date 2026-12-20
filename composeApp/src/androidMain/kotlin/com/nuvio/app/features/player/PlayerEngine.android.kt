@@ -2462,6 +2462,7 @@ private fun LibmpvPlayerSurface(
                     videoOutput = videoOutput,
                     hardwareDecodingEnabled = hardwareDecodingEnabled,
                     yuv420pEnabled = yuv420pEnabled,
+                    userConfig = PlayerSettingsRepository.uiState.value.androidLibmpvUserConfig,
                     animeShaderPaths = AnimeShaders.mpvShaderPaths(
                         context = viewContext,
                         upscaleEnabled = animeUpscaleEnabled,
@@ -2513,6 +2514,7 @@ private class NuvioLibmpvView(
     private val videoOutput: AndroidLibmpvVideoOutput,
     private val hardwareDecodingEnabled: Boolean,
     private val yuv420pEnabled: Boolean,
+    private val userConfig: String,
     private val animeShaderPaths: List<String>,
 ) : MpvSurfaceView(context, videoOutput.mpvValue), MpvAudioSyncHost {
     @Volatile
@@ -2617,6 +2619,21 @@ private class NuvioLibmpvView(
         mpv.setPropertyBoolean("keep-open", true)
         mpv.setPropertyBoolean("input-default-bindings", true)
         mpv.setPropertyBoolean("audio-fallback-to-null", true)
+        applyUserConfig()
+    }
+
+    /** The user's own mpv.conf lines from settings, set last so they override the app's options. */
+    private fun applyUserConfig() {
+        if (userConfig.isBlank()) return
+        val config = MpvUserConfig.parse(userConfig)
+        config.options.forEach { (key, value) ->
+            mpv.setOptionString(key, value).logIfMpvError("user mpv.conf $key")
+        }
+        InAppLogger.info(
+            "MPV/Android",
+            "Applied ${config.options.size} user mpv.conf option(s): ${config.options.joinToString(",") { it.first }}" +
+                if (config.skippedLines.isEmpty()) "" else "; skipped ${config.skippedLines.size} line(s)",
+        )
     }
 
     override fun observeProperties() {

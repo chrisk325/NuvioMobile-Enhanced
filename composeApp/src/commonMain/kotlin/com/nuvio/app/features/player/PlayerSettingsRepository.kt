@@ -78,6 +78,8 @@ data class PlayerSettingsUiState(
     val androidLibmpvVideoOutput: AndroidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext,
     val androidLibmpvHardwareDecodingEnabled: Boolean = true,
     val androidLibmpvYuv420pEnabled: Boolean = false,
+    /** Extra mpv.conf lines the user typed; applied after the app's own libmpv options. */
+    val androidLibmpvUserConfig: String = "",
     val androidAnimeUpscaleEnabled: Boolean = false,
     val androidAnimeLineSharpenEnabled: Boolean = false,
     val androidExoChaptersEnabled: Boolean = false,
@@ -228,6 +230,7 @@ object PlayerSettingsRepository {
     private var androidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext
     private var androidLibmpvHardwareDecodingEnabled = true
     private var androidLibmpvYuv420pEnabled = false
+    private var androidLibmpvUserConfig = ""
     private var androidAnimeUpscaleEnabled = false
     private var androidAnimeLineSharpenEnabled = false
     private var androidExoChaptersEnabled = false
@@ -364,6 +367,7 @@ object PlayerSettingsRepository {
         androidLibmpvVideoOutput = AndroidLibmpvVideoOutput.GpuNext
         androidLibmpvHardwareDecodingEnabled = true
         androidLibmpvYuv420pEnabled = false
+        androidLibmpvUserConfig = ""
         androidAnimeUpscaleEnabled = false
         androidAnimeLineSharpenEnabled = false
         androidExoChaptersEnabled = false
@@ -538,6 +542,7 @@ object PlayerSettingsRepository {
             ?: AndroidLibmpvVideoOutput.GpuNext
         androidLibmpvHardwareDecodingEnabled = PlayerSettingsStorage.loadAndroidLibmpvHardwareDecodingEnabled() ?: true
         androidLibmpvYuv420pEnabled = PlayerSettingsStorage.loadAndroidLibmpvYuv420pEnabled() ?: false
+        androidLibmpvUserConfig = PlayerSettingsStorage.loadAndroidLibmpvUserConfig().orEmpty()
         androidAnimeUpscaleEnabled = PlayerSettingsStorage.loadAndroidAnimeUpscaleEnabled() ?: false
         androidAnimeLineSharpenEnabled = PlayerSettingsStorage.loadAndroidAnimeLineSharpenEnabled() ?: false
         androidExoChaptersEnabled = PlayerSettingsStorage.loadAndroidExoChaptersEnabled() ?: false
@@ -1043,6 +1048,15 @@ object PlayerSettingsRepository {
         androidLibmpvYuv420pEnabled = enabled
         publish()
         PlayerSettingsStorage.saveAndroidLibmpvYuv420pEnabled(enabled)
+    }
+
+    fun setAndroidLibmpvUserConfig(config: String) {
+        ensureLoaded()
+        val normalized = config.replace("\r\n", "\n").trimEnd()
+        if (androidLibmpvUserConfig == normalized) return
+        androidLibmpvUserConfig = normalized
+        publish()
+        PlayerSettingsStorage.saveAndroidLibmpvUserConfig(normalized)
     }
 
     fun setAndroidAnimeUpscaleEnabled(enabled: Boolean) {
@@ -1801,6 +1815,7 @@ object PlayerSettingsRepository {
             androidLibmpvVideoOutput = androidLibmpvVideoOutput,
             androidLibmpvHardwareDecodingEnabled = androidLibmpvHardwareDecodingEnabled,
             androidLibmpvYuv420pEnabled = androidLibmpvYuv420pEnabled,
+            androidLibmpvUserConfig = androidLibmpvUserConfig,
             androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
             androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
             androidExoChaptersEnabled = androidExoChaptersEnabled,

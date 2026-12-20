@@ -1679,6 +1679,11 @@
     <string name="settings_playback_libmpv_hardware_decoding_description">Use mpv hardware decoding when available.</string>
     <string name="settings_playback_libmpv_yuv420p">libmpv YUV420P Compatibility</string>
     <string name="settings_playback_libmpv_yuv420p_description">Force YUV420P output for devices with renderer or color issues.</string>
+    <string name="settings_playback_libmpv_user_config">Custom mpv.conf</string>
+    <string name="settings_playback_libmpv_user_config_description">Your own mpv options, one per line. They are applied after the app's defaults (profile=fast).</string>
+    <string name="settings_playback_libmpv_user_config_lines">%1$d line(s) set</string>
+    <string name="settings_playback_libmpv_user_config_hint">One option per line, as in mpv.conf, e.g. deband=yes. Lines starting with # are comments. Profile sections ([name]) are not supported. Takes effect the next time a video starts.</string>
+    <string name="settings_playback_libmpv_user_config_field">mpv.conf</string>
     <string name="settings_playback_section_anime_enhancement">ANIME ENHANCEMENT</string>
     <string name="settings_playback_anime_upscale">Anime 2x Upscaler</string>
     <string name="settings_playback_anime_upscale_description">Upscale anime with Anime4K to at least 1440p, or to the screen resolution when that is higher. Only used for anime. ExoPlayer skips it while tunneled playback is on.</string>
