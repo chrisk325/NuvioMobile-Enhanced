@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.375",
+          "buildVersion": "352",
+          "date": "2026-12-20T07:03:48Z",
+          "localizedDescription": "- [Add a custom mpv.conf setting for the mpv player (#233)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/233) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.375-beta/nuvio-1.1.375-enhanced-release.ipa",
+          "size": 110459940,
+          "sha256": "cbcf7f9b3011d75d11f5a9f7ac46f3cca8f0c643556893ef4d1f351003fb7c40",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.374",
           "buildVersion": "351",
           "date": "2026-12-19T22:04:46Z",
