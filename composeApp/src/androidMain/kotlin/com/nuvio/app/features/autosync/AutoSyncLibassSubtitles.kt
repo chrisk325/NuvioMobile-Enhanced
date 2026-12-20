@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
  * AutoSync for ASS/SSA add-on subtitles that libass draws.
  *
  * libass keeps the whole subtitle file in its own track, so AutoSync cannot retime cues the way it
- * does for the sidecar renderer. Instead [AssHandler.replaceTrack] swaps the track registered under
+ * does for the sidecar renderer. Instead [replaceTrackCompat] swaps the track registered under
  * the subtitle's track id for one filled with a copy whose Dialogue Start/End times are rewritten.
  * Styles, fonts, positioning and effects are untouched, and the media source is not reloaded.
  *
@@ -46,7 +46,7 @@ internal object AutoSyncLibassSubtitles {
 
     /**
      * Shows [retimedText] in place of the subtitle libass registered under [trackId].
-     * [AssHandler.replaceTrack] parses the copy into a new track before the renderer switches to
+     * [replaceTrackCompat] parses the copy into a new track before the renderer switches to
      * it, so the subtitle never disappears while a large file parses, and releases the old track.
      * It runs on AutoSync's background dispatcher, as Media3's loader parses the original.
      */
@@ -56,7 +56,7 @@ internal object AutoSyncLibassSubtitles {
             .setId(libassTrackId)
             .setSampleMimeType(MimeTypes.TEXT_SSA)
             .build()
-        withContext(autoSyncCpuDispatcher) { assHandler.replaceTrack(format, bytes) }
+        withContext(autoSyncCpuDispatcher) { assHandler.replaceTrackCompat(format, bytes) }
     }
 
     /**
