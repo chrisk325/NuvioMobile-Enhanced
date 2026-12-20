@@ -743,6 +743,7 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadStreamReuseLastLinkCacheHours()?.let { put("stream_reuse_last_link_cache_hours", encodeSyncInt(it)) }
         PlayerSettingsStorage.loadAndroidPlaybackEngine()?.let { put("android_playback_engine", encodeSyncString(it)) }
         PlayerSettingsStorage.loadAndroidLibmpvVideoOutput()?.let { put("android_libmpv_video_output", encodeSyncString(it)) }
+        PlayerSettingsStorage.loadAndroidLibmpvUserConfig()?.let { put("android_libmpv_user_config", encodeSyncString(it)) }
         PlayerSettingsStorage.loadAndroidLibmpvHardwareDecodingEnabled()?.let { put("android_libmpv_hardware_decoding_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAndroidLibmpvYuv420pEnabled()?.let { put("android_libmpv_yuv420p_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAndroidAnimeUpscaleEnabled()?.let { put("android_anime_upscale_enabled", encodeSyncBoolean(it)) }
@@ -900,6 +901,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncInt("stream_reuse_last_link_cache_hours")?.let { PlayerSettingsStorage.saveStreamReuseLastLinkCacheHours(it) }
         payload.decodeSyncString("android_playback_engine")?.let { PlayerSettingsStorage.saveAndroidPlaybackEngine(it) }
         payload.decodeSyncString("android_libmpv_video_output")?.let { PlayerSettingsStorage.saveAndroidLibmpvVideoOutput(it) }
+        payload.decodeSyncString("android_libmpv_user_config")?.let { PlayerSettingsStorage.saveAndroidLibmpvUserConfig(it) }
         payload.decodeSyncBoolean("android_libmpv_hardware_decoding_enabled")?.let { PlayerSettingsStorage.saveAndroidLibmpvHardwareDecodingEnabled(it) }
         payload.decodeSyncBoolean("android_libmpv_yuv420p_enabled")?.let { PlayerSettingsStorage.saveAndroidLibmpvYuv420pEnabled(it) }
         payload.decodeSyncBoolean("android_anime_upscale_enabled")?.let { PlayerSettingsStorage.saveAndroidAnimeUpscaleEnabled(it) }

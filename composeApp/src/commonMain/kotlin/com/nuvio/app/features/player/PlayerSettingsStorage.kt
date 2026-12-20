@@ -111,6 +111,8 @@ internal expect object PlayerSettingsStorage {
     fun saveAndroidPlaybackEngine(engine: String)
     fun loadAndroidLibmpvVideoOutput(): String?
     fun saveAndroidLibmpvVideoOutput(output: String)
+    fun loadAndroidLibmpvUserConfig(): String?
+    fun saveAndroidLibmpvUserConfig(config: String)
     fun loadAndroidLibmpvHardwareDecodingEnabled(): Boolean?
     fun saveAndroidLibmpvHardwareDecodingEnabled(enabled: Boolean)
     fun loadAndroidLibmpvYuv420pEnabled(): Boolean?
