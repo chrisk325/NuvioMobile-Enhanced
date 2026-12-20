@@ -106,6 +106,7 @@ internal fun PlayerScreenRuntime.showSeekFeedback(direction: PlayerSeekDirection
             } else {
                 GestureFeedbackIcon.SeekBackward
             },
+            seekbarBadge = (if (direction == PlayerSeekDirection.Forward) "+" else "\u2212") + seconds,
         ),
     )
 }
@@ -379,6 +380,7 @@ internal fun PlayerScreenRuntime.activateHoldToSpeed() {
     liveGestureFeedback = GestureFeedbackState(
         message = formatPlaybackSpeedLabel(targetSpeed),
         icon = GestureFeedbackIcon.Speed,
+        seekbarBadge = formatPlaybackSpeedLabel(targetSpeed),
     )
     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
 }
