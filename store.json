@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.376",
+          "buildVersion": "353",
+          "date": "2026-12-20T17:54:51Z",
+          "localizedDescription": "- [Cinematic player: show hold-to-speed and skip as a pill on the time (#234)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/234) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.376-beta/nuvio-1.1.376-enhanced-release.ipa",
+          "size": 110471028,
+          "sha256": "a18e5dcfa029e848b0257a947c160c1f548eb093ef09776afc1fbc54ecd96cf8",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.375",
           "buildVersion": "352",
           "date": "2026-12-20T07:03:48Z",
