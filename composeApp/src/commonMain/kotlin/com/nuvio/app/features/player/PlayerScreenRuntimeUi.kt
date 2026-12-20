@@ -31,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -444,15 +445,21 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         }
 
+        // Cinematic: a hold to speed up or a skip shows on the time line's head, not as a pill up top.
+        val cinematicSeekBadge = currentGestureFeedback?.toCinematicSeekBadge()?.takeIf {
+            playerSettingsUiState.useCinematicPlayerLayout && fold == null && !isLiveTvPlayback &&
+                !playerControlsLocked && playbackSnapshot.durationMs > 0L
+        }
         RenderPlayerControls(
             isEpisode = isEpisode,
             folded = fold != null,
+            cinematicSeekBadge = cinematicSeekBadge,
             modifier = panelModifier.then(playerControlsDim),
         )
         Box(modifier = videoModifier.then(playerControlsDim)) {
             RenderPlaybackOverlays(
                 runtime = runtime,
-                currentGestureFeedback = currentGestureFeedback,
+                currentGestureFeedback = currentGestureFeedback.takeIf { cinematicSeekBadge == null },
                 p2pInitialLoadingMessage = p2pInitialLoadingMessage,
                 p2pInitialLoadingProgress = p2pInitialLoadingProgress,
                 showP2pRebufferStats = showP2pRebufferStats,
@@ -517,6 +524,7 @@ private fun PlayerScreenRuntime.currentInitialPositionRequestKey(): String? {
 private fun PlayerScreenRuntime.RenderPlayerControls(
     isEpisode: Boolean,
     folded: Boolean,
+    cinematicSeekBadge: CinematicSeekBadge?,
     modifier: Modifier,
 ) {
     val isInPip = rememberIsInPictureInPicture()
@@ -582,7 +590,10 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         } else {
             null
         }
-        CompositionLocalProvider(LocalCinematicTrays provides cinematicTrays) {
+        CompositionLocalProvider(
+            LocalCinematicTrays provides cinematicTrays,
+            LocalCinematicSeekBadge provides cinematicSeekBadge,
+        ) {
         PlayerControlsShell(
             title = title,
             titleLogo = playerTitleLogo,
@@ -872,6 +883,26 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 controlsActivityTick += 1
             },
         )
+        }
+    }
+    // With the controls hidden, the Cinematic time line comes up on its own to carry the badge.
+    var lastCinematicSeekBadge by remember { mutableStateOf<CinematicSeekBadge?>(null) }
+    if (cinematicSeekBadge != null) lastCinematicSeekBadge = cinematicSeekBadge
+    AnimatedVisibility(
+        visible = cinematicSeekBadge != null && !controlsVisible && !showParentalGuide && !isInPip,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        lastCinematicSeekBadge?.let { badge ->
+            CinematicSeekFlash(
+                badge = badge,
+                playedMs = playbackSnapshot.positionMs,
+                bufferedMs = playbackSnapshot.bufferedPositionMs,
+                durationMs = playbackSnapshot.durationMs,
+                sideMargin = maxOf(CinematicTokens.SideMargin, metrics.horizontalPadding + horizontalSafePadding),
+                metrics = metrics,
+                modifier = modifier.fillMaxSize(),
+            )
         }
     }
     AnimatedVisibility(

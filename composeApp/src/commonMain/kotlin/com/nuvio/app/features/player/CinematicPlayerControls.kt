@@ -747,6 +747,8 @@ private fun CinematicTimeline(
     seekPreview: SeekPreviewController?,
 ) {
     val description = stringResource(Res.string.player_seek_position)
+    // A hold to speed up or a skip turns the head into a pill for a moment.
+    val badge = LocalCinematicSeekBadge.current.takeIf { !scrubbing }
     val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val played = if (durationMs > 0) (playedMs.coerceIn(0L, durationMs).toFloat() / durationMs) else 0f
     val buffered = if (durationMs > 0) (bufferedMs.coerceIn(playedMs.coerceAtLeast(0L), durationMs).toFloat() / durationMs) else 0f
@@ -842,6 +844,7 @@ private fun CinematicTimeline(
                                     }
                                 }
                             }
+                            if (badge != null) return@onDrawBehind
                             val at = size.width * progress
                             drawRect(
                                 Color.White,
@@ -854,6 +857,12 @@ private fun CinematicTimeline(
                         }
                     },
             )
+            if (badge != null) {
+                CinematicSeekBadgePill(
+                    badge = badge,
+                    modifier = Modifier.matchParentSize().cinematicBadgeAt(progress, CinematicBadgeCenterY),
+                )
+            }
             SeekPreviewOverlay(
                 controller = seekPreview,
                 active = scrubbing,

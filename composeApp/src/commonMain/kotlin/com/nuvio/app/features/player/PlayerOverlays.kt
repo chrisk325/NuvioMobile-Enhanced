@@ -78,6 +78,8 @@ internal data class GestureFeedbackState(
     val secondaryMessageArgs: List<Any> = emptyList(),
     val secondaryMessageColor: Color? = null,
     val level: Float? = null,
+    /** Shown on the Cinematic time line's head in place of this pill (e.g. "2x", "+10"). */
+    val seekbarBadge: String? = null,
 )
 
 
