@@ -60,6 +60,11 @@
     long nativeRender;
 }
 -keep class com.nuvio.app.features.player.LibassFontsNative { native <methods>; }
+# nuvio-libass (NuvioTV's AAR): AutoSync's replaceTrackCompat swaps a track through these.
+-keepclassmembers class com.nuvio.tv.libass.media.AssHandler {
+    java.util.Map availableTracks;
+    void updateTrack();
+}
 
 -keep class is.xyz.mpv.** { *; }
 -keep interface is.xyz.mpv.** { *; }

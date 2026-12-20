@@ -551,7 +551,7 @@ kotlin {
                 if (androidDistribution == "full") {
                     implementation(files("libs/wireguard-tunnel-1.0.20260102.aar"))
                 }
-                // libass - atlas-based subtitle rendering (from NuvioMedia/nuvio-libass)
+                // libass - atlas-based subtitle rendering: NuvioTV's nuvio-libass AAR (app/libs/nuvio-libass-release.aar)
                 implementation(files("libs/nuvio-libass-release.aar"))
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.sentry.android)
