@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.377",
+          "buildVersion": "354",
+          "date": "2026-12-20T21:04:23Z",
+          "localizedDescription": "- [libass fixes (#235)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/235) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.377-beta/nuvio-1.1.377-enhanced-release.ipa",
+          "size": 110471028,
+          "sha256": "bce90685e4acc19a4079861c475e0acae6fbd1e2a6920b9f450de701adaf3eef",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.376",
           "buildVersion": "353",
           "date": "2026-12-20T17:54:51Z",
