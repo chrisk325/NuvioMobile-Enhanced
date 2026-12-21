@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.382",
+          "buildVersion": "359",
+          "date": "2026-12-21T11:36:36Z",
+          "localizedDescription": "- [Cinematic player: tap the chapter title to open chapters (#241)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/241) @chrisk325  \n- [Cinematic player: Kyant glass on every panel it opens (#240)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/240) @chrisk325  \n- [Cinematic player: larger buttons and more readable menus (#239)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/239) @chrisk325  \n- [WeTrakr: don't wipe show history when clearing the series watched mark (#238)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/238) @chrisk325  \n- [fix libass (#237)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/237) @chrisk325  \n- [Fix flat ASS subtitle rendering: fail loudly when libass is bypassed + embedded-font diagnostics (#236)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/236) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.382-beta/nuvio-1.1.382-enhanced-release.ipa",
+          "size": 110478177,
+          "sha256": "7c42bab2c6b731291b7386959c781f6d54825fcbf155dac37282964843246619",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.377",
           "buildVersion": "354",
           "date": "2026-12-20T21:04:23Z",
