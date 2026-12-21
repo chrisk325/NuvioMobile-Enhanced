@@ -7,6 +7,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,11 +20,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.media3.common.text.Cue
 
+private const val TAG = "SubtitleCues"
+
 internal class SubtitleCuePresenter(private val style: () -> SubtitleStyleState) {
     var cues by mutableStateOf(StyledSubtitleCues())
         private set
     private var lastCues = emptyList<Cue>()
     private var canStyle = true
+    private var warnedAssCueBypass = false
 
     fun present(cues: List<Cue>, canStyle: Boolean = this.canStyle): List<Cue> {
         this.lastCues = cues
@@ -33,6 +37,7 @@ internal class SubtitleCuePresenter(private val style: () -> SubtitleStyleState)
 
     fun refresh(): List<Cue> {
         if (!canStyle || !style().usesStyledOverlay) {
+            warnIfAssCuesBypassedLibass()
             cues = StyledSubtitleCues()
             return lastCues
         }
@@ -46,6 +51,25 @@ internal class SubtitleCuePresenter(private val style: () -> SubtitleStyleState)
             },
         )
         return lastCues.filter { it.text == null }
+    }
+
+    /**
+     * `canStyle` is false exactly for ASS/SSA tracks, which libass draws itself: libass's own
+     * parsers emit no cues, so under libass this branch always sees an empty list. Non-empty cues
+     * here mean Media3's own SSA parser produced them (libass never claimed the track), and the
+     * subtitle renders without the file's styles: its font, bold, blur and border boxes are lost.
+     * Expected only when libass is disabled in settings; otherwise it points at the media source
+     * that played the file not using the libass extractor/parser factory.
+     */
+    private fun warnIfAssCuesBypassedLibass() {
+        if (canStyle || lastCues.isEmpty() || warnedAssCueBypass) return
+        warnedAssCueBypass = true
+        Log.i(
+            TAG,
+            "ASS/SSA cues drawn by Media3 (no libass styling: font, bold, blur, boxes lost); " +
+                "${lastCues.size} cue(s). Expected when libass is off; otherwise the playing media " +
+                "source bypassed the libass extractor/parser factory (see PlayerLibassCompat).",
+        )
     }
 }
 

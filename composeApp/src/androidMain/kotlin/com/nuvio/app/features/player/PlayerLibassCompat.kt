@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -27,6 +28,8 @@ import com.nuvio.tv.libass.media.render.AssRenderersFactory
 import java.util.Collections
 import java.util.Locale
 import java.util.WeakHashMap
+
+private const val TAG = "PlayerLibassCompat"
 
 private val assHandlersByPlayer = Collections.synchronizedMap(WeakHashMap<ExoPlayer, AssHandler>())
 private val assMediaSourceFactoriesByPlayer =
@@ -155,6 +158,7 @@ private fun ExtractorsFactory.withAssMkvSupportCompat(
 ): ExtractorsFactory {
     val delegate = this
     fun build(extractors: Array<Extractor>, uri: Uri?): Array<Extractor> {
+        var replaced = false
         extractors.forEachIndexed { index, extractor ->
             if (extractor.underlyingImplementation is MatroskaExtractor) {
                 extractors[index] = extractor.replaceInnermostExtractor(
@@ -165,7 +169,18 @@ private fun ExtractorsFactory.withAssMkvSupportCompat(
                         fontSession = fontSession,
                     ),
                 )
+                replaced = true
             }
+        }
+        if (!replaced) {
+            // Without the ASS-aware Matroska extractor, an MKV's ASS track is parsed by Media3's
+            // own SSA parser and its cues reach the subtitle view without the file's styles
+            // (font, bold, blur, border boxes): the wrong-styling bug this guards against.
+            Log.w(
+                TAG,
+                "libass: no Matroska extractor in this factory's chain; ASS tracks in " +
+                    "MKV/WebM render without styles through Media3",
+            )
         }
         return extractors
     }
