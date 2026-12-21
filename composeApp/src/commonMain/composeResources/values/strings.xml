@@ -1688,6 +1688,8 @@
     <string name="settings_playback_anime_upscale">Anime 2x Upscaler</string>
     <string name="settings_playback_anime_upscale_description">Upscale anime with Anime4K to at least 1440p, or to the screen resolution when that is higher. Only used for anime. ExoPlayer skips it while tunneled playback is on.</string>
     <string name="settings_playback_anime_line_sharpen">Anime Line Sharpener</string>
+    <string name="settings_playback_anime_motion_smoothing">Anime Motion Smoothing</string>
+    <string name="settings_playback_anime_motion_smoothing_description">Interpolate in-between frames up to 60 FPS for smoother panning and motion. Only used for anime. Uses more GPU and battery. ExoPlayer skips it while tunneled playback is on.</string>
     <string name="settings_playback_anime_line_sharpen_description">Restore and sharpen anime line art with Anime4K. Only used for anime. ExoPlayer skips it while tunneled playback is on.</string>
     <string name="settings_playback_section_next_episode">NEXT EPISODE</string>
     <string name="settings_playback_section_player">PLAYER</string>
@@ -2692,6 +2694,7 @@
     <string name="player_anime4k_title">Anime4K</string>
     <string name="player_anime4k_badge_upscale">%1$dp → %2$dp</string>
     <string name="player_anime4k_badge_sharpen">Sharpen</string>
+    <string name="player_anime4k_badge_motion_smoothing">%1$d FPS</string>
     <string name="player_anime4k_status_active">Active: %1$s</string>
     <string name="player_anime4k_status_inactive">Enabled, but not active for this video</string>
     <string name="player_anime4k_status_off">Off</string>

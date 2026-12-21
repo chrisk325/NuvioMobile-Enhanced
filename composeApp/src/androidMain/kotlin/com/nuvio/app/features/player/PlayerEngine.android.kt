@@ -101,10 +101,12 @@ import com.nuvio.app.features.player.aiostreams.AiostreamsAss
 import com.nuvio.app.features.player.aiostreams.AiostreamsAssEngine
 import com.nuvio.app.features.player.anime.AnimeShaderStatusTracker
 import com.nuvio.app.features.player.anime.AnimeShaders
+import com.nuvio.app.features.player.anime.MotionSmoothingTracker
 import com.nuvio.app.features.player.bluray.BlurayPlaybackSession
 import com.nuvio.app.features.player.swdecoder.SoftwareVideoRenderer
 import com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator
 import com.nuvio.app.R
+import com.nuvio.app.setDisplayRefreshCap
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.streams.normalizeStreamType
 import `is`.xyz.mpv.MPV
@@ -188,6 +190,21 @@ actual fun PlatformPlayerSurface(
         initialPositionRequestKey.orEmpty(),
         clearKeys.orEmpty(),
     )
+
+    val motionSmoothingToggles by rememberAnimeToggles()
+    val motionSmoothingActive = animeContent && motionSmoothingToggles.androidAnimeMotionSmoothingEnabled
+    val refreshCapContext = LocalContext.current
+    DisposableEffect(motionSmoothingActive) {
+        // Motion smoothing interpolates up to 60 FPS, so hold the display at 60 Hz while it
+        // plays; a 120 Hz panel would otherwise show each frame twice at uneven intervals.
+        val activity = refreshCapContext.findActivity()
+        if (motionSmoothingActive) {
+            activity?.setDisplayRefreshCap(AnimeShaders.MOTION_SMOOTHING_MAX_FPS.toFloat())
+        }
+        onDispose {
+            if (motionSmoothingActive) activity?.setDisplayRefreshCap(0f)
+        }
+    }
 
     val castBridge = rememberPlayerCastBridge(enabled = !useYoutubeChunkedPlayback)
     if (castBridge != null) {
@@ -282,6 +299,7 @@ actual fun PlatformPlayerSurface(
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 animeUpscaleEnabled = animeContent && playerSettings.androidAnimeUpscaleEnabled,
                 animeLineSharpenEnabled = animeContent && playerSettings.androidAnimeLineSharpenEnabled,
+                animeMotionSmoothingEnabled = animeContent && playerSettings.androidAnimeMotionSmoothingEnabled,
                 animeContent = animeContent,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 onControllerReady = surfaceOnControllerReady,
@@ -389,6 +407,11 @@ private fun ExoPlayerSurface(
     val animeStatusTracker = remember(playerSourceKey) {
         val mainHandler = Handler(android.os.Looper.getMainLooper())
         AnimeShaderStatusTracker { status -> mainHandler.post { animeEnhancementStatus = status } }
+    }
+    var motionSmoothingFps by remember(playerSourceKey) { mutableStateOf(0) }
+    val motionSmoothingTracker = remember(playerSourceKey) {
+        val mainHandler = Handler(android.os.Looper.getMainLooper())
+        MotionSmoothingTracker { fps -> mainHandler.post { motionSmoothingFps = fps } }
     }
     val exoVideoEffects = remember(playerSourceKey) { ExoVideoEffectsHolder() }
     val playbackDiagnostics = remember(playerSourceKey) { PlaybackDiagnostics() }
@@ -790,6 +813,7 @@ private fun ExoPlayerSurface(
         val liveAnimeSettings = PlayerSettingsRepository.uiState.value
         val animeUpscaleEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeUpscaleEnabled
         val animeLineSharpenEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeLineSharpenEnabled
+        val animeMotionSmoothingEnabled = latestAnimeContent.value && liveAnimeSettings.androidAnimeMotionSmoothingEnabled
         val animeVideoEffects = if (playerSettings.tunnelingEnabled) {
             emptyList()
         } else {
@@ -797,7 +821,9 @@ private fun ExoPlayerSurface(
                 context = context,
                 upscaleEnabled = animeUpscaleEnabled,
                 lineSharpenEnabled = animeLineSharpenEnabled,
+                motionSmoothingEnabled = animeMotionSmoothingEnabled,
                 statusTracker = animeStatusTracker,
+                motionSmoothingTracker = motionSmoothingTracker,
             )
         }
 
@@ -808,6 +834,7 @@ private fun ExoPlayerSurface(
                 "libassRenderMode=$libassRenderMode mapDV7ToHevc=${playerSettings.mapDV7ToHevc} " +
                 "animeUpscale=$animeUpscaleEnabled " +
                 "animeLineSharpen=$animeLineSharpenEnabled " +
+                "animeMotionSmoothing=$animeMotionSmoothingEnabled " +
                 "animeEffects=${animeVideoEffects.isNotEmpty()}",
         )
 
@@ -862,6 +889,7 @@ private fun ExoPlayerSurface(
                     animeBuilt = animeVideoEffects.isNotEmpty(),
                     upscaleEnabled = animeUpscaleEnabled,
                     lineSharpenEnabled = animeLineSharpenEnabled,
+                    motionSmoothingEnabled = animeMotionSmoothingEnabled,
                 )
             }
         } else {
@@ -885,6 +913,7 @@ private fun ExoPlayerSurface(
                         animeBuilt = animeVideoEffects.isNotEmpty(),
                         upscaleEnabled = animeUpscaleEnabled,
                         lineSharpenEnabled = animeLineSharpenEnabled,
+                        motionSmoothingEnabled = animeMotionSmoothingEnabled,
                     )
                 }
         }
@@ -925,7 +954,15 @@ private fun ExoPlayerSurface(
             initializedAudioDecoderName,
             playerChapters,
             exoMediaInfoCache,
-        ).copy(animeEnhancement = animeEnhancementStatus)
+        ).let { base ->
+            base.copy(
+                animeEnhancement = animeEnhancementStatus.withMotionSmoothing(
+                    fps = motionSmoothingFps,
+                    videoWidth = base.videoWidth,
+                    videoHeight = base.videoHeight,
+                ),
+            )
+        }
             .let { base ->
                 val session = bluraySession
                 if (session == null || !session.hasTitles) {
@@ -1087,7 +1124,7 @@ private fun ExoPlayerSurface(
         Log.d(TAG, "$reason: preserving audio track index=${selection.index} id=${selection.id}")
     }
 
-    LaunchedEffect(exoPlayer, animeEnhancementStatus, discSnapshotVersion) {
+    LaunchedEffect(exoPlayer, animeEnhancementStatus, motionSmoothingFps, discSnapshotVersion) {
         dispatchExoPlayerSnapshot()
     }
 
@@ -1117,29 +1154,35 @@ private fun ExoPlayerSurface(
         animeContent,
         liveSettings.androidAnimeUpscaleEnabled,
         liveSettings.androidAnimeLineSharpenEnabled,
+        liveSettings.androidAnimeMotionSmoothingEnabled,
     ) {
         val upscale = animeContent && liveSettings.androidAnimeUpscaleEnabled
         val sharpen = animeContent && liveSettings.androidAnimeLineSharpenEnabled
+        val motionSmoothing = animeContent && liveSettings.androidAnimeMotionSmoothingEnabled
         if (playerSettings.tunnelingEnabled) return@LaunchedEffect
-        if (exoVideoEffects.matches(upscale, sharpen)) return@LaunchedEffect
-        if (!exoVideoEffects.pipelineConfigured && !upscale && !sharpen) {
+        if (exoVideoEffects.matches(upscale, sharpen, motionSmoothing)) return@LaunchedEffect
+        if (!exoVideoEffects.pipelineConfigured && !upscale && !sharpen && !motionSmoothing) {
             exoVideoEffects.update(
                 pipelineConfigured = false,
                 animeBuilt = false,
                 upscaleEnabled = false,
                 lineSharpenEnabled = false,
+                motionSmoothingEnabled = false,
             )
             return@LaunchedEffect
         }
         delay(ANIME_EFFECTS_REBUILD_DEBOUNCE_MS)
-        InAppLogger.info("ExoPlayer/Android", "anime effects changed, rebuilding player upscale=$upscale lineSharpen=$sharpen")
+        InAppLogger.info(
+            "ExoPlayer/Android",
+            "anime effects changed, rebuilding player upscale=$upscale lineSharpen=$sharpen motionSmoothing=$motionSmoothing",
+        )
         preserveAudioSelectionForReload("animeEffectsRebuild")
         val selectedSubtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
         if (selectedSubtitle >= 0) {
             pendingSubtitleTrackIndex.clear()
             pendingSubtitleTrackIndex.add(selectedSubtitle)
         }
-        if (useLibass && (upscale || sharpen) && !videoEffectsNeeded &&
+        if (useLibass && (upscale || sharpen || motionSmoothing) && !videoEffectsNeeded &&
             exoPlayer.currentTracks.hasSelectedAssWithoutDolbyVision()
         ) {
             videoEffectsNeeded = true
@@ -2105,6 +2148,7 @@ private fun LibmpvPlayerSurface(
     yuv420pEnabled: Boolean,
     animeUpscaleEnabled: Boolean,
     animeLineSharpenEnabled: Boolean,
+    animeMotionSmoothingEnabled: Boolean,
     animeContent: Boolean,
     preferredSubtitleLanguage: String?,
     onControllerReady: (PlayerEngineController) -> Unit,
@@ -2411,6 +2455,17 @@ private fun LibmpvPlayerSurface(
         view.setAnimeShaderPaths(paths)
     }
 
+    LaunchedEffect(playerViewRef, animeContent, liveAnimeSettings.androidAnimeMotionSmoothingEnabled) {
+        val view = playerViewRef ?: return@LaunchedEffect
+        view.setMotionSmoothingFps(
+            if (animeContent && liveAnimeSettings.androidAnimeMotionSmoothingEnabled) {
+                AnimeShaders.motionSmoothingTargetFps(context)
+            } else {
+                0
+            },
+        )
+    }
+
     LaunchedEffect(playerViewRef, playWhenReady) {
         val view = playerViewRef ?: return@LaunchedEffect
         view.setPaused(!latestPlayWhenReady.value)
@@ -2468,6 +2523,11 @@ private fun LibmpvPlayerSurface(
                         upscaleEnabled = animeUpscaleEnabled,
                         lineSharpenEnabled = animeLineSharpenEnabled,
                     ),
+                    motionSmoothingFps = if (animeMotionSmoothingEnabled) {
+                        AnimeShaders.motionSmoothingTargetFps(viewContext)
+                    } else {
+                        0
+                    },
                 ).apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                     keepScreenOn = false
@@ -2516,7 +2576,66 @@ private class NuvioLibmpvView(
     private val yuv420pEnabled: Boolean,
     private val userConfig: String,
     private val animeShaderPaths: List<String>,
+    motionSmoothingFps: Int,
 ) : MpvSurfaceView(context, videoOutput.mpvValue), MpvAudioSyncHost {
+    /** Frame rate mpv interpolates anime to (display-resample + tscale blending), or 0 for off. */
+    @Volatile
+    private var activeMotionSmoothingFps = motionSmoothingFps
+
+    fun setMotionSmoothingFps(fps: Int) {
+        if (fps == activeMotionSmoothingFps) return
+        activeMotionSmoothingFps = fps
+        InAppLogger.info("MPV/Android", "motion smoothing updated live: ${if (fps > 0) "$fps fps" else "off"}")
+        executeMpv { applyMotionSmoothing(fps, asOptions = false) }
+    }
+
+    /**
+     * mpv's own frame interpolation: frames are timed to the display (held at 60 Hz while this
+     * runs) and blended in between, so 24 FPS anime moves at the display's rate.
+     */
+    private fun applyMotionSmoothing(fps: Int, asOptions: Boolean) {
+        val values = if (fps > 0) {
+            listOf(
+                "video-sync" to "display-resample",
+                "interpolation" to "yes",
+                "tscale" to "linear",
+                "display-fps-override" to "$fps",
+            )
+        } else {
+            listOf(
+                "video-sync" to "audio",
+                "interpolation" to "no",
+                "display-fps-override" to "0",
+            )
+        }
+        values.forEach { (key, value) ->
+            if (asOptions) {
+                val status = mpv.setOptionString(key, value)
+                // mpv before 0.37 names it override-display-fps.
+                if (status < 0 && key == "display-fps-override") {
+                    mpv.setOptionString("override-display-fps", value).logIfMpvError("override-display-fps")
+                } else {
+                    status.logIfMpvError(key)
+                }
+            } else {
+                val applied = runCatching { mpv.setPropertyString(key, value) }.isSuccess
+                if (!applied && key == "display-fps-override") {
+                    runCatching { mpv.setPropertyString("override-display-fps", value) }
+                }
+            }
+        }
+    }
+
+    /** The rate motion smoothing raises this video to, or 0 when the video is already that fast. */
+    private fun runningMotionSmoothingFps(): Int {
+        val fps = activeMotionSmoothingFps
+        if (fps <= 0) return 0
+        val sourceFps = mpv.getPropertyDouble("container-fps")?.takeIf { it > 0.0 }
+            ?: mpv.getPropertyDouble("estimated-vf-fps")?.takeIf { it > 0.0 }
+            ?: return 0
+        return if (sourceFps < fps * 0.9) fps else 0
+    }
+
     @Volatile
     private var activeAnimeShaderPaths = animeShaderPaths
 
@@ -2595,7 +2714,8 @@ private class NuvioLibmpvView(
         InAppLogger.info(
             "MPV/Android",
             "Initializing libmpv vo=${videoOutput.mpvValue} hwdec=${if (hardwareDecodingEnabled) "auto" else "no"} yuv420p=$yuv420pEnabled " +
-                "animeShaders=${animeShaderPaths.joinToString(",") { it.substringAfterLast('/') }.ifEmpty { "none" }}",
+                "animeShaders=${animeShaderPaths.joinToString(",") { it.substringAfterLast('/') }.ifEmpty { "none" }} " +
+                "motionSmoothingFps=$activeMotionSmoothingFps",
         )
         mpv.setOptionString("profile", "fast")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
@@ -2615,6 +2735,9 @@ private class NuvioLibmpvView(
         mpv.setOptionString("vd-lavc-film-grain", "cpu")
         if (animeShaderPaths.isNotEmpty()) {
             mpv.setOptionString("glsl-shaders", animeShaderPaths.joinToString(":")).logIfMpvError("glsl-shaders")
+        }
+        if (activeMotionSmoothingFps > 0) {
+            applyMotionSmoothing(activeMotionSmoothingFps, asOptions = true)
         }
         mpv.setPropertyBoolean("keep-open", true)
         mpv.setPropertyBoolean("input-default-bindings", true)
@@ -2856,6 +2979,10 @@ private class NuvioLibmpvView(
                 videoHeight = mpv.getPropertyInt("video-params/h") ?: 0,
                 outputWidth = mpv.getPropertyInt("osd-width") ?: width,
                 outputHeight = mpv.getPropertyInt("osd-height") ?: height,
+            ).withMotionSmoothing(
+                fps = runningMotionSmoothingFps(),
+                videoWidth = videoWidth,
+                videoHeight = videoHeight,
             ),
             isHdrVideo = mpvVideoIsHdr(runCatching { mpv.getPropertyString("video-params/gamma") }.getOrNull()),
         )
@@ -3772,11 +3899,13 @@ private class ExoMediaInfoCache {
 private data class AnimeToggles(
     val androidAnimeUpscaleEnabled: Boolean,
     val androidAnimeLineSharpenEnabled: Boolean,
+    val androidAnimeMotionSmoothingEnabled: Boolean,
 )
 
 private fun PlayerSettingsUiState.animeToggles() = AnimeToggles(
     androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
     androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
+    androidAnimeMotionSmoothingEnabled = androidAnimeMotionSmoothingEnabled,
 )
 
 @Composable
@@ -3802,21 +3931,27 @@ private class ExoVideoEffectsHolder {
     private var upscaleEnabled = false
     @Volatile
     private var lineSharpenEnabled = false
+    @Volatile
+    private var motionSmoothingEnabled = false
 
     fun update(
         pipelineConfigured: Boolean,
         animeBuilt: Boolean,
         upscaleEnabled: Boolean,
         lineSharpenEnabled: Boolean,
+        motionSmoothingEnabled: Boolean,
     ) {
         this.pipelineConfigured = pipelineConfigured
         this.animeBuilt = animeBuilt
         this.upscaleEnabled = upscaleEnabled
         this.lineSharpenEnabled = lineSharpenEnabled
+        this.motionSmoothingEnabled = motionSmoothingEnabled
     }
 
-    fun matches(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): Boolean =
-        this.upscaleEnabled == upscaleEnabled && this.lineSharpenEnabled == lineSharpenEnabled
+    fun matches(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean, motionSmoothingEnabled: Boolean): Boolean =
+        this.upscaleEnabled == upscaleEnabled &&
+            this.lineSharpenEnabled == lineSharpenEnabled &&
+            this.motionSmoothingEnabled == motionSmoothingEnabled
 
     fun libassRenderMode(configuredMode: String): String =
         if (animeBuilt) "VIDEO_EFFECT" else configuredMode
