@@ -160,7 +160,7 @@ internal fun CinematicTrayPanel(
                     shape = shape,
                     tint = CinematicTokens.MenuGlassTint,
                     fallback = CinematicTokens.MenuFill,
-                    blurRadius = 24.dp,
+                    blurRadius = CinematicTokens.MenuBlur,
                     rim = CinematicTokens.MenuRim,
                     isControl = false,
                 )

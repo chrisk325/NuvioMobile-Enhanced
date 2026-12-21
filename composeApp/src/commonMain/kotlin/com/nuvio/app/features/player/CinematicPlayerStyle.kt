@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -27,6 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
  * The look of the Nuvio TV "Cinema" player, carried over to mobile as the Cinematic layout: the
  * same colours, sizes and motion, so both apps read as one player.
  */
+/** True while the Cinematic layout is on: the player's other panels then open in Kyant glass too. */
+internal val LocalCinematicPanelGlass = staticCompositionLocalOf { false }
+
 internal object CinematicTokens {
     val SideMargin = 40.dp
 
@@ -50,7 +54,9 @@ internal object CinematicTokens {
     val WideMenuWidth = 600.dp
 
     /** Tint laid over the blurred video inside a glass menu: dark enough to read, light enough to see through. */
-    val MenuGlassTint = Color(0xFF111317).copy(alpha = 0.80f)
+    val MenuGlassTint = Color(0xFF111317).copy(alpha = 0.60f)
+    /** Blur under the menus and trays: heavy, so the text reads over any picture. */
+    val MenuBlur = 36.dp
     /** Tint for the round buttons and the metadata pill. */
     val ControlGlassTint = Color(0xFF202121).copy(alpha = 0.48f)
     val GlassRim = Color.White.copy(alpha = 0.07f)
