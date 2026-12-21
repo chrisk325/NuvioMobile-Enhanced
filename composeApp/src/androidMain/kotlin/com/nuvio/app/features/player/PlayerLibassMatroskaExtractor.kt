@@ -68,7 +68,10 @@ internal class NuvioAssMatroskaExtractor(
             ID_SEEK -> seekEntry()
             ID_TRACK_ENTRY -> if (!hasAssTrack) {
                 val codec = runCatching { getCurrentTrack(id).codecId }.getOrNull()
-                if (codec == CODEC_ASS || codec == CODEC_SSA) hasAssTrack = true
+                if (codec == CODEC_ASS || codec == CODEC_SSA) {
+                    hasAssTrack = true
+                    Log.i(TAG, "ASS/SSA track found; libass renders it (fonts wanted: $hasAssTrack)")
+                }
             }
             ID_ATTACHMENTS -> if (lateFontsAdded) {
                 lateFontsAdded = false
@@ -98,6 +101,7 @@ internal class NuvioAssMatroskaExtractor(
             input.readFully(data, 0, contentSize)
             fontBytes += contentSize
             assHandler.addFont(name ?: "attachment", data)
+            Log.i(TAG, "embedded font added to libass: $name ($contentSize bytes)")
             if (firstClusterPosition >= 0) lateFontsAdded = true
         } else {
             if (font && !attachmentsFetched) Log.w(TAG, "font $name skipped: $contentSize bytes")
@@ -125,7 +129,19 @@ internal class NuvioAssMatroskaExtractor(
         if (attachmentsFetched || attachmentsPosition < 0 || firstClusterPosition < 0) return
         if (attachmentsPosition < firstClusterPosition || !hasAssTrack) return
         val session = fontSession ?: return
-        val streamUri = uri ?: return
+        val streamUri = uri
+        if (streamUri == null) {
+            // The extractor was created without the stream's URI, so the font session has nothing
+            // to connect to: the file's embedded fonts never reach libass and it draws everything
+            // in the fontconfig fallback (Roboto/sans-serif) even though the styles are applied.
+            Log.w(
+                TAG,
+                "font attachments sit after the first cluster and no stream URI is known; " +
+                    "embedded fonts are not loaded and libass falls back to system fonts",
+            )
+            attachmentsFetched = true
+            return
+        }
         attachmentsFetched = true
         session.fetch(streamUri, attachmentsPosition)
     }
