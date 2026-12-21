@@ -74,6 +74,7 @@ internal fun ExoPlayer.Builder.buildWithAssSupportCompat(
     assMediaSourceFactoriesByPlayer[player] = mediaSourceFactory
     assFontSessionsByPlayer[player] = fontSession
     assHandler.init(player)
+    Log.i(TAG, "libass: ExoPlayer built with ASS support")
     // After the AssHandler's own listener, which clears the last item's fonts.
     player.addListener(object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -180,6 +181,13 @@ private fun ExtractorsFactory.withAssMkvSupportCompat(
                 TAG,
                 "libass: no Matroska extractor in this factory's chain; ASS tracks in " +
                     "MKV/WebM render without styles through Media3",
+            )
+        } else {
+            // The positive counterpart: the pipeline is wired, so an unstyled ASS render must
+            // come from something else (fonts, AssHandler state), not from a bypassed factory.
+            Log.i(
+                TAG,
+                "libass: Matroska extractor wrapped for ASS rendering (streamUriKnown=${uri != null})",
             )
         }
         return extractors
