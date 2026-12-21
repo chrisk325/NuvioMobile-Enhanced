@@ -317,8 +317,8 @@ private fun TrayText(
         },
         color = when {
             heading -> Color.White
-            muted -> Color.White.copy(alpha = 0.6f)
-            else -> Color.White.copy(alpha = 0.82f)
+            muted -> Color.White.copy(alpha = 0.75f)
+            else -> Color.White.copy(alpha = 0.95f)
         },
     )
 }

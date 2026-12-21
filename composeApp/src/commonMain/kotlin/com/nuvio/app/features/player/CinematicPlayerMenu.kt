@@ -53,7 +53,8 @@ import com.nuvio.app.core.ui.PlatformBackHandler
  */
 internal data class CinematicMenuAnchor(val lift: Dp = 147.dp, val sideMargin: Dp = CinematicTokens.SideMargin) {
     /** The menu's right edge sits a little past its button's, as on TV (22 dp for a 40 dp margin). */
-    fun menuEnd(fromEnd: Int): Dp = sideMargin - 18.dp + 45.dp * fromEnd
+    fun menuEnd(fromEnd: Int): Dp =
+        sideMargin - 18.dp + (CinematicTokens.RoundButtonSize + CinematicTokens.RoundButtonSpacing) * fromEnd
 }
 
 /** One line of a Cinematic player menu. */
@@ -168,12 +169,12 @@ internal fun CinematicPlayerMenu(
                         CinematicGlyphs.ChevronLeft,
                         contentDescription = null,
                         tint = CinematicTokens.MenuMuted,
-                        modifier = Modifier.padding(start = 6.dp, end = 6.dp).size(10.dp),
+                        modifier = Modifier.padding(start = 6.dp, end = 6.dp).size(12.dp),
                     )
                 }
                 Text(
                     text = title,
-                    style = TextStyle(fontSize = 11.25.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
                     color = CinematicTokens.MenuMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -223,7 +224,7 @@ internal fun CinematicPlayerMenu(
                             )
                             is CinematicMenuRow.Note -> Text(
                                 text = row.text,
-                                style = TextStyle(fontSize = 11.sp, lineHeight = 15.sp),
+                                style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
                                 color = CinematicTokens.MenuMuted,
                                 modifier = Modifier.padding(start = 35.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                             )
@@ -232,7 +233,7 @@ internal fun CinematicPlayerMenu(
                                     .padding(horizontal = 14.dp, vertical = 6.dp)
                                     .fillMaxWidth()
                                     .height(1.dp)
-                                    .background(Color.White.copy(alpha = 0.1f)),
+                                    .background(Color.White.copy(alpha = 0.16f)),
                             )
                         }
                     }
@@ -263,9 +264,9 @@ private fun MenuLine(
             .fillMaxWidth()
             .then(
                 if (wrap) {
-                    Modifier.heightIn(min = if (tall) 45.dp else 35.dp).padding(vertical = 4.dp)
+                    Modifier.heightIn(min = if (tall) 50.dp else 40.dp).padding(vertical = 4.dp)
                 } else {
-                    Modifier.height(if (tall) 45.dp else 35.dp)
+                    Modifier.height(if (tall) 50.dp else 40.dp)
                 },
             )
             .graphicsLayer {
@@ -304,7 +305,7 @@ private fun MenuLine(
         ) {
             Text(
                 text = label,
-                style = TextStyle(fontSize = 12.75.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+                style = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold),
                 color = content,
                 maxLines = if (wrap) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
@@ -312,7 +313,7 @@ private fun MenuLine(
             if (tall) {
                 Text(
                     text = small.orEmpty(),
-                    style = TextStyle(fontSize = 11.sp, lineHeight = 15.sp),
+                    style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
                     color = if (pressed) CinematicTokens.MenuMutedOnLight else CinematicTokens.MenuMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -337,11 +338,11 @@ private fun StepArrow(icon: ImageVector, onClick: () -> Unit) {
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.06f))
+            .background(Color.White.copy(alpha = 0.12f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
     }
 }
 

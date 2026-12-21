@@ -40,9 +40,9 @@ internal object CinematicTokens {
     val GlassFocused = Color(0xFFE8EAEB)
     val TextOnLight = Color(0xFF111113)
 
-    val MenuFill = Color(0xD91B1D21)
-    val MenuMuted = Color(0xFF8D8F8E)
-    val MenuMutedOnLight = Color(0xFF5E605F)
+    val MenuFill = Color(0xF214161A)
+    val MenuMuted = Color(0xFFC4C6C5)
+    val MenuMutedOnLight = Color(0xFF45474A)
     val MenuShape = RoundedCornerShape(25.dp)
     val MenuRowShape = RoundedCornerShape(22.5.dp)
     val MenuWidth = 360.dp
@@ -50,11 +50,11 @@ internal object CinematicTokens {
     val WideMenuWidth = 600.dp
 
     /** Tint laid over the blurred video inside a glass menu: dark enough to read, light enough to see through. */
-    val MenuGlassTint = Color(0xFF1B1D21).copy(alpha = 0.34f)
+    val MenuGlassTint = Color(0xFF111317).copy(alpha = 0.80f)
     /** Tint for the round buttons and the metadata pill. */
     val ControlGlassTint = Color(0xFF202121).copy(alpha = 0.48f)
     val GlassRim = Color.White.copy(alpha = 0.07f)
-    val MenuRim = Color.White.copy(alpha = 0.06f)
+    val MenuRim = Color.White.copy(alpha = 0.12f)
 
     const val PRESSED_SCALE = 0.95f
 
@@ -65,6 +65,12 @@ internal object CinematicTokens {
     val libraryFade = tween<Float>(150, easing = LinearEasing)
     val playerFade = tween<Float>(300, easing = LinearEasing)
     fun press(pressed: Boolean) = tween<Float>(80, easing = if (pressed) easeOut else easeIn)
+
+    /** The round buttons under the timeline (subtitles, audio, more...). */
+    val RoundButtonSize = 40.dp
+    val RoundButtonSpacing = 12.dp
+    /** The round buttons along the top (back, cast, lock...). */
+    val TopButtonSize = 44.dp
 
     /** Menus sit this far above the round buttons. */
     val MenuGap = 12.dp
