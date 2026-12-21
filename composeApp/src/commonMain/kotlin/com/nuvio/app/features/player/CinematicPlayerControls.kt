@@ -242,7 +242,7 @@ internal fun CinematicPlayerControls(
                     icon = CinematicGlyphs.Back,
                     label = stringResource(Res.string.compose_player_close),
                     onClick = actions.back,
-                    size = 38.dp,
+                    size = CinematicTokens.TopButtonSize,
                 )
                 Spacer(Modifier.weight(1f))
                 actions.cast?.let {
@@ -250,7 +250,7 @@ internal fun CinematicPlayerControls(
                         icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
                         label = stringResource(Res.string.player_cast),
                         onClick = it,
-                        size = 38.dp,
+                        size = CinematicTokens.TopButtonSize,
                         open = isCasting,
                     )
                 }
@@ -259,7 +259,7 @@ internal fun CinematicPlayerControls(
                         icon = Icons.Rounded.PictureInPictureAlt,
                         label = stringResource(Res.string.compose_player_picture_in_picture),
                         onClick = it,
-                        size = 38.dp,
+                        size = CinematicTokens.TopButtonSize,
                     )
                 }
                 actions.orientation?.let {
@@ -269,14 +269,14 @@ internal fun CinematicPlayerControls(
                             if (isPortraitPlayback) Res.string.player_action_rotate_landscape else Res.string.player_action_rotate_portrait,
                         ),
                         onClick = it,
-                        size = 38.dp,
+                        size = CinematicTokens.TopButtonSize,
                     )
                 }
                 CinematicRoundButton(
                     icon = CinematicGlyphs.Lock,
                     label = stringResource(Res.string.compose_player_lock_controls),
                     onClick = actions.lock,
-                    size = 38.dp,
+                    size = CinematicTokens.TopButtonSize,
                 )
             }
 
@@ -522,7 +522,7 @@ private fun RoundButtons(
 ) {
     Row(
         modifier = modifier.padding(bottom = 1.5.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(CinematicTokens.RoundButtonSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.liveChannels?.let {
@@ -584,7 +584,7 @@ internal fun CinematicRoundButton(
     open: Boolean = false,
     showLabel: Boolean = false,
     expandOnTap: Boolean = false,
-    size: Dp = 33.dp,
+    size: Dp = CinematicTokens.RoundButtonSize,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -606,7 +606,7 @@ internal fun CinematicRoundButton(
     Box(
         modifier = modifier
             .height(size)
-            .widthIn(min = size, max = 160.dp)
+            .widthIn(min = size, max = 180.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .cinematicButtonGlass(open = open, pressed = pressed, refraction = 6.dp)
             .clickable(interactionSource = interactions, indication = null) {
@@ -630,7 +630,7 @@ internal fun CinematicRoundButton(
                 enter = fadeIn(NuvioMotion.quick()),
                 exit = fadeOut(NuvioMotion.exit()),
             ) {
-                Text(label, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -668,7 +668,7 @@ private fun CinematicPlayPauseButton(isPlaying: Boolean, isBuffering: Boolean, o
     val description = stringResource(if (isPlaying) Res.string.compose_action_pause else Res.string.detail_btn_play)
     Box(
         modifier = Modifier
-            .size(68.dp)
+            .size(76.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .cinematicButtonGlass(open = false, pressed = pressed, refraction = 12.dp)
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)
@@ -676,13 +676,13 @@ private fun CinematicPlayPauseButton(isPlaying: Boolean, isBuffering: Boolean, o
         contentAlignment = Alignment.Center,
     ) {
         if (isBuffering) {
-            NuvioLoadingIndicator(modifier = Modifier.size(30.dp))
+            NuvioLoadingIndicator(modifier = Modifier.size(34.dp))
         } else {
             Icon(
                 imageVector = if (isPlaying) CinematicGlyphs.Pause else CinematicGlyphs.Play,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(28.dp).offset(x = if (isPlaying) 0.dp else 1.5.dp),
+                modifier = Modifier.size(32.dp).offset(x = if (isPlaying) 0.dp else 1.5.dp),
             )
         }
     }
@@ -704,7 +704,7 @@ private fun CinematicSkipButton(seconds: Int, forward: Boolean, onClick: () -> U
     )
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(56.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .cinematicButtonGlass(open = false, pressed = pressed, refraction = 8.dp)
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)
@@ -716,12 +716,12 @@ private fun CinematicSkipButton(seconds: Int, forward: Boolean, onClick: () -> U
             imageVector = if (forward) CinematicGlyphs.Replay else CinematicGlyphs.Forward,
             contentDescription = null,
             tint = ink,
-            modifier = Modifier.size(30.dp),
+            modifier = Modifier.size(34.dp),
         )
         Text(
             text = seconds.toString(),
             color = ink,
-            style = TextStyle(fontSize = 9.5.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+            style = TextStyle(fontSize = 10.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
             modifier = Modifier.offset(y = 0.5.dp),
         )
     }
