@@ -33,6 +33,8 @@ internal class NuvioAssMatroskaExtractor(
     private var attachmentName: String? = null
     private var attachmentMime: String? = null
     private var fontBytes = 0L
+    private var fontCount = 0
+    private var skippedFonts = 0
 
     /** Where the SeekHead says the Attachments element is, or -1. */
     private var attachmentsPosition = -1L
@@ -73,9 +75,12 @@ internal class NuvioAssMatroskaExtractor(
                     Log.i(TAG, "ASS/SSA track found; libass renders it (fonts wanted: $hasAssTrack)")
                 }
             }
-            ID_ATTACHMENTS -> if (lateFontsAdded) {
-                lateFontsAdded = false
-                LibassFontReload.reload(assHandler)
+            ID_ATTACHMENTS -> {
+                Log.i(TAG, "attachments read: $fontCount fonts ($fontBytes bytes) to libass, $skippedFonts skipped")
+                if (lateFontsAdded) {
+                    lateFontsAdded = false
+                    LibassFontReload.reload(assHandler)
+                }
             }
         }
         super.endMasterElement(id)
@@ -95,17 +100,39 @@ internal class NuvioAssMatroskaExtractor(
             return
         }
         val name = attachmentName
-        val font = !attachmentsFetched && LibassFontFiles.isFont(name, attachmentMime)
-        if (font && contentSize in 0..MAX_FONT_BYTES && fontBytes + contentSize <= MAX_TOTAL_FONT_BYTES) {
+        val mime = attachmentMime
+        val known = !attachmentsFetched && LibassFontFiles.isFont(name, mime)
+        val fits = contentSize in 1..MAX_FONT_BYTES && fontBytes + contentSize <= MAX_TOTAL_FONT_BYTES
+        // A font stored under a generic type and a name with no font extension is told by its bytes.
+        val maybe = !attachmentsFetched && !known && fits && LibassFontFiles.mayBeFont(name, mime) &&
+            peekLooksLikeFont(input, contentSize)
+        if ((known || maybe) && fits) {
             val data = ByteArray(contentSize)
             input.readFully(data, 0, contentSize)
             fontBytes += contentSize
+            fontCount++
             assHandler.addFont(name ?: "attachment", data)
-            Log.i(TAG, "embedded font added to libass: $name ($contentSize bytes)")
+            Log.i(TAG, "embedded font added to libass: $name [$mime] ($contentSize bytes)")
             if (firstClusterPosition >= 0) lateFontsAdded = true
         } else {
-            if (font && !attachmentsFetched) Log.w(TAG, "font $name skipped: $contentSize bytes")
+            if (known) {
+                skippedFonts++
+                Log.w(TAG, "font $name skipped: $contentSize bytes (fonts so far: $fontBytes bytes)")
+            } else if (!attachmentsFetched) {
+                Log.d(TAG, "attachment $name [$mime] is not a font")
+            }
             input.skipFully(contentSize)
+        }
+    }
+
+    /** Whether the attachment at the read position starts as a font file; reads nothing. */
+    private fun peekLooksLikeFont(input: ExtractorInput, contentSize: Int): Boolean {
+        val head = ByteArray(minOf(contentSize, FONT_SNIFF_BYTES))
+        return try {
+            input.peekFully(head, 0, head.size)
+            LibassFontFiles.looksLikeFont(head)
+        } finally {
+            input.resetPeekPosition()
         }
     }
 
@@ -161,9 +188,15 @@ internal class NuvioAssMatroskaExtractor(
         const val CODEC_ASS = "S_TEXT/ASS"
         const val CODEC_SSA = "S_TEXT/SSA"
 
-        /** nuvio-libass's limits for fonts read in order. */
-        const val MAX_FONT_BYTES = 16 shl 20
-        const val MAX_TOTAL_FONT_BYTES = 32L shl 20
+        /**
+         * Limits for fonts read in order. nuvio-libass's own (16 MB a font, 32 MB in all) dropped
+         * every font past the first 32 MB of a typeset release, which drew those lines unstyled.
+         */
+        const val MAX_FONT_BYTES = LibassFontFiles.MAX_FONT_BYTES
+        const val MAX_TOTAL_FONT_BYTES = LibassFontFiles.MAX_TOTAL_FONT_BYTES
+
+        /** Enough of an attachment to tell a font by its signature. */
+        const val FONT_SNIFF_BYTES = 16
 
         /** Media3 keeps the SeekHead entry it reads to itself; null if it has changed. */
         val seekFields: Pair<Field, Field>? by lazy {
