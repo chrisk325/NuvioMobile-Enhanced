@@ -150,7 +150,7 @@ internal fun CinematicPlayerMenu(
                     shape = CinematicTokens.MenuShape,
                     tint = CinematicTokens.MenuGlassTint,
                     fallback = CinematicTokens.MenuFill,
-                    blurRadius = 28.dp,
+                    blurRadius = CinematicTokens.MenuBlur,
                     rim = CinematicTokens.MenuRim,
                     isControl = false,
                 )

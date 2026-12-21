@@ -1397,6 +1397,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
                     showUserRatingSheet = false
                     controlsVisible = true
                 },
+                glass = LocalCinematicPanelGlass.current,
             )
         }
     }

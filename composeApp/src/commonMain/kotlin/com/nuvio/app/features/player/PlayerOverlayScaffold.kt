@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.glass.ambientLiquidGlass
 import com.nuvio.app.core.ui.PlatformBackHandler
 
 @Composable
@@ -27,6 +30,8 @@ internal fun PlayerOverlayScaffold(
     modifier: Modifier = Modifier,
     overlayTint: Color = Color.Black.copy(alpha = 0.34f),
     contentPadding: PaddingValues = PaddingValues(),
+    /** Frost the whole screen with Kyant glass behind the content (the Cinematic layout's look). */
+    glass: Boolean = LocalCinematicPanelGlass.current,
     content: @Composable BoxScope.() -> Unit,
 ) {
     PlatformBackHandler(enabled = visible, onBack = onDismiss)
@@ -48,24 +53,40 @@ internal fun PlayerOverlayScaffold(
                     onClick = onDismiss,
                 ),
         ) {
+            if (glass) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .ambientLiquidGlass(
+                            shape = RectangleShape,
+                            tint = Color.Black.copy(alpha = 0.30f),
+                            fallback = Color.Black.copy(alpha = 0.72f),
+                            blurRadius = 36.dp,
+                            refractionHeight = 0.dp,
+                            withHighlight = false,
+                        ),
+                )
+            }
+            // Over glass the shading only needs to lift the text, not hide the picture.
+            val shade = if (glass) 0.55f else 1f
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithCache {
                         val horizontalGradient = Brush.horizontalGradient(
-                            listOf(Color.Black.copy(alpha = 0.88f), Color.Transparent),
+                            listOf(Color.Black.copy(alpha = 0.88f * shade), Color.Transparent),
                         )
                         val verticalGradient = Brush.verticalGradient(
                             colorStops = arrayOf(
-                                0f to Color.Black.copy(alpha = 0.6f),
-                                0.3f to Color.Black.copy(alpha = 0.4f),
-                                0.6f to Color.Black.copy(alpha = 0.2f),
+                                0f to Color.Black.copy(alpha = 0.6f * shade),
+                                0.3f to Color.Black.copy(alpha = 0.4f * shade),
+                                0.6f to Color.Black.copy(alpha = 0.2f * shade),
                                 1f to Color.Transparent,
                             ),
                         )
                         onDrawBehind {
                             drawRect(horizontalGradient)
-                            if (overlayTint.alpha > 0f) drawRect(overlayTint)
+                            if (overlayTint.alpha > 0f && !glass) drawRect(overlayTint)
                             drawRect(verticalGradient)
                         }
                     }

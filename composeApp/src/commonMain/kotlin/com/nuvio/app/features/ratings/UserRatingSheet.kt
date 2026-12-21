@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.nuvio.app.core.ui.glass.ambientLiquidGlass
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -145,11 +146,15 @@ fun UserRatingPlayerOverlay(
     title: String,
     subtitle: String?,
     onDismiss: () -> Unit,
+    /** Kyant glass over the video instead of a solid card (the Cinematic player). */
+    glass: Boolean = false,
 ) {
+    val cardShape = RoundedCornerShape(24.dp)
+    val surface = MaterialTheme.colorScheme.surface
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
+            .background(Color.Black.copy(alpha = if (glass) 0.35f else 0.65f))
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -161,14 +166,27 @@ fun UserRatingPlayerOverlay(
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth(0.9f)
+                .then(
+                    if (glass) {
+                        Modifier.ambientLiquidGlass(
+                            shape = cardShape,
+                            tint = surface.copy(alpha = 0.62f),
+                            fallback = surface,
+                            blurRadius = 36.dp,
+                            refractionHeight = 10.dp,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {},
                 ),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            shape = cardShape,
+            color = if (glass) Color.Transparent else surface,
+            tonalElevation = if (glass) 0.dp else 6.dp,
         ) {
             UserRatingContent(
                 target = target,
