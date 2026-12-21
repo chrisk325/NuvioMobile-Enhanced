@@ -155,6 +155,15 @@ internal fun PlaybackVideoSettings(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                     )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_anime_motion_smoothing),
+                        description = stringResource(Res.string.settings_playback_anime_motion_smoothing_description),
+                        checked = settings.androidAnimeMotionSmoothingEnabled,
+                        enabled = decoderEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setAndroidAnimeMotionSmoothingEnabled,
+                    )
                 }
             }
         } else {

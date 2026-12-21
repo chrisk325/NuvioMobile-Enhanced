@@ -57,6 +57,18 @@ class AnimeEnhancementControlsTest {
     }
 
     @Test
+    fun badgeShowsMotionSmoothing() {
+        compose.setContent {
+            NuvioTheme {
+                AnimeEnhancementBadge(
+                    status = AnimeEnhancementStatus(false, false, 1920, 1080, 1920, 1080, motionSmoothingFps = 60),
+                )
+            }
+        }
+        compose.onNodeWithText("Anime4K · 60 FPS").assertIsDisplayed()
+    }
+
+    @Test
     fun badgeIsHiddenWhenNothingRuns() {
         compose.setContent {
             NuvioTheme {
@@ -95,5 +107,10 @@ class AnimeEnhancementControlsTest {
         switches[1].performClick()
         compose.waitForIdle()
         assertTrue(PlayerSettingsRepository.uiState.value.androidAnimeLineSharpenEnabled)
+        switches[2].assertIsOff()
+        switches[2].performClick()
+        compose.waitForIdle()
+        switches[2].assertIsOn()
+        assertTrue(PlayerSettingsRepository.uiState.value.androidAnimeMotionSmoothingEnabled)
     }
 }

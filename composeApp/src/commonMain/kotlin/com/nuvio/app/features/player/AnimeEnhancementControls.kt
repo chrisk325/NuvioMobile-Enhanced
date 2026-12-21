@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
+import nuvio.composeapp.generated.resources.player_anime4k_badge_motion_smoothing
 import nuvio.composeapp.generated.resources.player_anime4k_badge_sharpen
 import nuvio.composeapp.generated.resources.player_anime4k_badge_upscale
 import nuvio.composeapp.generated.resources.player_anime4k_status_active
@@ -33,6 +34,8 @@ import nuvio.composeapp.generated.resources.player_anime4k_status_off
 import nuvio.composeapp.generated.resources.player_anime4k_title
 import nuvio.composeapp.generated.resources.settings_playback_anime_line_sharpen
 import nuvio.composeapp.generated.resources.settings_playback_anime_line_sharpen_description
+import nuvio.composeapp.generated.resources.settings_playback_anime_motion_smoothing
+import nuvio.composeapp.generated.resources.settings_playback_anime_motion_smoothing_description
 import nuvio.composeapp.generated.resources.settings_playback_anime_upscale
 import nuvio.composeapp.generated.resources.settings_playback_anime_upscale_description
 import org.jetbrains.compose.resources.stringResource
@@ -51,6 +54,9 @@ internal fun animeEnhancementSummary(status: AnimeEnhancementStatus): String {
             )
         }
         if (status.lineSharpen) add(stringResource(Res.string.player_anime4k_badge_sharpen))
+        if (status.motionSmoothingFps > 0) {
+            add(stringResource(Res.string.player_anime4k_badge_motion_smoothing, status.motionSmoothingFps))
+        }
     }
     return parts.joinToString(" · ")
 }
@@ -103,7 +109,9 @@ internal fun AnimeEnhancementPanel(
 
             Spacer(Modifier.height(8.dp))
 
-            val enabled = settings.androidAnimeUpscaleEnabled || settings.androidAnimeLineSharpenEnabled
+            val enabled = settings.androidAnimeUpscaleEnabled ||
+                settings.androidAnimeLineSharpenEnabled ||
+                settings.androidAnimeMotionSmoothingEnabled
             Text(
                 text = when {
                     status != null -> stringResource(Res.string.player_anime4k_status_active, animeEnhancementSummary(status))
@@ -133,6 +141,12 @@ internal fun AnimeEnhancementPanel(
                     description = stringResource(Res.string.settings_playback_anime_line_sharpen_description),
                     checked = settings.androidAnimeLineSharpenEnabled,
                     onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
+                )
+                AnimeEnhancementToggleRow(
+                    title = stringResource(Res.string.settings_playback_anime_motion_smoothing),
+                    description = stringResource(Res.string.settings_playback_anime_motion_smoothing_description),
+                    checked = settings.androidAnimeMotionSmoothingEnabled,
+                    onCheckedChange = PlayerSettingsRepository::setAndroidAnimeMotionSmoothingEnabled,
                 )
             }
         }

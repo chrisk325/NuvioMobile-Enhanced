@@ -36,9 +36,11 @@ class AnimeSettingsDeviceLocalTest {
     fun animeSettingsAreNotExportedToProfileSync() {
         PlayerSettingsStorage.saveAndroidAnimeUpscaleEnabled(true)
         PlayerSettingsStorage.saveAndroidAnimeLineSharpenEnabled(true)
+        PlayerSettingsStorage.saveAndroidAnimeMotionSmoothingEnabled(true)
         val payload = PlayerSettingsStorage.exportToSyncPayload()
         assertFalse(payload.containsKey("android_anime_upscale_enabled"))
         assertFalse(payload.containsKey("android_anime_line_sharpen_enabled"))
+        assertFalse(payload.containsKey("android_anime_motion_smoothing_enabled"))
     }
 
     @Test

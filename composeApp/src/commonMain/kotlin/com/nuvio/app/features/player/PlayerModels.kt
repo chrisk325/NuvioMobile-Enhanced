@@ -352,7 +352,25 @@ data class AnimeEnhancementStatus(
     val sourceHeight: Int,
     val outputWidth: Int,
     val outputHeight: Int,
+    /** Frame rate motion smoothing interpolates to, or 0 when it is not running. */
+    val motionSmoothingFps: Int = 0,
 )
+
+/** Adds a running motion smoother to [this], which may be null when no Anime4K shader runs. */
+internal fun AnimeEnhancementStatus?.withMotionSmoothing(fps: Int, videoWidth: Int, videoHeight: Int): AnimeEnhancementStatus? =
+    when {
+        fps <= 0 -> this?.takeIf { it.lineSharpen || it.upscale }?.copy(motionSmoothingFps = 0)
+        this != null -> copy(motionSmoothingFps = fps)
+        else -> AnimeEnhancementStatus(
+            lineSharpen = false,
+            upscale = false,
+            sourceWidth = videoWidth,
+            sourceHeight = videoHeight,
+            outputWidth = videoWidth,
+            outputHeight = videoHeight,
+            motionSmoothingFps = fps,
+        )
+    }
 
 data class PlayerNowPlayingInfo(
     val title: String,

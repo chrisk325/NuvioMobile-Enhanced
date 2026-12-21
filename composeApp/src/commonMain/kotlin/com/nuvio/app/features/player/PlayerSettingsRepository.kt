@@ -82,6 +82,7 @@ data class PlayerSettingsUiState(
     val androidLibmpvUserConfig: String = "",
     val androidAnimeUpscaleEnabled: Boolean = false,
     val androidAnimeLineSharpenEnabled: Boolean = false,
+    val androidAnimeMotionSmoothingEnabled: Boolean = false,
     val androidExoChaptersEnabled: Boolean = false,
     val chapterTitleEnabled: Boolean = true,
     val rememberAudioDelayPerDevice: Boolean = true,
@@ -233,6 +234,7 @@ object PlayerSettingsRepository {
     private var androidLibmpvUserConfig = ""
     private var androidAnimeUpscaleEnabled = false
     private var androidAnimeLineSharpenEnabled = false
+    private var androidAnimeMotionSmoothingEnabled = false
     private var androidExoChaptersEnabled = false
     private var chapterTitleEnabled = true
     private var rememberAudioDelayPerDevice = true
@@ -370,6 +372,7 @@ object PlayerSettingsRepository {
         androidLibmpvUserConfig = ""
         androidAnimeUpscaleEnabled = false
         androidAnimeLineSharpenEnabled = false
+        androidAnimeMotionSmoothingEnabled = false
         androidExoChaptersEnabled = false
         chapterTitleEnabled = true
         rememberAudioDelayPerDevice = true
@@ -545,6 +548,7 @@ object PlayerSettingsRepository {
         androidLibmpvUserConfig = PlayerSettingsStorage.loadAndroidLibmpvUserConfig().orEmpty()
         androidAnimeUpscaleEnabled = PlayerSettingsStorage.loadAndroidAnimeUpscaleEnabled() ?: false
         androidAnimeLineSharpenEnabled = PlayerSettingsStorage.loadAndroidAnimeLineSharpenEnabled() ?: false
+        androidAnimeMotionSmoothingEnabled = PlayerSettingsStorage.loadAndroidAnimeMotionSmoothingEnabled() ?: false
         androidExoChaptersEnabled = PlayerSettingsStorage.loadAndroidExoChaptersEnabled() ?: false
         chapterTitleEnabled = PlayerSettingsStorage.loadChapterTitleEnabled() ?: true
         rememberAudioDelayPerDevice = PlayerSettingsStorage.loadRememberAudioDelayPerDevice() ?: true
@@ -1073,6 +1077,14 @@ object PlayerSettingsRepository {
         androidAnimeLineSharpenEnabled = enabled
         publish()
         PlayerSettingsStorage.saveAndroidAnimeLineSharpenEnabled(enabled)
+    }
+
+    fun setAndroidAnimeMotionSmoothingEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (androidAnimeMotionSmoothingEnabled == enabled) return
+        androidAnimeMotionSmoothingEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveAndroidAnimeMotionSmoothingEnabled(enabled)
     }
 
     fun setAndroidExoChaptersEnabled(enabled: Boolean) {
@@ -1818,6 +1830,7 @@ object PlayerSettingsRepository {
             androidLibmpvUserConfig = androidLibmpvUserConfig,
             androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
             androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
+            androidAnimeMotionSmoothingEnabled = androidAnimeMotionSmoothingEnabled,
             androidExoChaptersEnabled = androidExoChaptersEnabled,
             chapterTitleEnabled = chapterTitleEnabled,
             rememberAudioDelayPerDevice = rememberAudioDelayPerDevice,

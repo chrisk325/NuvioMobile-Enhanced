@@ -6,10 +6,12 @@ import android.util.Log
 import android.view.WindowManager
 import androidx.media3.common.Effect
 import androidx.media3.common.util.UnstableApi
+import com.nuvio.app.cappedDisplayRefreshRate
 import com.nuvio.app.features.player.AnimeEnhancementStatus
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 internal object AnimeShaders {
     private const val TAG = "AnimeShaders"
@@ -48,12 +50,48 @@ internal object AnimeShaders {
         }
     }
 
+    /** Motion smoothing interpolates to at most this frame rate. */
+    const val MOTION_SMOOTHING_MAX_FPS = 60
+
+    /**
+     * The frame rate motion smoothing interpolates to on this device: 60, or the display's
+     * refresh rate when that is lower.
+     */
+    fun motionSmoothingTargetFps(context: Context): Int =
+        context.cappedDisplayRefreshRate(MOTION_SMOOTHING_MAX_FPS.toFloat()).roundToInt()
+            .coerceIn(1, MOTION_SMOOTHING_MAX_FPS)
+
+    /**
+     * The Anime4K effects for ExoPlayer, in order: the upscale and line sharpen shaders, then
+     * motion smoothing, so the in-between frames come from the enhanced frames.
+     */
     @UnstableApi
     fun exoVideoEffects(
         context: Context,
         upscaleEnabled: Boolean,
         lineSharpenEnabled: Boolean,
+        motionSmoothingEnabled: Boolean = false,
         statusTracker: AnimeShaderStatusTracker? = null,
+        motionSmoothingTracker: MotionSmoothingTracker? = null,
+    ): List<Effect> {
+        val motionSmoothing = if (motionSmoothingEnabled) {
+            runCatching {
+                listOf<Effect>(MotionSmoothingEffect(motionSmoothingTargetFps(context), motionSmoothingTracker))
+            }.onFailure { error ->
+                Log.w(TAG, "Unable to prepare motion smoothing for ExoPlayer", error)
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        return shaderEffects(context, upscaleEnabled, lineSharpenEnabled, statusTracker) + motionSmoothing
+    }
+
+    @UnstableApi
+    private fun shaderEffects(
+        context: Context,
+        upscaleEnabled: Boolean,
+        lineSharpenEnabled: Boolean,
+        statusTracker: AnimeShaderStatusTracker?,
     ): List<Effect> {
         if (!upscaleEnabled && !lineSharpenEnabled) return emptyList()
         return runCatching {
