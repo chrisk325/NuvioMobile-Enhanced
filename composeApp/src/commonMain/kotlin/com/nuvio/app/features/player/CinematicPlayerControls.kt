@@ -424,6 +424,12 @@ internal fun CinematicPlayerControls(
                             chapters = chapters,
                             positionMs = displayedPositionMs,
                             modifier = Modifier.align(Alignment.Center).widthIn(max = 220.dp),
+                            onClick = actions.chapters?.let { openChapters ->
+                                {
+                                    actions.interaction()
+                                    openChapters()
+                                }
+                            },
                         )
                     }
                     if (trays != null) {
