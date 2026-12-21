@@ -47,8 +47,13 @@ class WeTrakrWatchedSyncAdapter internal constructor(
     }
 
     override suspend fun delete(profileId: Int, items: Collection<WatchedItem>) {
-        if (items.isEmpty()) return
-        writes.removeFromHistory(profileId, items.map { it.reference() })
+        // A whole-series mark is Nuvio's local "fully watched" flag, not a WeTrakr play. Removing it
+        // (as series reconciliation does when a new episode airs) must not reach WeTrakr: a show with no
+        // episodes goes to /sync/tracking/remove/all and deletes every play of the series. Episodes the
+        // user unmarks are sent individually, so only those reach the tracker.
+        val removable = weTrakrRemovableWatchedItems(items)
+        if (removable.isEmpty()) return
+        writes.removeFromHistory(profileId, removable.map { it.reference() })
     }
 
     private fun scope(profileId: Int) = sync.currentScope().also {
@@ -65,6 +70,9 @@ class WeTrakrWatchedSyncAdapter internal constructor(
         episodeNumber = episode,
     )
 }
+
+internal fun weTrakrRemovableWatchedItems(items: Collection<WatchedItem>): List<WatchedItem> =
+    items.filterNot(WatchedItem::isWholeSeriesMark)
 
 private fun WatchedItem.isWholeSeriesMark(): Boolean =
     season == null && episode == null && type.trim().lowercase() !in setOf("movie", "film")
