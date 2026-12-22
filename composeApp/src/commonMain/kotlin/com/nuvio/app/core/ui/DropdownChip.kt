@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,35 +13,29 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 data class NuvioDropdownOption(
     val key: String,
     val label: String,
-    /** A smaller second line, shown where the options open as a menu. */
+    /** A smaller second line. */
     val detail: String? = null,
 )
 
-/** A pill that picks one of [options], from a sheet or, with [asMenu], a glass menu dropping down from it. */
+/** A pill that picks one of [options] from a glass menu dropping down from it. */
 @Composable
 fun NuvioDropdownChip(
     title: String,
@@ -54,7 +46,6 @@ fun NuvioDropdownChip(
     onSelected: (NuvioDropdownOption) -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
-    asMenu: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
     var isOpen by remember { mutableStateOf(false) }
@@ -90,20 +81,8 @@ fun NuvioDropdownChip(
                 tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
             )
         }
-        if (asMenu) {
-            NuvioDropdownPickerMenu(
-                expanded = isOpen,
-                options = options,
-                selectedKey = selectedKey,
-                onDismissed = { isOpen = false },
-                onSelected = onSelected,
-            )
-        }
-    }
-
-    if (isOpen && !asMenu) {
-        NuvioDropdownPickerSheet(
-            title = title,
+        NuvioDropdownPickerMenu(
+            expanded = isOpen,
             options = options,
             selectedKey = selectedKey,
             onDismissed = { isOpen = false },
@@ -164,86 +143,3 @@ private const val MenuNarrowLabelLength = 16
 private val MenuNarrowWidth = 200.dp
 private val MenuWideWidth = 280.dp
 private val MenuLongListHeight = 360.dp
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NuvioDropdownPickerSheet(
-    title: String,
-    options: List<NuvioDropdownOption>,
-    selectedKey: String?,
-    onDismissed: () -> Unit,
-    onSelected: (NuvioDropdownOption) -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-    val dismiss: () -> Unit = {
-        coroutineScope.launch {
-            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismissed)
-        }
-    }
-    NuvioDropdownOptionsSheet(
-        title = title,
-        options = options,
-        selectedKey = selectedKey,
-        sheetState = sheetState,
-        onDismiss = dismiss,
-        onSelected = { option ->
-            onSelected(option)
-            dismiss()
-        },
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NuvioDropdownOptionsSheet(
-    title: String,
-    options: List<NuvioDropdownOption>,
-    selectedKey: String?,
-    sheetState: SheetState,
-    onDismiss: () -> Unit,
-    onSelected: (NuvioDropdownOption) -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    NuvioModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = nuvioSafeBottomPadding(tokens.spacing.screenHorizontal)),
-        ) {
-            Text(
-                text = title,
-                modifier = Modifier.padding(horizontal = tokens.spacing.screenHorizontal, vertical = NuvioTokens.Space.s14),
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.colors.textPrimary,
-            )
-            NuvioBottomSheetDivider()
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = tokens.breakpoints.largePhone),
-            ) {
-                items(options) { option ->
-                    NuvioBottomSheetActionRow(
-                        title = option.label,
-                        onClick = { onSelected(option) },
-                        selected = option.key == selectedKey,
-                        trailingContent = {
-                            if (option.key == selectedKey) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = tokens.colors.accent,
-                                    modifier = Modifier.size(tokens.icons.md),
-                                )
-                            }
-                        },
-                    )
-                }
-            }
-        }
-    }
-}

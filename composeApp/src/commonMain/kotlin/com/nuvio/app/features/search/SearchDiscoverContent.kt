@@ -116,7 +116,6 @@ internal fun DiscoverFilterRow(
             options = state.typeOptions.map { NuvioDropdownOption(key = it, label = it.displayTypeLabel()) },
             enabled = state.typeOptions.isNotEmpty(),
             onSelected = { onTypeSelected(it.key) },
-            asMenu = true,
         )
         val selectedCatalog = state.selectedCatalog
         // Names of different addons' catalogs can be alike, so then each says whose it is.
@@ -134,7 +133,6 @@ internal fun DiscoverFilterRow(
             },
             enabled = state.catalogOptions.isNotEmpty(),
             onSelected = { onCatalogSelected(it.key) },
-            asMenu = true,
         )
         val genreOptions = buildList {
             if (selectedCatalog?.genreRequired != true) {
@@ -151,7 +149,6 @@ internal fun DiscoverFilterRow(
             onSelected = { option ->
                 onGenreSelected(option.key.ifBlank { null })
             },
-            asMenu = true,
         )
     }
 }
