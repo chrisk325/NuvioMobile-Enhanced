@@ -110,6 +110,7 @@ import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.home_empty_no_sources_title
 import nuvio.composeapp.generated.resources.search_empty_no_sources_message
 import nuvio.composeapp.generated.resources.compose_search_clear
+import nuvio.composeapp.generated.resources.compose_search_discover_title
 import nuvio.composeapp.generated.resources.compose_search_empty_failed_message
 import nuvio.composeapp.generated.resources.compose_search_empty_failed_title
 import nuvio.composeapp.generated.resources.compose_search_empty_no_results_message
@@ -523,9 +524,12 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            DiscoverHeadline(
-                                state = discoverUiState,
-                                onCatalogSelected = SearchRepository::selectDiscoverCatalog,
+                            Text(
+                                text = stringResource(Res.string.compose_search_discover_title),
+                                style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
                             searchAction()
@@ -572,10 +576,9 @@ fun SearchScreen(
                     if (query.isBlank()) {
                         DiscoverFilterRow(
                             state = discoverUiState,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 6.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                             onTypeSelected = SearchRepository::selectDiscoverType,
+                            onCatalogSelected = SearchRepository::selectDiscoverCatalog,
                             onGenreSelected = SearchRepository::selectDiscoverGenre,
                         )
                     }

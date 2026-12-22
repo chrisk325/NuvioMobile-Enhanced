@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ fun Menu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(NuvioTokens.Space.none, NuvioTokens.Space.s6),
+    containerColor: Color = MaterialTheme.nuvio.colors.surfacePopover,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -47,7 +49,7 @@ fun Menu(
         onDismissRequest = onDismissRequest,
         modifier = modifier
             .widthIn(min = MenuMinWidth)
-            .nuvioOverlayGlass(glassBackdrop, MenuShape, tokens.colors.surfacePopover),
+            .nuvioOverlayGlass(glassBackdrop, MenuShape, containerColor),
         offset = offset,
         shape = MenuShape,
         containerColor = Color.Transparent,
@@ -65,6 +67,8 @@ fun MenuItem(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     enabled: Boolean = true,
+    detail: String? = null,
+    maxLines: Int = 1,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
@@ -78,15 +82,25 @@ fun MenuItem(
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else null,
-            color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else null,
+                color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         if (selected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
