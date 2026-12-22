@@ -5,6 +5,7 @@ import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,12 +18,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.core.ui.NuvioDropdownTitle
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
@@ -36,33 +37,12 @@ internal fun LazyListScope.discoverContent(
     isSourceLoading: Boolean,
     columns: Int,
     networkCondition: NetworkCondition,
-    onTypeSelected: (String) -> Unit,
-    onCatalogSelected: (String) -> Unit,
-    onGenreSelected: (String?) -> Unit,
     onRetry: (() -> Unit)? = null,
     watchedKeys: Set<String> = emptySet(),
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
 ) {
-    state.selectedCatalog?.let { selectedCatalog ->
-        item {
-            Text(
-                text = stringResource(
-                    Res.string.discover_catalog_context,
-                    selectedCatalog.addonName,
-                    selectedCatalog.type.displayTypeLabel(),
-                ),
-                modifier = Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-
     when {
         (state.isLoading || isSourceLoading) && state.items.isEmpty() -> {
             items(2, contentType = { DiscoverSkeletonRowContentType }) {
@@ -119,11 +99,50 @@ internal fun LazyListScope.discoverContent(
 private const val DiscoverPosterRowContentType = "discover_poster_row"
 private const val DiscoverSkeletonRowContentType = "discover_skeleton_row"
 
+/** The selected catalog as the screen's headline. Tapping it picks another catalog. */
+@Composable
+internal fun DiscoverHeadline(
+    state: DiscoverUiState,
+    onCatalogSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedCatalog = state.selectedCatalog
+    val screenTitle = stringResource(Res.string.compose_search_discover_title)
+    Column(modifier = modifier) {
+        if (selectedCatalog != null) {
+            Text(
+                text = screenTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        NuvioDropdownTitle(
+            title = stringResource(Res.string.discover_select_catalog),
+            label = selectedCatalog?.catalogName ?: screenTitle,
+            selectedKey = state.selectedCatalogKey,
+            options = state.catalogOptions.map { option -> NuvioDropdownOption(key = option.key, label = option.catalogName) },
+            onSelected = { onCatalogSelected(it.key) },
+        )
+        if (selectedCatalog != null) {
+            Text(
+                text = stringResource(
+                    Res.string.discover_catalog_context,
+                    selectedCatalog.addonName,
+                    selectedCatalog.type.displayTypeLabel(),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 internal fun DiscoverFilterRow(
     state: DiscoverUiState,
     onTypeSelected: (String) -> Unit,
-    onCatalogSelected: (String) -> Unit,
     onGenreSelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -139,15 +158,6 @@ internal fun DiscoverFilterRow(
             enabled = state.typeOptions.isNotEmpty(),
             onSelected = { onTypeSelected(it.key) },
         )
-        NuvioDropdownChip(
-            title = stringResource(Res.string.discover_select_catalog),
-            label = state.selectedCatalog?.catalogName ?: stringResource(Res.string.discover_catalog),
-            selectedKey = state.selectedCatalogKey,
-            options = state.catalogOptions.map { option -> NuvioDropdownOption(key = option.key, label = option.catalogName) },
-            enabled = state.catalogOptions.isNotEmpty(),
-            onSelected = { onCatalogSelected(it.key) },
-        )
-
         val selectedCatalog = state.selectedCatalog
         val genreOptions = buildList {
             if (selectedCatalog?.genreRequired != true) {

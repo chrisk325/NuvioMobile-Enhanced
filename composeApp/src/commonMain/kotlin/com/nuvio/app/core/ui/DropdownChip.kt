@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 data class NuvioDropdownOption(
@@ -37,7 +38,6 @@ data class NuvioDropdownOption(
     val label: String,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NuvioDropdownChip(
     title: String,
@@ -51,8 +51,6 @@ fun NuvioDropdownChip(
 ) {
     val tokens = MaterialTheme.nuvio
     var isSheetVisible by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
 
     Row(
         modifier = modifier
@@ -86,30 +84,93 @@ fun NuvioDropdownChip(
     }
 
     if (isSheetVisible) {
-        NuvioDropdownOptionsSheet(
+        NuvioDropdownPickerSheet(
             title = title,
             options = options,
             selectedKey = selectedKey,
-            sheetState = sheetState,
-            onDismiss = {
-                coroutineScope.launch {
-                    dismissNuvioBottomSheet(
-                        sheetState = sheetState,
-                        onDismiss = { isSheetVisible = false },
-                    )
-                }
-            },
-            onSelected = { option ->
-                onSelected(option)
-                coroutineScope.launch {
-                    dismissNuvioBottomSheet(
-                        sheetState = sheetState,
-                        onDismiss = { isSheetVisible = false },
-                    )
-                }
-            },
+            onDismissed = { isSheetVisible = false },
+            onSelected = onSelected,
         )
     }
+}
+
+/** A dropdown whose label is a screen's headline, for the choice the whole screen is about. */
+@Composable
+fun NuvioDropdownTitle(
+    title: String,
+    label: String,
+    selectedKey: String?,
+    options: List<NuvioDropdownOption>,
+    onSelected: (NuvioDropdownOption) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    val enabled = options.isNotEmpty()
+    var isSheetVisible by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier
+            .clip(tokens.shapes.compactCard)
+            .clickable(enabled = enabled, onClickLabel = title) { isSheetVisible = true },
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.displayLarge,
+            color = tokens.colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (enabled) {
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+                tint = tokens.colors.textMuted,
+            )
+        }
+    }
+
+    if (isSheetVisible) {
+        NuvioDropdownPickerSheet(
+            title = title,
+            options = options,
+            selectedKey = selectedKey,
+            onDismissed = { isSheetVisible = false },
+            onSelected = onSelected,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NuvioDropdownPickerSheet(
+    title: String,
+    options: List<NuvioDropdownOption>,
+    selectedKey: String?,
+    onDismissed: () -> Unit,
+    onSelected: (NuvioDropdownOption) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    val dismiss: () -> Unit = {
+        coroutineScope.launch {
+            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismissed)
+        }
+    }
+    NuvioDropdownOptionsSheet(
+        title = title,
+        options = options,
+        selectedKey = selectedKey,
+        sheetState = sheetState,
+        onDismiss = dismiss,
+        onSelected = { option ->
+            onSelected(option)
+            dismiss()
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
