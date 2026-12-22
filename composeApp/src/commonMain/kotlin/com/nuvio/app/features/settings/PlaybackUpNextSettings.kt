@@ -25,9 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.player.MAX_STILL_WATCHING_EPISODE_THRESHOLD
 import com.nuvio.app.features.player.MIN_STILL_WATCHING_EPISODE_THRESHOLD
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.streams.SmartStreamSettingsRepository
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -40,6 +42,7 @@ internal fun PlaybackUpNextSettings(
     settings: PlayerSettingsUiState,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
+    val smartStreamSettings by SmartStreamSettingsRepository.state.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_section_next_episode),
@@ -94,7 +97,10 @@ internal fun PlaybackUpNextSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setStreamAutoPlayPreferBingeGroup,
                 )
-                if (settings.streamAutoPlayPreferBingeGroup) {
+                // Does nothing while auto-play is off.
+                if (settings.streamAutoPlayPreferBingeGroup &&
+                    (smartStreamSettings.autoPlay || settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL)
+                ) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_reuse_binge_group),

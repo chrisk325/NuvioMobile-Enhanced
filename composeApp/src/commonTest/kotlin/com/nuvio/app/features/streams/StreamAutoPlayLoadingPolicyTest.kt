@@ -65,7 +65,6 @@ class StreamAutoPlayLoadingPolicyTest {
         val settings = listOf(
             autoPlaySettings,
             PlayerSettingsUiState(streamReuseLastLinkEnabled = true),
-            PlayerSettingsUiState(streamAutoPlayReuseBingeGroup = true),
         )
 
         settings.forEach { playerSettings ->
@@ -91,22 +90,15 @@ class StreamAutoPlayLoadingPolicyTest {
     }
 
     @Test
-    fun `manual binge group reuse waits for playback before rotating`() {
-        val settings = PlayerSettingsUiState(streamAutoPlayReuseBingeGroup = true)
-        val state = StreamsUiState(
-            requestToken = "new",
-            autoPlayDecided = true,
-            isDirectAutoPlayFlow = true,
-            showDirectAutoPlayOverlay = true,
+    fun `binge group reuse does not auto-play while auto-play is off`() {
+        val settings = PlayerSettingsUiState(
+            streamAutoPlayMode = StreamAutoPlayMode.MANUAL,
+            streamAutoPlayPreferBingeGroup = true,
+            streamAutoPlayReuseBingeGroup = true,
         )
 
-        assertTrue(state.shouldShowAutoPlayLoading("new", settings, false))
-        assertFalse(state.shouldUseLandscapeAutoPlayLoading("new", settings, false))
-        val stream = StreamItem(url = "https://example.com/episode.mp4", addonName = "Test", addonId = "test")
-        assertFalse(
-            state.copy(autoPlayStream = stream)
-                .shouldUseLandscapeAutoPlayLoading("new", settings, false),
-        )
+        assertFalse(StreamAutoPlayPolicy.isEffectivelyEnabled(settings))
+        assertFalse(StreamsUiState().shouldShowAutoPlayLoading("new", settings, false))
     }
 
     @Test
