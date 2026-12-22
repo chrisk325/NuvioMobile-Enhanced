@@ -63,6 +63,11 @@ internal class SeekPreviewFrame(val positionMs: Long, val bitmap: ImageBitmap)
 internal class SeekPreviewController(
     private val url: String,
     private val headers: Map<String, String>,
+    /**
+     * Opens the stream for thumbnails only once the time line is dragged, and lets it go afterwards.
+     * Otherwise thumbnails are fetched ahead during playback, over a second connection and decoder.
+     */
+    private val onlyWhileScrubbing: Boolean = false,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val decodeDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -111,6 +116,7 @@ internal class SeekPreviewController(
         if (isUnavailable || durationMs <= 0L) return
         if (openFeed() != null) {
             scrubbing = true
+            releaseJob?.cancel()
             warmJob?.cancel()
             prefetchJob?.cancel()
             feedWarming = false
@@ -133,12 +139,12 @@ internal class SeekPreviewController(
     }
 
     fun warmUpFeed(positionMs: Long, durationMs: Long) {
-        if (isUnavailable || durationMs <= 0L || scrubbing) return
+        if (onlyWhileScrubbing || isUnavailable || durationMs <= 0L || scrubbing) return
         if (openFeed() != null) warmUp(positionMs, durationMs)
     }
 
     fun warmUp(positionMs: Long, durationMs: Long) {
-        if (isUnavailable || durationMs <= 0L || scrubbing) return
+        if (onlyWhileScrubbing || isUnavailable || durationMs <= 0L || scrubbing) return
         if (openFeed() != null) {
             val target = positionMs.coerceIn(0L, durationMs)
             feedDurationMs = durationMs
@@ -177,7 +183,11 @@ internal class SeekPreviewController(
             feedWanted = null
             feedAskJob?.cancel()
             feedAskJob = null
-            if (hasSucceeded) startPrefetch()
+            if (onlyWhileScrubbing) {
+                scheduleRelease()
+            } else if (hasSucceeded) {
+                startPrefetch()
+            }
             return
         }
         requests.value = null
@@ -290,7 +300,7 @@ internal class SeekPreviewController(
     }
 
     private fun startPrefetch() {
-        if (disposed || scrubbing || feed == null || feedDurationMs <= 0L) return
+        if (onlyWhileScrubbing || disposed || scrubbing || feed == null || feedDurationMs <= 0L) return
         if (prefetchJob?.isActive == true) return
         val durationMs = feedDurationMs
         val anchorMs = feedAnchorMs.coerceIn(0L, durationMs)
@@ -328,8 +338,20 @@ internal class SeekPreviewController(
             delay(IdleReleaseMs)
             if (scrubbing) return@launch
             requests.value = null
+            releaseFeed()
             releaseConnection()
         }
+    }
+
+    /** Closes the thumbnail feed; the next drag opens it again. Its thumbnails are kept. */
+    private fun releaseFeed() {
+        val activeFeed = feed ?: return
+        feed = null
+        feedOpened = false
+        feedFallbackJob?.cancel()
+        feedFallbackJob = null
+        activeFeed.close()
+        InAppLogger.debug(LogTag, "thumbnail feed released")
     }
 
     private fun releaseConnection() {
@@ -452,9 +474,10 @@ internal fun bucketFor(positionMs: Long, durationMs: Long): Long {
 internal fun rememberSeekPreviewController(
     url: String?,
     headers: Map<String, String>,
+    onlyWhileScrubbing: Boolean = false,
 ): SeekPreviewController? {
-    val controller = remember(url, headers) {
-        url?.let { SeekPreviewController(it, headers) }
+    val controller = remember(url, headers, onlyWhileScrubbing) {
+        url?.let { SeekPreviewController(it, headers, onlyWhileScrubbing) }
     }
     DisposableEffect(controller) {
         onDispose { controller?.dispose() }

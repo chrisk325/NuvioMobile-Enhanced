@@ -44,6 +44,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,6 +123,31 @@ internal class CinematicPlayerActions(
     val interaction: () -> Unit,
 )
 
+/**
+ * Where playback is, read only by what shows it. Passing the times down as values would recompose
+ * every button, glass included, four times a second.
+ */
+@Stable
+internal class CinematicClock(
+    private val snapshot: () -> PlayerPlaybackSnapshot,
+    private val scrubbedMs: () -> Long?,
+) {
+    /** The time shown: the finger's while scrubbing, else the video's. */
+    val positionMs: Long get() = scrubbedMs() ?: snapshot().positionMs
+
+    fun progress(durationMs: Long): Float =
+        if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+
+    fun played(durationMs: Long): Float =
+        if (durationMs > 0) snapshot().positionMs.coerceIn(0L, durationMs).toFloat() / durationMs else 0f
+
+    fun buffered(durationMs: Long): Float {
+        if (durationMs <= 0) return 0f
+        val now = snapshot()
+        return now.bufferedPositionMs.coerceIn(now.positionMs.coerceIn(0L, durationMs), durationMs).toFloat() / durationMs
+    }
+}
+
 /** Which Cinematic menu is open; its round button is drawn lit. */
 internal enum class CinematicMenu { Subtitles, Audio, More }
 
@@ -141,7 +168,7 @@ internal fun CinematicPlayerControls(
     releaseInfo: String?,
     badges: List<StreamBadge>,
     playbackSnapshot: PlayerPlaybackSnapshot,
-    displayedPositionMs: Long,
+    clock: CinematicClock,
     chapters: List<PlayerChapter>,
     resizeMode: PlayerResizeMode,
     metrics: PlayerLayoutMetrics,
@@ -374,17 +401,13 @@ internal fun CinematicPlayerControls(
                 }
                 }
                 if (isLive) {
-                    Text(
-                        text = formatPlaybackTime(displayedPositionMs),
-                        style = CinematicTokens.TimeText,
-                        color = Color.White,
-                        modifier = Modifier.padding(top = 10.5.dp),
-                    )
+                    ElapsedTime(clock, Modifier.padding(top = 10.5.dp), maxLines = Int.MAX_VALUE)
                 } else {
+                    val chapterIndex by remember(chapters, clock) {
+                        derivedStateOf { PlayerChapters.indexAt(chapters, clock.positionMs) }
+                    }
                     CinematicTimeline(
-                        playedMs = playbackSnapshot.positionMs,
-                        positionMs = displayedPositionMs,
-                        bufferedMs = playbackSnapshot.bufferedPositionMs,
+                        clock = clock,
                         durationMs = playbackSnapshot.durationMs,
                         chapters = chapters,
                         paused = paused,
@@ -422,7 +445,8 @@ internal fun CinematicPlayerControls(
                         }
                         PlayerChapterTitle(
                             chapters = chapters,
-                            positionMs = displayedPositionMs,
+                            // Any time in the chapter names it; its start only changes with the chapter.
+                            positionMs = chapters.getOrNull(chapterIndex)?.startMs ?: -1L,
                             modifier = Modifier.align(Alignment.Center).widthIn(max = 220.dp),
                             onClick = actions.chapters?.let { openChapters ->
                                 {
@@ -433,7 +457,6 @@ internal fun CinematicPlayerControls(
                         )
                     }
                     if (trays != null) {
-                        val chapterIndex = PlayerChapters.indexAt(chapters, displayedPositionMs)
                         CinematicTrayPanel(
                             content = trays,
                             open = openTray,
@@ -739,9 +762,7 @@ private fun CinematicSkipButton(seconds: Int, forward: Boolean, onClick: () -> U
  */
 @Composable
 private fun CinematicTimeline(
-    playedMs: Long,
-    positionMs: Long,
-    bufferedMs: Long,
+    clock: CinematicClock,
     durationMs: Long,
     chapters: List<PlayerChapter>,
     paused: Boolean,
@@ -755,9 +776,6 @@ private fun CinematicTimeline(
     val description = stringResource(Res.string.player_seek_position)
     // A hold to speed up or a skip turns the head into a pill for a moment.
     val badge = LocalCinematicSeekBadge.current.takeIf { !scrubbing }
-    val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val played = if (durationMs > 0) (playedMs.coerceIn(0L, durationMs).toFloat() / durationMs) else 0f
-    val buffered = if (durationMs > 0) (bufferedMs.coerceIn(playedMs.coerceAtLeast(0L), durationMs).toFloat() / durationMs) else 0f
     val headHeight by animateDpAsState(
         if (scrubbing) 19.dp else if (dimmed) 7.dp else 8.dp,
         NuvioMotion.quick(),
@@ -836,8 +854,8 @@ private fun CinematicTimeline(
                         val headPx = headHeight.toPx()
                         onDrawBehind {
                             clipPath(bar) {
-                                val playedX = size.width * played
-                                val bufferedX = size.width * buffered
+                                val playedX = size.width * clock.played(durationMs)
+                                val bufferedX = size.width * clock.buffered(durationMs)
                                 drawRect(if (dimmed) CinematicTokens.Buffered else CinematicTokens.Played, size = Size(playedX, size.height))
                                 drawRect(CinematicTokens.Buffered, Offset(playedX, 0f), Size(bufferedX - playedX, size.height))
                                 drawRect(CinematicTokens.Remaining, Offset(bufferedX, 0f), Size(size.width - bufferedX, size.height))
@@ -851,7 +869,7 @@ private fun CinematicTimeline(
                                 }
                             }
                             if (badge != null) return@onDrawBehind
-                            val at = size.width * progress
+                            val at = size.width * clock.progress(durationMs)
                             drawRect(
                                 Color.White,
                                 Offset(
@@ -866,13 +884,13 @@ private fun CinematicTimeline(
             if (badge != null) {
                 CinematicSeekBadgePill(
                     badge = badge,
-                    modifier = Modifier.matchParentSize().cinematicBadgeAt(progress, CinematicBadgeCenterY),
+                    modifier = Modifier.matchParentSize().cinematicBadgeAt(clock.progress(durationMs), CinematicBadgeCenterY),
                 )
             }
-            SeekPreviewOverlay(
+            TimelinePreview(
                 controller = seekPreview,
                 active = scrubbing,
-                positionMs = positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L)),
+                clock = clock,
                 durationMs = durationMs,
                 modifier = Modifier.matchParentSize(),
             )
@@ -888,23 +906,50 @@ private fun CinematicTimeline(
                 // Centred under the head, and never over the ends.
                 modifier = Modifier.layout { measurable, constraints ->
                     val text = measurable.measure(constraints.copy(minWidth = 0))
-                    val x = (constraints.maxWidth * progress - text.width / 2f)
+                    val x = (constraints.maxWidth * clock.progress(durationMs) - text.width / 2f)
                         .coerceIn(3.dp.toPx(), (constraints.maxWidth - text.width - 76.dp.toPx()).coerceAtLeast(3.dp.toPx()))
                     layout(constraints.maxWidth, text.height) { text.place(x.toInt(), 0) }
                 },
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(formatPlaybackTime(positionMs), style = CinematicTokens.TimeText, color = Color.White, maxLines = 1)
+                ElapsedTime(clock)
                 if (paused) Icon(CinematicGlyphs.PauseRing, null, Modifier.size(15.dp), tint = Color.White)
             }
-            Text(
-                text = "-" + formatPlaybackTime((durationMs - positionMs).coerceAtLeast(0L)),
-                style = CinematicTokens.TimeText,
-                color = Color.White,
-                maxLines = 1,
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 3.dp),
-            )
+            RemainingTime(clock, durationMs, Modifier.align(Alignment.CenterEnd).padding(end = 3.dp))
         }
     }
+}
+
+/** The time shown under the head; it recomposes once a second, when its text does change. */
+@Composable
+private fun ElapsedTime(clock: CinematicClock, modifier: Modifier = Modifier, maxLines: Int = 1) {
+    val text by remember(clock) { derivedStateOf { formatPlaybackTime(clock.positionMs) } }
+    Text(text, style = CinematicTokens.TimeText, color = Color.White, maxLines = maxLines, modifier = modifier)
+}
+
+@Composable
+private fun RemainingTime(clock: CinematicClock, durationMs: Long, modifier: Modifier) {
+    val text by remember(clock, durationMs) {
+        derivedStateOf { "-" + formatPlaybackTime((durationMs - clock.positionMs).coerceAtLeast(0L)) }
+    }
+    Text(text, style = CinematicTokens.TimeText, color = Color.White, maxLines = 1, modifier = modifier)
+}
+
+/** The preview over the head, apart from the time line so that only it follows the time. */
+@Composable
+private fun TimelinePreview(
+    controller: SeekPreviewController?,
+    active: Boolean,
+    clock: CinematicClock,
+    durationMs: Long,
+    modifier: Modifier,
+) {
+    SeekPreviewOverlay(
+        controller = controller,
+        active = active,
+        positionMs = clock.positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L)),
+        durationMs = durationMs,
+        modifier = modifier,
+    )
 }
