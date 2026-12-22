@@ -958,6 +958,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
     }
 
+    // Once per finished episode, so closing the list does not bring it back.
+    val finishedPlayback = playbackSnapshot.isEnded && !playbackSnapshot.isLoading &&
+        playbackSnapshotKey == activePlaybackKey
+    LaunchedEffect(activePlaybackKey, finishedPlayback, nextEpisodeInfo?.videoId) {
+        if (finishedPlayback) openNextEpisodeStreamsAtEnd()
+    }
+
     LaunchedEffect(
         activePlaybackKey,
         playbackSnapshot,
