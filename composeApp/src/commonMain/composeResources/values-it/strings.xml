@@ -2115,7 +2115,7 @@
     <string name="settings_playback_preload_next_episode">Precarica le sorgenti del prossimo episodio</string>
     <string name="settings_playback_preload_next_episode_description">Avvia la ricerca delle sorgenti in background prima che compaia il pulsante per l'episodio successivo.</string>
     <string name="settings_playback_pause_overlay">Overlay in pausa</string>
-    <string name="settings_playback_pause_overlay_description">Mostra l'overlay dei dettagli dopo 5 secondi di pausa.</string>
+    <string name="settings_playback_pause_overlay_description">Mostra l'overlay dei dettagli dopo 10 secondi di pausa.</string>
     <string name="settings_playback_subtitle_strip_sdh">Rimuovi sottotitoli SDH</string>
     <string name="settings_playback_exo_native_memory">Memoria nativa ExoPlayer</string>
     <string name="settings_playback_buffer_custom">Buffer di riproduzione personalizzati</string>

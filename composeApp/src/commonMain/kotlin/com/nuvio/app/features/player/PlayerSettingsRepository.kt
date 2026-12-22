@@ -174,14 +174,21 @@ const val DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS = 15
 val SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE = 5..45
 const val SOURCE_STARTUP_TIMEOUT_SECONDS_STEP = 5
 
+/** Whether auto-play picks streams. With it off, every play, episode and next episode opens the stream list. */
+val PlayerSettingsUiState.autoPlayPicksStreams: Boolean
+    get() = streamAutoPlayMode != StreamAutoPlayMode.MANUAL || SmartStreamSettingsRepository.state.value.autoPlay
+
+/** Whether the player starts the next episode by itself. */
+val PlayerSettingsUiState.autoPlaysNextEpisode: Boolean
+    get() = streamAutoPlayNextEpisodeEnabled && autoPlayPicksStreams
+
 /**
  * Falling back to the next matching source applies only while auto source selection picks the
  * stream and the internal player plays it.
  */
 val PlayerSettingsUiState.streamAutoPlayFallbackActive: Boolean
     get() = streamAutoPlayFallbackOnFailure &&
-        (streamAutoPlayMode != StreamAutoPlayMode.MANUAL ||
-            SmartStreamSettingsRepository.state.value.autoPlay) &&
+        autoPlayPicksStreams &&
         !externalPlayerEnabled
 
 object PlayerSettingsRepository {

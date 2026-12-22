@@ -51,6 +51,8 @@ internal actual fun rememberVideoFrameBackdrop(enabled: Boolean): VideoFrameBack
         var blackFrames = 0
         var lastLuma = -1f
         var rejectedInRow = 0
+        var shownFrame: Bitmap? = null
+        var shownBounds: Rect? = null
         snapshotFlow { backdrop.consumers > 0 }
             .distinctUntilChanged()
             .collectLatest { active ->
@@ -73,7 +75,10 @@ internal actual fun rememberVideoFrameBackdrop(enabled: Boolean): VideoFrameBack
                             // Never paint a failed (black) capture into the glass; after a run of them fall
                             // back to the clear fallback style instead of showing a dark blob.
                             blackFrames += 1
-                            if (blackFrames >= BlackFrameLimit) backdrop.clearFrame()
+                            if (blackFrames >= BlackFrameLimit) {
+                                backdrop.clearFrame()
+                                shownFrame = null
+                            }
                         } else if (copied) {
                             blackFrames = 0
                             val luma = bitmap.averageLuma()
@@ -87,16 +92,19 @@ internal actual fun rememberVideoFrameBackdrop(enabled: Boolean): VideoFrameBack
                             lastLuma = luma
                             val location = IntArray(2)
                             surfaceView.getLocationOnScreen(location)
-                            backdrop.publishFrame(
-                                image = bitmap.asImageBitmap(),
-                                boundsOnScreen = Rect(
-                                    left = location[0].toFloat(),
-                                    top = location[1].toFloat(),
-                                    right = (location[0] + surfaceView.width).toFloat(),
-                                    bottom = (location[1] + surfaceView.height).toFloat(),
-                                ),
+                            val bounds = Rect(
+                                left = location[0].toFloat(),
+                                top = location[1].toFloat(),
+                                right = (location[0] + surfaceView.width).toFloat(),
+                                bottom = (location[1] + surfaceView.height).toFloat(),
                             )
-                            nextBuffer = (nextBuffer + 1) % buffers.size
+                            // A paused video gives the same frame again: leave the glass as it is.
+                            if (bounds != shownBounds || shownFrame?.sameAs(bitmap) != true) {
+                                backdrop.publishFrame(image = bitmap.asImageBitmap(), boundsOnScreen = bounds)
+                                shownFrame = bitmap
+                                shownBounds = bounds
+                                nextBuffer = (nextBuffer + 1) % buffers.size
+                            }
                         }
                     }
                     delay(VideoFrameCaptureIntervalMs)

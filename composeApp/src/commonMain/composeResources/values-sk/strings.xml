@@ -2292,7 +2292,7 @@
     <string name="settings_playback_auto_play_next_episode_fallback">Záložná možnosť pri zlyhaní binge skupiny</string>
     <string name="settings_playback_auto_play_next_episode_fallback_description">Automaticky vybrať prvý dostupný stream, ak sa nenájde binge skupina. Keď je možnosť vypnutá, zobrazí sa namiesto toho výber streamu.</string>
     <string name="settings_playback_pause_overlay">Informačná vrstva pri pozastavení</string>
-    <string name="settings_playback_pause_overlay_description">Zobraziť vrstvu s podrobnosťami po 5 sekundách pozastavenia.</string>
+    <string name="settings_playback_pause_overlay_description">Zobraziť vrstvu s podrobnosťami po 10 sekundách pozastavenia.</string>
     <string name="settings_playback_subtitle_strip_sdh">Odstrániť SDH titulky</string>
     <string name="settings_playback_subtitle_strip_sdh_description">Skryť opisy zvukov a označenia rečníkov z textových titulkov.</string>
     <string name="settings_tmdb_api_key_label">API kľúč</string>

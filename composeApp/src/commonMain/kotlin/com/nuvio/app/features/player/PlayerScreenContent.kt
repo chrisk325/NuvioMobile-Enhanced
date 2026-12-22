@@ -219,7 +219,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             initialValue = false,
             runtime.playerController,
             runtime.activeSourceUrl,
-            runtime.playbackSnapshot.isLoading,
+            runtime.steadySnapshot.isLoading,
         ) {
             val controller = runtime.playerController
             value = if (controller == null || runtime.playbackSnapshot.isLoading) {

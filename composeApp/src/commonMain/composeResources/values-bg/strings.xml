@@ -1197,7 +1197,7 @@
     <string name="settings_playback_show_loading_overlay">Наслагване при зареждане</string>
     <string name="settings_playback_show_loading_overlay_description">Показвай екран за зареждане до появата на първия видео кадър.</string>
     <string name="settings_playback_pause_overlay">Наслагване при пауза</string>
-    <string name="settings_playback_pause_overlay_description">Показване на наслагване с подробности след 5 секунди при пауза.</string>
+    <string name="settings_playback_pause_overlay_description">Показване на наслагване с подробности след 10 секунди при пауза.</string>
     <string name="settings_playback_parental_guide">Предупреждения за съдържанието</string>
     <string name="settings_playback_parental_guide_description">Да се показват надписи за родителски контрол при стартиране на възпроизвеждането</string>
     <string name="settings_playback_subtitle_background_color">Цвят на фона</string>

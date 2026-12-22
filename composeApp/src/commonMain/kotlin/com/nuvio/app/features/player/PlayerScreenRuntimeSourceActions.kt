@@ -706,7 +706,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
         nextEpisodeInfo?.videoId == nextVideoId &&
         (!automatic || (
-            playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
+            playerSettingsUiState.autoPlaysNextEpisode &&
                 !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
             ))
     if (!isCurrentRequest()) return
@@ -753,6 +753,27 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     )?.let { job ->
         nextEpisodeAutoPlayJob = job
     }
+}
+
+/** With auto-play off, a finished episode leads to the next one's stream list. */
+internal fun PlayerScreenRuntime.openNextEpisodeStreamsAtEnd() {
+    if (playerSettingsUiState.autoPlayPicksStreams || isPartyControlLocked) return
+    // The user is already choosing an episode or its stream.
+    if (showEpisodesPanel) return
+    if (playbackSnapshot.discExtraPlaying || !isAtNextEpisodeThreshold() || isNetworkOffline()) return
+    val nextVideoId = nextEpisodeInfo?.takeIf { it.hasAired }?.videoId ?: return
+    val nextVideo = playerMetaVideos.firstOrNull { it.id == nextVideoId } ?: return
+    PlayerStreamsRepository.loadEpisodeStreams(
+        type = contentType ?: parentMetaType,
+        parentMetaId = parentMetaId,
+        videoId = nextVideo.id,
+        season = nextVideo.season,
+        episode = nextVideo.episode,
+    )
+    nextEpisodeCardDismissed = true
+    showNextEpisodeCard = false
+    episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = nextVideo)
+    openEpisodesPanel()
 }
 
 internal fun PlayerScreenRuntime.openSourcesPanel() {

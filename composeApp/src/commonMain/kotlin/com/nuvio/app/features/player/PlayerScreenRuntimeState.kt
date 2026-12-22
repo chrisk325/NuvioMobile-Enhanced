@@ -90,21 +90,21 @@ internal class PlayerScreenRuntime(
     var playerSettingsUiState by mutableStateOf(PlayerSettingsUiState())
     var p2pSettingsUiState by mutableStateOf(P2pSettingsUiState())
     var p2pStreamingState by mutableStateOf<P2pStreamingState>(P2pStreamingState.Idle)
-    var metaScreenSettingsUiState: MetaScreenSettingsUiState = MetaScreenSettingsUiState()
-    var watchedUiState: WatchedUiState = WatchedUiState()
-    var watchProgressUiState: WatchProgressUiState = WatchProgressUiState()
-    var liveTvUiState: LiveTvUiState = LiveTvUiState()
+    var metaScreenSettingsUiState by mutableStateOf<MetaScreenSettingsUiState>(MetaScreenSettingsUiState())
+    var watchedUiState by mutableStateOf<WatchedUiState>(WatchedUiState())
+    var watchProgressUiState by mutableStateOf<WatchProgressUiState>(WatchProgressUiState())
+    var liveTvUiState by mutableStateOf<LiveTvUiState>(LiveTvUiState())
     var sourceStreamsState by mutableStateOf(StreamsUiState())
     var episodeStreamsRepoState by mutableStateOf(StreamsUiState())
-    var metaUiState: MetaDetailsUiState = MetaDetailsUiState()
-    var addonsUiState: AddonsUiState = AddonsUiState()
-    var addonSubtitles: List<AddonSubtitle> = emptyList()
-    var isLoadingAddonSubtitles: Boolean = false
+    var metaUiState by mutableStateOf<MetaDetailsUiState>(MetaDetailsUiState())
+    var addonsUiState by mutableStateOf<AddonsUiState>(AddonsUiState())
+    var addonSubtitles by mutableStateOf<List<AddonSubtitle>>(emptyList())
+    var isLoadingAddonSubtitles by mutableStateOf<Boolean>(false)
 
-    var horizontalSafePadding: Dp = 0.dp
-    var metrics: PlayerLayoutMetrics = PlayerLayoutMetrics.fromWidth(0.dp)
-    var sliderEdgePadding: Dp = 0.dp
-    var overlayBottomPadding: Dp = 0.dp
+    var horizontalSafePadding by mutableStateOf<Dp>(0.dp)
+    var metrics by mutableStateOf<PlayerLayoutMetrics>(PlayerLayoutMetrics.fromWidth(0.dp))
+    var sliderEdgePadding by mutableStateOf<Dp>(0.dp)
+    var overlayBottomPadding by mutableStateOf<Dp>(0.dp)
     var sideGestureSystemEdgeExclusionPx: Float = 0f
     var horizontalSeekSystemEdgeExclusionPx: Float = 0f
     var resizeModeFitLabel: String = ""
@@ -116,7 +116,7 @@ internal class PlayerScreenRuntime(
     var genericUnknownLabel: String = ""
     var parentalGuideLabels: ParentalGuideLabels = ParentalGuideLabels("", "", "", "", "", "", "", "")
 
-    var gestureController: PlayerGestureController? = null
+    var gestureController by mutableStateOf<PlayerGestureController?>(null)
 
     var controlsActivityTick by mutableStateOf(0)
     var controlsVisible by mutableStateOf(false)
@@ -182,6 +182,18 @@ internal class PlayerScreenRuntime(
     var playbackSnapshot by mutableStateOf(PlayerPlaybackSnapshot())
     /** Read through a derived state so the HDR style only recomposes when the flag itself changes. */
     val isHdrVideo by derivedStateOf { playbackSnapshot.isHdrVideo }
+    /**
+     * [playbackSnapshot] without what moves on every engine tick (four a second). Composables read
+     * this one, so they recompose when playback changes and not merely because time passes.
+     */
+    val steadySnapshot by derivedStateOf {
+        playbackSnapshot.copy(
+            positionMs = 0L,
+            bufferedPositionMs = 0L,
+            discFeaturePositionMs = 0L,
+            mediaInfoJson = "{}",
+        )
+    }
     var playbackSnapshotKey by mutableStateOf<PlaybackKey?>(null)
     var playerController by mutableStateOf<PlayerEngineController?>(null)
     var playerControllerSourceUrl by mutableStateOf<String?>(null)
@@ -190,6 +202,13 @@ internal class PlayerScreenRuntime(
     var isTouchingTimeline by mutableStateOf(false)
     var scrubbingPositionMs by mutableStateOf<Long?>(null)
     var pausedOverlayVisible by mutableStateOf(false)
+    /** Stills of the title for the Cinematic pause screen; empty until the first pause. */
+    var pauseScenes by mutableStateOf<List<String>>(emptyList())
+    /** The title [pauseScenes] was looked up for, so a later pause does not ask again. */
+    var pauseScenesLoadedFor: String? = null
+    /** The Cinematic player pauses into slow-moving scenes from the title; live TV has none. */
+    val usesPauseScenes: Boolean
+        get() = playerSettingsUiState.useCinematicPlayerLayout && !isLiveTvPlayback
     var gestureFeedback by mutableStateOf<GestureFeedbackState?>(null)
     var liveGestureFeedback by mutableStateOf<GestureFeedbackState?>(null)
     var renderedGestureFeedback by mutableStateOf<GestureFeedbackState?>(null)

@@ -1189,7 +1189,7 @@
     <string name="settings_playback_show_loading_overlay">Laadoverlay</string>
     <string name="settings_playback_show_loading_overlay_description">Toon laadscherm totdat het eerste videobeeld verschijnt.</string>
     <string name="settings_playback_pause_overlay">Pauzeoverlay</string>
-    <string name="settings_playback_pause_overlay_description">Toon na 5 seconden pauzeren een overlay met details.</string>
+    <string name="settings_playback_pause_overlay_description">Toon na 10 seconden pauzeren een overlay met details.</string>
     <string name="settings_playback_parental_guide">Inhoudswaarschuwingen</string>
     <string name="settings_playback_parental_guide_description">Toon een overlay met inhoudswaarschuwingen wanneer het afspelen begint.</string>
     <string name="settings_playback_subtitle_background_color">Achtergrondkleur</string>

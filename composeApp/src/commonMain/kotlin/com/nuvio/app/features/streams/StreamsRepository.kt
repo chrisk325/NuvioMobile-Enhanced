@@ -141,8 +141,10 @@ object StreamsRepository {
                     !StreamAutoPlayPolicy.isRegexSelectionConfigured(playerSettings.streamAutoPlayRegex))
             )
 
-        // Look up persisted binge group when both settings are enabled
+        // The release group this title last played from, only while auto-play picks streams: with it
+        // off, play, resume and episodes open the stream list.
         val persistedBingeGroup = if (
+            isAutoPlayEnabled &&
             playerSettings.streamAutoPlayPreferBingeGroup &&
             playerSettings.streamAutoPlayReuseBingeGroup
         ) {
@@ -155,12 +157,7 @@ object StreamsRepository {
             parentMetaId?.let { BingeGroupCacheRepository.getInfoHash(it) }
         } else null
 
-        // Enable direct auto-play flow if normal auto-play is enabled,
-        // OR if we have a persisted binge group in MANUAL mode
-        val bingeGroupDirectFlow = !manualSelection &&
-            persistedBingeGroup != null &&
-            autoPlayMode == StreamAutoPlayMode.MANUAL
-        val isDirectAutoPlayFlow = isAutoPlayEnabled || bingeGroupDirectFlow
+        val isDirectAutoPlayFlow = isAutoPlayEnabled
 
         if (isDirectAutoPlayFlow) {
             _uiState.value = StreamsUiState(

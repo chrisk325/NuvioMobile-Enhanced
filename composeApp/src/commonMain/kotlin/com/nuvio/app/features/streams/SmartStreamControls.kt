@@ -1001,6 +1001,73 @@ internal fun SmartFiltersEmptyBlock(modifier: Modifier = Modifier) {
     }
 }
 
+/** What tapping and holding a stream's card does. */
+private class SmartStreamCardActions(
+    private val debridEnabled: Boolean,
+    private val torrentNotSupportedText: String,
+    private val onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
+    private val onStreamLongPress: (StreamItem) -> Unit,
+    private val resumePositionMs: Long?,
+    private val resumeProgressFraction: Float?,
+) {
+    private fun isSelectable(stream: StreamItem) = stream.isSelectableForPlayback(debridEnabled)
+
+    private fun isUnsupportedTorrent(stream: StreamItem) =
+        stream.needsLocalDebridResolve &&
+            !AppFeaturePolicy.p2pEnabled &&
+            !(debridEnabled && stream.isAddonDebridCandidate)
+
+    fun isEnabled(stream: StreamItem) = isSelectable(stream) || isUnsupportedTorrent(stream)
+
+    fun clickFor(stream: StreamItem): () -> Unit = {
+        if (isSelectable(stream)) {
+            onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
+        } else if (isUnsupportedTorrent(stream)) {
+            NuvioToastController.show(torrentNotSupportedText)
+        }
+    }
+
+    fun longClickFor(stream: StreamItem): () -> Unit = {
+        if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
+            onStreamLongPress(stream)
+        }
+    }
+}
+
+/**
+ * The Best match card. As on TV it leads the list whatever sort, add-on or search is picked, and
+ * scrolls away with it.
+ */
+internal fun LazyListScope.bestMatchStreamSection(
+    stream: StreamItem,
+    debridEnabled: Boolean,
+    torrentNotSupportedText: String,
+    onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
+    onStreamLongPress: (StreamItem) -> Unit,
+    resumePositionMs: Long?,
+    resumeProgressFraction: Float?,
+) {
+    val actions = SmartStreamCardActions(
+        debridEnabled = debridEnabled,
+        torrentNotSupportedText = torrentNotSupportedText,
+        onStreamSelected = onStreamSelected,
+        onStreamLongPress = onStreamLongPress,
+        resumePositionMs = resumePositionMs,
+        resumeProgressFraction = resumeProgressFraction,
+    )
+    item(key = "smart_best_match", contentType = "smart_best_match") {
+        Column(modifier = streamItemMotion()) {
+            BestMatchStreamCard(
+                stream = stream,
+                enabled = actions.isEnabled(stream),
+                onClick = actions.clickFor(stream),
+                onLongClick = actions.longClickFor(stream),
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+    }
+}
+
 internal fun LazyListScope.smartSortedStreamSection(
     streams: List<StreamItem>,
     bestStream: StreamItem?,
@@ -1016,59 +1083,34 @@ internal fun LazyListScope.smartSortedStreamSection(
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
 ) {
-    fun selectableFor(stream: StreamItem) = stream.isSelectableForPlayback(debridEnabled)
-    fun unsupportedTorrentFor(stream: StreamItem) =
-        stream.needsLocalDebridResolve &&
-            !AppFeaturePolicy.p2pEnabled &&
-            !(debridEnabled && stream.isAddonDebridCandidate)
-    fun clickFor(stream: StreamItem): () -> Unit = {
-        if (selectableFor(stream)) {
-            onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
-        } else if (unsupportedTorrentFor(stream)) {
-            NuvioToastController.show(torrentNotSupportedText)
-        }
-    }
-    fun longClickFor(stream: StreamItem): () -> Unit = {
-        if (stream.playableDirectUrl != null || stream.shouldOpenExternally || stream.isAddonDebridCandidate) {
-            onStreamLongPress(stream)
-        }
-    }
-
-    // With the Best match card on, the pick leaves the list and leads it as a large card.
-    val featured = bestStream?.takeIf { showBestMatchCard && it in streams }
-    if (featured != null) {
-        item(key = "smart_best_match", contentType = "smart_best_match") {
-            Column(modifier = streamItemMotion()) {
-                BestMatchStreamCard(
-                    stream = featured,
-                    enabled = selectableFor(featured) || unsupportedTorrentFor(featured),
-                    onClick = clickFor(featured),
-                    onLongClick = longClickFor(featured),
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-            }
-        }
-    }
+    val actions = SmartStreamCardActions(
+        debridEnabled = debridEnabled,
+        torrentNotSupportedText = torrentNotSupportedText,
+        onStreamSelected = onStreamSelected,
+        onStreamLongPress = onStreamLongPress,
+        resumePositionMs = resumePositionMs,
+        resumeProgressFraction = resumeProgressFraction,
+    )
+    // With the Best match card on, the pick leaves the list: the card already leads it.
+    val featured = bestStream?.takeIf { showBestMatchCard }
     val listed = if (featured != null) streams.filterNot { it == featured } else streams
     val listedKeys = stableStreamCardKeys(prefix = "smart", streams = listed)
     itemsIndexed(
         items = listed,
         key = { index, _ -> listedKeys[index] },
     ) { _, stream ->
-        val isSelectable = selectableFor(stream)
-        val isUnsupportedTorrentStream = unsupportedTorrentFor(stream)
         Column(modifier = streamItemMotion()) {
         StreamCard(
             stream = stream,
-            enabled = isSelectable || isUnsupportedTorrentStream,
+            enabled = actions.isEnabled(stream),
             appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
             showFileSizeBadges = showFileSizeBadges,
             showAddonLogo = showAddonLogo,
             badgePlacement = badgePlacement,
             isCurrent = stream == bestStream,
             currentLabel = if (stream == bestStream) stringResource(Res.string.smart_streams_best_match) else null,
-            onClick = clickFor(stream),
-            onLongClick = longClickFor(stream),
+            onClick = actions.clickFor(stream),
+            onLongClick = actions.longClickFor(stream),
         )
         Spacer(modifier = Modifier.height(10.dp))
         }

@@ -144,7 +144,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val waitingForUsenetRepair = usenetRepairMessage != null && initialLoadCompleted
     val showP2pRebufferStats = waitingForUsenetRepair || isP2pPlaybackActive &&
         initialLoadCompleted &&
-        playbackSnapshot.isLoading &&
+        steadySnapshot.isLoading &&
         p2pStats != null &&
         !p2pSettingsUiState.hideTorrentStats
     val p2pRebufferMessage = when {
@@ -425,8 +425,40 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
 
         if (!isMiniPresentation) {
+        val pauseScreenVisible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible &&
+            !controlsVisible && !playerControlsLocked && fold == null
         AnimatedVisibility(
-            visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
+            visible = pauseScreenVisible && usesPauseScenes && !isInPip,
+            enter = fadeIn(animationSpec = tween(900)),
+            exit = fadeOut(animationSpec = tween(300)),
+        ) {
+            val sidePadding = maxOf(CinematicTokens.SideMargin, metrics.horizontalPadding + horizontalSafePadding)
+            PauseScenesOverlay(
+                scenes = pauseScenes,
+                fallbackBackdrop = background ?: poster,
+                sidePadding = sidePadding,
+                onResume = { togglePlayback() },
+                modifier = Modifier.fillMaxSize().then(playerControlsDim),
+            ) {
+                PauseMetadataOverlay(
+                    title = title,
+                    logo = logo,
+                    isEpisode = isEpisode,
+                    seasonNumber = activeSeasonNumber,
+                    episodeNumber = activeEpisodeNumber,
+                    episodeTitle = activeEpisodeTitle,
+                    pauseDescription = activePauseDescription ?: activeStreamSubtitle,
+                    providerName = activeProviderName,
+                    metrics = metrics,
+                    horizontalSafePadding = horizontalSafePadding,
+                    sidePadding = sidePadding,
+                    overScenes = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = pauseScreenVisible && !usesPauseScenes,
             enter = fadeIn(animationSpec = NuvioMotion.standard()),
             exit = fadeOut(animationSpec = NuvioMotion.exit()),
         ) {
@@ -448,7 +480,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         // Cinematic: a hold to speed up or a skip shows on the time line's head, not as a pill up top.
         val cinematicSeekBadge = currentGestureFeedback?.toCinematicSeekBadge()?.takeIf {
             playerSettingsUiState.useCinematicPlayerLayout && fold == null && !isLiveTvPlayback &&
-                !playerControlsLocked && playbackSnapshot.durationMs > 0L
+                !playerControlsLocked && steadySnapshot.durationMs > 0L
         }
         RenderPlayerControls(
             isEpisode = isEpisode,
@@ -535,13 +567,24 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 activeTorrentInfoHash == null
         },
         headers = activeSourceHeaders,
+        onlyWhileScrubbing = playerSettingsUiState.useCinematicPlayerLayout,
     )
     val seekPreviewHasDuration by remember(seekPreview) { derivedStateOf { playbackSnapshot.durationMs > 0L } }
     LaunchedEffect(seekPreview, seekPreviewHasDuration) {
         if (seekPreviewHasDuration) seekPreview?.warmUpFeed(playbackSnapshot.positionMs, playbackSnapshot.durationMs)
     }
-    LaunchedEffect(seekPreview, playbackSnapshot.isLoading) {
-        seekPreview?.playbackBuffering = playbackSnapshot.isLoading
+    LaunchedEffect(seekPreview, steadySnapshot.isLoading) {
+        seekPreview?.playbackBuffering = steadySnapshot.isLoading
+    }
+    // The Cinematic controls follow time through the clock, so only the time line moves with it.
+    val cinematicControls = playerSettingsUiState.useCinematicPlayerLayout && !folded
+    val cinematicClock = remember(this) { CinematicClock({ playbackSnapshot }, { scrubbingPositionMs }) }
+    // The engine does not announce changes to these, so they are asked again on every tick.
+    val pictureInPictureSupported by remember(this) {
+        derivedStateOf { playbackSnapshot.let { playerController?.isPictureInPictureSupported() == true } }
+    }
+    val nightModeSupported by remember(this) {
+        derivedStateOf { playbackSnapshot.let { playerController?.supportsNightMode == true } }
     }
     val userRatingTarget = currentUserRatingTarget()
     val canRate = rememberCanRate(userRatingTarget)
@@ -580,11 +623,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         val controlsFadingOut = transition.targetState == EnterExitState.PostExit
         val shownBeforeExit = remember { booleanArrayOf(controlsVisible) }
         if (!controlsFadingOut) shownBeforeExit[0] = controlsVisible
-        val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
+        val shownSnapshot = if (cinematicControls) steadySnapshot else playbackSnapshot
+        val displayedPositionMs = if (cinematicControls) 0L else scrubbingPositionMs ?: playbackSnapshot.positionMs
         val orientationToggleSupported = rememberPlayerOrientationToggleSupported()
         val portraitPlayback by PlayerOrientationPreference.portrait.collectAsStateWithLifecycle()
-        val pipAvailable = isIos && playerSettingsUiState.miniPlayerEnabled &&
-            playerController?.isPictureInPictureSupported() == true
+        val pipAvailable = isIos && playerSettingsUiState.miniPlayerEnabled && pictureInPictureSupported
         val cinematicTrays = if (playerSettingsUiState.useCinematicPlayerLayout && !isLiveTvPlayback) {
             rememberCinematicTrayContent()
         } else {
@@ -603,8 +646,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             seasonNumber = activeSeasonNumber,
             episodeNumber = activeEpisodeNumber,
             episodeTitle = activeEpisodeTitle,
-            playbackSnapshot = playbackSnapshot,
+            playbackSnapshot = shownSnapshot,
             displayedPositionMs = displayedPositionMs,
+            cinematicClock = cinematicClock,
             metrics = metrics,
             resizeMode = resizeMode,
             isLocked = playerControlsLocked,
@@ -659,7 +703,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             },
             nightModeEnabled = playerSettingsUiState.nightModeEnabled,
             onNightModeClick = if (
-                playerSettingsUiState.nightModeButtonEnabled && playerController?.supportsNightMode == true
+                playerSettingsUiState.nightModeButtonEnabled && nightModeSupported
             ) {
                 {
                     PlayerSettingsRepository.setNightModeEnabled(!PlayerSettingsRepository.uiState.value.nightModeEnabled)
@@ -695,10 +739,10 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     showAudioModal = true
                 }
             },
-            onCastClick = if (playbackSnapshot.castAvailable || playbackSnapshot.castDeviceName != null) {
+            onCastClick = if (shownSnapshot.castAvailable || shownSnapshot.castDeviceName != null) {
                 { playerController?.showCastDialog() }
             } else null,
-            isCasting = playbackSnapshot.castDeviceName != null,
+            isCasting = shownSnapshot.castDeviceName != null,
             onPictureInPictureClick = when {
                 pipAvailable -> {
                     {
@@ -761,7 +805,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     openChaptersPanel()
                 }
             } else null,
-            onDiscTitlesClick = if (!isLiveTvPlayback && playbackSnapshot.discTitles.size > 1) {
+            onDiscTitlesClick = if (!isLiveTvPlayback && shownSnapshot.discTitles.size > 1) {
                 {
                     openDiscTitlesPanel()
                 }
@@ -819,7 +863,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     InAppLogger.info(
                         "Player/SkipIntro",
                         "open submit dialog videoId=${activeVideoId.orEmpty()} s=${activeSeasonNumber ?: 0} " +
-                            "e=${activeEpisodeNumber ?: 0} positionMs=$displayedPositionMs",
+                            "e=${activeEpisodeNumber ?: 0} positionMs=${scrubbingPositionMs ?: playbackSnapshot.positionMs}",
                     )
                     showSubmitIntroModal = true
                 }
@@ -1104,8 +1148,8 @@ private fun PlayerScreenRuntime.currentQualityPanelResolutionLabel(): String? {
 
 private fun PlayerScreenRuntime.playbackResolutionLabel(forButton: Boolean): String? =
     playerQualityNameForResolution(
-        width = playbackSnapshot.videoWidth,
-        height = playbackSnapshot.videoHeight,
+        width = steadySnapshot.videoWidth,
+        height = steadySnapshot.videoHeight,
         forButton = forButton,
     )
 
@@ -1121,7 +1165,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         visible = showChaptersPanel && chapters.isNotEmpty(),
         chapters = chapters,
         positionMs = displayedPositionMs,
-        durationMs = playbackSnapshot.durationMs,
+        durationMs = steadySnapshot.durationMs,
         onChapterSelected = { selectChapter(it) },
         onDismiss = {
             showChaptersPanel = false
@@ -1129,9 +1173,9 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         },
     )
     PlayerDiscTitlesPanel(
-        visible = showDiscTitlesPanel && playbackSnapshot.discTitles.size > 1,
-        titles = playbackSnapshot.discTitles,
-        activeIndex = playbackSnapshot.activeDiscTitleIndex,
+        visible = showDiscTitlesPanel && steadySnapshot.discTitles.size > 1,
+        titles = steadySnapshot.discTitles,
+        activeIndex = steadySnapshot.activeDiscTitleIndex,
         onTitleSelected = { selectDiscTitle(it) },
         onDismiss = {
             showDiscTitlesPanel = false
@@ -1236,7 +1280,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             playerController?.configureIosVideoOutput(PlayerSettingsRepository.uiState.value)
         },
         onVideoSettingsModalDismissed = { showVideoSettingsModal = false },
-        animeEnhancementStatus = playbackSnapshot.animeEnhancement,
+        animeEnhancementStatus = steadySnapshot.animeEnhancement,
         showSourcesPanel = showSourcesPanel,
         sourceStreamsState = sourceStreamsState,
         contentTitle = title,
@@ -1477,7 +1521,7 @@ internal val PlayerScreenRuntime.movieRecommendationCandidates: List<MetaPreview
 @Composable
 private fun PlayerScreenRuntime.rememberCinematicTrayContent(): CinematicTrayContent {
     val meta = playerMeta?.takeIf { it.id == parentMetaId } ?: metaUiState.meta?.takeIf { it.id == parentMetaId }
-    val durationMs = playbackSnapshot.durationMs
+    val durationMs = steadySnapshot.durationMs
     val details = listOfNotNull(
         meta?.releaseInfo?.takeIf { it.isNotBlank() },
         if (activeSeasonNumber != null && activeEpisodeNumber != null) "S$activeSeasonNumber E$activeEpisodeNumber" else null,

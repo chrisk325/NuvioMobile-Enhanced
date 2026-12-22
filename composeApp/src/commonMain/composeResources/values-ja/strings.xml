@@ -1189,7 +1189,7 @@
     <string name="settings_playback_show_loading_overlay">読み込みオーバーレイ</string>
     <string name="settings_playback_show_loading_overlay_description">最初の映像フレームが表示されるまで読み込み画面を表示します。</string>
     <string name="settings_playback_pause_overlay">一時停止オーバーレイ</string>
-    <string name="settings_playback_pause_overlay_description">一時停止して5秒後に、詳細オーバーレイを表示します。</string>
+    <string name="settings_playback_pause_overlay_description">一時停止して10秒後に、詳細オーバーレイを表示します。</string>
     <string name="settings_playback_parental_guide">内容に関する警告</string>
     <string name="settings_playback_parental_guide_description">再生開始時に保護者向けガイドのオーバーレイを表示します。</string>
     <string name="settings_playback_subtitle_background_color">背景色</string>

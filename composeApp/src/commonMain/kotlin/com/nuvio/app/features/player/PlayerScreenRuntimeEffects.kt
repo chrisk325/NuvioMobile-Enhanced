@@ -29,6 +29,7 @@ import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.player.skip.SkipIntroRepository
 import com.nuvio.app.features.player.skip.resolveEpisodeSkipImdbId
+import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.player.skip.SkipInterval
 import com.nuvio.app.features.player.skip.segmentCategory
@@ -522,6 +523,22 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 }
 
+/**
+ * Fetches the stills for the Cinematic pause screen, once per title, while the pause timer runs.
+ * Without TMDB the screen falls back to the title's backdrop.
+ */
+private suspend fun PlayerScreenRuntime.loadPauseScenes() {
+    val id = parentMetaId
+    if (id.isBlank() || pauseScenesLoadedFor == id) return
+    pauseScenes = emptyList()
+    val imdbId = (metaUiState.meta ?: playerMeta)?.takeIf { it.id == id }?.imdbId
+    // null: the lookup failed, and a later pause may try again.
+    val stills = TmdbMetadataService.fetchSceneStills(id, parentMetaType, imdbId) ?: return
+    if (parentMetaId != id) return
+    pauseScenes = stills
+    pauseScenesLoadedFor = id
+}
+
 @Composable
 private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
     val folded = LocalFold.current != null
@@ -588,6 +605,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         snapshotSignals.durationMs,
         errorMessage,
         stillWatchingCountdown != null,
+        usesPauseScenes && !folded,
     ) {
         pausedOverlayVisible = false
         if (!playerSettingsUiState.pauseOverlayEnabled || playbackSnapshot.isPlaying || playbackSnapshot.isLoading || playbackSnapshot.durationMs <= 0L || errorMessage != null ||
@@ -595,8 +613,30 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         ) {
             return@LaunchedEffect
         }
-        delay(5000)
-        pausedOverlayVisible = true
+        if (usesPauseScenes && !folded) {
+            launch { loadPauseScenes() }
+            runPauseScenesTimer(
+                activity = {
+                    PauseActivity(
+                        controlsVisible = controlsVisible,
+                        interactions = controlsActivityTick,
+                        busy = isAnyOverlayVisible || cinematicTrayOpen || showPartyPanel ||
+                            showSubtitleSyncByEar || showSwitchEngineConfirm || isScrubbingTimeline ||
+                            isTouchingTimeline || playerControlsLocked || isMiniPresentation ||
+                            playbackSnapshot.isEnded,
+                    )
+                },
+                isShown = { pausedOverlayVisible },
+                onShow = {
+                    pausedOverlayVisible = true
+                    controlsVisible = false
+                },
+                onHide = { pausedOverlayVisible = false },
+            )
+        } else {
+            delay(PauseOverlayDelayMs)
+            pausedOverlayVisible = true
+        }
     }
 
     // Keyed on the position in whole seconds: the work below (server progress reporting, the
@@ -911,11 +951,18 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
 
     LaunchedEffect(playbackSnapshot.isEnded) {
         if (playbackSnapshot.isEnded && nextEpisodeCardDismissed &&
-            playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
+            playerSettingsUiState.autoPlaysNextEpisode &&
             nextEpisodeInfo?.hasAired == true
         ) {
             nextEpisodeCardDismissed = false
         }
+    }
+
+    // Once per finished episode, so closing the list does not bring it back.
+    val finishedPlayback = playbackSnapshot.isEnded && !playbackSnapshot.isLoading &&
+        playbackSnapshotKey == activePlaybackKey
+    LaunchedEffect(activePlaybackKey, finishedPlayback, nextEpisodeInfo?.videoId) {
+        if (finishedPlayback) openNextEpisodeStreamsAtEnd()
     }
 
     LaunchedEffect(
@@ -930,19 +977,19 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         playerSettingsUiState.nextEpisodeThresholdMode,
         playerSettingsUiState.nextEpisodeThresholdPercent,
         playerSettingsUiState.nextEpisodeThresholdMinutesBeforeEnd,
-        playerSettingsUiState.streamAutoPlayNextEpisodeEnabled,
+        playerSettingsUiState.autoPlaysNextEpisode,
         nextEpisodeCardDismissed,
     ) {
         val shouldShow = nextEpisodeInfo != null && !nextEpisodeCardDismissed && !playbackSnapshot.discExtraPlaying &&
             isAtNextEpisodeThreshold()
         if (nextEpisodeAutoPlayAutomatic &&
-            (!shouldShow || !playerSettingsUiState.streamAutoPlayNextEpisodeEnabled)
+            (!shouldShow || !playerSettingsUiState.autoPlaysNextEpisode)
         ) {
             cancelNextEpisodeAutoPlay()
         }
         if (shouldShow && !showNextEpisodeCard) {
             showNextEpisodeCard = true
-            val autoPlayNextEpisode = playerSettingsUiState.streamAutoPlayNextEpisodeEnabled
+            val autoPlayNextEpisode = playerSettingsUiState.autoPlaysNextEpisode
             val nextEpisodeHasAired = nextEpisodeInfo?.hasAired == true
             when {
                 // Only the party host advances episodes, so guests get neither autoplay nor the prompt.

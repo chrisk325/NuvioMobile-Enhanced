@@ -2263,7 +2263,7 @@
     <string name="settings_playback_parental_guide">Προειδοποιήσεις περιεχομένου</string>
     <string name="settings_playback_parental_guide_description">Εμφάνιση επικάλυψης γονικής καθοδήγησης κατά την έναρξη της αναπαραγωγής.</string>
     <string name="settings_playback_pause_overlay">Επικάλυψη παύσης</string>
-    <string name="settings_playback_pause_overlay_description">Εμφάνιση της επικάλυψης λεπτομερειών μετά από 5 δευτερόλεπτα κατά την παύση.</string>
+    <string name="settings_playback_pause_overlay_description">Εμφάνιση της επικάλυψης λεπτομερειών μετά από 10 δευτερόλεπτα κατά την παύση.</string>
     <string name="settings_playback_subtitle_background_color">Χρώμα φόντου</string>
     <string name="settings_playback_subtitle_bold">Έντονα</string>
     <string name="settings_playback_subtitle_bold_description">Χρήση πιο έντονου βάρους γραμματοσειράς υποτίτλων.</string>

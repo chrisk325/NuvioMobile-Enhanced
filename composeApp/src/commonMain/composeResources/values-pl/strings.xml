@@ -2174,7 +2174,7 @@
     <string name="community_membership_tier_supporter">Supporter</string>
     <string name="community_membership_tier_supporter_plus">Supporter Plus</string>
     <string name="settings_playback_pause_overlay">Nakładka pauzy</string>
-    <string name="settings_playback_pause_overlay_description">Pokaż szczegóły po 5 sekundach pauzy.</string>
+    <string name="settings_playback_pause_overlay_description">Pokaż szczegóły po 10 sekundach pauzy.</string>
     <string name="settings_playback_subtitle_strip_sdh">Usuń napisy SDH</string>
     <string name="settings_playback_subtitle_strip_sdh_description">Ukryj opisy dźwięków i etykiety mówców z napisów tekstowych.</string>
     <string name="settings_tracking_data_sources">Źródła</string>

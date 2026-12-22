@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +55,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -899,6 +903,8 @@ internal fun StreamList(
         shownFilter = uiState.selectedFilter
         listState.scrollToItem(0)
     }
+    val bestMatch = bestStream?.takeIf { streamBadgeSettings.showBestMatchCard }
+    StayAtListTop(listState, bestMatch, smartStreams, filteredGroups)
 
     CompositionLocalProvider(
         LocalStreamSizeLabelFormat provides formatStreamSize,
@@ -941,6 +947,17 @@ internal fun StreamList(
                     Spacer(modifier = Modifier.height(10.dp))
                 }
             }
+        }
+        bestMatch?.let { stream ->
+            bestMatchStreamSection(
+                stream = stream,
+                debridEnabled = debridEnabled,
+                torrentNotSupportedText = torrentNotSupportedText,
+                onStreamSelected = onStreamSelected,
+                onStreamLongPress = onStreamLongPress,
+                resumePositionMs = resumePositionMs,
+                resumeProgressFraction = resumeProgressFraction,
+            )
         }
         when {
             emptyContent != null -> {
@@ -1026,6 +1043,28 @@ internal fun StreamList(
             }
         }
     }
+    }
+}
+
+/**
+ * Keeps a list that is at its top there as [content] changes. A lazy list otherwise holds on to the
+ * row it showed first, so a Best match card arriving after the first results would land above the
+ * screen. Once the user has scrolled down, the list is left alone.
+ */
+@Composable
+private fun StayAtListTop(listState: LazyListState, vararg content: Any?) {
+    fun isAtTop() = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+    var atTop by remember(listState) { mutableStateOf(isAtTop()) }
+    LaunchedEffect(listState) {
+        // Only a scroll moves the list off its top; rows added above it do not count.
+        snapshotFlow { listState.isScrollInProgress }.drop(1).collect { scrolling ->
+            atTop = !scrolling && isAtTop()
+        }
+    }
+    // Runs before the new rows are measured, so they never show in the wrong place.
+    DisposableEffect(listState, *content) {
+        if (atTop && !listState.isScrollInProgress) listState.requestScrollToItem(0)
+        onDispose {}
     }
 }
 

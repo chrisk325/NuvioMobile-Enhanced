@@ -2344,7 +2344,7 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="settings_playback_auto_switch_engine_on_error">Oynatma hatasında motoru otomatik değiştir</string>
     <string name="settings_playback_auto_switch_engine_on_error_description">Hangi motor seçili olursa olsun, oynatma başarısız olduğunda diğer oynatma motoruna geçiş yapın.</string>
     <string name="settings_playback_pause_overlay">Duraklatma Kaplaması</string>
-    <string name="settings_playback_pause_overlay_description">Duraklatıldığında 5 saniye sonra ayrıntılar kaplamasını göster.</string>
+    <string name="settings_playback_pause_overlay_description">Duraklatıldığında 10 saniye sonra ayrıntılar kaplamasını göster.</string>
     <string name="settings_playback_subtitle_strip_sdh">SDH Altyazılarını Temizle</string>
     <string name="settings_playback_subtitle_strip_sdh_description">Metin altyazılarından ses açıklamalarını ve konuşmacı etiketlerini gizleyin.</string>
     <string name="settings_playback_exo_chapters">Sahneleri Göster</string>

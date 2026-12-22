@@ -90,6 +90,27 @@ object TmdbMetadataService {
             }
         }
 
+    /**
+     * Stills of a title's scenes for the pause screen: the textless backdrops TMDB holds for it,
+     * shuffled so each viewing does not open on the same scene. Empty when TMDB has none or is
+     * turned off; null when the lookup failed and may be tried again.
+     */
+    suspend fun fetchSceneStills(
+        id: String,
+        type: String,
+        fallbackImdbId: String?,
+        limit: Int = 24,
+    ): List<String>? = withContext(Dispatchers.Default) {
+        if (!TmdbSettingsRepository.snapshot().enabled) return@withContext emptyList()
+        val mediaType = TmdbService.normalizeMediaType(type)
+        if (mediaType != "movie" && mediaType != "tv") return@withContext emptyList()
+        val tmdbId = TmdbService.ensureTmdbId(id, mediaType, fallbackImdbId) ?: return@withContext null
+        fetch<TmdbImagesResponse>(
+            endpoint = "$mediaType/$tmdbId/images",
+            query = mapOf("include_image_language" to "null"),
+        )?.backdrops?.sceneStillUrls(limit)?.shuffled()
+    }
+
     suspend fun fetchPersonDetail(
         personId: Int,
         preferCrewCredits: Boolean? = null,
@@ -2002,6 +2023,14 @@ private fun List<MetaPerson>.dedupePeople(): List<MetaPerson> {
     }
     return merged.values.toList()
 }
+
+internal fun List<TmdbImage>.sceneStillUrls(limit: Int): List<String> =
+    asSequence()
+        .filter { it.iso6391 == null }
+        .mapNotNull { buildImageUrl(it.filePath, "w1280") }
+        .distinct()
+        .take(limit)
+        .toList()
 
 private fun buildImageUrl(path: String?, size: String): String? {
     val clean = path?.trim()?.takeIf(String::isNotBlank) ?: return null

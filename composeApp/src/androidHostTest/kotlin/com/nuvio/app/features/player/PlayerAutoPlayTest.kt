@@ -11,6 +11,7 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.player.skip.NextEpisodeThresholdMode
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.player.skip.SkipInterval
+import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -183,6 +184,22 @@ class PlayerAutoPlayTest {
     }
 
     @Test
+    fun nextEpisodeDoesNotStartByItselfWhileStreamAutoPlayIsOff() {
+        val runtime = startRuntime(PlayerSettingsUiState(
+            skipIntroEnabled = false,
+            streamAutoPlayMode = StreamAutoPlayMode.MANUAL,
+            streamAutoPlayNextEpisodeEnabled = true,
+            streamAutoPlayPreferBingeGroup = true,
+        ))
+        compose.runOnIdle { runtime.updatePlaybackSnapshot(nearEnd) }
+        compose.runOnIdle {
+            assertTrue(runtime.showNextEpisodeCard)
+            assertFalse(runtime.nextEpisodeAutoPlaySearching)
+            assertNull(runtime.nextEpisodeAutoPlayJob)
+        }
+    }
+
+    @Test
     fun endedAndThresholdUpdatesKeepASingleAutoPlayRequest() {
         val runtime = startRuntime()
         compose.runOnIdle { runtime.updatePlaybackSnapshot(nearEnd) }
@@ -213,6 +230,7 @@ class PlayerAutoPlayTest {
     fun shortErrorClipsDoNotStartAutoPlayWithMinutesThreshold() {
         val runtime = startRuntime(PlayerSettingsUiState(
             skipIntroEnabled = false,
+            streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM,
             streamAutoPlayNextEpisodeEnabled = true,
             streamReuseLastLinkEnabled = false,
             nextEpisodeThresholdMode = NextEpisodeThresholdMode.MINUTES_BEFORE_END,
@@ -291,6 +309,7 @@ class PlayerAutoPlayTest {
     fun savedProgressInsideTheMinutesThresholdImmediatelyStartsAutoPlay() {
         val runtime = startRuntime(PlayerSettingsUiState(
             skipIntroEnabled = false,
+            streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM,
             streamAutoPlayNextEpisodeEnabled = true,
             streamReuseLastLinkEnabled = false,
             nextEpisodeThresholdMode = NextEpisodeThresholdMode.MINUTES_BEFORE_END,
@@ -387,6 +406,7 @@ class PlayerAutoPlayTest {
         scope = this@PlayerAutoPlayTest.scope
         playerSettingsUiState = PlayerSettingsUiState(
             skipIntroEnabled = false,
+            streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM,
             streamAutoPlayNextEpisodeEnabled = true,
             streamReuseLastLinkEnabled = false,
         )

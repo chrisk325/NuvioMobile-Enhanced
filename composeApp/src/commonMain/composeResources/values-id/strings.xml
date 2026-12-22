@@ -1433,7 +1433,7 @@
     <string name="settings_playback_show_loading_overlay">Overlay Pemuatan</string>
     <string name="settings_playback_show_loading_overlay_description">Tampilkan layar pemuatan sampai frame video pertama muncul.</string>
     <string name="settings_playback_pause_overlay">Overlay Jeda</string>
-    <string name="settings_playback_pause_overlay_description">Tampilkan overlay detail setelah 5 detik saat dijeda.</string>
+    <string name="settings_playback_pause_overlay_description">Tampilkan overlay detail setelah 10 detik saat dijeda.</string>
     <string name="settings_playback_parental_guide">Peringatan Konten</string>
     <string name="settings_playback_parental_guide_description">Tampilkan overlay panduan orang tua saat pemutaran dimulai.</string>
     <string name="settings_playback_subtitle_background_color">Warna Latar Belakang</string>
