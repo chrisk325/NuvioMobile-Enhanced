@@ -11,6 +11,8 @@ import com.nuvio.app.features.aiometadata.AioKeyKind
 import com.nuvio.app.features.aiometadata.hasKeyFor
 import com.nuvio.app.features.home.HomeRepository
 import nuvio.composeapp.generated.resources.catalog_refresh
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_discover_only
+import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_show_on_home
 import nuvio.composeapp.generated.resources.settings_aiometadata_section_catalog_refresh
 import nuvio.composeapp.generated.resources.settings_aiometadata_section_catalog_refresh_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_refresh_interval
@@ -733,7 +735,8 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                         else -> stringResource(Res.string.settings_aiometadata_kind_anime)
                     }
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
+                    AioChoiceRow(
+                        isTablet = isTablet,
                         title = settings.catalogNames[catalog.key] ?: catalog.name,
                         description = if (missingKey) {
                             "$kindLabel · " + when (catalog.needsKey) {
@@ -743,10 +746,16 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                         } else {
                             kindLabel
                         },
-                        checked = catalog.key in settings.enabledCatalogs,
+                        options = listOf(true, false),
+                        selected = catalog.key in settings.enabledCatalogs,
                         enabled = settings.enabled && !unavailable,
-                        isTablet = isTablet,
-                        onCheckedChange = { value -> AioMetadataRepository.setCatalogEnabled(catalog.key, value) },
+                        label = { onHome ->
+                            stringResource(
+                                if (onHome) Res.string.settings_aiometadata_catalog_show_on_home
+                                else Res.string.settings_aiometadata_catalog_discover_only,
+                            )
+                        },
+                        onSelect = { onHome -> AioMetadataRepository.setCatalogOnHome(catalog.key, onHome) },
                     )
                 }
             }

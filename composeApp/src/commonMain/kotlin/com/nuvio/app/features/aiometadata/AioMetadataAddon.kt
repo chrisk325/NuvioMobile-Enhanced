@@ -95,7 +95,6 @@ object AioMetadataAddon {
         buildList<AddonCatalog> {
             val skip = AddonExtraProperty(name = "skip")
             AioCatalogs.all
-                .filter { it.key in settings.enabledCatalogs }
                 .filter { settings.animeMetadata || it.type != "anime" }
                 .filter { settings.hasKeyFor(it.needsKey) }
                 .forEach { definition ->
@@ -110,6 +109,7 @@ object AioMetadataAddon {
                             id = definition.id,
                             name = AioCatalogEngine.withPrefix(settings, definition.name),
                             extra = extras,
+                            showInHome = definition.key in settings.enabledCatalogs,
                         ),
                     )
                 }
