@@ -432,15 +432,30 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             enter = fadeIn(animationSpec = tween(900)),
             exit = fadeOut(animationSpec = tween(300)),
         ) {
+            val sidePadding = maxOf(CinematicTokens.SideMargin, metrics.horizontalPadding + horizontalSafePadding)
             PauseScenesOverlay(
                 scenes = pauseScenes,
                 fallbackBackdrop = background ?: poster,
-                title = title,
-                logo = logo,
-                sidePadding = maxOf(CinematicTokens.SideMargin, metrics.horizontalPadding + horizontalSafePadding),
+                sidePadding = sidePadding,
                 onResume = { togglePlayback() },
                 modifier = Modifier.fillMaxSize().then(playerControlsDim),
-            )
+            ) {
+                PauseMetadataOverlay(
+                    title = title,
+                    logo = logo,
+                    isEpisode = isEpisode,
+                    seasonNumber = activeSeasonNumber,
+                    episodeNumber = activeEpisodeNumber,
+                    episodeTitle = activeEpisodeTitle,
+                    pauseDescription = activePauseDescription ?: activeStreamSubtitle,
+                    providerName = activeProviderName,
+                    metrics = metrics,
+                    horizontalSafePadding = horizontalSafePadding,
+                    sidePadding = sidePadding,
+                    overScenes = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         AnimatedVisibility(
             visible = pauseScreenVisible && !usesPauseScenes,

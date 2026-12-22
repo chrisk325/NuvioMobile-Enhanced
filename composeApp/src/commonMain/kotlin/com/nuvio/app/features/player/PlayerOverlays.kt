@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -172,22 +173,28 @@ internal fun PauseMetadataOverlay(
     metrics: PlayerLayoutMetrics,
     horizontalSafePadding: Dp,
     modifier: Modifier = Modifier,
+    sidePadding: Dp = horizontalSafePadding + metrics.horizontalPadding,
+    /** Drawn over the pause scenes: they bring their own shade, and the end side is for the resume button. */
+    overScenes: Boolean = false,
 ) {
     var logoLoadError by remember(logo) { mutableStateOf(false) }
     val logoUrl = logo?.takeIf { it.isNotBlank() }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.85f),
-                        Color.Black.copy(alpha = 0.45f),
-                        Color.Transparent,
-                    ),
+    val shade = if (overScenes) {
+        Modifier
+    } else {
+        Modifier.background(
+            Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = 0.85f),
+                    Color.Black.copy(alpha = 0.45f),
+                    Color.Transparent,
                 ),
             ),
-    ) {
+        )
+    }
+
+    BoxWithConstraints(modifier = modifier.then(shade)) {
+        val contentWidthFraction = if (overScenes && maxWidth >= PauseScenesWideMinWidth) 0.62f else 1f
         val compactHeight = maxHeight < 420.dp
         val veryCompactHeight = maxHeight < 340.dp
         val topPadding = if (compactHeight) 24.dp else 40.dp
@@ -208,14 +215,19 @@ internal fun PauseMetadataOverlay(
             MaterialTheme.nuvioTypeScale.bodyLg.copy(lineHeight = 24.sp)
         }
         val descriptionMaxLines = if (compactHeight) 2 else 3
-        val descriptionWidthFraction = if (compactHeight) 0.82f else 0.62f
+        val descriptionWidthFraction = when {
+            overScenes -> 1f
+            compactHeight -> 0.82f
+            else -> 0.62f
+        }
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxHeight()
+                .fillMaxWidth(contentWidthFraction)
                 .padding(
-                    start = horizontalSafePadding + metrics.horizontalPadding,
-                    end = horizontalSafePadding + metrics.horizontalPadding,
+                    start = sidePadding,
+                    end = if (contentWidthFraction < 1f) 0.dp else sidePadding,
                     top = topPadding,
                     bottom = bottomPadding,
                 ),

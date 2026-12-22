@@ -12,20 +12,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +49,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +75,9 @@ private const val SceneHoldMs = 7_000
 
 /** The crossfade from one scene to the next. */
 private const val SceneFadeMs = 2_200
+
+/** From this width the resume button sits beside the details, below it under them. */
+internal val PauseScenesWideMinWidth = 600.dp
 
 /** How long the resume button stays before it fades away. */
 private const val ResumeHintMs = 4_000L
@@ -115,9 +113,9 @@ internal suspend fun runPauseScenesTimer(
 
 /**
  * The Cinematic pause screen, carried over from the Nuvio TV "Cinema" player: stills from the
- * title drift slowly and crossfade into one another, with the title's logo and a "Paused" label
- * top start. Everything is drawn larger than on TV, and grows with the screen, so it reads on a
- * phone.
+ * title drift slowly and crossfade into one another, with a "Paused" label top start and the
+ * title's [details] over them. Everything is drawn larger than on TV, and grows with the screen,
+ * so it reads on a phone.
  *
  * Taps fall through to the player, which brings the controls back; the resume button plays.
  */
@@ -125,11 +123,10 @@ internal suspend fun runPauseScenesTimer(
 internal fun PauseScenesOverlay(
     scenes: List<String>,
     fallbackBackdrop: String?,
-    title: String,
-    logo: String?,
     sidePadding: Dp,
     onResume: () -> Unit,
     modifier: Modifier = Modifier,
+    details: @Composable () -> Unit,
 ) {
     val stills = remember(scenes, fallbackBackdrop) {
         scenes.ifEmpty { listOfNotNull(fallbackBackdrop?.takeIf { it.isNotBlank() }) }
@@ -138,7 +135,7 @@ internal fun PauseScenesOverlay(
         // 1 on a phone, up to 1.5 on a tablet.
         val scale = (minOf(maxWidth, maxHeight) / 360.dp).coerceIn(1f, 1.5f)
         if (stills.isEmpty()) {
-            // Nothing to show: dim the paused frame so the logo still reads.
+            // Nothing to show: dim the paused frame so the details still read.
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
         } else {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -146,9 +143,8 @@ internal fun PauseScenesOverlay(
             }
         }
         PauseScenesScrims()
-        PauseScenesHeader(
-            title = title,
-            logo = logo,
+        details()
+        PausedLabel(
             scale = scale,
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -159,9 +155,9 @@ internal fun PauseScenesOverlay(
             scale = scale,
             onClick = onResume,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .align(if (maxWidth >= PauseScenesWideMinWidth) Alignment.BottomEnd else Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 32.dp * scale),
+                .padding(start = sidePadding, end = sidePadding, bottom = 32.dp * scale),
         )
     }
 }
@@ -261,7 +257,7 @@ private fun DriftingScene(
     )
 }
 
-/** Shade the top start corner for the logo and the bottom edge for the resume button. */
+/** Shade the top for the label, and the start side and bottom for the details. */
 @Composable
 private fun PauseScenesScrims() {
     Box(
@@ -271,72 +267,40 @@ private fun PauseScenesScrims() {
                 Brush.verticalGradient(
                     0f to Color.Black.copy(alpha = 0.55f),
                     0.4f to Color.Transparent,
-                    0.7f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.45f),
+                    1f to Color.Black.copy(alpha = 0.7f),
                 ),
             )
             .background(
                 Brush.horizontalGradient(
-                    0f to Color.Black.copy(alpha = 0.3f),
-                    0.5f to Color.Transparent,
+                    0f to Color.Black.copy(alpha = 0.6f),
+                    0.75f to Color.Transparent,
                 ),
             ),
     )
 }
 
 @Composable
-private fun PauseScenesHeader(
-    title: String,
-    logo: String?,
+private fun PausedLabel(
     scale: Float,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        var logoFailed by remember(logo) { mutableStateOf(false) }
-        if (!logo.isNullOrBlank() && !logoFailed) {
-            AsyncImage(
-                model = logo,
-                contentDescription = title,
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.TopStart,
-                modifier = Modifier
-                    .heightIn(max = 104.dp * scale)
-                    .widthIn(max = 340.dp * scale),
-                onError = { logoFailed = true },
-            )
-        } else {
-            Text(
-                text = title,
-                style = MaterialTheme.nuvioTypeScale.displayMd.copy(
-                    fontSize = 40.sp * scale,
-                    lineHeight = 46.sp * scale,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 560.dp * scale),
-            )
-        }
-        Spacer(Modifier.height(14.dp * scale))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.Pause,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.size(26.dp * scale),
-            )
-            Spacer(Modifier.width(8.dp * scale))
-            Text(
-                text = stringResource(Res.string.compose_player_pause_scenes_paused),
-                style = MaterialTheme.nuvioTypeScale.titleLg.copy(
-                    fontSize = 21.sp * scale,
-                    lineHeight = 26.sp * scale,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = Color.White.copy(alpha = 0.85f),
-            )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        Icon(
+            imageVector = Icons.Rounded.Pause,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.85f),
+            modifier = Modifier.size(26.dp * scale),
+        )
+        Spacer(Modifier.width(8.dp * scale))
+        Text(
+            text = stringResource(Res.string.compose_player_pause_scenes_paused),
+            style = MaterialTheme.nuvioTypeScale.titleLg.copy(
+                fontSize = 21.sp * scale,
+                lineHeight = 26.sp * scale,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = Color.White.copy(alpha = 0.85f),
+        )
     }
 }
 

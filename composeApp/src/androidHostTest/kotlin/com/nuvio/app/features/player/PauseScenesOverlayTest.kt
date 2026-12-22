@@ -113,12 +113,25 @@ class PauseScenesOverlayTest {
                     PauseScenesOverlay(
                         scenes = emptyList(),
                         fallbackBackdrop = null,
-                        title = "Example movie",
-                        logo = null,
                         sidePadding = 40.dp,
                         onResume = { resumed += 1 },
                         modifier = Modifier.fillMaxSize(),
-                    )
+                    ) {
+                        PauseMetadataOverlay(
+                            title = "Example movie",
+                            logo = null,
+                            isEpisode = false,
+                            seasonNumber = null,
+                            episodeNumber = null,
+                            episodeTitle = null,
+                            pauseDescription = "An example description",
+                            providerName = "Example provider",
+                            metrics = PlayerLayoutMetrics.fromWidth(800.dp),
+                            horizontalSafePadding = 0.dp,
+                            overScenes = true,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }
@@ -131,6 +144,7 @@ class PauseScenesOverlayTest {
         compose.mainClock.advanceTimeBy(6_000)
         compose.onNodeWithText("Tap to resume").assertDoesNotExist()
         compose.onNodeWithText("Example movie").assertIsDisplayed()
+        compose.onNodeWithText("An example description").assertIsDisplayed()
     }
 
     @Test
