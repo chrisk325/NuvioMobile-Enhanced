@@ -72,7 +72,6 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.deeplink.AppDeepLink
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
 import com.nuvio.app.core.logging.InAppLogger
-import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.sync.AppForegroundMonitor
@@ -2202,12 +2201,6 @@ internal fun MainAppContent(
                     NuvioPosterZoomActionOverlay(
                         imageUrl = selectedPosterAnchor?.imageUrl ?: preview.poster,
                         title = preview.name,
-                        subtitle = preview.releaseInfo
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { formatReleaseDateForDisplay(it) }
-                            ?: preview.type.replaceFirstChar { char ->
-                                if (char.isLowerCase()) char.titlecase() else char.toString()
-                            },
                         isWatched = isWatched,
                         anchor = selectedPosterAnchor,
                         actions = listOfNotNull(
@@ -2337,6 +2330,7 @@ internal fun MainAppContent(
                             ),
                             PosterZoomOverlayAction(
                                 icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
+                                startsGroup = true,
                                 label = if (isWatched) {
                                     stringResource(Res.string.hero_mark_unwatched)
                                 } else {
@@ -2405,7 +2399,6 @@ internal fun MainAppContent(
                         NuvioPosterZoomActionOverlay(
                             imageUrl = cloudLibraryDisplayArtworkUrl(anchor.imageUrl ?: item.poster ?: item.imageUrl),
                             title = item.title,
-                            subtitle = localizedContinueWatchingSubtitle(item),
                             blurred = item.shouldBlurContinueWatchingArtwork(
                                 blurUnwatchedEpisodes = continueWatchingPreferencesUiState.blurNextUp,
                                 useEpisodeThumbnails = continueWatchingPreferencesUiState.useEpisodeThumbnails,
@@ -2463,6 +2456,7 @@ internal fun MainAppContent(
                                         icon = Icons.Default.DeleteOutline,
                                         label = stringResource(Res.string.cw_action_remove),
                                         isDestructive = true,
+                                        startsGroup = true,
                                         onSelected = { onContinueWatchingRemove(item) },
                                     ),
                                 )

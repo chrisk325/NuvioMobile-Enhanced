@@ -35,10 +35,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
@@ -50,6 +47,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,18 +79,16 @@ import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.NuvioInputField
-import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
-import com.nuvio.app.core.ui.NuvioBottomSheetDivider
-import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.PosterZoomAnchorHolder
+import com.nuvio.app.core.ui.heldCard
+import com.nuvio.app.core.ui.hold
+import com.nuvio.app.core.ui.rememberHeldCard
 import com.nuvio.app.core.ui.backdropControlColor
-import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.shimmer
@@ -195,7 +191,14 @@ fun StreamsScreen(
     val clipboardManager = LocalClipboardManager.current
     val streamLinkCopiedText = stringResource(Res.string.streams_link_copied)
     val noDirectStreamLinkText = stringResource(Res.string.streams_no_direct_link)
-    var streamActionsTarget by remember(videoId) { mutableStateOf<StreamItem?>(null) }
+    var holdMenu by remember(videoId) { mutableStateOf<StreamHoldMenu?>(null) }
+    val holdMenuBackdrop = rememberNuvioBackdrop()
+    val openStreamMenu: (StreamItem) -> Unit = remember(videoId) {
+        { stream -> holdMenu = StreamHoldMenu.Stream(stream, PosterZoomAnchorHolder.consume()) }
+    }
+    val openSourceMenu: (PinTarget) -> Unit = remember(videoId) {
+        { target -> holdMenu = StreamHoldMenu.Source(target, PosterZoomAnchorHolder.consume()) }
+    }
     var streamSearchQuery by rememberSaveable(videoId) { mutableStateOf("") }
     val downloadScope = rememberCoroutineScope()
     var preferredFilterApplied by remember(videoId) { mutableStateOf(false) }
@@ -354,9 +357,24 @@ fun StreamsScreen(
     ) {
         val isTabletLayout = maxWidth >= 768.dp
 
+        // Everything the menu of a held stream blurs behind it.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (holdMenu != null) {
+                        Modifier
+                            .nuvioBackdropSource(holdMenuBackdrop)
+                            .background(MaterialTheme.colorScheme.background)
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
         // The title's backdrop, never the episode still, so the Best match card cannot spoil an episode.
         CompositionLocalProvider(
             LocalBestMatchArtwork provides (background?.takeIf { it.isNotBlank() } ?: poster?.takeIf { it.isNotBlank() }),
+            LocalOpenSourceMenu provides openSourceMenu,
         ) {
         if (isTabletLayout) {
             TabletStreamsLayout(
@@ -384,7 +402,7 @@ fun StreamsScreen(
                         onStreamSelected(stream, positionMs, progressFraction)
                     }
                 },
-                onStreamLongPress = { stream -> streamActionsTarget = stream },
+                onStreamLongPress = openStreamMenu,
                 onRefresh = reloadStreams,
                 backgroundMode = streamDisplaySettings.backgroundMode,
             )
@@ -414,7 +432,7 @@ fun StreamsScreen(
                         onStreamSelected(stream, positionMs, progressFraction)
                     }
                 },
-                onStreamLongPress = { stream -> streamActionsTarget = stream },
+                onStreamLongPress = openStreamMenu,
                 onRefresh = reloadStreams,
             )
         }
@@ -439,56 +457,61 @@ fun StreamsScreen(
                 contentColor = MaterialTheme.colorScheme.onBackground,
             )
         }
+        }
 
-
-        StreamActionsSheet(
-            stream = streamActionsTarget,
-            externalPlayerEnabled = playerSettings.externalPlayerEnabled,
-            onDismiss = { streamActionsTarget = null },
-            onCopyLink = { stream ->
-                val directUrl = stream.playableDirectUrl ?: stream.externalOpenUrl
-                if (!directUrl.isNullOrBlank()) {
-                    clipboardManager.setText(AnnotatedString(directUrl))
-                    NuvioToastController.show(streamLinkCopiedText)
-                } else if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
-                    downloadScope.launch {
-                        val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
-                            stream = stream,
-                            season = seasonNumber,
-                            episode = episodeNumber,
-                        )
-                        when (resolved) {
-                            is DirectDebridPlayableResult.Success -> {
-                                val resolvedUrl = resolved.stream.playableDirectUrl
-                                if (!resolvedUrl.isNullOrBlank()) {
-                                    clipboardManager.setText(AnnotatedString(resolvedUrl))
-                                    NuvioToastController.show(streamLinkCopiedText)
-                                } else {
-                                    NuvioToastController.show(noDirectStreamLinkText)
+        holdMenu?.let { menu ->
+            key(menu) {
+                StreamHoldMenuOverlay(
+                    menu = menu,
+                    externalPlayerEnabled = playerSettings.externalPlayerEnabled,
+                    backdrop = holdMenuBackdrop,
+                    onDismissed = { holdMenu = null },
+                    onCopyLink = { stream ->
+                        val directUrl = stream.playableDirectUrl ?: stream.externalOpenUrl
+                        if (!directUrl.isNullOrBlank()) {
+                            clipboardManager.setText(AnnotatedString(directUrl))
+                            NuvioToastController.show(streamLinkCopiedText)
+                        } else if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
+                            downloadScope.launch {
+                                val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
+                                    stream = stream,
+                                    season = seasonNumber,
+                                    episode = episodeNumber,
+                                )
+                                when (resolved) {
+                                    is DirectDebridPlayableResult.Success -> {
+                                        val resolvedUrl = resolved.stream.playableDirectUrl
+                                        if (!resolvedUrl.isNullOrBlank()) {
+                                            clipboardManager.setText(AnnotatedString(resolvedUrl))
+                                            NuvioToastController.show(streamLinkCopiedText)
+                                        } else {
+                                            NuvioToastController.show(noDirectStreamLinkText)
+                                        }
+                                    }
+                                    else -> {
+                                        val message = resolved.toastMessage()
+                                        if (message != null) {
+                                            NuvioToastController.show(message)
+                                        }
+                                    }
                                 }
                             }
-                            else -> {
-                                val message = resolved.toastMessage()
-                                if (message != null) {
-                                    NuvioToastController.show(message)
-                                }
-                            }
+                        } else {
+                            NuvioToastController.show(noDirectStreamLinkText)
                         }
-                    }
-                } else {
-                    NuvioToastController.show(noDirectStreamLinkText)
-                }
-            },
-            onDownload = startStreamDownload,
-            onOpen = { stream, openExternally ->
-                onStreamActionOpen(
-                    stream,
-                    openExternally,
-                    effectiveResumePositionMs,
-                    effectiveResumeProgressFraction,
+                    },
+                    onDownload = startStreamDownload,
+                    onOpen = { stream, openExternally ->
+                        onStreamActionOpen(
+                            stream,
+                            openExternally,
+                            effectiveResumePositionMs,
+                            effectiveResumeProgressFraction,
+                        )
+                    },
                 )
-            },
-        )
+            }
+        }
     }
 }
 
@@ -1252,6 +1275,8 @@ internal fun streamCardRenderKey(
 // Stream Section Header
 // ---------------------------------------------------------------------------
 
+private val SourceHeaderCornerRadius = 12.dp
+
 @Composable
 private fun StreamSectionHeader(
     group: AddonStreamGroup,
@@ -1262,14 +1287,18 @@ private fun StreamSectionHeader(
     val pinnedSourceIds by rememberPinnedStreamSourceIds()
     val pinTarget = remember(group) { group.soleSourcePin() }
     val isPinned = pinTarget?.key in pinnedSourceIds
-    var pinSheetVisible by remember { mutableStateOf(false) }
+    val openSourceMenu = LocalOpenSourceMenu.current
+    val held = rememberHeldCard()
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heldCard(held)
             .combinedClickable(
                 onClick = {},
-                onLongClick = { if (pinTarget != null) pinSheetVisible = true },
+                onLongClick = {
+                    if (pinTarget != null) held.hold(SourceHeaderCornerRadius) { openSourceMenu?.invoke(pinTarget) }
+                },
             )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1305,11 +1334,6 @@ private fun StreamSectionHeader(
             )
         }
     }
-
-    StreamSourcePinSheet(
-        target = pinTarget?.takeIf { pinSheetVisible },
-        onDismiss = { pinSheetVisible = false },
-    )
 }
 
 @Composable
@@ -1320,14 +1344,18 @@ private fun StreamSourceHeader(
 ) {
     val pinnedSourceIds by rememberPinnedStreamSourceIds()
     val isPinned = pinTarget?.key in pinnedSourceIds
-    var pinSheetVisible by remember { mutableStateOf(false) }
+    val openSourceMenu = LocalOpenSourceMenu.current
+    val held = rememberHeldCard()
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heldCard(held)
             .combinedClickable(
                 onClick = {},
-                onLongClick = { if (pinTarget != null) pinSheetVisible = true },
+                onLongClick = {
+                    if (pinTarget != null) held.hold(SourceHeaderCornerRadius) { openSourceMenu?.invoke(pinTarget) }
+                },
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1350,126 +1378,6 @@ private fun StreamSourceHeader(
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-
-    StreamSourcePinSheet(
-        target = pinTarget?.takeIf { pinSheetVisible },
-        onDismiss = { pinSheetVisible = false },
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StreamActionsSheet(
-    stream: StreamItem?,
-    externalPlayerEnabled: Boolean,
-    onDismiss: () -> Unit,
-    onCopyLink: (StreamItem) -> Unit,
-    onDownload: (StreamItem) -> Unit,
-    onOpen: (StreamItem, openExternally: Boolean) -> Unit,
-) {
-    if (stream == null) return
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-
-    NuvioModalBottomSheet(
-        onDismissRequest = {
-            coroutineScope.launch {
-                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-            }
-        },
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = nuvioSafeBottomPadding(16.dp)),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stream.streamLabel,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                stream.streamSubtitle
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { subtitle ->
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-            }
-
-            if (stream.addonId.isNotBlank() && !stream.isDirectDebridStream) {
-                val pinnedSourceIds by rememberPinnedStreamSourceIds()
-                val sourceKey = PinnedStreamSourcesRepository.sourceKeyFor(stream)
-                val isPinned = sourceKey in pinnedSourceIds
-                NuvioBottomSheetDivider()
-                NuvioBottomSheetActionRow(
-                    icon = Icons.Rounded.PushPin,
-                    title = stringResource(
-                        if (isPinned) Res.string.streams_unpin_source else Res.string.streams_pin_source,
-                    ),
-                    onClick = {
-                        PinnedStreamSourcesRepository.setPinned(sourceKey, !isPinned)
-                        coroutineScope.launch {
-                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                        }
-                    },
-                )
-            }
-
-            NuvioBottomSheetDivider()
-            NuvioBottomSheetActionRow(
-                icon = Icons.Rounded.ContentCopy,
-                title = stringResource(Res.string.streams_copy_link),
-                onClick = {
-                    onCopyLink(stream)
-                    coroutineScope.launch {
-                        dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                    }
-                },
-            )
-            NuvioBottomSheetActionRow(
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                title = stringResource(
-                    if (externalPlayerEnabled) {
-                        Res.string.streams_open_internal_player
-                    } else {
-                        Res.string.streams_open_external_player
-                    },
-                ),
-                onClick = {
-                    onOpen(stream, !externalPlayerEnabled)
-                    coroutineScope.launch {
-                        dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                    }
-                },
-            )
-            NuvioBottomSheetActionRow(
-                icon = Icons.Rounded.Download,
-                title = stringResource(Res.string.streams_download_file),
-                onClick = {
-                    onDownload(stream)
-                    coroutineScope.launch {
-                        dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                    }
-                },
-            )
-        }
     }
 }
 

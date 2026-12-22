@@ -16,7 +16,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -672,9 +671,11 @@ private fun SeasonTextChipScrollRow(
                             Modifier.background(Color.Transparent)
                         },
                     )
-                    .combinedClickable(
+                    .posterCardClickable(
                         onClick = { onSelect(season) },
                         onLongClick = onLongPress?.let { handler -> { handler(season) } },
+                        zoomCornerRadius = sizing.seasonChipRadius,
+                        opensPoster = false,
                     )
                     .padding(
                         horizontal = sizing.seasonChipHorizontalPadding,
@@ -775,9 +776,12 @@ private fun SeasonPosterButton(
     Column(
         modifier = Modifier
             .width(sizing.seasonPosterWidth)
-            .combinedClickable(
+            .posterCardClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
+                zoomImageUrl = imageUrl,
+                zoomCornerRadius = sizing.seasonPosterRadius,
+                opensPoster = false,
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1454,10 +1458,11 @@ private fun EpisodeListCard(
                 color = Color.White.copy(alpha = 0.1f),
                 shape = cardShape,
             )
-            .combinedClickable(
-                enabled = onClick != null || onLongPress != null,
-                onClick = { onClick?.invoke() },
+            .posterCardClickable(
+                onClick = onClick,
                 onLongClick = onLongPress,
+                zoomCornerRadius = cornerRadius,
+                opensPoster = false,
             ),
     ) {
         Row(

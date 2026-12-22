@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +40,10 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.PosterZoomAnchor
+import com.nuvio.app.core.ui.PosterZoomAnchorHolder
+import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioAnimateItem
 import com.nuvio.app.core.ui.nuvioTypeScale
@@ -108,7 +114,13 @@ fun DownloadsScreen(
             uiState.items.firstOrNull { it.isEpisode && it.parentMetaId == showId }?.title
         }
     }
-    val onOpenActions: (DownloadItem) -> Unit = { actionsItemId = it.id }
+    // Held rows open their menu in place; the row's own menu button opens the sheet.
+    var actionsAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
+    val actionsBackdrop = rememberNuvioBackdrop()
+    val onOpenActions: (DownloadItem) -> Unit = {
+        actionsAnchor = PosterZoomAnchorHolder.consume()
+        actionsItemId = it.id
+    }
 
     if (showSettings) {
         DownloadsSettingsScreen(
@@ -123,76 +135,113 @@ fun DownloadsScreen(
         selectedShowId = null
     }
 
-    NuvioScreen {
-        stickyHeader {
-            NuvioScreenHeader(
-                title = if (selectedShowId == null) {
-                    stringResource(Res.string.compose_settings_root_downloads_title)
-                } else {
-                    selectedShowTitle ?: stringResource(Res.string.downloads_show_downloads)
-                },
-                onBack = {
-                    if (selectedShowId != null) {
-                        onBackFromShow?.invoke() ?: run { selectedShowId = null }
+    val actionsItem = actionsItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
+    // A download that goes away while its menu is open takes the menu with it.
+    val anchor = actionsAnchor.takeIf { actionsItem != null }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (anchor != null) {
+                        Modifier
+                            .nuvioBackdropSource(actionsBackdrop)
+                            .background(tokens.colors.background)
                     } else {
-                        onBack()
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
-                                NuvioToastController.show(openDownloadsDirectoryFailedText)
+                        Modifier
+                    },
+                ),
+        ) {
+            NuvioScreen {
+                stickyHeader {
+                    NuvioScreenHeader(
+                        title = if (selectedShowId == null) {
+                            stringResource(Res.string.compose_settings_root_downloads_title)
+                        } else {
+                            selectedShowTitle ?: stringResource(Res.string.downloads_show_downloads)
+                        },
+                        onBack = {
+                            if (selectedShowId != null) {
+                                onBackFromShow?.invoke() ?: run { selectedShowId = null }
+                            } else {
+                                onBack()
                             }
                         },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Folder,
-                            contentDescription = stringResource(Res.string.downloads_open_directory),
-                            tint = tokens.colors.textPrimary,
-                        )
-                    }
-                    if (selectedShowId == null) {
-                        IconButton(onClick = { showSettings = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = stringResource(Res.string.compose_settings_page_root),
-                                tint = tokens.colors.textPrimary,
-                            )
-                        }
-                    }
-                },
-            )
+                        actions = {
+                            IconButton(
+                                onClick = {
+                                    if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
+                                        NuvioToastController.show(openDownloadsDirectoryFailedText)
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Folder,
+                                    contentDescription = stringResource(Res.string.downloads_open_directory),
+                                    tint = tokens.colors.textPrimary,
+                                )
+                            }
+                            if (selectedShowId == null) {
+                                IconButton(onClick = { showSettings = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = stringResource(Res.string.compose_settings_page_root),
+                                        tint = tokens.colors.textPrimary,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+
+                val showId = selectedShowId
+                if (showId == null) {
+                    downloadsRootContent(
+                        items = uiState.items,
+                        speeds = speeds,
+                        watchStatusOf = watchStatusOf,
+                        onPlay = onOpenDownload,
+                        onOpenShow = { item ->
+                            onNavigateToShow?.invoke(item.parentMetaId, item.title) ?: run { selectedShowId = item.parentMetaId }
+                        },
+                        onOpenActions = onOpenActions,
+                    )
+                } else {
+                    downloadsShowContent(
+                        episodes = uiState.items
+                            .filter { it.isEpisode && it.parentMetaId == showId }
+                            .sortedForSeriesDownloads(),
+                        speeds = speeds,
+                        watchStatusOf = watchStatusOf,
+                        onPlay = onOpenDownload,
+                        onOpenActions = onOpenActions,
+                    )
+                }
+            }
         }
 
-        val showId = selectedShowId
-        if (showId == null) {
-            downloadsRootContent(
-                items = uiState.items,
-                speeds = speeds,
-                watchStatusOf = watchStatusOf,
-                onPlay = onOpenDownload,
-                onOpenShow = { item ->
-                    onNavigateToShow?.invoke(item.parentMetaId, item.title) ?: run { selectedShowId = item.parentMetaId }
-                },
-                onOpenActions = onOpenActions,
-            )
-        } else {
-            downloadsShowContent(
-                episodes = uiState.items
-                    .filter { it.isEpisode && it.parentMetaId == showId }
-                    .sortedForSeriesDownloads(),
-                speeds = speeds,
-                watchStatusOf = watchStatusOf,
-                onPlay = onOpenDownload,
-                onOpenActions = onOpenActions,
-            )
+        if (anchor != null && actionsItem != null) {
+            key(actionsItem.id, anchor) {
+                DownloadActionOverlay(
+                    item = actionsItem,
+                    watchStatus = watchStatusOf(actionsItem),
+                    anchor = anchor,
+                    backdrop = actionsBackdrop,
+                    onDismissed = {
+                        actionsItemId = null
+                        actionsAnchor = null
+                    },
+                    onPlay = { onOpenDownload(actionsItem) },
+                    onToggleTransfer = { actionsItem.toggleTransfer() },
+                    onOpenDetails = { onOpenDetails(actionsItem) },
+                    onDelete = { deleteItemId = actionsItem.id },
+                )
+            }
         }
     }
 
-    val actionsItem = actionsItemId?.let { id -> uiState.items.firstOrNull { it.id == id } }
     DownloadActionSheet(
-        item = actionsItem,
+        item = actionsItem.takeIf { actionsAnchor == null },
         watchStatus = actionsItem?.let(watchStatusOf) ?: DownloadWatchStatus(),
         onDismiss = { actionsItemId = null },
         onPlay = { actionsItem?.let(onOpenDownload) },
