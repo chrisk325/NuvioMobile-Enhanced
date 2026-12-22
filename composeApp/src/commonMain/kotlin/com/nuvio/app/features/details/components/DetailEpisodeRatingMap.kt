@@ -40,7 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.PosterZoomAnchor
+import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
@@ -64,6 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.absoluteValue
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import androidx.compose.ui.unit.toSize
 
 private enum class RatingMapSource(val label: String) {
     IMDB("IMDb"),
@@ -418,6 +425,8 @@ private fun RatingMapAverageBadge(average: Double?) {
     }
 }
 
+private val RatingMapCellRadius = 6.dp
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RatingMapCellView(
@@ -428,7 +437,7 @@ private fun RatingMapCellView(
     onLongClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(RatingMapCellRadius)
     val rating = cell.visibleRating
     val tier = rating?.let(::tierFor)
     val fill = tier?.fill ?: colorScheme.surfaceVariant.copy(alpha = 0.55f)
@@ -440,9 +449,12 @@ private fun RatingMapCellView(
     }
     val description = localizedSeasonEpisodeCode(cell.season, cell.episode).orEmpty() +
         (rating?.let { " · ${formatRatingMapScore(it)}" } ?: "")
+    // A plain array: being placed must not recompose the cell.
+    val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
     Box(
         modifier = Modifier
             .size(size)
+            .onPlaced { placement[0] = it }
             .clip(shape)
             .background(fill)
             .then(
@@ -452,7 +464,22 @@ private fun RatingMapCellView(
                     Modifier
                 },
             )
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    placement[0]?.takeIf { it.isAttached }?.let { placed ->
+                        PosterZoomAnchorHolder.stash(
+                            PosterZoomAnchor(
+                                boundsInRoot = Rect(placed.positionInRoot(), placed.size.toSize()),
+                                imageUrl = null,
+                                cornerRadius = RatingMapCellRadius,
+                                previewAspectRatio = 16f / 9f,
+                            ),
+                        )
+                    }
+                    onLongClick()
+                },
+            )
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {

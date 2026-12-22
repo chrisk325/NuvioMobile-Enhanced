@@ -199,6 +199,8 @@ import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.episode_mark_previous_seasons_watched
+import nuvio.composeapp.generated.resources.user_rating_rate_season
 
 private val watchedMarkerDiagnosticLog = Logger.withTag("WatchedMarkerDiag")
 
@@ -292,6 +294,7 @@ fun MetaDetailsScreen(
     val cinematicArtworkBackdrop = rememberNuvioBackdrop()
     val cinematicContentBackdrop = rememberNuvioBackdrop()
     var selectedSeasonForActions by remember(type, id) { mutableStateOf<Int?>(null) }
+    var selectedSeasonZoomAnchor by remember(type, id) { mutableStateOf<PosterZoomAnchor?>(null) }
     var userRatingSheetRequest by remember(type, id) { mutableStateOf<UserRatingSheetRequest?>(null) }
     val commentsEnabled by remember {
         TraktCommentsSettings.ensureLoaded()
@@ -461,7 +464,11 @@ fun MetaDetailsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (selectedEpisodeZoomAnchor != null || selectedEpisodeForDescription != null) {
+                    if (
+                        selectedEpisodeZoomAnchor != null ||
+                        selectedSeasonZoomAnchor != null ||
+                        selectedEpisodeForDescription != null
+                    ) {
                         Modifier.nuvioBackdropSource(episodeOverlayBackdrop)
                     } else {
                         Modifier
@@ -1489,7 +1496,10 @@ fun MetaDetailsScreen(
                                             selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
                                             selectedEpisodeForActions = video
                                         },
-                                        onSeasonLongPress = { season -> selectedSeasonForActions = season },
+                                        onSeasonLongPress = { season ->
+                                            selectedSeasonZoomAnchor = PosterZoomAnchorHolder.consume()
+                                            selectedSeasonForActions = season
+                                        },
                                         onOpenMeta = onOpenMeta,
                                         onOpenMoreLikeThis = onOpenMoreLikeThis,
                                         onCastClick = onCastClick,
@@ -1530,7 +1540,7 @@ fun MetaDetailsScreen(
                                                     isEpisodeWatched = isRatingMapEpisodeWatched,
                                                     onEpisodeClick = onEpisodePlayClick,
                                                     onEpisodeLongPress = { video ->
-                                                        selectedEpisodeZoomAnchor = null
+                                                        selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
                                                         selectedEpisodeForActions = video
                                                     },
                                                 )
@@ -1686,7 +1696,9 @@ fun MetaDetailsScreen(
                             )
                         }
 
-                        selectedSeasonForActions?.let { selectedSeason ->
+                        selectedSeasonForActions
+                            ?.takeIf { selectedSeasonZoomAnchor == null }
+                            ?.let { selectedSeason ->
                             val seasonLabel = selectedSeasonLabel(selectedSeason)
                             val seasonEpisodes = remember(meta, selectedSeason, todayIsoDate) {
                                 meta.releasedEpisodesForSeason(
@@ -1974,7 +1986,6 @@ fun MetaDetailsScreen(
             NuvioPosterZoomActionOverlay(
                 imageUrl = zoomAnchor.imageUrl ?: selectedEpisode.thumbnail ?: meta.background ?: meta.poster,
                 title = selectedEpisode.title,
-                subtitle = localizedSeasonEpisodeCode(selectedEpisode.season, selectedEpisode.episode) ?: seasonLabel,
                 isWatched = isSelectedEpisodeWatched,
                 blurred = metaScreenSettingsUiState.blurUnwatchedEpisodes && !isSelectedEpisodeWatched,
                 depthSurface = NuvioCardDepthSurface.EpisodeCards,
@@ -1992,6 +2003,7 @@ fun MetaDetailsScreen(
                     add(
                         PosterZoomOverlayAction(
                             icon = Icons.Default.CheckCircle,
+                            startsGroup = true,
                             label = if (isSelectedEpisodeWatched) {
                                 stringResource(Res.string.episode_mark_unwatched)
                             } else {
@@ -2108,6 +2120,117 @@ fun MetaDetailsScreen(
                 onDismissed = {
                     selectedEpisodeForActions = null
                     selectedEpisodeZoomAnchor = null
+                },
+            )
+        }
+
+        val selectedSeason = selectedSeasonForActions
+        val seasonAnchor = selectedSeasonZoomAnchor
+        if (meta != null && selectedSeason != null && seasonAnchor != null) {
+            val todayIsoDate = CurrentDateProvider.todayIsoDate()
+            val seasonLabel = selectedSeasonLabel(selectedSeason)
+            val seasonEpisodes = remember(meta, selectedSeason, todayIsoDate) {
+                meta.releasedEpisodesForSeason(
+                    seasonNumber = selectedSeason,
+                    todayIsoDate = todayIsoDate,
+                )
+            }
+            val previousSeasonEpisodes = remember(meta, selectedSeason, todayIsoDate) {
+                val normalizedSelectedSeason = selectedSeason.coerceAtLeast(0)
+                meta.releasedPlayableEpisodes(todayIsoDate)
+                    .filter { episode ->
+                        val season = episode.season?.coerceAtLeast(0) ?: 0
+                        season > 0 && season < normalizedSelectedSeason
+                    }
+            }
+            val isSeasonWatched = remember(seasonEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
+                areEpisodesWatchedForActions(
+                    meta = meta,
+                    episodes = seasonEpisodes,
+                    watchedKeys = watchedUiState.watchedKeys,
+                    progressByVideoId = progressByVideoId,
+                )
+            }
+            val canMarkPreviousSeasons = remember(previousSeasonEpisodes, watchedUiState.watchedKeys, progressByVideoId) {
+                previousSeasonEpisodes.any { episode ->
+                    !isEpisodeWatchedForActions(
+                        meta = meta,
+                        episode = episode,
+                        watchedKeys = watchedUiState.watchedKeys,
+                        progressByVideoId = progressByVideoId,
+                    )
+                }
+            }
+            val seasonRatingTarget = remember(meta, selectedSeason) {
+                meta.seasonUserRatingTarget(selectedSeason)
+            }
+            val canRateSeason = rememberCanRate(seasonRatingTarget)
+            val seasonUserRating = rememberUserRating(seasonRatingTarget)
+            val rateSeasonLabel = stringResource(Res.string.user_rating_rate_season, seasonLabel)
+            NuvioPosterZoomActionOverlay(
+                imageUrl = seasonAnchor.imageUrl ?: meta.poster,
+                title = seasonLabel,
+                anchor = seasonAnchor,
+                actions = buildList {
+                    add(
+                        PosterZoomOverlayAction(
+                            icon = Icons.Default.PlaylistAddCheckCircle,
+                            label = if (isSeasonWatched) {
+                                stringResource(Res.string.episode_mark_season_unwatched, seasonLabel)
+                            } else {
+                                stringResource(Res.string.episode_mark_season_watched, seasonLabel)
+                            },
+                            onSelected = {
+                                WatchingActions.toggleSeasonWatched(
+                                    meta = meta,
+                                    episodes = seasonEpisodes,
+                                    areCurrentlyWatched = isSeasonWatched,
+                                )
+                            },
+                        ),
+                    )
+                    if (canMarkPreviousSeasons) {
+                        add(
+                            PosterZoomOverlayAction(
+                                icon = Icons.Default.DoneAll,
+                                label = stringResource(Res.string.episode_mark_previous_seasons_watched),
+                                onSelected = {
+                                    WatchingActions.togglePreviousEpisodesWatched(
+                                        meta = meta,
+                                        episodes = previousSeasonEpisodes,
+                                        areCurrentlyWatched = false,
+                                    )
+                                },
+                            ),
+                        )
+                    }
+                    if (canRateSeason) {
+                        add(
+                            PosterZoomOverlayAction(
+                                icon = if (seasonUserRating != null) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                label = seasonUserRating?.let {
+                                    "$rateSeasonLabel · ${stringResource(Res.string.user_rating_value, it)}"
+                                } ?: rateSeasonLabel,
+                                startsGroup = true,
+                                onSelected = {
+                                    val request = UserRatingSheetRequest(
+                                        target = seasonRatingTarget,
+                                        title = seasonLabel,
+                                        subtitle = meta.name,
+                                    )
+                                    detailsScope.launch {
+                                        delay(RATING_SHEET_OPEN_DELAY_MS)
+                                        userRatingSheetRequest = request
+                                    }
+                                },
+                            ),
+                        )
+                    }
+                },
+                backdrop = episodeOverlayBackdrop,
+                onDismissed = {
+                    selectedSeasonForActions = null
+                    selectedSeasonZoomAnchor = null
                 },
             )
         }

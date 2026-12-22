@@ -129,11 +129,13 @@ internal fun Modifier.posterCardClickable(
     zoomCornerRadius: Dp = NuvioTokens.Radius.poster,
     /** Called as the card is pressed, before the click lands, e.g. to start loading what it opens. */
     onPress: (() -> Unit)? = null,
+    /** False for a card whose click does not open a title, so it takes no part in that transition. */
+    opensPoster: Boolean = true,
 ): Modifier {
     val graphicsContext = LocalGraphicsContext.current
     val placement = remember { PosterPlacement() }
     val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext, placement) }
-    val onPosterClickAnchor = LocalPosterClickAnchor.current
+    val onPosterClickAnchor = LocalPosterClickAnchor.current.takeIf { opensPoster }
     val interactive = onClick != null || onLongClick != null
     val interactionSource = remember { MutableInteractionSource() }
     // One collector per card drives the press/hover scale. The scale is read only while drawing, so

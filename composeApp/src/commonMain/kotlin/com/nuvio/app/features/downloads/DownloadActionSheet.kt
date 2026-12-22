@@ -21,10 +21,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.PosterZoomAnchor
+import com.nuvio.app.core.ui.PosterZoomOverlayAction
+import com.nuvio.app.core.ui.PosterZoomOverlayExitAnimation
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -113,6 +118,68 @@ internal fun DownloadActionSheet(
             )
         }
     }
+}
+
+/** The menu a held download opens, over the blurred page. */
+@Composable
+internal fun DownloadActionOverlay(
+    item: DownloadItem,
+    watchStatus: DownloadWatchStatus,
+    anchor: PosterZoomAnchor,
+    backdrop: Backdrop,
+    onDismissed: () -> Unit,
+    onPlay: () -> Unit,
+    onToggleTransfer: () -> Unit,
+    onOpenDetails: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    NuvioPosterZoomActionOverlay(
+        imageUrl = anchor.imageUrl,
+        title = item.title,
+        anchor = anchor,
+        actions = listOf(
+            when (item.status) {
+                DownloadStatus.Completed -> PosterZoomOverlayAction(
+                    icon = Icons.Rounded.PlayArrow,
+                    label = stringResource(
+                        if (watchStatus.progress > 0f) Res.string.action_resume else Res.string.action_play,
+                    ),
+                    onSelected = onPlay,
+                )
+                DownloadStatus.Downloading -> PosterZoomOverlayAction(
+                    icon = Icons.Rounded.Pause,
+                    label = stringResource(Res.string.compose_action_pause),
+                    onSelected = onToggleTransfer,
+                )
+                DownloadStatus.Paused -> PosterZoomOverlayAction(
+                    icon = Icons.Rounded.Download,
+                    label = stringResource(Res.string.action_resume),
+                    onSelected = onToggleTransfer,
+                )
+                DownloadStatus.Failed -> PosterZoomOverlayAction(
+                    icon = Icons.Rounded.Refresh,
+                    label = stringResource(Res.string.action_retry),
+                    onSelected = onToggleTransfer,
+                )
+            },
+            PosterZoomOverlayAction(
+                icon = Icons.Rounded.Info,
+                label = stringResource(Res.string.cw_action_go_to_details),
+                onSelected = onOpenDetails,
+            ),
+            PosterZoomOverlayAction(
+                icon = Icons.Rounded.DeleteOutline,
+                label = stringResource(Res.string.action_delete),
+                isDestructive = true,
+                startsGroup = true,
+                // Deleting asks first, so the row must still be there to come back to.
+                exitAnimation = PosterZoomOverlayExitAnimation.COLLAPSE,
+                onSelected = onDelete,
+            ),
+        ),
+        backdrop = backdrop,
+        onDismissed = onDismissed,
+    )
 }
 
 @Composable
