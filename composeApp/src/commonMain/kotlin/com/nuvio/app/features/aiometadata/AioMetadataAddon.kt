@@ -95,7 +95,6 @@ object AioMetadataAddon {
         buildList<AddonCatalog> {
             val skip = AddonExtraProperty(name = "skip")
             AioCatalogs.all
-                .filter { it.key in settings.enabledCatalogs }
                 .filter { settings.animeMetadata || it.type != "anime" }
                 .filter { settings.hasKeyFor(it.needsKey) }
                 .forEach { definition ->
@@ -110,6 +109,7 @@ object AioMetadataAddon {
                             id = definition.id,
                             name = AioCatalogEngine.withPrefix(settings, definition.name),
                             extra = extras,
+                            showInHome = definition.key in settings.enabledCatalogs,
                         ),
                     )
                 }
@@ -121,6 +121,7 @@ object AioMetadataAddon {
                             id = AioStreamingServices.CATALOG_PREFIX + service.id,
                             name = AioCatalogEngine.withPrefix(settings, name),
                             extra = listOf(AddonExtraProperty(name = "genre", options = genreOptions(AioGenreKind.TMDB_GENRE, type, options)), skip),
+                            showInHome = service.id !in settings.discoverOnlyStreaming,
                         ),
                     )
                 }
@@ -138,6 +139,7 @@ object AioMetadataAddon {
                             id = AioCatalogEngine.CUSTOM_LIST_PREFIX + list.id,
                             name = AioCatalogEngine.withPrefix(settings, list.name),
                             extra = listOf(skip),
+                            showInHome = list.showInHome,
                         ),
                     )
                 }

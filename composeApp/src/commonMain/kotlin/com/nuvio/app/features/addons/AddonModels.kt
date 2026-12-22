@@ -45,6 +45,8 @@ data class AddonCatalog(
     val id: String,
     val name: String,
     val extra: List<AddonExtraProperty> = emptyList(),
+    /** False for a built-in catalog that is only shown in Discover. */
+    val showInHome: Boolean = true,
 )
 
 data class AddonExtraProperty(

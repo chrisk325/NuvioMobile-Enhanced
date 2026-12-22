@@ -48,7 +48,7 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
         addon to manifest
     }.flatMap { (addon, manifest) ->
         manifest.catalogs
-            .filter { catalog -> catalog.extra.none { it.isRequired } }
+            .filter { catalog -> catalog.showInHome && catalog.extra.none { it.isRequired } }
             .map { catalog ->
                 HomeCatalogDefinition(
                     key = "${manifest.id}:${catalog.type}:${catalog.id}",
@@ -132,6 +132,7 @@ private class CatalogDescriptorSignature {
         add(catalog.id)
         add(catalog.name)
         add(catalog.supportsPagination())
+        add(catalog.showInHome)
         catalog.extra.forEach { extra ->
             add(extra.name)
             add(extra.isRequired)

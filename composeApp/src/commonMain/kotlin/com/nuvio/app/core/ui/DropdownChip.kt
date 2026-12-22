@@ -3,14 +3,17 @@ package com.nuvio.app.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -36,8 +39,11 @@ import kotlinx.coroutines.launch
 data class NuvioDropdownOption(
     val key: String,
     val label: String,
+    /** A smaller second line, shown where the options open as a menu. */
+    val detail: String? = null,
 )
 
+/** A pill that picks one of [options], from a sheet or, with [asMenu], a glass menu dropping down from it. */
 @Composable
 fun NuvioDropdownChip(
     title: String,
@@ -48,101 +54,116 @@ fun NuvioDropdownChip(
     onSelected: (NuvioDropdownOption) -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
+    asMenu: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
-    var isSheetVisible by remember { mutableStateOf(false) }
+    var isOpen by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = modifier
-            .clip(tokens.shapes.compactCard)
-            .background(tokens.colors.surface)
-            .then(
-                if (enabled) {
-                    Modifier.clickable { isSheetVisible = true }
-                } else {
-                    Modifier
-                },
+    Box(modifier = modifier, propagateMinConstraints = true) {
+        Row(
+            modifier = Modifier
+                .clip(tokens.shapes.compactCard)
+                .background(tokens.colors.surface)
+                .then(
+                    if (enabled) {
+                        Modifier.clickable(onClickLabel = title) { isOpen = true }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = NuvioTokens.Space.s12, vertical = tokens.components.chipVerticalPadding),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
             )
-            .padding(horizontal = NuvioTokens.Space.s12, vertical = tokens.components.chipVerticalPadding),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
-        )
-        Icon(
-            imageVector = Icons.Rounded.KeyboardArrowDown,
-            contentDescription = null,
-            modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
-            tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
-        )
-    }
-
-    if (isSheetVisible) {
-        NuvioDropdownPickerSheet(
-            title = title,
-            options = options,
-            selectedKey = selectedKey,
-            onDismissed = { isSheetVisible = false },
-            onSelected = onSelected,
-        )
-    }
-}
-
-/** A dropdown whose label is a screen's headline, for the choice the whole screen is about. */
-@Composable
-fun NuvioDropdownTitle(
-    title: String,
-    label: String,
-    selectedKey: String?,
-    options: List<NuvioDropdownOption>,
-    onSelected: (NuvioDropdownOption) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tokens = MaterialTheme.nuvio
-    val enabled = options.isNotEmpty()
-    var isSheetVisible by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = modifier
-            .clip(tokens.shapes.compactCard)
-            .clickable(enabled = enabled, onClickLabel = title) { isSheetVisible = true },
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.displayLarge,
-            color = tokens.colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (enabled) {
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
-                modifier = Modifier.size(28.dp),
-                tint = tokens.colors.textMuted,
+                modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
+                tint = if (enabled) tokens.colors.textMuted else tokens.colors.borderDefault,
+            )
+        }
+        if (asMenu) {
+            NuvioDropdownPickerMenu(
+                expanded = isOpen,
+                options = options,
+                selectedKey = selectedKey,
+                onDismissed = { isOpen = false },
+                onSelected = onSelected,
             )
         }
     }
 
-    if (isSheetVisible) {
+    if (isOpen && !asMenu) {
         NuvioDropdownPickerSheet(
             title = title,
             options = options,
             selectedKey = selectedKey,
-            onDismissed = { isSheetVisible = false },
+            onDismissed = { isOpen = false },
             onSelected = onSelected,
         )
     }
 }
+
+@Composable
+private fun NuvioDropdownPickerMenu(
+    expanded: Boolean,
+    options: List<NuvioDropdownOption>,
+    selectedKey: String?,
+    onDismissed: () -> Unit,
+    onSelected: (NuvioDropdownOption) -> Unit,
+) {
+    Menu(
+        expanded = expanded,
+        onDismissRequest = onDismissed,
+        containerColor = MaterialTheme.nuvio.colors.surfaceSheet,
+    ) {
+        val wide = options.any { it.detail != null || it.label.length > MenuNarrowLabelLength }
+        val width = if (wide) MenuWideWidth else MenuNarrowWidth
+        val row: @Composable (NuvioDropdownOption) -> Unit = { option ->
+            MenuItem(
+                text = option.label,
+                detail = option.detail,
+                maxLines = 2,
+                selected = option.key == selectedKey,
+                onClick = {
+                    onDismissed()
+                    onSelected(option)
+                },
+            )
+        }
+        if (options.size <= MenuPlainRows) {
+            Column(modifier = Modifier.width(width)) {
+                options.forEach { option -> row(option) }
+            }
+        } else {
+            // Genre, year and studio lists run long, so they are lazy. The menu measures its
+            // content's intrinsic size, which a lazy list has none of: both sides must be fixed.
+            LazyColumn(
+                state = rememberLazyListState(
+                    initialFirstVisibleItemIndex = options.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0),
+                ),
+                modifier = Modifier.size(width = width, height = MenuLongListHeight),
+            ) {
+                items(options) { option -> row(option) }
+            }
+        }
+    }
+}
+
+/** The most options shown as plain rows; more than these are taller than [MenuLongListHeight]. */
+private const val MenuPlainRows = 8
+private const val MenuNarrowLabelLength = 16
+private val MenuNarrowWidth = 200.dp
+private val MenuWideWidth = 280.dp
+private val MenuLongListHeight = 360.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

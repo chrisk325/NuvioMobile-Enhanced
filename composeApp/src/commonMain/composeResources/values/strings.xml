@@ -581,7 +581,9 @@
     <string name="settings_aiometadata_rpdb_key">RPDB API key</string>
     <string name="settings_aiometadata_rpdb_key_description">Optional. Enables posters with ratings from RatingPosterDB.</string>
     <string name="settings_aiometadata_section_catalogs">Catalogs</string>
-    <string name="settings_aiometadata_section_catalogs_description">Catalogs AIOMetadata adds. Arrange them on the home screen like any addon catalog.</string>
+    <string name="settings_aiometadata_section_catalogs_description">Every catalog is in Discover. Choose which ones are also on the homepage, where you can arrange them like any addon catalog.</string>
+    <string name="settings_aiometadata_catalog_show_on_home">Show on homepage</string>
+    <string name="settings_aiometadata_catalog_discover_only">Only show in Discover</string>
     <string name="settings_aiometadata_movie_provider">Movie metadata</string>
     <string name="settings_aiometadata_movie_provider_description">Where movie details come from. TVDB needs a TVDB API key; TMDB fills in whatever another provider lacks.</string>
     <string name="settings_aiometadata_tvdb_season_type">TVDB season order</string>
@@ -718,8 +720,6 @@
     <string name="settings_aiometadata_list_reference">List URL or id</string>
     <string name="settings_aiometadata_list_name">Catalog name</string>
     <string name="settings_aiometadata_list_add_button">Add list</string>
-    <string name="settings_aiometadata_list_enable">Enable</string>
-    <string name="settings_aiometadata_list_disable">Disable</string>
     <string name="settings_aiometadata_list_remove">Remove</string>
     <string name="compose_settings_page_omdb">OMDb Ratings</string>
     <string name="compose_settings_page_meta_screen">Detail Page</string>

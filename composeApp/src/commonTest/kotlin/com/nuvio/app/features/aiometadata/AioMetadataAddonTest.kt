@@ -32,14 +32,16 @@ class AioMetadataAddonTest {
     }
 
     @Test
-    fun `catalogs follow the enabled set and anime switch`() {
+    fun `catalogs off home stay in the manifest and follow the anime switch`() {
         val settings = AioMetadataSettings(enabled = true)
         val catalogs = AioMetadataAddon.catalogs(settings)
         val keys = catalogs.map { "${it.id}:${it.type}" }
         assertTrue("tmdb.top:movie" in keys)
         assertTrue("mal.airing:anime" in keys)
         assertTrue("${AioCatalogs.SEARCH}:movie" in keys)
-        assertFalse("mal.upcoming:anime" in keys)
+        // Every catalog is offered to Discover; only the chosen ones go on Home.
+        assertFalse(catalogs.single { it.id == "mal.upcoming" }.showInHome)
+        assertTrue(catalogs.single { it.id == "tmdb.top" && it.type == "movie" }.showInHome)
         // TVDB catalogs need a TVDB key.
         assertFalse("tvdb.trending:series" in keys)
         assertTrue("tvdb.trending:series" in AioMetadataAddon.catalogs(settings.copy(tvdbApiKey = "k")).map { "${it.id}:${it.type}" })
@@ -86,6 +88,16 @@ class AioMetadataAddonTest {
         assertEquals("AIOMetadata - Netflix (Movies)", netflixMovies.name)
         assertTrue(catalogs.any { it.id == "streaming.nfx" && it.type == "series" })
         assertEquals(listOf("movie"), catalogs.filter { it.id == "list.abc" }.map { it.type })
+        assertTrue(catalogs.filter { it.id == "streaming.nfx" || it.id == "list.abc" }.all { it.showInHome })
+
+        val discoverOnly = AioMetadataAddon.catalogs(
+            settings.copy(
+                discoverOnlyStreaming = setOf("nfx"),
+                customLists = settings.customLists.map { it.copy(showInHome = false) },
+            ),
+        ).filter { it.id == "streaming.nfx" || it.id == "list.abc" }
+        assertEquals(3, discoverOnly.size)
+        assertTrue(discoverOnly.none { it.showInHome })
     }
 
     @Test
