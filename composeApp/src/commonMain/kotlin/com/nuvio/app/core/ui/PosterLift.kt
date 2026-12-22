@@ -60,7 +60,7 @@ internal class PosterPlacement {
 
 internal class PosterLiftSource(
     private val graphicsContext: GraphicsContext,
-    private val placement: PosterPlacement = PosterPlacement(),
+    internal val placement: PosterPlacement = PosterPlacement(),
 ) : RememberObserver {
     val layer = graphicsContext.createGraphicsLayer()
 
@@ -222,6 +222,35 @@ internal fun Modifier.posterCardClickable(
                 }
             },
         )
+}
+
+/** The hold source of an element that keeps its own click handling, such as a stream row. See [heldCard]. */
+@Composable
+internal fun rememberHeldCard(): PosterLiftSource {
+    val graphicsContext = LocalGraphicsContext.current
+    return remember(graphicsContext) { PosterLiftSource(graphicsContext) }
+}
+
+/** Records the element so its menu can raise it. Goes before the modifiers that draw it. */
+internal fun Modifier.heldCard(source: PosterLiftSource): Modifier = this
+    .drawWithContent {
+        source.layer.record { this@drawWithContent.drawContent() }
+        if (!source.isLifted) drawLayer(source.layer)
+    }
+    .onPlaced { coordinates -> source.placement.coordinates = coordinates }
+
+/** Runs [onLongClick] with this element on offer as the anchor of the menu it may open. */
+internal fun PosterLiftSource.hold(cornerRadius: Dp, onLongClick: () -> Unit) {
+    bounds?.let { cardBounds ->
+        PosterZoomAnchorHolder.stash(
+            PosterZoomAnchor(cardBounds, imageUrl = null, cornerRadius = cornerRadius, translucent = true).also {
+                it.source = this
+            },
+        )
+    }
+    onLongClick()
+    // Not every hold opens a menu; an anchor left behind would go to the next one that does.
+    PosterZoomAnchorHolder.consume()
 }
 
 internal fun DrawScope.drawLiftedPoster(source: PosterLiftSource) {

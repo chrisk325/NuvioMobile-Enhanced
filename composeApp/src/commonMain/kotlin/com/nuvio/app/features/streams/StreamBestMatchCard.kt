@@ -43,6 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.heldCard
+import com.nuvio.app.core.ui.hold
+import com.nuvio.app.core.ui.rememberHeldCard
 import coil3.compose.AsyncImage
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_best_match
@@ -124,6 +127,7 @@ internal fun BestMatchStreamCard(
     val shape = RoundedCornerShape(18.dp)
     val info = remember(stream) { SmartStreamQuality.cached(stream) }
     val qualityLine = remember(info) { bestMatchQualityLine(info) }
+    val held = if (onLongClick != null) rememberHeldCard() else null
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -134,6 +138,7 @@ internal fun BestMatchStreamCard(
 
     Box(
         modifier = modifier
+            .then(if (held != null) Modifier.heldCard(held) else Modifier)
             .fillMaxWidth()
             .heightIn(min = 150.dp)
             .graphicsLayer {
@@ -148,7 +153,7 @@ internal fun BestMatchStreamCard(
                 indication = null,
                 enabled = enabled,
                 onClick = onClick,
-                onLongClick = onLongClick,
+                onLongClick = onLongClick?.let { longClick -> { held?.hold(18.dp, longClick) ?: longClick() } },
             ),
     ) {
         if (!artwork.isNullOrBlank()) {

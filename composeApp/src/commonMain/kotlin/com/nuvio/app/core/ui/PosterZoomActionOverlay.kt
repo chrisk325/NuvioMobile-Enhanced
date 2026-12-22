@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -91,6 +92,8 @@ data class PosterZoomAnchor(
      * shape [imageUrl] opens to.
      */
     val previewAspectRatio: Float? = null,
+    /** Set when the pressed item is see-through, so it is raised on a surface of its own. */
+    val translucent: Boolean = false,
 ) {
     internal var source: PosterLiftSource? = null
 }
@@ -257,7 +260,9 @@ fun NuvioPosterZoomActionOverlay(
             },
     ) {
         val density = LocalDensity.current
-        val sideMargin = NuvioTokens.Space.s16
+        val fullWidth = anchor != null && anchor.boundsInRoot.width.let { with(density) { it.toDp() } } > maxWidth * FullWidthCard
+        // A row already as wide as the page can only grow into its margins.
+        val sideMargin = if (fullWidth) NuvioTokens.Space.s8 else NuvioTokens.Space.s16
         val topMargin = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + NuvioTokens.Space.s12
         val bottomMargin = nuvioSafeBottomPadding(NuvioTokens.Space.s12)
         val menuWidth = min(PosterMenuWidth, maxWidth - sideMargin * 2)
@@ -407,7 +412,17 @@ fun NuvioPosterZoomActionOverlay(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .drawBehind { drawLiftedPoster(source) },
+                                    .drawBehind {
+                                        if (anchor != null && anchor.translucent) {
+                                            val radius = anchor.cornerRadius.toPx() * size.width / anchor.boundsInRoot.width
+                                            drawRoundRect(
+                                                color = tokens.colors.surfaceCard,
+                                                cornerRadius = CornerRadius(radius),
+                                                alpha = zoom.value.coerceIn(0f, 1f),
+                                            )
+                                        }
+                                        drawLiftedPoster(source)
+                                    },
                             )
                         } else {
                             Box(
@@ -528,7 +543,11 @@ private fun Density.enlargedPosterSize(
         val cardWidth = card.width.toDp()
         // Text rows and season chips only need a nudge; blown up like a poster they look broken.
         val growth = if (card.height.toDp() < 72.dp) 1.25f else 2.6f
-        width = max(cardWidth, min(width, cardWidth * growth))
+        width = if (cardWidth > screenWidth * FullWidthCard) {
+            availableWidth
+        } else {
+            max(cardWidth, min(width, cardWidth * growth))
+        }
     }
     width = min(width, availableWidth)
     return DpSize(width, width / aspect)
@@ -600,4 +619,5 @@ private fun Density.posterCornerRadiusPx(
 
 private val PosterZoomFinalCornerRadius = NuvioTokens.Space.s18
 private val PosterMenuWidth = 280.dp
+private const val FullWidthCard = 0.8f
 private val PosterMenuShape = RoundedCornerShape(28.dp)

@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.SkeletonBlock
+import com.nuvio.app.core.ui.heldCard
+import com.nuvio.app.core.ui.hold
+import com.nuvio.app.core.ui.rememberHeldCard
 import com.nuvio.app.isIos
 import com.nuvio.app.features.debrid.DebridProviders
 import androidx.compose.ui.graphics.compositeOver
@@ -83,12 +86,14 @@ internal fun StreamCard(
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardText = rememberStreamCardText()
     val cardShape = RoundedCornerShape(12.dp)
+    val held = if (onLongClick != null) rememberHeldCard() else null
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     Row(
         modifier = modifier
+            .then(if (held != null) Modifier.heldCard(held) else Modifier)
             .fillMaxWidth()
             .heightIn(min = cardText.minHeight)
             .shadow(
@@ -129,7 +134,7 @@ internal fun StreamCard(
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,
-                onLongClick = onLongClick,
+                onLongClick = onLongClick?.let { longClick -> { held?.hold(12.dp, longClick) ?: longClick() } },
             )
             .padding(horizontal = 14.dp, vertical = cardText.verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
