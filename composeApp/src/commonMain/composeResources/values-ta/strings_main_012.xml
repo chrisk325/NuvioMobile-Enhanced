@@ -90,7 +90,7 @@
     <string name="settings_playback_show_loading_overlay">ஏற்றுதல் Overlay</string>
     <string name="settings_playback_show_loading_overlay_description">முதல் வீடியோ ஃப்ரேம் தோன்றும் வரை ஏற்றுதல் திரையைக் காட்டவும்.</string>
     <string name="settings_playback_pause_overlay">இடைநிறுத்த Overlay</string>
-    <string name="settings_playback_pause_overlay_description">இடைநிறுத்தப்பட்ட 5 வினாடிகளுக்குப் பிறகு விவர Overlay-ஐக் காட்டவும்.</string>
+    <string name="settings_playback_pause_overlay_description">இடைநிறுத்தப்பட்ட 10 வினாடிகளுக்குப் பிறகு விவர Overlay-ஐக் காட்டவும்.</string>
     <string name="settings_playback_parental_guide">உள்ளடக்க எச்சரிக்கைகள்</string>
     <string name="settings_playback_parental_guide_description">பிளேபேக் தொடங்கும்போது பெற்றோர் வழிகாட்டல் Overlay-ஐக் காட்டவும்.</string>
     <string name="settings_playback_subtitle_background_color">பின்னணி நிறம்</string>

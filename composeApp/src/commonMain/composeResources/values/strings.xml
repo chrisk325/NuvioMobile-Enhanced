@@ -509,6 +509,8 @@
     <string name="compose_player_downloaded">Downloaded</string>
     <string name="compose_player_airs_prefix">Airs</string>
     <string name="compose_player_tba">TBA</string>
+    <string name="compose_player_pause_scenes_paused">Paused</string>
+    <string name="compose_player_pause_scenes_resume">Tap to resume</string>
     <string name="compose_player_tap_to_unlock">Tap to unlock</string>
     <string name="compose_player_track_number">Track %1$d</string>
     <string name="compose_player_unlock_controls">Unlock player controls</string>
@@ -1756,7 +1758,7 @@
     <string name="settings_playback_show_loading_overlay">Loading Overlay</string>
     <string name="settings_playback_show_loading_overlay_description">Show loading screen until first video frame appears.</string>
     <string name="settings_playback_pause_overlay">Pause Overlay</string>
-    <string name="settings_playback_pause_overlay_description">Show details overlay after 5 seconds while paused.</string>
+    <string name="settings_playback_pause_overlay_description">Show details overlay after 10 seconds while paused. The Cinematic layout shows slow-moving scenes from the title instead.</string>
     <string name="settings_playback_parental_guide">Content Warnings</string>
     <string name="settings_playback_parental_guide_description">Show parental guidance overlay when playback starts.</string>
     <string name="settings_playback_subtitle_background_color">Background Color</string>

@@ -1185,7 +1185,7 @@
     <string name="settings_playback_show_loading_overlay">加载浮层</string>
     <string name="settings_playback_show_loading_overlay_description">在出现第一帧画面前显示加载界面。</string>
     <string name="settings_playback_pause_overlay">暂停浮层</string>
-    <string name="settings_playback_pause_overlay_description">暂停 5 秒后显示详情浮层。</string>
+    <string name="settings_playback_pause_overlay_description">暂停 10 秒后显示详情浮层。</string>
     <string name="settings_playback_parental_guide">内容提示</string>
     <string name="settings_playback_parental_guide_description">播放开始时显示内容提示浮层。</string>
     <string name="settings_playback_subtitle_background_color">背景颜色</string>

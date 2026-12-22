@@ -1190,7 +1190,7 @@
     <string name="settings_playback_show_loading_overlay">שכבת טעינה</string>
     <string name="settings_playback_show_loading_overlay_description">הצגת מסך טעינה עד להופעת הפריים הראשון.</string>
     <string name="settings_playback_pause_overlay">שכבת השהיה</string>
-    <string name="settings_playback_pause_overlay_description">הצגת פרטי הכותרת לאחר 5 שניות של השהיה (Pause).</string>
+    <string name="settings_playback_pause_overlay_description">הצגת פרטי הכותרת לאחר 10 שניות של השהיה (Pause).</string>
     <string name="settings_playback_parental_guide">אזהרות תוכן</string>
     <string name="settings_playback_parental_guide_description">הצגת אזהרת תוכן להורים בתחילת ההפעלה.</string>
     <string name="settings_playback_subtitle_background_color">צבע רקע</string>

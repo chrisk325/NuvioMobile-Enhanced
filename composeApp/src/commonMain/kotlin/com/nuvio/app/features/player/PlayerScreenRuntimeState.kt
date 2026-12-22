@@ -190,6 +190,13 @@ internal class PlayerScreenRuntime(
     var isTouchingTimeline by mutableStateOf(false)
     var scrubbingPositionMs by mutableStateOf<Long?>(null)
     var pausedOverlayVisible by mutableStateOf(false)
+    /** Stills of the title for the Cinematic pause screen; empty until the first pause. */
+    var pauseScenes by mutableStateOf<List<String>>(emptyList())
+    /** The title [pauseScenes] was looked up for, so a later pause does not ask again. */
+    var pauseScenesLoadedFor: String? = null
+    /** The Cinematic player pauses into slow-moving scenes from the title; live TV has none. */
+    val usesPauseScenes: Boolean
+        get() = playerSettingsUiState.useCinematicPlayerLayout && !isLiveTvPlayback
     var gestureFeedback by mutableStateOf<GestureFeedbackState?>(null)
     var liveGestureFeedback by mutableStateOf<GestureFeedbackState?>(null)
     var renderedGestureFeedback by mutableStateOf<GestureFeedbackState?>(null)

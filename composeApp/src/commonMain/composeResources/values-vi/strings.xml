@@ -1198,7 +1198,7 @@
     <string name="settings_playback_show_loading_overlay">Lớp phủ Đang tải</string>
     <string name="settings_playback_show_loading_overlay_description">Hiển thị màn hình tải đến khi khung hình video đầu tiên xuất hiện.</string>
     <string name="settings_playback_pause_overlay">Lớp phủ Tạm dừng</string>
-    <string name="settings_playback_pause_overlay_description">Hiển thị lớp phủ chi tiết sau 5 giây khi đang tạm dừng.</string>
+    <string name="settings_playback_pause_overlay_description">Hiển thị lớp phủ chi tiết sau 10 giây khi đang tạm dừng.</string>
     <string name="settings_playback_parental_guide">Cảnh báo nội dung</string>
     <string name="settings_playback_parental_guide_description">Hiển thị lớp phủ khuyến cáo phụ huynh khi phát lại bắt đầu.</string>
     <string name="settings_playback_subtitle_background_color">Màu nền</string>

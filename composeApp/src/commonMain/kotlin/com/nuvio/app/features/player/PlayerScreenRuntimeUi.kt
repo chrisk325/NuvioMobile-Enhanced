@@ -425,8 +425,25 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
 
         if (!isMiniPresentation) {
+        val pauseScreenVisible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible &&
+            !controlsVisible && !playerControlsLocked && fold == null
         AnimatedVisibility(
-            visible = playerSettingsUiState.pauseOverlayEnabled && pausedOverlayVisible && !controlsVisible && !playerControlsLocked && fold == null,
+            visible = pauseScreenVisible && usesPauseScenes && !isInPip,
+            enter = fadeIn(animationSpec = tween(900)),
+            exit = fadeOut(animationSpec = tween(300)),
+        ) {
+            PauseScenesOverlay(
+                scenes = pauseScenes,
+                fallbackBackdrop = background ?: poster,
+                title = title,
+                logo = logo,
+                sidePadding = maxOf(CinematicTokens.SideMargin, metrics.horizontalPadding + horizontalSafePadding),
+                onResume = { togglePlayback() },
+                modifier = Modifier.fillMaxSize().then(playerControlsDim),
+            )
+        }
+        AnimatedVisibility(
+            visible = pauseScreenVisible && !usesPauseScenes,
             enter = fadeIn(animationSpec = NuvioMotion.standard()),
             exit = fadeOut(animationSpec = NuvioMotion.exit()),
         ) {

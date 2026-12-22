@@ -2264,7 +2264,7 @@
     <string name="settings_playback_preload_next_episode">Következő epizód forrásainak előtöltése</string>
     <string name="settings_playback_preload_next_episode_description">Források keresése a háttérben még a következő epizód gomb megjelenése előtt.</string>
     <string name="settings_playback_pause_overlay">Szüneteltetési overlay</string>
-    <string name="settings_playback_pause_overlay_description">Részletek megjelenítése 5 másodperc szüneteltetés után.</string>
+    <string name="settings_playback_pause_overlay_description">Részletek megjelenítése 10 másodperc szüneteltetés után.</string>
     <string name="settings_playback_subtitle_strip_sdh">SDH feliratok tisztítása</string>
     <string name="settings_playback_subtitle_strip_sdh_description">Hangeffektek és beszélőnevek elrejtése a szöveges feliratokból.</string>
     <string name="settings_playback_exo_native_memory">ExoPlayer natív memória</string>

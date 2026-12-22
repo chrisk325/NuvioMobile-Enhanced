@@ -1198,7 +1198,7 @@
     <string name="settings_playback_show_loading_overlay">Écran de chargement</string>
     <string name="settings_playback_show_loading_overlay_description">Afficher l’écran de chargement jusqu’à l’apparition de la première image vidéo.</string>
     <string name="settings_playback_pause_overlay">Superposition en pause</string>
-    <string name="settings_playback_pause_overlay_description">Afficher la superposition de détails après 5 secondes de pause.</string>
+    <string name="settings_playback_pause_overlay_description">Afficher la superposition de détails après 10 secondes de pause.</string>
     <string name="settings_playback_parental_guide">Avertissements de contenu</string>
     <string name="settings_playback_parental_guide_description">Afficher l’avertissement de contrôle parental au démarrage de la lecture.</string>
     <string name="settings_playback_subtitle_background_color">Couleur de fond</string>

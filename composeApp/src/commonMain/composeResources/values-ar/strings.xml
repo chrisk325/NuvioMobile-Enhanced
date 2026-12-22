@@ -1184,7 +1184,7 @@
     <string name="settings_playback_show_loading_overlay">واجهة التحميل</string>
     <string name="settings_playback_show_loading_overlay_description">إظهار شاشة التحميل حتى يظهر أول إطار للفيديو.</string>
     <string name="settings_playback_pause_overlay">طبقة الإيقاف المؤقت</string>
-    <string name="settings_playback_pause_overlay_description">عرض طبقة التفاصيل بعد 5 ثوانٍ أثناء الإيقاف المؤقت.</string>
+    <string name="settings_playback_pause_overlay_description">عرض طبقة التفاصيل بعد 10 ثوانٍ أثناء الإيقاف المؤقت.</string>
     <string name="settings_playback_parental_guide">تحذيرات المحتوى</string>
     <string name="settings_playback_parental_guide_description">عرض تصنيف المحتوى عند بدء التشغيل.</string>
     <string name="settings_playback_subtitle_background_color">لون الخلفية</string>

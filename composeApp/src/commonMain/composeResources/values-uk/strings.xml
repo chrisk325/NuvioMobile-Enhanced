@@ -1198,7 +1198,7 @@
     <string name="settings_playback_show_loading_overlay">Екран завантаження</string>
     <string name="settings_playback_show_loading_overlay_description">Показувати екран завантаження до появи першого кадру відео.</string>
     <string name="settings_playback_pause_overlay">Накладання на паузі</string>
-    <string name="settings_playback_pause_overlay_description">Показувати інформацію про контент через 5 секунд після паузи.</string>
+    <string name="settings_playback_pause_overlay_description">Показувати інформацію про контент через 10 секунд після паузи.</string>
     <string name="settings_playback_parental_guide">Попередження про контент</string>
     <string name="settings_playback_parental_guide_description">Показувати вікові застереження на початку відтворення.</string>
     <string name="settings_playback_subtitle_background_color">Колір фону</string>

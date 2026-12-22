@@ -1183,7 +1183,7 @@
     <string name="settings_playback_show_loading_overlay">Mostrar superposición de carga</string>
     <string name="settings_playback_show_loading_overlay_description">Mostrar la superposición de carga inicial mientras empieza a reproducirse un stream.</string>
     <string name="settings_playback_pause_overlay">Superposición en pausa</string>
-    <string name="settings_playback_pause_overlay_description">Mostrar la superposición de detalles tras 5 segundos en pausa.</string>
+    <string name="settings_playback_pause_overlay_description">Mostrar la superposición de detalles tras 10 segundos en pausa.</string>
     <string name="settings_playback_parental_guide">Avisos de contenido</string>
     <string name="settings_playback_parental_guide_description">Mostrar aviso de clasificación por edades al iniciar la reproducción.</string>
     <string name="settings_playback_subtitle_background_color">Color de fondo</string>
