@@ -55,6 +55,7 @@ data class MetaScreenSettingsUiState(
     val showOverallRatings: Boolean = true,
     val episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL,
     val showRatingMap: Boolean = true,
+    val themeMusic: Boolean = true,
 )
 
 enum class MetaScreenBackgroundMode {
@@ -147,6 +148,8 @@ private data class StoredMetaScreenSettingsPayload(
     val episodeRatingsVisibility: String = EpisodeRatingsVisibility.SHOW_ALL.name,
     @SerialName("show_rating_map")
     val showRatingMap: Boolean = true,
+    @SerialName("theme_music")
+    val themeMusic: Boolean = true,
 )
 
 private data class MetaScreenSectionDefinition(
@@ -235,6 +238,7 @@ object MetaScreenSettingsRepository {
     private var showOverallRatings: Boolean = true
     private var episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
     private var showRatingMap: Boolean = true
+    private var themeMusic: Boolean = true
     private var posterTransitionEnabled: Boolean = false
     private fun localizedString(resource: StringResource): String = runBlocking { getString(resource) }
 
@@ -265,6 +269,7 @@ object MetaScreenSettingsRepository {
                 showOverallRatings = parsed.showOverallRatings
                 episodeRatingsVisibility = EpisodeRatingsVisibility.parse(parsed.episodeRatingsVisibility)
                 showRatingMap = parsed.showRatingMap
+                themeMusic = parsed.themeMusic
                 preferences = parsed.items.mapNotNull { item ->
                     val key = runCatching { MetaScreenSectionKey.valueOf(item.key) }.getOrNull() ?: return@mapNotNull null
                     key to item
@@ -292,6 +297,7 @@ object MetaScreenSettingsRepository {
         showOverallRatings = true
         episodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
         showRatingMap = true
+        themeMusic = true
         _uiState.value = MetaScreenSettingsUiState()
         ensureLoaded()
     }
@@ -390,6 +396,15 @@ object MetaScreenSettingsRepository {
         persist()
     }
 
+    /** Whether a title's theme or soundtrack plays when its details open. */
+    fun setThemeMusic(enabled: Boolean) {
+        ensureLoaded()
+        if (themeMusic == enabled) return
+        themeMusic = enabled
+        publish()
+        persist()
+    }
+
     fun setPosterTransitionEnabled(enabled: Boolean) {
         ensureLoaded()
         posterTransitionEnabled = enabled
@@ -425,6 +440,7 @@ object MetaScreenSettingsRepository {
         showOverallRatings = true
         episodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
         showRatingMap = true
+        themeMusic = true
         _uiState.value = MetaScreenSettingsUiState()
     }
 
@@ -443,6 +459,7 @@ object MetaScreenSettingsRepository {
         showOverallRatings: Boolean = true,
         episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL,
         showRatingMap: Boolean = true,
+        themeMusic: Boolean = true,
     ) {
         ensureLoaded()
         this.backgroundMode = backgroundMode ?: MetaScreenBackgroundMode.fromLegacyCinematic(cinematicBackground)
@@ -460,6 +477,7 @@ object MetaScreenSettingsRepository {
         this.showOverallRatings = showOverallRatings
         this.episodeRatingsVisibility = episodeRatingsVisibility
         this.showRatingMap = showRatingMap
+        this.themeMusic = themeMusic
         preferences = items.associate { item ->
             item.key to StoredMetaScreenSectionPreference(
                 key = item.key.name,
@@ -494,6 +512,7 @@ object MetaScreenSettingsRepository {
         showOverallRatings = true
         episodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
         showRatingMap = true
+        themeMusic = true
         normalizePreferences()
         publish()
         persist()
@@ -570,6 +589,7 @@ object MetaScreenSettingsRepository {
             showOverallRatings = showOverallRatings,
             episodeRatingsVisibility = episodeRatingsVisibility,
             showRatingMap = showRatingMap,
+            themeMusic = themeMusic,
         )
     }
 
@@ -591,6 +611,7 @@ object MetaScreenSettingsRepository {
                     showOverallRatings = showOverallRatings,
                     episodeRatingsVisibility = episodeRatingsVisibility.name,
                     showRatingMap = showRatingMap,
+                    themeMusic = themeMusic,
                 ),
             ),
         )

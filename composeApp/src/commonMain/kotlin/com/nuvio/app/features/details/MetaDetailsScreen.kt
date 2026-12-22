@@ -163,6 +163,7 @@ import com.nuvio.app.features.shuffle.ShuffleSurface
 import com.nuvio.app.features.shuffle.rememberShuffleSave
 import com.nuvio.app.features.shuffle.shufflePrimaryAction
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.thememusic.rememberThemeMusic
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
@@ -791,6 +792,16 @@ fun MetaDetailsScreen(
                         !heroTrailerStartUnmuted,
                     )
                 }
+                val themeMusic = rememberThemeMusic(
+                    meta = meta,
+                    enabled = metaScreenSettingsUiState.themeMusic,
+                    ready = deferredMetaWorkAllowed,
+                )
+                // Only one of them may be heard: a trailer opened or unmuted by hand ends the theme.
+                val trailerAudible = selectedTrailer != null || (heroTrailerPlaybackSource != null && !heroTrailerMuted)
+                LaunchedEffect(themeMusic, trailerAudible) {
+                    if (trailerAudible) themeMusic.stop()
+                }
                 val heroTrailerStartDelaySeconds = metaScreenSettingsUiState.heroTrailerStartDelaySeconds
                 LaunchedEffect(
                     heroTrailerPlaybackEnabled,
@@ -814,6 +825,7 @@ fun MetaDetailsScreen(
                         delay(heroTrailerStartDelaySeconds.toLong() * 1000L)
                     }
                     val source = resolvedSource.await()
+                    if (heroTrailerStartUnmuted) themeMusic.awaitFinished()
                     if (source == null) {
                         heroTrailerFinished = true
                     } else {
@@ -822,6 +834,7 @@ fun MetaDetailsScreen(
                 }
                 val stopHeroTrailerForNavigation: () -> Unit = {
                     isLeavingDetails = true
+                    themeMusic.stop()
                     heroTrailerReady = false
                     heroTrailerFinished = true
                 }

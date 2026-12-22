@@ -76,6 +76,19 @@ object TmdbService {
         return imdbId
     }
 
+    /** The TVDB id of a TMDB series, when TMDB knows it. */
+    suspend fun tvdbId(tmdbId: Int): Int? =
+        fetch<TmdbExternalIdsResponse>("tv/$tmdbId/external_ids", TmdbSettingsRepository.effectiveApiKey())
+            ?.tvdbId?.takeIf { it > 0 }
+
+    /** The English title of a TMDB movie or series. */
+    suspend fun englishTitle(tmdbId: Int, mediaType: String): String? =
+        fetch<TmdbTitleResponse>(
+            endpoint = "${normalizeMediaType(mediaType)}/$tmdbId",
+            apiKey = TmdbSettingsRepository.effectiveApiKey(),
+            query = mapOf("language" to "en-US"),
+        )?.let { it.title ?: it.name }?.takeIf(String::isNotBlank)
+
     /** Resolves a TVDB series id to its IMDb id via TMDB's /find endpoint. */
     suspend fun tvdbToImdb(tvdbId: Int): String? {
         val apiKey = TmdbSettingsRepository.effectiveApiKey()
@@ -188,4 +201,11 @@ private data class TmdbExternalResult(
 @Serializable
 private data class TmdbExternalIdsResponse(
     @SerialName("imdb_id") val imdbId: String? = null,
+    @SerialName("tvdb_id") val tvdbId: Int? = null,
+)
+
+@Serializable
+private data class TmdbTitleResponse(
+    val title: String? = null,
+    val name: String? = null,
 )

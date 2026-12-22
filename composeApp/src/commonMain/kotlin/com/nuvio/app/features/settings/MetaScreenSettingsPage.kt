@@ -122,6 +122,8 @@ import nuvio.composeapp.generated.resources.settings_meta_section_sections
 import nuvio.composeapp.generated.resources.settings_meta_tab_group_format
 import nuvio.composeapp.generated.resources.settings_meta_tab_layout
 import nuvio.composeapp.generated.resources.settings_meta_tab_layout_description
+import nuvio.composeapp.generated.resources.settings_meta_theme_music
+import nuvio.composeapp.generated.resources.settings_meta_theme_music_description
 import nuvio.composeapp.generated.resources.settings_meta_trailers
 import nuvio.composeapp.generated.resources.settings_meta_trailers_description
 import org.jetbrains.compose.resources.StringResource
@@ -173,6 +175,14 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     checked = uiState.iconActionRow,
                     isTablet = isTablet,
                     onCheckedChange = { MetaScreenSettingsRepository.setIconActionRow(it) },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_meta_theme_music),
+                    description = stringResource(Res.string.settings_meta_theme_music_description),
+                    checked = uiState.themeMusic,
+                    isTablet = isTablet,
+                    onCheckedChange = MetaScreenSettingsRepository::setThemeMusic,
                 )
                 if (showHeroTrailerPlaybackSetting) {
                     SettingsGroupDivider(isTablet = isTablet)
