@@ -1,6 +1,19 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
+import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -97,7 +110,6 @@ import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.home_empty_no_sources_title
 import nuvio.composeapp.generated.resources.search_empty_no_sources_message
 import nuvio.composeapp.generated.resources.compose_search_clear
-import nuvio.composeapp.generated.resources.compose_search_discover_title
 import nuvio.composeapp.generated.resources.compose_search_empty_failed_message
 import nuvio.composeapp.generated.resources.compose_search_empty_failed_title
 import nuvio.composeapp.generated.resources.compose_search_empty_no_results_message
@@ -296,100 +308,59 @@ fun SearchScreen(
             homeSectionHorizontalPaddingForWidth(maxWidth.value)
         }
         val searchShown = isSearchVisible || query.isNotBlank()
-        val headerTitle = if (searchShown) {
-            stringResource(Res.string.compose_nav_search)
-        } else {
-            stringResource(Res.string.compose_search_discover_title)
+        val discoverLoading = discoverUiState.isLoading || addonManifestsLoading
+        val wallPosters = rememberPosterWallPosters(
+            selection = listOf(
+                discoverUiState.selectedType,
+                discoverUiState.selectedCatalogKey,
+                discoverUiState.selectedGenre,
+            ).joinToString("|"),
+            items = discoverUiState.items,
+            isLoading = discoverLoading,
+            // AIOMetadata's own catalogs carry its artwork already.
+            useAioArtwork = rememberAioMetadataEverywhere() &&
+                discoverUiState.selectedCatalog?.manifestUrl?.let(AioMetadataAddon::isBuiltInUrl) != true,
+        )
+        // Room above the headline for the poster wall. Searching, and screens too short to
+        // spare it, give it back to the list.
+        val wallRoom by animateDpAsState(
+            targetValue = if (searchShown || maxHeight < 480.dp || (wallPosters.isEmpty() && !discoverLoading)) {
+                0.dp
+            } else {
+                (maxHeight * 0.16f).coerceAtMost(150.dp)
+            },
+            label = "discoverWallRoom",
+        )
+        var headerHeightPx by remember { mutableIntStateOf(0) }
+        val listTopPadding = with(LocalDensity.current) {
+            (headerHeightPx.toDp() - DiscoverHeaderFade / 4).coerceAtLeast(0.dp)
+        }
+        val searchAction: @Composable () -> Unit = {
+            NuvioIconActionButton(
+                icon = if (searchShown) Icons.Rounded.Close else Icons.Rounded.Search,
+                contentDescription = stringResource(Res.string.compose_nav_search),
+                onClick = {
+                    if (searchShown) {
+                        query = ""
+                        isSearchFocused = false
+                        isSearchVisible = false
+                    } else {
+                        isSearchVisible = true
+                        searchFocusRequest++
+                    }
+                },
+            )
         }
 
-        androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .appBackgroundCover(MaterialTheme.colorScheme.background),
-            ) {
-                androidx.compose.foundation.layout.Column(
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    NuvioScreenHeader(
-                        title = headerTitle,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        actions = {
-                            NuvioIconActionButton(
-                                icon = if (searchShown) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = stringResource(Res.string.compose_nav_search),
-                                onClick = {
-                                    if (searchShown) {
-                                        query = ""
-                                        isSearchFocused = false
-                                        isSearchVisible = false
-                                    } else {
-                                        isSearchVisible = true
-                                        searchFocusRequest++
-                                    }
-                                },
-                            )
-                        },
-                    )
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
-                    AnimatedVisibility(
-                        visible = searchShown,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
-                    ) {
-                    androidx.compose.foundation.layout.Column {
-                    LaunchedEffect(searchFocusRequest) {
-                        if (searchFocusRequest > 0) runCatching { focusRequester.requestFocus() }
-                    }
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        NuvioInputField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = stringResource(Res.string.compose_search_placeholder),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                            shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-                            modifier = Modifier
-                                .focusRequester(focusRequester)
-                                .onFocusChanged { isSearchFocused = it.isFocused },
-                            trailingContent = if (query.isNotBlank()) {
-                                {
-                                    IconButton(onClick = { query = "" }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = stringResource(Res.string.compose_search_clear),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
-                    }
-                    }
-                    if (query.isBlank()) {
-                        DiscoverFilterRow(
-                            state = discoverUiState,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 8.dp, bottom = 14.dp),
-                            onTypeSelected = SearchRepository::selectDiscoverType,
-                            onCatalogSelected = SearchRepository::selectDiscoverCatalog,
-                            onGenreSelected = SearchRepository::selectDiscoverGenre,
-                        )
-                    }
-                }
-            }
-
+        Box(modifier = Modifier.fillMaxSize()) {
             NuvioScreen(
                 horizontalPadding = 0.dp,
-                topPadding = 0.dp,
+                // The list runs under the pinned header and fades out beneath its lower edge.
+                topPadding = listTopPadding,
                 listState = listState,
                 autoHidesNativeTabBar = true,
                 flingBehavior = rememberGlideFlingBehavior(),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 if (query.isBlank()) {
                     if (isSearchFocused && recentSearches.isNotEmpty()) {
@@ -406,9 +377,6 @@ fun SearchScreen(
                         isSourceLoading = addonManifestsLoading,
                         columns = discoverColumns,
                         networkCondition = networkStatusUiState.condition,
-                        onTypeSelected = SearchRepository::selectDiscoverType,
-                        onCatalogSelected = SearchRepository::selectDiscoverCatalog,
-                        onGenreSelected = SearchRepository::selectDiscoverGenre,
                         onRetry = {
                             NetworkStatusRepository.requestRefresh(force = true)
                             if (addonsUiState.addons.firstEnabledManifestError() != null) {
@@ -515,6 +483,147 @@ fun SearchScreen(
                     }
                 }
             }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { headerHeightPx = it.height },
+            ) {
+                DiscoverHeaderBackdrop(
+                    posters = wallPosters,
+                    showWall = !searchShown,
+                    modifier = Modifier.matchParentSize(),
+                )
+                // Touches on the header stay there; its faded edge leaves them to the posters.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .padding(bottom = DiscoverHeaderFade)
+                        .nuvioConsumePointerEvents(),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = DiscoverHeaderFade),
+                ) {
+                    Spacer(modifier = Modifier.height(wallRoom))
+                    if (searchShown) {
+                        NuvioScreenHeader(
+                            title = stringResource(Res.string.compose_nav_search),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            showBackground = false,
+                            actions = { searchAction() },
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DiscoverHeadline(
+                                state = discoverUiState,
+                                onCatalogSelected = SearchRepository::selectDiscoverCatalog,
+                                modifier = Modifier.weight(1f),
+                            )
+                            searchAction()
+                        }
+                    }
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
+                    AnimatedVisibility(
+                        visible = searchShown,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
+                    androidx.compose.foundation.layout.Column {
+                    LaunchedEffect(searchFocusRequest) {
+                        if (searchFocusRequest > 0) runCatching { focusRequester.requestFocus() }
+                    }
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        NuvioInputField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = stringResource(Res.string.compose_search_placeholder),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                            shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                            modifier = Modifier
+                                .focusRequester(focusRequester)
+                                .onFocusChanged { isSearchFocused = it.isFocused },
+                            trailingContent = if (query.isNotBlank()) {
+                                {
+                                    IconButton(onClick = { query = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(Res.string.compose_search_clear),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                    }
+                    }
+                    if (query.isBlank()) {
+                        DiscoverFilterRow(
+                            state = discoverUiState,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .padding(top = 6.dp),
+                            onTypeSelected = SearchRepository::selectDiscoverType,
+                            onGenreSelected = SearchRepository::selectDiscoverGenre,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How far the pinned header's lower edge fades into the posters scrolling beneath it. */
+private val DiscoverHeaderFade = 40.dp
+
+/** The pinned header's backdrop: the page's own background with the poster wall over it. */
+@Composable
+private fun DiscoverHeaderBackdrop(
+    posters: List<PosterWallPoster>,
+    showWall: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val screenActive = LocalScreenActive.current
+    Box(
+        modifier = modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithCache {
+                val solid = 1f - (DiscoverHeaderFade.toPx() / size.height).coerceIn(0f, 1f)
+                val fade = posterWallFade(start = solid, end = 1f)
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(fade, blendMode = BlendMode.DstIn)
+                }
+            },
+    ) {
+        Box(Modifier.fillMaxSize().appBackgroundCover(MaterialTheme.colorScheme.background))
+        AnimatedVisibility(visible = showWall, enter = fadeIn(), exit = fadeOut()) {
+            PosterWall(
+                posters = posters,
+                moving = screenActive && showWall,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithCache {
+                        val fade = posterWallFade(start = 0.2f, end = 0.85f, strength = 0.8f)
+                        onDrawWithContent {
+                            drawContent()
+                            drawRect(fade, blendMode = BlendMode.DstIn)
+                        }
+                    },
+            )
         }
     }
 }

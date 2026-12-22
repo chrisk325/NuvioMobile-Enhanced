@@ -195,6 +195,8 @@ fun NuvioScreenHeader(
     topPadding: Dp? = null,
     onBack: (() -> Unit)? = null,
     coverAbove: Boolean = true,
+    /** Off when the screen draws its own backdrop behind the header. */
+    showBackground: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
@@ -227,12 +229,14 @@ fun NuvioScreenHeader(
             .fillMaxWidth()
             .nuvioScreenSideBleed(),
     ) {
-        Row(
-            modifier = Modifier
-                .matchParentSize()
-                .appBackgroundCover(tokens.colors.background, coverAbove = coverAbove)
-                .nuvioConsumePointerEvents(),
-        ) {}
+        if (showBackground) {
+            Row(
+                modifier = Modifier
+                    .matchParentSize()
+                    .appBackgroundCover(tokens.colors.background, coverAbove = coverAbove)
+                    .nuvioConsumePointerEvents(),
+            ) {}
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
