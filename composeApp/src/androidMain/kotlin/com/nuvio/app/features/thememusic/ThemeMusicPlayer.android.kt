@@ -1,0 +1,63 @@
+package com.nuvio.app.features.thememusic
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+
+// A short audio clip needs a fraction of the default video-sized buffer.
+private const val BUFFER_BYTES = 2 * 1024 * 1024
+
+@Composable
+internal actual fun rememberThemeMusicPlayer(url: String, onFinished: () -> Unit): ThemeMusicPlayer {
+    val context = LocalContext.current.applicationContext
+    val currentOnFinished by rememberUpdatedState(onFinished)
+    return remember(url) { ExoThemeMusicPlayer(context, url) { currentOnFinished() } }
+}
+
+@OptIn(UnstableApi::class)
+private class ExoThemeMusicPlayer(context: Context, url: String, onFinished: () -> Unit) : ThemeMusicPlayer {
+    private val player = ExoPlayer.Builder(context)
+        .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(BUFFER_BYTES).build())
+        .build()
+        .apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
+            volume = 0f
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) onFinished()
+                }
+
+                override fun onPlayerError(error: PlaybackException) = onFinished()
+            })
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+        }
+
+    override fun setVolume(volume: Float) {
+        player.volume = volume
+    }
+
+    override fun play() = player.play()
+
+    override fun pause() = player.pause()
+
+    override fun release() = player.release()
+}
