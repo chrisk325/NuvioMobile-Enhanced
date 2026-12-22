@@ -1099,8 +1099,6 @@
     <string name="settings_playback_touch_gestures_description">Dopusti poteze i dvostruke doticaje na zaslonu reproduktora za premotavanje, svjetlinu ili glasnoću.</string>
     <string name="settings_playback_invalid_regex_pattern">Nevaljani regex uzorak</string>
     <string name="settings_playback_last_link_cache_duration">Trajanje predmemorije zadnje poveznice</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVC rezervna opcija</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Mapiraj Dolby Vision profil 7 na standardni HEVC za uređaje bez podrške za DV hardver</string>
     <string name="settings_playback_minutes_before_end">Prag u minutama</string>
     <string name="settings_playback_minutes_before_end_description">Rezervna opcija kada nema vremenske oznake za odjavu.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>
@@ -2477,4 +2475,22 @@
     <string name="stream_info_subtitle_source_embedded">Ugrađeno</string>
     <string name="stream_info_player_engine">Pogon reprodukcije</string>
     <string name="stream_info_server">Poslužitelj</string>
+    <string name="settings_playback_dolby_vision_mode">Obrada Dolby Visiona</string>
+    <string name="settings_playback_dolby_vision_mode_description">Odaberi kako se DV streamovi obrađuju tijekom reprodukcije.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Automatski (preporučeno)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Prepoznaje tvoj zaslon i odabire najbolji način. Ako dođe do problema s reprodukcijom, isprobaj HDR10 osnovni sloj.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">HDR10 osnovni sloj</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Zanemari Dolby Vision podatke poboljšanja. Može pomoći na uređajima koji podržavaju HDR, ali imaju problema s DV profilom 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Pretvori u DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Pretvori DV7 u jednoslojni DV8.1. Zahtijeva Dolby Vision zaslon.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Uvijek ukloni DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Uklanja Dolby Vision RPU sloj iz svih streamova.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Isključeno (nativno)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Proslijedi DV7 bez izmjena. Mogu se pojaviti smetnje na hardveru koji ne podržava DV profil 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Zadrži DV mapiranje (DV7 u DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Zadržava izvorno tone-mapiranje koje je zamislio autor, uz nešto više obrade po sličici.</string>
+    <string name="settings_playback_dv5_to_dv81">Pretvori DV5 u DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Signaliziraj streamove profila 5 kao profil 8.1 za izlaz kompatibilan s HDR10. Pomaže na uređajima bez nativnog DV5 dekodera.</string>
+    <string name="settings_playback_strip_hdr10plus">Ukloni HDR10+ metapodatke</string>
+    <string name="settings_playback_strip_hdr10plus_description">Ukloni HDR10+ dinamičke metapodatke iz streamova. Kada je uključena i pretvorba u DV8.1, uklanjanje se izvodi nakon pretvorbe.</string>
 </resources>

@@ -1805,8 +1805,6 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_playback_libmpv_video_output_dialog">libmpv-renderer</string>
     <string name="settings_playback_libmpv_yuv420p">libmpv YUV420P-kompatibilitet</string>
     <string name="settings_playback_libmpv_yuv420p_description">Tving YUV420P-utgang for enheter med renderer- eller fargeproblemer.</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 → HEVC-fallback</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Kartlegg Dolby Vision Profile 7 til standard HEVC for enheter uten DV-støtte</string>
     <string name="settings_playback_minutes_before_end">Terskelminutter</string>
     <string name="settings_playback_minutes_before_end_description">Fallback når ingen outro-tidsstempel finnes.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>

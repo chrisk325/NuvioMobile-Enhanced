@@ -5,7 +5,9 @@ import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.ExtractorInput
+import androidx.media3.extractor.mkv.DolbyVisionBlockAdditions
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.mkv.writeDolbyVisionRpu
 import androidx.media3.extractor.text.SubtitleParser
 import com.nuvio.tv.libass.media.AssHandler
 import com.nuvio.tv.libass.media.extractor.AssMatroskaExtractor
@@ -28,7 +30,9 @@ internal class NuvioAssMatroskaExtractor(
     /** The stream, for reading attachments the extractor doesn't reach in order; null when unknown. */
     private val uri: Uri? = null,
     private val fontSession: LibassFontSession? = null,
-) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
+) : AssMatroskaExtractor(subtitleParserFactory, assHandler), DolbyVisionBlockAdditions {
+
+    override var writesRpus = false
 
     private var attachmentName: String? = null
     private var attachmentMime: String? = null
@@ -123,6 +127,20 @@ internal class NuvioAssMatroskaExtractor(
             }
             input.skipFully(contentSize)
         }
+    }
+
+    override fun handleBlockAdditionalData(
+        track: MatroskaExtractor.Track,
+        blockAdditionalId: Int,
+        input: ExtractorInput,
+        contentSize: Int,
+    ) {
+        if (writesRpus && track.dolbyVisionConfigBytes != null &&
+            input.writeDolbyVisionRpu(track.codecId, track.output, contentSize)
+        ) {
+            return
+        }
+        super.handleBlockAdditionalData(track, blockAdditionalId, input, contentSize)
     }
 
     /** Whether the attachment at the read position starts as a font file; reads nothing. */

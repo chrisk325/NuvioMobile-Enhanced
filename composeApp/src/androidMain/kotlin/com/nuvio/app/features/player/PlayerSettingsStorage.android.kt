@@ -62,6 +62,7 @@ actual object PlayerSettingsStorage {
     private const val subtitleOutlineWidthKey = "subtitle_outline_width"
     private const val androidAudioPassthroughEnabledKey = "android_audio_passthrough_enabled"
     private const val androidAudioChannelsKey = "android_audio_channels"
+    private const val dolbyVisionSettingsKey = "dolby_vision_settings"
     private const val streamAutoPlayFallbackOnFailureKey = "stream_auto_play_fallback_on_failure"
     private const val streamAutoPlayFallbackMaxSourcesKey = "stream_auto_play_fallback_max_sources"
     private const val streamAutoPlayFallbackStartupTimeoutSecondsKey = "stream_auto_play_fallback_startup_timeout_seconds"
@@ -1610,6 +1611,16 @@ actual object PlayerSettingsStorage {
         preferences
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(autoParallelConnectionsEnabledKey), value)
+            ?.apply()
+    }
+
+    actual fun loadDolbyVisionSettings(): String? =
+        preferences?.getString(dolbyVisionSettingsKey, null)
+
+    actual fun saveDolbyVisionSettings(settings: String) {
+        preferences
+            ?.edit()
+            ?.putString(dolbyVisionSettingsKey, settings)
             ?.apply()
     }
 

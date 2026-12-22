@@ -1116,8 +1116,6 @@
     <string name="settings_playback_touch_gestures_description">Cho phép vuốt và chạm hai lần để tua, chỉnh độ sáng hoặc chỉnh âm lượng</string>
     <string name="settings_playback_invalid_regex_pattern">Mẫu biểu thức chính quy không hợp lệ</string>
     <string name="settings_playback_last_link_cache_duration">Thời gian lưu bộ nhớ đệm liên kết cuối</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 → HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Chuyển Dolby Vision Profile 7 sang HEVC cho thiết bị không hỗ trợ</string>
     <string name="settings_playback_minutes_before_end">Ngưỡng phút</string>
     <string name="settings_playback_minutes_before_end_description">Dự phòng nếu không có mốc thời gian đoạn kết.</string>
     <string name="settings_playback_minutes_value">%1$s phút</string>
@@ -2571,4 +2569,22 @@
     <string name="subtitle_shadow_opacity">Độ mờ bóng</string>
     <string name="subtitle_shadow_size">Kích thước bóng</string>
     <string name="subtitle_reset_appearance">Đặt lại giao diện</string>
+    <string name="settings_playback_dolby_vision_mode">Xử lý Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Chọn cách xử lý luồng DV khi phát</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Tự động (khuyến nghị)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Tự động nhận diện màn hình và chọn chế độ phù hợp nhất. Nếu gặp sự cố khi phát, vui lòng thử lớp nền HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Lớp nền HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Bỏ qua dữ liệu nâng cao Dolby Vision. Có thể giúp ích trên các thiết bị hỗ trợ HDR nhưng gặp vấn đề với DV Profile 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Chuyển đổi sang DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Chuyển DV7 sang DV8.1 một lớp. Yêu cầu thiết bị hiển thị hỗ trợ Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Luôn loại bỏ DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Loại bỏ lớp RPU của Dolby Vision khỏi tất cả các luồng.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Tắt (gốc)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Truyền thẳng DV7 không chỉnh sửa. Có thể bị lỗi trên phần cứng không hỗ trợ DV Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Giữ nguyên dữ liệu ánh xạ DV (DV7 sang DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Giữ nguyên cách ánh xạ tông màu theo chủ ý ban đầu của nhà sáng tạo nhưng cần xử lý nhiều hơn một chút cho mỗi khung hình.</string>
+    <string name="settings_playback_dv5_to_dv81">Chuyển đổi DV5 sang DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Giả lập Profile 8.1 cho luồng DV5 để xuất ra HDR10 tương thích. Hữu ích trên các thiết bị không hỗ trợ giải mã DV5 gốc.</string>
+    <string name="settings_playback_strip_hdr10plus">Loại bỏ siêu dữ liệu HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Loại bỏ siêu dữ liệu động HDR10+ khỏi các luồng. Khi Chuyển đổi sang DV8.1 được bật, việc loại bỏ sẽ được thực hiện sau khi chuyển đổi.</string>
 </resources>

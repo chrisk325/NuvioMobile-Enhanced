@@ -1104,8 +1104,6 @@
     <string name="settings_playback_touch_gestures_description">允许在播放器画面滑动或双击，以快进、调整亮度或音量。</string>
     <string name="settings_playback_invalid_regex_pattern">正则表达式无效</string>
     <string name="settings_playback_last_link_cache_duration">最近链接缓存时长</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVC 回退</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">为不支持杜比视界硬件的设备，将杜比视界 Profile 7 映射为标准的 HEVC</string>
     <string name="settings_playback_minutes_before_end">阈值分钟数</string>
     <string name="settings_playback_minutes_before_end_description">没有片尾时间点时的备用方案。</string>
     <string name="settings_playback_minutes_value">%1$s 分钟</string>
@@ -2534,4 +2532,22 @@
     <string name="subtitle_shadow_opacity">阴影不透明度</string>
     <string name="subtitle_shadow_size">阴影大小</string>
     <string name="subtitle_reset_appearance">重置外观</string>
+    <string name="settings_playback_dolby_vision_mode">Dolby Vision 处理</string>
+    <string name="settings_playback_dolby_vision_mode_description">选择播放时处理 DV 流的方式。</string>
+    <string name="settings_playback_dolby_vision_mode_auto">自动 (推荐)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">检测您的显示器并选择最佳模式。如果遇到播放问题，请尝试 HDR10 基础层。</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">HDR10 基础层</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">忽略 Dolby Vision 增强数据。在支持 HDR 但处理 DV Profile 7 有困难的设备上有帮助。</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">转换为 DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">将 DV7 转换为单层 DV8.1。需要 Dolby Vision 显示器。</string>
+    <string name="settings_playback_dolby_vision_mode_strip">始终移除 DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">从所有流中移除 Dolby Vision RPU 层。</string>
+    <string name="settings_playback_dolby_vision_mode_off">关闭 (原生)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">原样传递 DV7。在不支持 DV Profile 7 的硬件上可能出现异常。</string>
+    <string name="settings_playback_dv7_preserve_mapping">保留 DV 映射 (DV7 转 DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">保留创作者原始意图的色调映射，代价是每帧处理量略增。</string>
+    <string name="settings_playback_dv5_to_dv81">转换 DV5 为 DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">将 Profile 5 流标记为 Profile 8.1 以实现 HDR10 兼容输出。在没有原生 DV5 解码器的设备上有帮助。</string>
+    <string name="settings_playback_strip_hdr10plus">移除 HDR10+ 元数据</string>
+    <string name="settings_playback_strip_hdr10plus_description">从流中移除 HDR10+ 动态元数据。当同时启用「转换为 DV8.1」时，移除操作在转换之后执行。</string>
 </resources>

@@ -682,8 +682,6 @@
     <string name="settings_playback_hold_to_speed_description">Πατήστε παρατεταμένα οπουδήποτε στην επιφάνεια του προγράμματος αναπαραγωγής για προσωρινή αύξηση ταχύτητας αναπαραγωγής.</string>
     <string name="settings_playback_invalid_regex_pattern">Μη έγκυρο μοτίβο regex</string>
     <string name="settings_playback_last_link_cache_duration">Διάρκεια προσωρινής μνήμης τελευταίου συνδέσμου</string>
-    <string name="settings_playback_map_dv7_to_hevc">Χαρτογράφηση DV7 σε HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Εναλλαγή Dolby Vision προφίλ 7 σε HEVC για μη υποστηριζόμενες συσκευές.</string>
     <string name="settings_playback_minutes_before_end">Λεπτά πριν το τέλος</string>
     <string name="settings_playback_minutes_before_end_description">Εμφάνιση κάρτας επόμενου επεισοδίου τόσα λεπτά πριν το τέλος.</string>
     <string name="settings_playback_minutes_value">%1$s λεπτά</string>
@@ -2520,4 +2518,22 @@
     <string name="stream_info_subtitle_source_embedded">Ενσωματωμένο</string>
     <string name="stream_info_player_engine">Μηχανή αναπαραγωγής</string>
     <string name="stream_info_server">Διακομιστής</string>
+    <string name="settings_playback_dolby_vision_mode">Χειρισμός Dolby Vision Profile 7</string>
+    <string name="settings_playback_dolby_vision_mode_description">Επιλέξτε πώς θα γίνεται επεξεργασία των ροών DV Profile 7 κατά την αναπαραγωγή.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Αυτόματο (προτείνεται)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Ανιχνεύει την οθόνη σας και επιλέγει την καλύτερη λειτουργία. Αν παρουσιαστούν προβλήματα, δοκιμάστε τη βασική στρώση HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Βασική στρώση HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Αφαιρεί πάντα το Dolby Vision και αναπαράγει τη βασική στρώση HEVC HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Μετατροπή σε DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Μετατρέπει DV7 σε μονής στρώσης DV8.1. Απαιτεί οθόνη με Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Πάντα αφαίρεση DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Αφαιρεί το επίπεδο RPU του Dolby Vision από όλες τις ροές.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Απενεργοποιημένο (native)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Περνά το DV7 χωρίς τροποποίηση. Μπορεί να εμφανίσει προβλήματα σε hardware που δεν υποστηρίζει DV Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Διατήρηση χαρτογράφησης DV (DV7 σε DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Διατηρεί το αρχικό tone-mapping του δημιουργού με κόστος ελαφρώς μεγαλύτερη επεξεργασία ανά καρέ.</string>
+    <string name="settings_playback_dv5_to_dv81">Μετατροπή DV5 σε DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Σηματοδοτεί τις ροές Profile 5 ως Profile 8.1 για έξοδο συμβατή με HDR10. Βοηθά σε συσκευές χωρίς native αποκωδικοποιητή DV5.</string>
+    <string name="settings_playback_strip_hdr10plus">Αφαίρεση μεταδεδομένων HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Αφαίρεση δυναμικών μεταδεδομένων HDR10+ από τις ροές. Όταν είναι ενεργή και η μετατροπή σε DV8.1, η αφαίρεση εκτελείται μετά τη μετατροπή.</string>
 </resources>

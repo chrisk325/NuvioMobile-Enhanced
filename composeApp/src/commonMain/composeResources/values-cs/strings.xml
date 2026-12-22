@@ -867,8 +867,6 @@
     <string name="settings_playback_touch_gestures_description">Povolit potáhnutí a dvojité klepnutí na ploše přehrávače pro posun, úpravu jasu nebo hlasitosti.</string>
     <string name="settings_playback_invalid_regex_pattern">Neplatný regulární výraz (regex)</string>
     <string name="settings_playback_last_link_cache_duration">Doba uložení posledního odkazu do mezipaměti</string>
-    <string name="settings_playback_map_dv7_to_hevc">Nouzový režim DV7 - HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Mapovat profil Dolby Vision 7 na standardní HEVC u zařízení bez hardwarové podpory DV</string>
     <string name="settings_playback_minutes_before_end">Prahový limit (minuty)</string>
     <string name="settings_playback_minutes_before_end_description">Nouzový limit, pokud neexistuje žádná časová značka outra.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>
@@ -2291,4 +2289,21 @@
     <string name="stream_info_subtitle_source_addon">Doplněk</string>
     <string name="stream_info_subtitle_source_embedded">Vložené</string>
     <string name="stream_info_player_engine">Engine přehrávače</string>
+    <string name="settings_playback_dolby_vision_mode">Zpracování Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Vyberte, jak se streamy DV zpracovávají při přehrávání.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Automaticky (doporučeno)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Rozpozná váš displej a vybere nejlepší režim. Pokud dochází k problémům s přehráváním, zkuste HDR10 base layer.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Ignoruje rozšiřující data Dolby Vision. Může pomoct na zařízeních, která podporují HDR, ale mají potíže s DV Profile 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Převést na DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Převede DV7 na jednovrstvé DV8.1. Vyžaduje displej podporující Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Vždy odstranit DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Odstraní vrstvu RPU Dolby Vision ze všech streamů.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Vypnuto (nativní)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Předá DV7 beze změny. Může se zaseknout na hardwaru, který nepodporuje DV Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Zachovat mapování DV (DV7 na DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Zachová původní tone-mapping zamýšlený tvůrcem za cenu mírně vyššího zpracování na snímek.</string>
+    <string name="settings_playback_dv5_to_dv81">Převést DV5 na DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Signalizuje streamy profilu 5 jako profil 8.1 pro výstup kompatibilní s HDR10. Pomáhá na zařízeních bez nativního dekodéru DV5.</string>
+    <string name="settings_playback_strip_hdr10plus">Odstranit metadata HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Odstraní dynamická metadata HDR10+ ze streamů. Pokud je zároveň zapnuto Převést na DV8.1, odstranění proběhne až po převodu.</string>
 </resources>

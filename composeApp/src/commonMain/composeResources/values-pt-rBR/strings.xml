@@ -1305,8 +1305,6 @@
     <string name="settings_playback_touch_gestures_description">Permite deslizar e tocar duas vezes na área do player para avançar/retroceder, ajustar o brilho ou ajustar o volume.</string>
     <string name="settings_playback_invalid_regex_pattern">Padrão regex inválido</string>
     <string name="settings_playback_last_link_cache_duration">Duração do Cache do Último Link</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - Alternativa HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Mapear Dolby Vision Profile 7 para HEVC padrão em dispositivos sem suporte de hardware para DV</string>
     <string name="settings_playback_minutes_before_end">Minutos de Limite</string>
     <string name="settings_playback_minutes_before_end_description">Usado como alternativa quando não houver timestamp de encerramento.</string>
     <string name="settings_playback_swipe_to_seek">Deslizar para avançar ou retroceder</string>
@@ -2977,4 +2975,22 @@
     <string name="settings_playback_page_up_next">A seguir</string>
     <string name="compose_settings_page_layout">Layout</string>
     <string name="settings_group_you">Você</string>
+    <string name="settings_playback_dolby_vision_mode">Gerenciamento de Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Escolha como os streams de DV são processados durante a reprodução.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Automático (Recomendado)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Identifica sua TV e escolhe a melhor opção. Se o vídeo apresentar falhas, tente a opção HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Apenas HDR10 (Camada base)</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Ignorar dados de aprimoramento do Dolby Vision. Pode ajudar em dispositivos que suportam HDR, mas que apresentam dificuldades com o Perfil 7 de DV.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Converter para DV 8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Adapta o vídeo para o formato Dolby Vision 8.1. Exige uma tela compatível com Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Sempre remover DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Remove a camada RPU do Dolby Vision de todos os streams.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Desativado (Original)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Tenta reproduzir o formato original sem alterações. Pode causar travamentos em aparelhos incompatíveis.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Manter cores originais (Mapeamento DV)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Preserva as cores e o brilho exatos planejados pelo diretor, mas exige um pouco mais do processador do aparelho.</string>
+    <string name="settings_playback_dv5_to_dv81">Converter DV 5 para DV 8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Ajuda a corrigir as cores da imagem em aparelhos que não possuem suporte nativo ao formato Dolby Vision 5.</string>
+    <string name="settings_playback_strip_hdr10plus">Remover metadados HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Remove os metadados dinâmicos HDR10+ dos streams. Quando a "Conversão para DV8.1" também estiver ativada, a remoção ocorrerá após a conversão.</string>
 </resources>

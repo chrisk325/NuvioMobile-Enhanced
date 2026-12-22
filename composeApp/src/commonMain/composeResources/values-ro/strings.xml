@@ -893,8 +893,6 @@
     <string name="settings_playback_touch_gestures_description">Permite glisări și atingeri duble pe suprafața playerului pentru a derula, a ajusta luminozitatea sau a modifica volumul.</string>
     <string name="settings_playback_invalid_regex_pattern">Model regex nevalid</string>
     <string name="settings_playback_last_link_cache_duration">Durata cache-ului pentru ultimul link</string>
-    <string name="settings_playback_map_dv7_to_hevc">Fallback DV7 - HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Convertește Dolby Vision Profil 7 în HEVC standard pentru dispozitivele fără suport hardware Dolby Vision</string>
     <string name="settings_playback_minutes_before_end">Minute limită</string>
     <string name="settings_playback_minutes_before_end_description">Soluție de rezervă când nu există un marcaj de timp outro.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>

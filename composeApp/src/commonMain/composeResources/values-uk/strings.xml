@@ -1116,8 +1116,6 @@
     <string name="settings_playback_touch_gestures_description">Дозволити свайпи та подвійні дотики на екрані плеєра для перемотування, регулювання яскравості чи гучності.</string>
     <string name="settings_playback_invalid_regex_pattern">Недійсний шаблон регулярного виразу</string>
     <string name="settings_playback_last_link_cache_duration">Час зберігання кешу останнього посилання</string>
-    <string name="settings_playback_map_dv7_to_hevc">Резервний перехід DV7 → HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Перетворювати Dolby Vision Profile 7 на стандартний HEVC для пристроїв без апаратної підтримки DV</string>
     <string name="settings_playback_minutes_before_end">Поріг у хвилинах</string>
     <string name="settings_playback_minutes_before_end_description">Резервне значення, якщо мітка титрів відсутня.</string>
     <string name="settings_playback_minutes_value">%1$s хв</string>
@@ -2581,4 +2579,22 @@
     <string name="subtitle_shadow_opacity">Непрозорість тіні</string>
     <string name="subtitle_shadow_size">Розмір тіні</string>
     <string name="subtitle_reset_appearance">Скинути вигляд</string>
+    <string name="settings_playback_dolby_vision_mode">Обробка Dolby Vision Profile 7</string>
+    <string name="settings_playback_dolby_vision_mode_description">Оберіть, як обробляються потоки DV Profile 7 при відтворенні.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Авто (рекомендується)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Визначає ваш дисплей та обирає найкращий режим. При проблемах спробуйте базовий шар HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Базовий шар HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Завжди прибирати Dolby Vision та відтворювати базовий шар HEVC HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Конвертувати в DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Конвертувати DV7 в одношаровий DV8.1. Потрібен дисплей Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Завжди видаляти DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Видаляє шар Dolby Vision RPU з усіх потоків.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Вимк (нативний)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Передавати DV7 без змін. Може давати збої на обладнанні без підтримки DV Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Зберігати маппінг DV (DV7 в DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Зберігає вихідний тон-маппінг ціною трохи більшої обробки на кадр.</string>
+    <string name="settings_playback_dv5_to_dv81">Конвертувати DV5 в DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Сигналізувати потоки Profile 5 як Profile 8.1 для виводу, сумісного з HDR10. Допомагає на пристроях без нативного декодера DV5.</string>
+    <string name="settings_playback_strip_hdr10plus">Видаляти метадані HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Видаляти динамічні метадані HDR10+ з потоків. Якщо також увімкнено перетворення на DV8.1, видалення виконується після перетворення.</string>
 </resources>

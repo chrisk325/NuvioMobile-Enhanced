@@ -514,8 +514,6 @@
   <string name="settings_playback_hold_to_speed_description">Premi a lungo in un punto qualsiasi del player per aumentare temporaneamente la velocità di riproduzione.</string>
   <string name="settings_playback_invalid_regex_pattern">Pattern regex non valido</string>
   <string name="settings_playback_last_link_cache_duration">Durata cache ultimo link</string>
-  <string name="settings_playback_map_dv7_to_hevc">Mappa DV7 su HEVC</string>
-  <string name="settings_playback_map_dv7_to_hevc_description">Fallback da Dolby Vision Profile 7 a HEVC per i dispositivi non supportati.</string>
   <string name="settings_playback_minutes_before_end">Minuti prima della fine</string>
   <string name="settings_playback_minutes_before_end_description">Mostra la scheda dell'episodio successivo questo numero di minuti prima della fine.</string>
   <string name="settings_playback_minutes_value">%1$s min</string>
@@ -2524,4 +2522,22 @@
         <item quantity="one">%d titolo</item>
         <item quantity="other">%d titoli</item>
     </plurals>
+    <string name="settings_playback_dolby_vision_mode">Gestione Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Scegli come vengono elaborati i flussi DV al momento della riproduzione.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Auto (consigliato)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Rileva il display e sceglie la modalità migliore. Se ci sono problemi di riproduzione, prova il livello base HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Livello base HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Ignora i metadati di enhancement Dolby Vision. Può aiutare sui dispositivi che supportano HDR ma hanno difficoltà con DV Profile 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Converti in DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Converte DV7 in DV8.1 a singolo layer. Richiede un display Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Rimuovi sempre DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Rimuove il layer RPU Dolby Vision da tutti i flussi.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Disattivato (nativo)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Passa DV7 invariato. Può dare problemi su hardware che non supporta DV Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Mantieni il mapping DV (DV7 in DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Mantiene il tone-mapping originale voluto dal creatore, al costo di un po' più di elaborazione per frame.</string>
+    <string name="settings_playback_dv5_to_dv81">Converti DV5 in DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Segnala i flussi Profile 5 come Profile 8.1 per l'output compatibile HDR10. Utile sui dispositivi che non hanno un decoder DV5 nativo.</string>
+    <string name="settings_playback_strip_hdr10plus">Rimuovi metadati HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Rimuove i metadati dinamici HDR10+ dai flussi. Quando è attivo anche Converti in DV8.1, la rimozione avviene dopo la conversione.</string>
 </resources>

@@ -68,6 +68,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
@@ -81,6 +82,7 @@ import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
@@ -103,6 +105,12 @@ import com.nuvio.app.features.player.anime.AnimeShaderStatusTracker
 import com.nuvio.app.features.player.anime.AnimeShaders
 import com.nuvio.app.features.player.anime.MotionSmoothingTracker
 import com.nuvio.app.features.player.bluray.BlurayPlaybackSession
+import com.nuvio.app.features.player.dolbyvision.DolbyVisionCodecFallback
+import com.nuvio.app.features.player.dolbyvision.DolbyVisionExtractorsFactory
+import com.nuvio.app.features.player.dolbyvision.DolbyVisionFallback
+import com.nuvio.app.features.player.dolbyvision.DolbyVisionP5Player
+import com.nuvio.app.features.player.dolbyvision.DolbyVisionP5Stream
+import com.nuvio.app.features.player.dolbyvision.DolbyVisionPlan
 import com.nuvio.app.features.player.swdecoder.SoftwareVideoRenderer
 import com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator
 import com.nuvio.app.R
@@ -490,27 +498,6 @@ private fun ExoPlayerSurface(
         resolvedMediaItem.isLocalFileSource()
     }
 
-    val extractorsFactory = remember(sourceUrl, liveStream) {
-        DefaultExtractorsFactory()
-            .setTsExtractorFlags(
-                DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream),
-            )
-            .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
-            .let { factory -> // AutoSync hook: no observation while disabled.
-                AutoSyncPreferencesRepository.ensureLoaded()
-                if (AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) {
-                    AudioSyncFallback.initialize(context)
-                    val audioDelegate = if (AudioSyncSettings.fallbackEnabled.value) {
-                        AudioSyncTaps.wrapExtractors(factory, sourceUrl)
-                    } else {
-                        factory
-                    }
-                    AutoSyncExtractorsFactory(audioDelegate, sourceUrl)
-                } else factory
-            }
-            .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
-            .withMatroskaResync()
-    }
     val parallelPlan = remember(playerSourceKey, parallelConnectionCap) {
         ParallelPlaybackPolicy.plan(
             manualEnabled = playerSettings.parallelConnectionsEnabled,
@@ -537,6 +524,75 @@ private fun ExoPlayerSurface(
                     "fileSize=${sourceFileSizeBytes ?: "unknown"}",
             )
         }
+    }
+    var dolbyVisionFallback by remember(playerSourceKey) { mutableStateOf(DolbyVisionFallback.None) }
+    val dolbyVisionPlan = remember(playerSourceKey, liveStream, dolbyVisionFallback) {
+        DolbyVisionPlan.create(context, playerSettings.dolbyVision, liveStream, dolbyVisionFallback)
+    }
+    val dolbyVisionP5Stream = remember(playerSourceKey) { DolbyVisionP5Stream() }
+    var dolbyVisionP5Generation by remember(playerSourceKey) { mutableStateOf(0) }
+    // Everything a new player is built for.
+    val playerBuildKey = listOf(
+        sourceUrl,
+        sourceAudioUrl,
+        sanitizedSourceHeaders,
+        sanitizedSourceResponseHeaders,
+        drmSessionManagerProvider,
+        normalizedStreamType,
+        useYoutubeChunkedPlayback,
+        effectiveDecoderPriority,
+        initialPositionRequestKey,
+        videoEffectsNeeded,
+        animeRebuildGeneration,
+        liveStream,
+        parallelPlan,
+        dolbyVisionPlan,
+        dolbyVisionP5Generation,
+    )
+    // One per player: it follows that player's samples and frames.
+    val dolbyVisionP5Session = remember(playerBuildKey) {
+        if (liveStream) {
+            null
+        } else {
+            val animeSettings = PlayerSettingsRepository.uiState.value
+            val animeEffects = latestAnimeContent.value && !playerSettings.tunnelingEnabled && (
+                animeSettings.androidAnimeUpscaleEnabled ||
+                    animeSettings.androidAnimeLineSharpenEnabled ||
+                    animeSettings.androidAnimeMotionSmoothingEnabled
+                )
+            DolbyVisionP5Player.createSession(
+                context = context,
+                settings = playerSettings.dolbyVision,
+                plan = dolbyVisionPlan,
+                stream = dolbyVisionP5Stream,
+                videoEffects = videoEffectsNeeded || animeEffects,
+            )
+        }
+    }
+
+    val extractorsFactory = remember(sourceUrl, liveStream, dolbyVisionPlan, dolbyVisionP5Session) {
+        DefaultExtractorsFactory()
+            .setTsExtractorFlags(
+                DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream),
+            )
+            .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
+            .let { factory ->
+                if (liveStream) factory else DolbyVisionExtractorsFactory(factory, dolbyVisionPlan, dolbyVisionP5Session)
+            }
+            .let { factory -> // AutoSync hook: no observation while disabled.
+                AutoSyncPreferencesRepository.ensureLoaded()
+                if (AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) {
+                    AudioSyncFallback.initialize(context)
+                    val audioDelegate = if (AudioSyncSettings.fallbackEnabled.value) {
+                        AudioSyncTaps.wrapExtractors(factory, sourceUrl)
+                    } else {
+                        factory
+                    }
+                    AutoSyncExtractorsFactory(audioDelegate, sourceUrl)
+                } else factory
+            }
+            .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
+            .withMatroskaResync()
     }
     // A live channel never ends and never repeats: the VOD disk cache would replay an old
     // session's bytes and then ask the server for a byte range, and read-ahead only adds delay.
@@ -709,21 +765,7 @@ private fun ExoPlayerSurface(
         }
     }
 
-    val exoPlayer = remember(
-        sourceUrl,
-        sourceAudioUrl,
-        sanitizedSourceHeaders,
-        sanitizedSourceResponseHeaders,
-        drmSessionManagerProvider,
-        normalizedStreamType,
-        useYoutubeChunkedPlayback,
-        effectiveDecoderPriority,
-        initialPositionRequestKey,
-        videoEffectsNeeded,
-        animeRebuildGeneration,
-        liveStream,
-        parallelPlan,
-    ) {
+    val exoPlayer = remember(playerBuildKey) {
         aiostreamsAss?.reset(
             PlatformPlaybackDataSourceFactory.create(
                 context = context,
@@ -777,7 +819,21 @@ private fun ExoPlayerSurface(
         )
             .setExtensionRendererMode(effectiveDecoderPriority)
             .setEnableDecoderFallback(true)
-            .setMapDV7ToHevc(playerSettings.mapDV7ToHevc)
+            .setMapDV7ToHevc(dolbyVisionPlan.baseLayer)
+        if (dolbyVisionPlan.findHiddenDecoders) {
+            renderersFactory.setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                val decoders = MediaCodecSelector.DEFAULT.getDecoderInfos(
+                    mimeType,
+                    requiresSecureDecoder,
+                    requiresTunnelingDecoder,
+                )
+                if (decoders.isEmpty() && mimeType == MimeTypes.VIDEO_DOLBY_VISION) {
+                    DolbyVisionCodecFallback.findDvDecodersIgnoringProfile()
+                } else {
+                    decoders
+                }
+            }
+        }
 
         val trackSelector = DefaultTrackSelector(context).apply {
             var parameters = buildUponParameters()
@@ -831,7 +887,7 @@ private fun ExoPlayerSurface(
             "ExoPlayer/Android",
             "Initializing ExoPlayer decoderPriority=${effectiveDecoderPriority.decoderPriorityName()} " +
                 "decoderFallback=true tunneling=${playerSettings.tunnelingEnabled} libass=$useLibass " +
-                "libassRenderMode=$libassRenderMode mapDV7ToHevc=${playerSettings.mapDV7ToHevc} " +
+                "libassRenderMode=$libassRenderMode dolbyVision=${playerSettings.dolbyVision.mode} $dolbyVisionPlan " +
                 "animeUpscale=$animeUpscaleEnabled " +
                 "animeLineSharpen=$animeLineSharpenEnabled " +
                 "animeMotionSmoothing=$animeMotionSmoothingEnabled " +
@@ -1124,6 +1180,67 @@ private fun ExoPlayerSurface(
         Log.d(TAG, "$reason: preserving audio track index=${selection.index} id=${selection.id}")
     }
 
+    /** Keeps the position and the tracks for the player that a state change right after this builds. */
+    fun prepareDolbyVisionRebuild(reason: String) {
+        InAppLogger.warn("ExoPlayer/Android", "Dolby Vision: $reason; rebuilding the player")
+        preserveAudioSelectionForReload("dolbyVisionRebuild")
+        val selectedSubtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
+        if (selectedSubtitle >= 0) {
+            pendingSubtitleTrackIndex.clear()
+            pendingSubtitleTrackIndex.add(selectedSubtitle)
+        }
+        fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+        latestOnError.value(null)
+    }
+
+    /** Backs off to the next way of playing a Dolby Vision stream. False when there is none. */
+    fun fallBackFromDolbyVision(reason: String): Boolean {
+        if (liveStream || dolbyVisionPlan.baseLayer) return false
+        val next = if (dolbyVisionPlan.canRetryWithMode1) DolbyVisionFallback.Mode1 else DolbyVisionFallback.BaseLayer
+        prepareDolbyVisionRebuild("$reason, next=$next")
+        dolbyVisionFallback = next
+        return true
+    }
+
+    // libass draws over a mapped Profile 5 stream instead of into its frames.
+    var dolbyVisionP5Attached by remember(exoPlayer) { mutableStateOf(false) }
+    val dolbyVisionP5Player = remember(exoPlayer) {
+        dolbyVisionP5Session?.let { session ->
+            DolbyVisionP5Player(
+                context = context,
+                scope = coroutineScope,
+                session = session,
+                stream = dolbyVisionP5Stream,
+                player = exoPlayer,
+                playerView = { playerViewRef },
+                otherFrameListener = aiostreamsAss ?: VideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, _, _ ->
+                    exoPlayer.getAssHandlerCompat()?.videoFrameCallback?.invoke(presentationTimeUs, releaseTimeNs)
+                },
+                onAttached = { dolbyVisionP5Attached = true },
+                onGiveUp = { reason ->
+                    prepareDolbyVisionRebuild(reason)
+                    dolbyVisionP5Generation += 1
+                },
+            )
+        }
+    }
+    val firstFrameShown = remember(exoPlayer) { AtomicBoolean(false) }
+
+    // A decoder can take a converted stream and never show it, without an error.
+    LaunchedEffect(exoPlayer) {
+        if (!dolbyVisionPlan.canRetryWithMode1) return@LaunchedEffect
+        var waitedMs = 0L
+        while (waitedMs < DOLBY_VISION_FIRST_FRAME_TIMEOUT_MS) {
+            delay(500L)
+            if (firstFrameShown.get()) return@LaunchedEffect
+            val dataReady = exoPlayer.playbackState == Player.STATE_READY || exoPlayer.totalBufferedDuration >= 4_000L
+            if (exoPlayer.playWhenReady && dataReady && playerViewRef?.isShown == true) waitedMs += 500L
+        }
+        if (exoPlayer.videoFormat?.isConvertibleDolbyVision() == true) {
+            fallBackFromDolbyVision("no frame after ${waitedMs}ms")
+        }
+    }
+
     LaunchedEffect(exoPlayer, animeEnhancementStatus, motionSmoothingFps, discSnapshotVersion) {
         dispatchExoPlayerSnapshot()
     }
@@ -1197,6 +1314,12 @@ private fun ExoPlayerSurface(
         }
 
         fun reportPlayerError(error: PlaybackException) {
+            if (dolbyVisionP5Player?.handleError(error) == true) return
+            if (error.isDolbyVisionDecoderFailure() &&
+                fallBackFromDolbyVision("decoder failure ${error.errorCodeName}")
+            ) {
+                return
+            }
             if (
                 playerSettings.decoderPriority == DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON &&
                 effectiveDecoderPriority != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER &&
@@ -1425,6 +1548,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onRenderedFirstFrame() {
+                firstFrameShown.set(true)
                 InAppLogger.info(
                     "ExoPlayer/Android",
                     "firstFrame attempt=${playbackDiagnostics.attempt} " +
@@ -1496,7 +1620,7 @@ private fun ExoPlayerSurface(
                 }
                 // Trigger player rebuild with video effects when ASS track becomes selected
                 // and render mode is VIDEO_EFFECT.
-                if (!videoEffectsNeeded && useLibass && exoVideoEffects.libassRenderMode(libassRenderMode) != "OVERLAY") {
+                if (!videoEffectsNeeded && useLibass && dolbyVisionP5Player?.isMapping != true && exoVideoEffects.libassRenderMode(libassRenderMode) != "OVERLAY") {
                     val hasSelectedAss = tracks.groups.any { group ->
                         group.isSelected && group.type == C.TRACK_TYPE_TEXT &&
                             (0 until group.length).any { i ->
@@ -1658,6 +1782,7 @@ private fun ExoPlayerSurface(
                 "release positionMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} durationMs=${exoPlayer.duration.coerceAtLeast(0L)}",
             )
             playerViewRef?.releaseLibassOverlay()
+            dolbyVisionP5Player?.release()
             exoPlayer.release()
         }
     }
@@ -2094,7 +2219,7 @@ private fun ExoPlayerSurface(
                     syncLibassOverlay(
                         player = exoPlayer,
                         enabled = useLibass,
-                        renderMode = exoVideoEffects.libassRenderMode(libassRenderMode),
+                        renderMode = if (dolbyVisionP5Attached) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
                         tunnelingEnabled = playerSettings.tunnelingEnabled,
                     )
                     aiostreamsAss?.attach(this)
@@ -2114,7 +2239,7 @@ private fun ExoPlayerSurface(
                 playerView.syncLibassOverlay(
                     player = exoPlayer,
                     enabled = useLibass,
-                    renderMode = exoVideoEffects.libassRenderMode(libassRenderMode),
+                    renderMode = if (dolbyVisionP5Attached) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
                     tunnelingEnabled = playerSettings.tunnelingEnabled,
                 )
                 aiostreamsAss?.attach(playerView)
@@ -4291,6 +4416,20 @@ private fun PlaybackException.isDecoderFailure(): Boolean =
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
         PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
     )
+
+private const val DOLBY_VISION_FIRST_FRAME_TIMEOUT_MS = 12_000L
+
+/** Dolby Vision with a base layer to fall back to; Profile 5 has none that looks right. */
+private fun Format.isConvertibleDolbyVision(): Boolean =
+    sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION && codecs?.contains(".05.") != true
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun PlaybackException.isDolbyVisionDecoderFailure(): Boolean {
+    val rendererError = this as? ExoPlaybackException ?: return false
+    if (rendererError.type != ExoPlaybackException.TYPE_RENDERER) return false
+    if (rendererError.rendererFormat?.isConvertibleDolbyVision() != true) return false
+    return isDecoderFailure() || errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK
+}
 
 private fun PlayerResizeMode.toExoResizeMode(): Int =
     when (this) {

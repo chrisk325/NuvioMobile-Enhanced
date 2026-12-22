@@ -1108,8 +1108,6 @@
     <string name="settings_playback_touch_gestures_description">Sta vegen en dubbeltikken op het spelervlak toe om te spoelen, helderheid aan te passen of volume aan te passen.</string>
     <string name="settings_playback_invalid_regex_pattern">Ongeldig regex-patroon</string>
     <string name="settings_playback_last_link_cache_duration">Duur van cache voor laatste link</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVC-fallback</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Zet Dolby Vision Profile 7 om naar standaard HEVC voor apparaten zonder DV-hardwareondersteuning</string>
     <string name="settings_playback_minutes_before_end">Drempelminuten</string>
     <string name="settings_playback_minutes_before_end_description">Fallback wanneer er geen outro-tijdstempel bestaat.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>
@@ -2554,4 +2552,22 @@
     <string name="subtitle_shadow_opacity">Dekking van de schaduw</string>
     <string name="subtitle_shadow_size">Grootte van de schaduw</string>
     <string name="subtitle_reset_appearance">Uiterlijk herstellen</string>
+    <string name="settings_playback_dolby_vision_mode">Dolby Vision-verwerking</string>
+    <string name="settings_playback_dolby_vision_mode_description">Kies hoe DV-streams tijdens het afspelen worden verwerkt.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Automatisch (aanbevolen)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Detecteert je scherm en kiest de beste modus. Probeer bij afspeelproblemen de HDR10-basislaag.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">HDR10-basislaag</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Negeer de verbeteringsgegevens van Dolby Vision. Kan helpen op apparaten die HDR ondersteunen maar moeite hebben met DV Profile 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Converteren naar DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Zet DV7 om naar DV8.1 met één laag. Vereist een Dolby Vision-scherm.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">DV altijd verwijderen</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Verwijdert de Dolby Vision-RPU-laag uit alle streams.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Uit (native)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Geeft DV7 ongewijzigd door. Kan storingen geven op hardware die DV Profile 7 niet ondersteunt.</string>
+    <string name="settings_playback_dv7_preserve_mapping">DV-mapping behouden (DV7 naar DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Behoudt de door de maker bedoelde tone-mapping, ten koste van iets meer verwerking per frame.</string>
+    <string name="settings_playback_dv5_to_dv81">DV5 naar DV8.1 converteren</string>
+    <string name="settings_playback_dv5_to_dv81_description">Meld Profile 5-streams als Profile 8.1 voor HDR10-compatibele uitvoer. Helpt op apparaten zonder eigen DV5-decoder.</string>
+    <string name="settings_playback_strip_hdr10plus">HDR10+-metadata verwijderen</string>
+    <string name="settings_playback_strip_hdr10plus_description">Verwijder dynamische HDR10+-metadata uit streams. Als Converteren naar DV8.1 ook aanstaat, wordt het verwijderen na de conversie uitgevoerd.</string>
 </resources>

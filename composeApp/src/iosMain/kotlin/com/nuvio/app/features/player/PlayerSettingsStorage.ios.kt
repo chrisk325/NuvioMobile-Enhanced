@@ -57,6 +57,7 @@ actual object PlayerSettingsStorage {
     private const val subtitleBackgroundColorKey = "subtitle_background_color"
     private const val androidAudioPassthroughEnabledKey = "android_audio_passthrough_enabled"
     private const val androidAudioChannelsKey = "android_audio_channels"
+    private const val dolbyVisionSettingsKey = "dolby_vision_settings"
     private const val streamAutoPlayFallbackOnFailureKey = "stream_auto_play_fallback_on_failure"
     private const val streamAutoPlayFallbackMaxSourcesKey = "stream_auto_play_fallback_max_sources"
     private const val streamAutoPlayFallbackStartupTimeoutSecondsKey = "stream_auto_play_fallback_startup_timeout_seconds"
@@ -1036,6 +1037,13 @@ actual object PlayerSettingsStorage {
 
     actual fun saveNightModeEnabled(enabled: Boolean) {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(nightModeEnabledKey))
+    }
+
+    actual fun loadDolbyVisionSettings(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(dolbyVisionSettingsKey)
+
+    actual fun saveDolbyVisionSettings(settings: String) {
+        NSUserDefaults.standardUserDefaults.setObject(settings, forKey = dolbyVisionSettingsKey)
     }
 
     actual fun loadMapDV7ToHevc(): Boolean? {

@@ -1108,8 +1108,6 @@
     <string name="settings_playback_touch_gestures_description">プレーヤー画面でのスワイプやダブルタップによるシーク・明るさ・音量調整を許可します。</string>
     <string name="settings_playback_invalid_regex_pattern">無効な正規表現パターン</string>
     <string name="settings_playback_last_link_cache_duration">最終リンクキャッシュ期間</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVCフォールバック</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">DolbyVisionハードウェアをサポートしていないデバイス向けに、Dolby Vision Profile 7を標準HEVCにマップします</string>
     <string name="settings_playback_minutes_before_end">しきい値（分）</string>
     <string name="settings_playback_minutes_before_end_description">アウトロのタイムスタンプがない場合のフォールバック。</string>
     <string name="settings_playback_minutes_value">%1$s 分</string>
@@ -2553,4 +2551,22 @@
     <string name="subtitle_shadow_opacity">シャドウの不透明度</string>
     <string name="subtitle_shadow_size">シャドウのサイズ</string>
     <string name="subtitle_reset_appearance">外観をリセット</string>
+    <string name="settings_playback_dolby_vision_mode">Dolby Vision処理</string>
+    <string name="settings_playback_dolby_vision_mode_description">DVストリームの処理方法を再生時に選択します。</string>
+    <string name="settings_playback_dolby_vision_mode_auto">自動(推奨)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">ディスプレイを検出し最適なモードを選択。再生に問題が発生する場合は、HDR10ベースレイヤーを試してください。</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">HDR10ベースレイヤー</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Dolby Vision拡張データを無視。DV Profile 7で問題が発生するデバイスに有効。</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">DV8.1に変換</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">DV7をシングルレイヤーDV8.1に変換。Dolby Visionディスプレイが必要。</string>
+    <string name="settings_playback_dolby_vision_mode_strip">常にDVを削除</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">すべてのストリームからDolby Vision RPUレイヤーを削除します。</string>
+    <string name="settings_playback_dolby_vision_mode_off">オフ(ネイティブ)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">DV7をそのまま通過。DV Profile 7をサポートしないハードウェアでは問題が発生する可能性があります。</string>
+    <string name="settings_playback_dv7_preserve_mapping">DVマッピングを保持(DV7→DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">制作者が意図したトーンマッピングを保持しますが、フレームごとの処理が若干増えます。</string>
+    <string name="settings_playback_dv5_to_dv81">DV5をDV8.1に変換</string>
+    <string name="settings_playback_dv5_to_dv81_description">Profile 5ストリームをProfile 8.1としてHDR10互換出力用に変換。ネイティブDV5デコーダーがないデバイスに有効。</string>
+    <string name="settings_playback_strip_hdr10plus">HDR10+メタデータを削除</string>
+    <string name="settings_playback_strip_hdr10plus_description">ストリームからHDR10+動的メタデータを削除。「DV8.1に変換」も有効な場合、変換後に削除が実行されます。</string>
 </resources>
