@@ -106,15 +106,6 @@ internal fun PlaybackVideoSettings(
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_map_dv7_to_hevc),
-                        description = stringResource(Res.string.settings_playback_map_dv7_to_hevc_description),
-                        checked = settings.mapDV7ToHevc,
-                        enabled = exoOptionsEnabled,
-                        isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setMapDV7ToHevc,
-                    )
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_tunneled_playback),
                         description = stringResource(Res.string.settings_playback_tunneled_playback_description),
                         checked = settings.tunnelingEnabled,
@@ -133,6 +124,11 @@ internal fun PlaybackVideoSettings(
                     )
                 }
             }
+            PlaybackDolbyVisionSettings(
+                isTablet = isTablet,
+                settings = settings.dolbyVision,
+                enabled = exoOptionsEnabled,
+            )
             SettingsSection(
                 title = stringResource(Res.string.settings_playback_section_anime_enhancement),
                 isTablet = isTablet,

@@ -653,8 +653,6 @@
     <string name="settings_playback_hold_to_speed_description">Halte irgendwo auf der Player-Oberfläche gedrückt, um die Wiedergabegeschwindigkeit vorübergehend zu erhöhen.</string>
     <string name="settings_playback_invalid_regex_pattern">Ungültiges Regex-Muster</string>
     <string name="settings_playback_last_link_cache_duration">Cache-Dauer des letzten Links</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 zu HEVC umwandeln</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Dolby Vision Profil 7 zu HEVC-Fallback für nicht unterstützte Geräte.</string>
     <string name="settings_playback_minutes_before_end">Minuten vor Ende</string>
     <string name="settings_playback_minutes_before_end_description">Karte für nächste Episode so viele Minuten vor dem Ende anzeigen.</string>
     <string name="settings_playback_minutes_value">%1$s Min.</string>

@@ -739,8 +739,6 @@
     <string name="settings_playback_hold_to_speed_description">Tartsd nyomva a kijelzőt bárhol a lejátszó felületén a lejátszási sebesség átmeneti növeléséhez.</string>
     <string name="settings_playback_invalid_regex_pattern">Érvénytelen reguláris kifejezés (regex) minta</string>
     <string name="settings_playback_last_link_cache_duration">Utolsó link gyorsítótárának ideje</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVC visszalépés</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">A Dolby Vision Profile 7 leképzése szabványos HEVC formátumra a DV hardveres támogatással nem rendelkező eszközökön</string>
     <string name="settings_playback_minutes_before_end">Időkorlát (perc)</string>
     <string name="settings_playback_minutes_before_end_description">Visszalépési opció, ha nem létezik outró időbélyeg.</string>
     <string name="settings_playback_minutes_value">%1$s perc</string>
@@ -2435,4 +2433,22 @@
     </plurals>
     <string name="player_engine_switch_title">Váltás erre: %1$s?</string>
     <string name="player_engine_switch_message">A videó újratöltődik attól a ponttól, ahol tartasz.</string>
+    <string name="settings_playback_dolby_vision_mode">Dolby Vision kezelése</string>
+    <string name="settings_playback_dolby_vision_mode_description">Válaszd ki, hogyan legyenek feldolgozva a DV streamek lejátszáskor.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Automatikus (ajánlott)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Észleli a kijelződet és kiválasztja a legjobb módot. Ha lejátszási problémák lépnek fel, próbáld ki a HDR10 alapréteget.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">HDR10 alapréteg</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Hagyd figyelmen kívül a Dolby Vision kiegészítő adatait. Segíthet azokon az eszközökön, amelyek támogatják a HDR-t, de a DV Profile 7-tel nehezen boldogulnak.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Konvertálás DV8.1-re</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Konvertálja a DV7-et egyrétegű DV8.1-re. Dolby Vision kijelzőt igényel.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">DV eltávolítása mindig</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Eltávolítja a Dolby Vision RPU réteget az összes streamből.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Kikapcsolva (natív)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">DV7 módosítás nélküli átengedése. Olyan hardveren, amely nem támogatja a DV Profile 7-et, hibák léphetnek fel.</string>
+    <string name="settings_playback_dv7_preserve_mapping">DV leképezés megőrzése (DV7-ről DV8.1-re)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Megőrzi az alkotó által szándékolt eredeti tónusleképezést, képkockánként egy kicsit több feldolgozás árán.</string>
+    <string name="settings_playback_dv5_to_dv81">Konvertálás DV5-ről DV8.1-re</string>
+    <string name="settings_playback_dv5_to_dv81_description">Jelezze a Profile 5 streameket Profile 8.1-ként HDR10 kompatibilis kimenethez. Segít azokon az eszközökön, amelyek nem rendelkeznek natív DV5 dekóderrel.</string>
+    <string name="settings_playback_strip_hdr10plus">HDR10+ metaadatok eltávolítása</string>
+    <string name="settings_playback_strip_hdr10plus_description">Eltávolítja a HDR10+ dinamikus metaadatokat a streamekből. Ha a Konvertálás DV8.1-re is be van kapcsolva, az eltávolítás a konvertálás után fut.</string>
 </resources>

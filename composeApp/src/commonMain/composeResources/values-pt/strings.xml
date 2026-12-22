@@ -861,8 +861,6 @@
     <string name="settings_playback_touch_gestures_description">Permite deslizar e tocar duas vezes na área do leitor para avançar/recuar, ajustar o brilho ou ajustar o volume.</string>
     <string name="settings_playback_invalid_regex_pattern">Expressão regex inválida</string>
     <string name="settings_playback_last_link_cache_duration">Duração da cache do último link</string>
-    <string name="settings_playback_map_dv7_to_hevc">Alternativa DV7 para HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Mapeia o Dolby Vision Profile 7 para HEVC standard em dispositivos sem suporte de hardware para DV</string>
     <string name="settings_playback_minutes_before_end">Minutos de tolerância</string>
     <string name="settings_playback_minutes_before_end_description">Alternativa quando não existe uma marca de tempo para o final.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>
@@ -1906,4 +1904,22 @@
     <string name="settings_mdblist_library_lists_description">Escolhe que listas do MDBList aparecem na Biblioteca e em Gerir Listas. A Watchlist aparece sempre.</string>
     <string name="settings_mdblist_library_lists_summary">%1$d de %2$d visíveis</string>
     <string name="settings_mdblist_library_lists_empty">Ainda não foram encontradas listas na tua conta MDBList. Sincroniza para as carregar.</string>
+    <string name="settings_playback_dolby_vision_mode">Gestão de Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Escolhe como as fontes DV são processadas durante a reprodução.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Automático (recomendado)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Deteta o teu ecrã e escolhe o melhor modo. Se ocorrerem problemas de reprodução, experimenta a camada base HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Camada base HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Ignora os dados de melhoria Dolby Vision. Pode ajudar em dispositivos que suportam HDR, mas têm dificuldades com o Perfil 7 de DV.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Converter para DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Converte DV7 para DV8.1 de camada única. Requer ecrã Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Remover sempre DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Remove a camada RPU Dolby Vision de todas as fontes.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Desativado (nativo)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Passa DV7 sem alterações. Pode falhar em hardware que não suporte o Perfil 7 de DV.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Preservar mapeamento DV (DV7 para DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Mantém o mapeamento de tons original pretendido pelo criador, à custa de um ligeiro aumento no processamento por fotograma.</string>
+    <string name="settings_playback_dv5_to_dv81">Converter DV5 para DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Sinaliza fontes de Perfil 5 como Perfil 8.1 para saída compatível com HDR10. Ajuda em dispositivos sem descodificador DV5 nativo.</string>
+    <string name="settings_playback_strip_hdr10plus">Remover metadados HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Remove metadados dinâmicos HDR10+ das fontes. Quando Converter para DV8.1 também está ativado, a remoção ocorre após a conversão.</string>
 </resources>

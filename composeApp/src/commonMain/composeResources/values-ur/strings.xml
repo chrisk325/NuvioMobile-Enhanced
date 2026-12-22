@@ -1088,8 +1088,6 @@
     <string name="settings_playback_touch_gestures_description">Seek، brightness یا volume تبدیل کرنے کے لیے player پر swipe اور double-tap کی اجازت دیں۔</string>
     <string name="settings_playback_invalid_regex_pattern">غلط Regex Pattern</string>
     <string name="settings_playback_last_link_cache_duration">آخری Link کی Cache مدت</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVC Fallback</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">DV hardware support نہ رکھنے والی devices کے لیے Dolby Vision Profile 7 کو standard HEVC پر fallback کریں۔</string>
     <string name="settings_playback_minutes_before_end">اختتام سے پہلے منٹ</string>
     <string name="settings_playback_minutes_before_end_description">اگر Outro timestamp موجود نہ ہو تو اسے متبادل کے طور پر استعمال کریں۔</string>
     <string name="settings_playback_minutes_value">%1$s منٹ</string>

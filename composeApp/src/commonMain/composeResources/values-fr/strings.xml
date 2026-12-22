@@ -1116,8 +1116,6 @@
     <string name="settings_playback_touch_gestures_description">Autorise les balayages et les doubles appuis sur la surface du lecteur pour avancer ou reculer, ajuster la luminosité ou le volume.</string>
     <string name="settings_playback_invalid_regex_pattern">Motif regex invalide</string>
     <string name="settings_playback_last_link_cache_duration">Durée du cache du dernier lien</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 – Repli HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Convertir le profil 7 de Dolby Vision en HEVC standard pour les appareils sans prise en charge matérielle de DV</string>
     <string name="settings_playback_minutes_before_end">Minutes du seuil</string>
     <string name="settings_playback_minutes_before_end_description">Valeur de repli en l’absence de repère d’outro.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>
@@ -2571,4 +2569,22 @@
     <string name="subtitle_shadow_opacity">Opacité de l’ombre</string>
     <string name="subtitle_shadow_size">Taille de l’ombre</string>
     <string name="subtitle_reset_appearance">Réinitialiser l’apparence</string>
+    <string name="settings_playback_dolby_vision_mode">Gestion de Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Choisissez comment les flux DV sont traités au moment de la lecture.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Auto (recommandé)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Détecte votre écran et choisit le meilleur mode. En cas de problème de lecture, essayez «&#160;Couche de base HDR10&#160;».</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Couche de base HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Ignore les données d’amélioration Dolby Vision. Peut aider sur les appareils compatibles HDR qui peinent avec le profil Dolby Vision 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Convertir en DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Convertit le DV7 en DV8.1 monocouche. Nécessite un écran Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Toujours supprimer la DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Supprime la couche RPU Dolby Vision de tous les flux.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Désactivé (natif)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Transmet le DV7 sans modification. Peut provoquer des artefacts sur le matériel qui ne prend pas en charge le profil Dolby Vision 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Préserver le mappage DV (DV7 vers DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Conserve le tone mapping voulu par les créateurs, au prix d’un traitement légèrement plus lourd par image.</string>
+    <string name="settings_playback_dv5_to_dv81">Convertir DV5 en DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Signale les flux de profil 5 comme profil 8.1 pour une sortie compatible HDR10. Utile sur les appareils dépourvus de décodeur DV5 natif.</string>
+    <string name="settings_playback_strip_hdr10plus">Supprimer les métadonnées HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Supprime les métadonnées dynamiques HDR10+ des flux. Si «&#160;Convertir en DV8.1&#160;» est aussi activé, la suppression a lieu après la conversion.</string>
 </resources>

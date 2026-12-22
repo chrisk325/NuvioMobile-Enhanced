@@ -751,6 +751,7 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadAndroidAnimeMotionSmoothingEnabled()?.let { put("android_anime_motion_smoothing_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadDecoderPriority()?.let { put("decoder_priority", encodeSyncInt(it)) }
         PlayerSettingsStorage.loadMapDV7ToHevc()?.let { put("map_d_v7_to_hevc", encodeSyncBoolean(it)) }
+        PlayerSettingsStorage.loadDolbyVisionSettings()?.let { put("dolby_vision_settings", encodeSyncString(it)) }
         PlayerSettingsStorage.loadTunnelingEnabled()?.let { put("tunneling_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAndroidAudioPassthroughEnabled()?.let { put("android_audio_passthrough_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadNightModeButtonEnabled()?.let { put("night_mode_button_enabled", encodeSyncBoolean(it)) }
@@ -910,6 +911,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncBoolean("android_anime_motion_smoothing_enabled")?.let { PlayerSettingsStorage.saveAndroidAnimeMotionSmoothingEnabled(it) }
         payload.decodeSyncInt("decoder_priority")?.let { PlayerSettingsStorage.saveDecoderPriority(it) }
         payload.decodeSyncBoolean("map_d_v7_to_hevc")?.let { PlayerSettingsStorage.saveMapDV7ToHevc(it) }
+        payload.decodeSyncString("dolby_vision_settings")?.let { PlayerSettingsStorage.saveDolbyVisionSettings(it) }
         payload.decodeSyncBoolean("tunneling_enabled")?.let { PlayerSettingsStorage.saveTunnelingEnabled(it) }
         payload.decodeSyncBoolean("android_audio_passthrough_enabled")?.let { PlayerSettingsStorage.saveAndroidAudioPassthroughEnabled(it) }
         payload.decodeSyncBoolean("night_mode_button_enabled")?.let { PlayerSettingsStorage.saveNightModeButtonEnabled(it) }

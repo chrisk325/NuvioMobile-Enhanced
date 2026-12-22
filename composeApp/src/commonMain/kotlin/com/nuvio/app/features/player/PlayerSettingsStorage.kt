@@ -143,8 +143,12 @@ internal expect object PlayerSettingsStorage {
     fun saveCenterMixLevelDb(db: Int)
     fun loadDecoderPriority(): Int?
     fun saveDecoderPriority(priority: Int)
+    /** Older versions' switch, read where [loadDolbyVisionSettings] has nothing. */
     fun loadMapDV7ToHevc(): Boolean?
     fun saveMapDV7ToHevc(enabled: Boolean)
+    /** Kept on this device: not profile-scoped and not synced. */
+    fun loadDolbyVisionSettings(): String?
+    fun saveDolbyVisionSettings(settings: String)
     fun loadTunnelingEnabled(): Boolean?
     fun saveTunnelingEnabled(enabled: Boolean)
     fun loadAndroidAudioPassthroughEnabled(): Boolean?

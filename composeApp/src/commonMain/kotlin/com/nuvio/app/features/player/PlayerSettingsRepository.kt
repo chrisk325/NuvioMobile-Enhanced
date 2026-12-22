@@ -93,7 +93,7 @@ data class PlayerSettingsUiState(
     val maintainOriginalAudioOnDownmix: Boolean = true,
     val centerMixLevelDb: Int = 0,
     val decoderPriority: Int = 1,
-    val mapDV7ToHevc: Boolean = false,
+    val dolbyVision: DolbyVisionSettings = DolbyVisionSettings(),
     val tunnelingEnabled: Boolean = false,
     val androidAudioPassthroughEnabled: Boolean = false,
     val androidAudioChannels: AndroidAudioChannels = AndroidAudioChannels.Automatic,
@@ -245,7 +245,7 @@ object PlayerSettingsRepository {
     private var maintainOriginalAudioOnDownmix = true
     private var centerMixLevelDb = 0
     private var decoderPriority = 1
-    private var mapDV7ToHevc = false
+    private var dolbyVision = DolbyVisionSettings()
     private var tunnelingEnabled = false
     private var androidAudioPassthroughEnabled = false
     private var androidAudioChannels = AndroidAudioChannels.Automatic
@@ -383,7 +383,7 @@ object PlayerSettingsRepository {
         maintainOriginalAudioOnDownmix = true
         centerMixLevelDb = 0
         decoderPriority = 1
-        mapDV7ToHevc = false
+        dolbyVision = DolbyVisionSettings()
         tunnelingEnabled = false
         androidAudioPassthroughEnabled = false
         androidAudioChannels = AndroidAudioChannels.Automatic
@@ -561,7 +561,10 @@ object PlayerSettingsRepository {
         centerMixLevelDb = (PlayerSettingsStorage.loadCenterMixLevelDb() ?: 0)
             .coerceIn(CENTER_MIX_LEVEL_MIN_DB, CENTER_MIX_LEVEL_MAX_DB)
         decoderPriority = PlayerSettingsStorage.loadDecoderPriority() ?: 1
-        mapDV7ToHevc = PlayerSettingsStorage.loadMapDV7ToHevc() ?: false
+        dolbyVision = DolbyVisionSettings.decode(
+            value = PlayerSettingsStorage.loadDolbyVisionSettings(),
+            mapDv7ToHevc = PlayerSettingsStorage.loadMapDV7ToHevc() ?: false,
+        )
         tunnelingEnabled = PlayerSettingsStorage.loadTunnelingEnabled() ?: false
         androidAudioPassthroughEnabled = PlayerSettingsStorage.loadAndroidAudioPassthroughEnabled() ?: false
         androidAudioChannels = PlayerSettingsStorage.loadAndroidAudioChannels()
@@ -1169,12 +1172,12 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveDecoderPriority(priority)
     }
 
-    fun setMapDV7ToHevc(enabled: Boolean) {
+    fun setDolbyVision(settings: DolbyVisionSettings) {
         ensureLoaded()
-        if (mapDV7ToHevc == enabled) return
-        mapDV7ToHevc = enabled
+        if (dolbyVision == settings) return
+        dolbyVision = settings
         publish()
-        PlayerSettingsStorage.saveMapDV7ToHevc(enabled)
+        PlayerSettingsStorage.saveDolbyVisionSettings(settings.encode())
     }
 
     fun setTunnelingEnabled(enabled: Boolean) {
@@ -1841,7 +1844,7 @@ object PlayerSettingsRepository {
             maintainOriginalAudioOnDownmix = maintainOriginalAudioOnDownmix,
             centerMixLevelDb = centerMixLevelDb,
             decoderPriority = decoderPriority,
-            mapDV7ToHevc = mapDV7ToHevc,
+            dolbyVision = dolbyVision,
             tunnelingEnabled = tunnelingEnabled,
             androidAudioPassthroughEnabled = androidAudioPassthroughEnabled,
             androidAudioChannels = androidAudioChannels,

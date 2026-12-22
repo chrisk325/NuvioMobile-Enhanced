@@ -1343,8 +1343,6 @@
     <string name="settings_playback_auto_show_subtitles_on_mute_description">Saat subtitle mati, aktifkan otomatis selama suara dibisukan atau volume nol, lalu sembunyikan lagi saat suara diaktifkan.</string>
     <string name="settings_playback_invalid_regex_pattern">Pola regex tidak valid</string>
     <string name="settings_playback_last_link_cache_duration">Durasi Cache Tautan Terakhir</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - Fallback HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Petakan Dolby Vision Profil 7 ke HEVC standar untuk perangkat tanpa dukungan hardware DV</string>
     <string name="settings_playback_minutes_before_end">Menit Ambang Batas</string>
     <string name="settings_playback_minutes_before_end_description">Cadangan ketika tidak ada cap waktu outro.</string>
     <string name="settings_playback_minutes_value">%1$s mnt</string>
@@ -3074,4 +3072,22 @@
     <string name="settings_playback_fallback_startup_timeout">Batas waktu sumber untuk mulai</string>
     <string name="settings_playback_fallback_next_source_blocked_by_engine_switch">Matikan ganti engine otomatis saat error pemutaran untuk menggunakan ini.</string>
     <string name="player_error_source_startup_timeout">Sumber tidak mulai dalam %1$d detik.</string>
+    <string name="settings_playback_dolby_vision_mode">Penanganan Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Pilih bagaimana stream DV diproses saat pemutaran.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Otomatis (disarankan)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Mendeteksi layar Anda dan memilih mode terbaik. Jika terjadi masalah pemutaran, coba lapisan dasar HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Lapisan dasar HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Abaikan data peningkatan Dolby Vision. Dapat membantu pada perangkat yang mendukung HDR tetapi bermasalah dengan DV Profile 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Konversi ke DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Konversi DV7 ke DV8.1 lapisan tunggal. Memerlukan layar Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Selalu Lepas DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Menghapus lapisan RPU Dolby Vision dari semua stream.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Mati (native)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Teruskan DV7 tanpa modifikasi. Mungkin bermasalah pada perangkat keras yang tidak mendukung DV Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Pertahankan pemetaan DV (DV7 ke DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Mempertahankan tone-mapping sesuai maksud pembuat asli dengan biaya pemrosesan sedikit lebih besar per frame.</string>
+    <string name="settings_playback_dv5_to_dv81">Konversi DV5 ke DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Tandai stream Profile 5 sebagai Profile 8.1 untuk output yang kompatibel dengan HDR10. Membantu pada perangkat yang tidak memiliki decoder DV5 native.</string>
+    <string name="settings_playback_strip_hdr10plus">Lepas Metadata HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Hapus metadata dinamis HDR10+ dari stream. Jika Konversi ke DV8.1 juga diaktifkan, pelepasan dilakukan setelah konversi.</string>
 </resources>

@@ -854,8 +854,6 @@
     <string name="settings_playback_touch_gestures_description">Povoliť potiahnutia a dvojité klepnutia na povrchu prehrávača na posúvanie, nastavenie jasu alebo hlasitosti.</string>
     <string name="settings_playback_invalid_regex_pattern">Neplatný vzor regex</string>
     <string name="settings_playback_last_link_cache_duration">Trvanie vyrovnávacej pamäte posledného odkazu</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7 - záloha HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Mapovať Dolby Vision Profile 7 na štandardný HEVC pre zariadenia bez hardvérovej podpory DV</string>
     <string name="settings_playback_minutes_before_end">Prahové minúty</string>
     <string name="settings_playback_minutes_before_end_description">Záloha, keď neexistuje časová pečiatka outro.</string>
     <string name="settings_playback_minutes_value">%1$s min</string>
@@ -2570,4 +2568,22 @@
     <string name="settings_playback_downmix_maintain_volume">Zachovať pôvodnú hlasitosť pri downmixovaní</string>
     <string name="settings_playback_downmix_maintain_volume_description">Keď je možnosť vypnutá, normalizácia downmixu môže znížiť celkovú hlasitosť.</string>
     <string name="auth_notice_signed_out">Boli ste odhlásení z Nuvio. Prihláste sa znova.</string>
+    <string name="settings_playback_dolby_vision_mode">Spracovanie Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">Vyberte, ako sa budú streamy Dolby Vision spracovávať počas prehrávania.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Automaticky (odporúčané)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Rozpozná obrazovku a vybootuje najlepší režim. Ak sa vyskytnú problémy, skúste základnú vrstvu HDR10.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">Základná vrstva HDR10</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Ignorovať údaje vylepšenia Dolby Vision. Môže pomôcť na zariadeniach, ktoré podporujú HDR, ale majú problémy s DV Profile 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">Kovertovať na DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">Konvertovať DV7 na jednovrstvový profil DV8.1. Vyžaduje obrazovku s podporou Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Vždy odstrániť DV</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Odstráni vrstvu Dolby Vision RPU zo všetkých streamov.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Vypnuté (natívne)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">Odosielať DV7 bez zmien. Môže zlyhať na hardvéri, ktorý nepodporuje DV Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">Zachovať mapovanie DV (DV7 na DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Zachováva pôvodné mapovanie tónov určené tvorcom za cenu mierne vyššej záťaže pri spracovaní snímok.</string>
+    <string name="settings_playback_dv5_to_dv81">Konvertovať DV5 na DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">Označí streamy Profile 5 ako Profile 8.1 pre výstup kompatibilný s HDR10. Pomáha na zariadeniach bez natívneho dekodéra DV5.</string>
+    <string name="settings_playback_strip_hdr10plus">Odstrániť metadáta HDR10+</string>
+    <string name="settings_playback_strip_hdr10plus_description">Odstráni dynamické metadáta HDR10+ zo streamov. Ak je zároveň zapnutá konverzia na DV8.1, odstránenie prebehne až po konverzii.</string>
 </resources>

@@ -957,8 +957,6 @@
     <string name="settings_playback_touch_gestures_description">Sarmak, parlaklığı veya sesi ayarlamak için oynatıcı yüzeyinde kaydırmalara ve çift dokunmalara izin verin.</string>
     <string name="settings_playback_invalid_regex_pattern">Geçersiz regex deseni</string>
     <string name="settings_playback_last_link_cache_duration">Son bağlantı önbellek süresi</string>
-    <string name="settings_playback_map_dv7_to_hevc">DV7'yi HEVC'ye eşle</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">Desteklenmeyen cihazlar için Dolby Vision Profile 7'den HEVC'ye geri dönüş.</string>
     <string name="settings_playback_minutes_before_end">Bitmeden kaç dakika önce</string>
     <string name="settings_playback_minutes_before_end_description">Sonraki bölüm kartını bitişten kaç dakika önce göstereceğini seç.</string>
     <string name="settings_playback_minutes_value">%1$s dk</string>
@@ -2525,4 +2523,22 @@ Bu özelliği tamamen kendi sorumluluğunuzda kullanırsınız. P2P istediğiniz
     <string name="subtitle_shadow_opacity">Gölge opaklığı</string>
     <string name="subtitle_shadow_size">Gölge boyutu</string>
     <string name="subtitle_reset_appearance">Görünümü sıfırla</string>
+    <string name="settings_playback_dolby_vision_mode">Dolby Vision Profile 7 İşleme</string>
+    <string name="settings_playback_dolby_vision_mode_description">Dolby Vision Profile 7 yayınlarının oynatılırken nasıl işleneceğini seçin.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">Otomatik (önerilen)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">Ekranınızı algılayıp en iyi modu seçer. Oynatmada sorun yaşarsanız, HDR10 temel katmanını deneyin.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">HDR10 temel katmanı</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">Dolby Vision'ı her zaman devre dışı bırakıp HEVC HDR10 temel katmanını oynatır.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">DV8.1'e dönüştür</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">DV7'yi tek katmanlı DV8.1'e dönüştürür. Dolby Vision destekli ekran gerektirir.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">Dolby Vision Katmanını Kaldır</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">Dolby Vision RPU katmanını tüm yayınlardan kaldırır.</string>
+    <string name="settings_playback_dolby_vision_mode_off">Kapalı (özgün)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">DV7'yi değiştirmeden aktarır. DV Profile 7'yi desteklemeyen donanımlarda görüntü sorunlarına yol açabilir.</string>
+    <string name="settings_playback_dv7_preserve_mapping">DV eşlemesini koru (DV7 -> DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">Kare başına biraz daha fazla işlem yapma pahasına, yapımcının hedeflediği orijinal ton eşlemesini korur.</string>
+    <string name="settings_playback_dv5_to_dv81">DV5'i DV8.1'e Dönüştür</string>
+    <string name="settings_playback_dv5_to_dv81_description">HDR10 uyumlu görüntü için Profile 5 yayınlarını Profile 8.1 olarak işaretler. Yerel DV5 kod çözücüsü olmayan cihazlarda işe yarar.</string>
+    <string name="settings_playback_strip_hdr10plus">HDR10+ Meta Verilerini Kaldır</string>
+    <string name="settings_playback_strip_hdr10plus_description">HDR10+ dinamik meta verilerini yayınlardan kaldırır. DV8.1'e Dönüştür seçeneği de etkinse, kaldırma işlemi dönüştürmeden sonra çalışır.</string>
 </resources>

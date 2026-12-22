@@ -16,8 +16,10 @@ import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.SeekPoint
 import androidx.media3.extractor.TrackOutput
+import androidx.media3.extractor.mkv.DolbyVisionBlockAdditions
 import androidx.media3.extractor.mkv.EbmlProcessor
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.mkv.writeDolbyVisionRpu
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.text.SubtitleTranscodingExtractorOutput
 import java.io.ByteArrayOutputStream
@@ -119,7 +121,8 @@ internal class MatroskaReader(
  */
 @OptIn(UnstableApi::class)
 private class Matroska(private val attachments: (position: Long, length: Long?) -> Unit) :
-    MatroskaExtractor(SubtitleParser.Factory.UNSUPPORTED, FLAG_EMIT_RAW_SUBTITLE_DATA) {
+    MatroskaExtractor(SubtitleParser.Factory.UNSUPPORTED, FLAG_EMIT_RAW_SUBTITLE_DATA), DolbyVisionBlockAdditions {
+    override var writesRpus = false
     val index = SubtitleIndex()
     private var segment = 0L
     private var seekId = 0L
@@ -277,6 +280,20 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
         }
         val block = take(input) ?: return
         super.binaryElement(id, block.size, DefaultExtractorInput(Bytes(block), 0, block.size.toLong()))
+    }
+
+    override fun handleBlockAdditionalData(
+        track: MatroskaExtractor.Track,
+        blockAdditionalId: Int,
+        input: ExtractorInput,
+        contentSize: Int,
+    ) {
+        if (writesRpus && track.dolbyVisionConfigBytes != null &&
+            input.writeDolbyVisionRpu(track.codecId, track.output, contentSize)
+        ) {
+            return
+        }
+        super.handleBlockAdditionalData(track, blockAdditionalId, input, contentSize)
     }
 
     private fun startTaking(size: Int, keep: Boolean) {

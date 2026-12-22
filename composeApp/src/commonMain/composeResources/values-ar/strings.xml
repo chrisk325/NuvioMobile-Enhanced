@@ -1103,8 +1103,6 @@
     <string name="settings_playback_touch_gestures_description">السماح بالسحب والنقر المزدوج على سطح المشغّل للتقديم أو الترجيع وضبط السطوع أو مستوى الصوت.</string>
     <string name="settings_playback_invalid_regex_pattern">نمط Regex غير صالح</string>
     <string name="settings_playback_last_link_cache_duration">فترة حفظ الرابط</string>
-    <string name="settings_playback_map_dv7_to_hevc">تحويل DV7 إلى HEVC</string>
-    <string name="settings_playback_map_dv7_to_hevc_description">تحويل Dolby Vision Profile 7 إلى HEVC قياسي للأجهزة التي لا تدعم DV عتاديًا</string>
     <string name="settings_playback_minutes_before_end">حد الدقائق</string>
     <string name="settings_playback_minutes_before_end_description">يُستخدم كبديل عند عدم توفر توقيت نهاية الحلقة.</string>
     <string name="settings_playback_minutes_value">%1$s دقيقة</string>
@@ -2524,4 +2522,22 @@
     <string name="subtitle_shadow_opacity">عتامة الظل</string>
     <string name="subtitle_shadow_size">حجم الظل</string>
     <string name="subtitle_reset_appearance">إعادة ضبط المظهر</string>
+    <string name="settings_playback_dolby_vision_mode">معالجة Dolby Vision</string>
+    <string name="settings_playback_dolby_vision_mode_description">اختر كيفية معالجة تدفقات DV أثناء التشغيل.</string>
+    <string name="settings_playback_dolby_vision_mode_auto">تلقائي (مُوصى به)</string>
+    <string name="settings_playback_dolby_vision_mode_auto_description">يكتشف شاشتك ويختار أفضل وضع. إذا ظهرت مشاكل في التشغيل، جرّب طبقة HDR10 الأساسية.</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer">طبقة HDR10 الأساسية</string>
+    <string name="settings_playback_dolby_vision_mode_base_layer_description">تجاهل بيانات تحسين Dolby Vision. قد يساعد على الأجهزة التي تدعم HDR لكنها تواجه صعوبة مع DV Profile 7.</string>
+    <string name="settings_playback_dolby_vision_mode_dv81">التحويل إلى DV8.1</string>
+    <string name="settings_playback_dolby_vision_mode_dv81_description">يحوّل DV7 إلى DV8.1 أحادي الطبقة. يتطلب شاشة Dolby Vision.</string>
+    <string name="settings_playback_dolby_vision_mode_strip">إزالة DV دائمًا</string>
+    <string name="settings_playback_dolby_vision_mode_strip_description">يزيل طبقة RPU الخاصة بـ Dolby Vision من جميع التدفقات.</string>
+    <string name="settings_playback_dolby_vision_mode_off">معطّل (بدون تحويل)</string>
+    <string name="settings_playback_dolby_vision_mode_off_description">يمرّر DV7 دون تعديل. قد يحدث خلل على العتاد الذي لا يدعم Dolby Vision Profile 7.</string>
+    <string name="settings_playback_dv7_preserve_mapping">الحفاظ على تعيين DV (DV7 إلى DV8.1)</string>
+    <string name="settings_playback_dv7_preserve_mapping_description">يحافظ على تعيين الدرجات اللونية الأصلي كما قصده المنشئ، على حساب معالجة أكبر قليلًا لكل إطار.</string>
+    <string name="settings_playback_dv5_to_dv81">تحويل DV5 إلى DV8.1</string>
+    <string name="settings_playback_dv5_to_dv81_description">يُشير إلى تدفقات Profile 5 على أنها Profile 8.1 لإخراج متوافق مع HDR10. يساعد الأجهزة التي لا تملك وحدة فك ترميز DV5 أصلية.</string>
+    <string name="settings_playback_strip_hdr10plus">إزالة بيانات HDR10+ الوصفية</string>
+    <string name="settings_playback_strip_hdr10plus_description">إزالة البيانات الوصفية الديناميكية HDR10+ من التدفقات. عند تفعيل "التحويل إلى DV8.1" أيضًا، تجري الإزالة بعد التحويل.</string>
 </resources>

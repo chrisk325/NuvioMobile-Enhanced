@@ -60,6 +60,9 @@
     long nativeRender;
 }
 -keep class com.nuvio.app.features.player.LibassFontsNative { native <methods>; }
+# Dolby Vision bridge (libdovi_bridge.so) finds these by name.
+-keep class com.nuvio.app.features.player.dolbyvision.DoviBridge { native <methods>; }
+-keep class com.nuvio.app.features.player.dolbyvision.DolbyVisionP5Native { native <methods>; }
 # nuvio-libass (NuvioTV's AAR): AutoSync's replaceTrackCompat swaps a track through these.
 -keepclassmembers class com.nuvio.tv.libass.media.AssHandler {
     java.util.Map availableTracks;
