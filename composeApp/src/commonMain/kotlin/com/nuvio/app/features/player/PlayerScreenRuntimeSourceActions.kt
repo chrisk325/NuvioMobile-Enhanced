@@ -706,7 +706,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
         nextEpisodeInfo?.videoId == nextVideoId &&
         (!automatic || (
-            playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
+            playerSettingsUiState.autoPlaysNextEpisode &&
                 !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
             ))
     if (!isCurrentRequest()) return

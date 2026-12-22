@@ -114,44 +114,29 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onCountdownChanged(null)
 
     val type = contentType ?: parentMetaType
-    // Mirrors StreamAutoPlayPolicy.isEffectivelyEnabled: a user whose initial-playback source
-    // gets auto-picked via "reuse last link" (or a reused binge group) shouldn't be prompted to
-    // choose a source again just because they hit Next Episode instead of starting fresh.
-    val shouldAutoSelectInManualMode =
-        settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL &&
-            (
-                settings.streamAutoPlayNextEpisodeEnabled ||
-                    settings.streamAutoPlayPreferBingeGroup ||
-                    settings.streamReuseLastLinkEnabled
-                )
-
-    val bingeGroupOnlyManualMode =
-        shouldAutoSelectInManualMode &&
-            (!settings.streamAutoPlayNextEpisodeEnabled ||
-                !settings.streamAutoPlayNextEpisodeFallbackEnabled) &&
-            settings.streamAutoPlayPreferBingeGroup
-
-    val effectiveMode = if (shouldAutoSelectInManualMode) {
+    // Smart auto-play ranks streams itself, so the mode and its filters are left at their widest.
+    val isSmartOnly = settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL
+    val effectiveMode = if (isSmartOnly) {
         StreamAutoPlayMode.FIRST_STREAM
     } else {
         settings.streamAutoPlayMode
     }
-    val effectiveSource = if (shouldAutoSelectInManualMode) {
+    val effectiveSource = if (isSmartOnly) {
         StreamAutoPlaySource.ALL_SOURCES
     } else {
         settings.streamAutoPlaySource
     }
-    val effectiveSelectedAddons = if (shouldAutoSelectInManualMode) {
+    val effectiveSelectedAddons = if (isSmartOnly) {
         emptySet()
     } else {
         settings.streamAutoPlaySelectedAddons
     }
-    val effectiveSelectedPlugins = if (shouldAutoSelectInManualMode) {
+    val effectiveSelectedPlugins = if (isSmartOnly) {
         emptySet()
     } else {
         settings.streamAutoPlaySelectedPlugins
     }
-    val effectiveRegex = if (shouldAutoSelectInManualMode) {
+    val effectiveRegex = if (isSmartOnly) {
         ""
     } else {
         settings.streamAutoPlayRegex
@@ -178,7 +163,8 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         )
 
         val smartSettings = SmartStreamSettingsRepository.state.value
-        if (effectiveMode == StreamAutoPlayMode.MANUAL && !smartSettings.autoPlay) {
+        // With auto-play off the user picks every episode's stream.
+        if (!settings.autoPlayPicksStreams) {
             onSearchingChanged(false)
             onNextEpisodeCardVisibleChanged(false)
             onManualSelectionRequired(nextVideo)
@@ -234,7 +220,6 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 selectedPlugins = effectiveSelectedPlugins,
                 preferredBingeGroup = preferredBingeGroup,
                 preferBingeGroupInSelection = settings.streamAutoPlayPreferBingeGroup,
-                bingeGroupOnly = bingeGroupOnlyManualMode,
                 debridEnabled = debridSettings.canResolvePlayableLinks,
                 activeResolverProviderId = debridSettings.activeResolverProviderId,
             )
