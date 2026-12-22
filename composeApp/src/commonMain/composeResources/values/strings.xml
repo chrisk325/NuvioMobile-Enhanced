@@ -720,8 +720,6 @@
     <string name="settings_aiometadata_list_reference">List URL or id</string>
     <string name="settings_aiometadata_list_name">Catalog name</string>
     <string name="settings_aiometadata_list_add_button">Add list</string>
-    <string name="settings_aiometadata_list_enable">Enable</string>
-    <string name="settings_aiometadata_list_disable">Disable</string>
     <string name="settings_aiometadata_list_remove">Remove</string>
     <string name="compose_settings_page_omdb">OMDb Ratings</string>
     <string name="compose_settings_page_meta_screen">Detail Page</string>

@@ -9,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.nuvio.app.features.aiometadata.AioKeyKind
 import com.nuvio.app.features.aiometadata.hasKeyFor
+import com.nuvio.app.features.aiometadata.streamingPlace
 import com.nuvio.app.features.home.HomeRepository
 import nuvio.composeapp.generated.resources.catalog_refresh
 import nuvio.composeapp.generated.resources.settings_aiometadata_catalog_discover_only
@@ -59,6 +60,7 @@ import com.nuvio.app.features.aiometadata.AioArtChoice
 import com.nuvio.app.features.aiometadata.AioArtSource
 import com.nuvio.app.features.aiometadata.AioCatalogs
 import com.nuvio.app.features.aiometadata.AioContentKind
+import com.nuvio.app.features.aiometadata.AioCatalogPlace
 import com.nuvio.app.features.aiometadata.AioCustomList
 import com.nuvio.app.features.aiometadata.AioListSource
 import com.nuvio.app.features.aiometadata.AioMetadataRepository
@@ -131,8 +133,6 @@ import nuvio.composeapp.generated.resources.settings_aiometadata_language
 import nuvio.composeapp.generated.resources.settings_aiometadata_language_description
 import nuvio.composeapp.generated.resources.settings_aiometadata_list_add
 import nuvio.composeapp.generated.resources.settings_aiometadata_list_add_button
-import nuvio.composeapp.generated.resources.settings_aiometadata_list_disable
-import nuvio.composeapp.generated.resources.settings_aiometadata_list_enable
 import nuvio.composeapp.generated.resources.settings_aiometadata_list_name
 import nuvio.composeapp.generated.resources.settings_aiometadata_list_reference
 import nuvio.composeapp.generated.resources.settings_aiometadata_list_remove
@@ -852,19 +852,15 @@ internal fun LazyListScope.aioMetadataSettingsContent(
                 AioNote(isTablet, stringResource(Res.string.settings_aiometadata_section_streaming_description))
                 AioStreamingServices.all.forEach { service ->
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
+                    AioChoiceRow(
+                        isTablet = isTablet,
                         title = service.name,
                         description = service.country.ifBlank { stringResource(Res.string.settings_aiometadata_any_region) },
-                        checked = service.id in settings.streamingServices,
+                        options = AioCatalogPlace.entries,
+                        selected = settings.streamingPlace(service.id),
                         enabled = settings.enabled,
-                        isTablet = isTablet,
-                        onCheckedChange = { value ->
-                            aioUpdate {
-                                it.copy(
-                                    streamingServices = if (value) it.streamingServices + service.id else it.streamingServices - service.id,
-                                )
-                            }
-                        },
+                        label = { catalogPlaceLabel(it) },
+                        onSelect = { place -> AioMetadataRepository.setStreamingPlace(service.id, place) },
                     )
                 }
             }
@@ -1110,38 +1106,32 @@ private fun AioCatalogNameRow(
 }
 
 @Composable
+private fun catalogPlaceLabel(place: AioCatalogPlace): String = stringResource(
+    when (place) {
+        AioCatalogPlace.HOME -> Res.string.settings_aiometadata_catalog_show_on_home
+        AioCatalogPlace.DISCOVER -> Res.string.settings_aiometadata_catalog_discover_only
+        AioCatalogPlace.OFF -> Res.string.settings_aiometadata_off
+    },
+)
+
+@Composable
 private fun AioCustomListRow(isTablet: Boolean, list: AioCustomList) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(list.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                "${listSourceLabel(list.source)} · ${list.reference}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        TextButton(onClick = {
-            aioUpdate { settings ->
-                settings.copy(customLists = settings.customLists.map { if (it.id == list.id) it.copy(enabled = !it.enabled) else it })
-            }
-        }) {
-            Text(
-                if (list.enabled) {
-                    stringResource(Res.string.settings_aiometadata_list_disable)
-                } else {
-                    stringResource(Res.string.settings_aiometadata_list_enable)
-                },
-            )
-        }
-        TextButton(onClick = {
-            aioUpdate { settings -> settings.copy(customLists = settings.customLists.filterNot { it.id == list.id }) }
-        }) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        AioChoiceRow(
+            isTablet = isTablet,
+            title = list.name,
+            description = "${listSourceLabel(list.source)} · ${list.reference}",
+            options = AioCatalogPlace.entries,
+            selected = list.place,
+            label = { catalogPlaceLabel(it) },
+            onSelect = { place -> AioMetadataRepository.setListPlace(list.id, place) },
+        )
+        TextButton(
+            onClick = {
+                aioUpdate { settings -> settings.copy(customLists = settings.customLists.filterNot { it.id == list.id }) }
+            },
+            modifier = Modifier.align(Alignment.End).padding(horizontal = if (isTablet) 20.dp else 16.dp),
+        ) {
             Text(stringResource(Res.string.settings_aiometadata_list_remove))
         }
     }
