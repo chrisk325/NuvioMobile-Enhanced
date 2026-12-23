@@ -832,7 +832,7 @@ fun MetaDetailsScreen(
                         delay(heroTrailerStartDelaySeconds.toLong() * 1000L)
                     }
                     val source = resolvedSource.await()
-                    if (heroTrailerStartUnmuted) themeMusic.awaitFinished()
+                    if (heroTrailerStartUnmuted) themeMusic.awaitPlayedThrough()
                     if (source == null) {
                         heroTrailerFinished = true
                     } else {

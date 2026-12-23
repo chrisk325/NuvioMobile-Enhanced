@@ -10,12 +10,19 @@ import kotlinx.coroutines.delay
 private const val FAILURE_CHECK_MS = 500L
 
 @Composable
-internal actual fun rememberThemeMusicPlayer(url: String, onFinished: () -> Unit): ThemeMusicPlayer {
-    val currentOnFinished by rememberUpdatedState(onFinished)
-    val player = remember(url) { AvThemeMusicPlayer(url) { currentOnFinished() } }
+internal actual fun rememberThemeMusicPlayer(
+    url: String,
+    onPlayedThrough: () -> Unit,
+    onFailed: () -> Unit,
+): ThemeMusicPlayer {
+    val currentOnPlayedThrough by rememberUpdatedState(onPlayedThrough)
+    val currentOnFailed by rememberUpdatedState(onFailed)
+    val player = remember(url) {
+        AvThemeMusicPlayer(url, onPlayedThrough = { currentOnPlayedThrough() }, onFailed = { currentOnFailed() })
+    }
     LaunchedEffect(player) {
         while (!player.failed) delay(FAILURE_CHECK_MS)
-        currentOnFinished()
+        currentOnFailed()
     }
     return player
 }

@@ -41,36 +41,48 @@ internal interface ThemeMusicPlayer {
     fun release()
 }
 
-/** Creates a silent, paused player for [url]; [onFinished] is called when it ends or fails. */
+/**
+ * Creates a silent, paused player that loops [url]. [onPlayedThrough] is called each time the clip
+ * reaches its end and starts over, [onFailed] when it cannot be played.
+ */
 @Composable
-internal expect fun rememberThemeMusicPlayer(url: String, onFinished: () -> Unit): ThemeMusicPlayer
+internal expect fun rememberThemeMusicPlayer(
+    url: String,
+    onPlayedThrough: () -> Unit,
+    onFailed: () -> Unit,
+): ThemeMusicPlayer
 
-/** The theme of one visit to a details page. It plays once, and never again after [stop]. */
+/** The theme of one visit to a details page. It loops until [stop], and never plays again after it. */
 @Stable
 internal class ThemeMusicState(finished: MutableState<Boolean>) {
     var finished by finished
         private set
     var url by mutableStateOf<String?>(null)
         internal set
+    private var playedThrough by mutableStateOf(false)
+
+    fun onPlayedThrough() {
+        playedThrough = true
+    }
 
     fun stop() {
         finished = true
         url = null
     }
 
-    /** Suspends until the theme has ended, or was never going to play. */
-    suspend fun awaitFinished() {
-        snapshotFlow { finished }.first { it }
+    /** Suspends until the theme has played through once, was stopped, or was never going to play. */
+    suspend fun awaitPlayedThrough() {
+        snapshotFlow { finished || playedThrough }.first { it }
     }
 }
 
 /**
- * Looks up and quietly plays the theme of [meta] once [ready], pausing while another screen covers
+ * Looks up and quietly loops the theme of [meta] once [ready], pausing while another screen covers
  * the page. A video still playing in the mini player keeps the sound to itself.
  */
 @Composable
 internal fun rememberThemeMusic(meta: MetaDetails, enabled: Boolean, ready: Boolean): ThemeMusicState {
-    // Saved, so coming back to the page does not play the theme again.
+    // Saved, so coming back to the page does not restart a theme that was stopped.
     val finished = rememberSaveable(meta.type, meta.id) { mutableStateOf(false) }
     val state = remember(finished) { ThemeMusicState(finished) }
     val videoPlaying = MiniPlayerController.isActive
@@ -85,13 +97,25 @@ internal fun rememberThemeMusic(meta: MetaDetails, enabled: Boolean, ready: Bool
 
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = LocalScreenActive.current && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-    state.url?.let { url -> ThemeMusicPlayback(url = url, playing = visible, onFinished = state::stop) }
+    state.url?.let { url ->
+        ThemeMusicPlayback(
+            url = url,
+            playing = visible,
+            onPlayedThrough = state::onPlayedThrough,
+            onFailed = state::stop,
+        )
+    }
     return state
 }
 
 @Composable
-private fun ThemeMusicPlayback(url: String, playing: Boolean, onFinished: () -> Unit) {
-    val player = rememberThemeMusicPlayer(url, onFinished)
+private fun ThemeMusicPlayback(
+    url: String,
+    playing: Boolean,
+    onPlayedThrough: () -> Unit,
+    onFailed: () -> Unit,
+) {
+    val player = rememberThemeMusicPlayer(url, onPlayedThrough, onFailed)
     val fader = remember(player) { ThemeMusicFader(player) }
     LaunchedEffect(fader, playing) { fader.setPlaying(playing) }
     DisposableEffect(fader) {
