@@ -570,7 +570,9 @@ object MetaDetailsRepository {
         id: String,
     ): MetaDetails? = coroutineScope {
         TmdbSettingsRepository.ensureLoaded()
-        val tmdbWarmup = async {
+        // AIOMetadata's results only have their gaps filled, so the full enrichment is not needed.
+        val aioAnswersFirst = AioMetadataIntegration.isActive() && AioMetadataIntegration.isBuiltIn(manifests.firstOrNull())
+        val tmdbWarmup = if (aioAnswersFirst) null else async {
             runCatching {
                 TmdbMetadataService.prefetchEnrichment(
                     type = type,
@@ -594,11 +596,11 @@ object MetaDetailsRepository {
         }
         attempts.forEach { it.cancel() }
         val (manifest, meta) = selected ?: run {
-            tmdbWarmup.cancel()
+            tmdbWarmup?.cancel()
             return@coroutineScope null
         }
         val enriched = enrichFetchedMeta(manifest, meta, id, includeMdbList = false, tmdbWarmup = tmdbWarmup)
-        tmdbWarmup.cancel()
+        tmdbWarmup?.cancel()
         enriched
     }
 
@@ -641,16 +643,15 @@ object MetaDetailsRepository {
         // enrichment would overwrite them, so they are kept as they are while it is used everywhere.
         val keepAsIs = AioMetadataIntegration.isBuiltIn(manifest) && AioMetadataIntegration.isActive()
         val tmdbEnrichedBase = if (keepAsIs) {
-            // Only what the details screen needs and AIOMetadata leaves out is added: season posters,
-            // cast members' TMDB ids and such, and the collection and More Like This rows.
+            // TMDB only fills in what AIOMetadata left empty.
             coroutineScope {
-                val related = async {
-                    withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) { AioMetadataIntegration.relatedTitles(result, id) }
+                val gapFill = async {
+                    withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) { AioMetadataIntegration.tmdbGapFill(result, id) }
                 }
                 val filled = withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
                     AioMetadataIntegration.fillDetailGaps(result, id)
                 } ?: result
-                related.await()?.applyTo(filled) ?: filled
+                gapFill.await()?.invoke(filled) ?: filled
             }
         } else runCatching {
             withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
@@ -662,7 +663,8 @@ object MetaDetailsRepository {
                 )
             }
         }.onFailure { if (it is CancellationException) throw it }.getOrNull() ?: result
-        val withExtras = runCatching {
+        // The gap fill above has already asked for these.
+        val withExtras = if (keepAsIs) tmdbEnrichedBase else runCatching {
             withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
                 TmdbMetadataService.fillDetailExtras(meta = tmdbEnrichedBase, fallbackItemId = id)
             }
@@ -848,7 +850,7 @@ object MetaDetailsRepository {
 
         val trackingSettings = TrackingSettingsRepository.uiState.value
         val isTraktAuthenticated = TraktAuthRepository.uiState.value.mode == TraktConnectionMode.CONNECTED
-        val tmdbSettings = TmdbSettingsRepository.snapshot()
+        val tmdbSettings = AioMetadataIntegration.tmdbSettings()
 
         log.d {
             "More like this source=${trackingSettings.moreLikeThisSource} simkl=${shouldUseSimklMoreLikeThis(trackingSettings.moreLikeThisSource)} " +
@@ -953,7 +955,7 @@ object MetaDetailsRepository {
 
         val trackingSettings = TrackingSettingsRepository.uiState.value
         val isTraktAuthenticated = TraktAuthRepository.uiState.value.mode == TraktConnectionMode.CONNECTED
-        val tmdbSettings = TmdbSettingsRepository.snapshot()
+        val tmdbSettings = AioMetadataIntegration.tmdbSettings()
         return shouldUseSimklMoreLikeThis(trackingSettings.moreLikeThisSource) || shouldUseTraktMoreLikeThis(
             isAuthenticated = isTraktAuthenticated,
             source = trackingSettings.moreLikeThisSource,
@@ -969,7 +971,7 @@ object MetaDetailsRepository {
         val providers = settings.enabledProvidersInPriorityOrder().joinToString(",")
         val trackingSettings = TrackingSettingsRepository.uiState.value
         val traktAuthMode = TraktAuthRepository.uiState.value.mode
-        val tmdbSettings = TmdbSettingsRepository.snapshot()
+        val tmdbSettings = AioMetadataIntegration.tmdbSettings()
         return buildString {
             append("${settings.enabled}:${settings.apiKey.trim()}:$providers")
             append("|mdblist_account=${settings.accountScope.takeUnless { settings.hasApiKey }}")

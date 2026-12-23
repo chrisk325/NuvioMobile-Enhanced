@@ -47,7 +47,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.poster.CustomPosterScreen
+import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.poster.addonArtworkKey
+import com.nuvio.app.core.poster.rememberAddonArtworks
+import com.nuvio.app.core.poster.withAddonArtwork
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.features.home.MetaPreview
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
@@ -73,6 +79,19 @@ fun MovieRecommendationCard(
 
     LaunchedEffect(stage) {
         autoHidden = false
+    }
+
+    // The suggestions come from TMDB, Trakt or Simkl: with AIOMetadata used everywhere they show
+    // its posters, looked up well before the card appears but not while the movie is starting.
+    val aioEverywhere = rememberAioMetadataEverywhere()
+    var artworkDue by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(MOVIE_RECOMMENDATION_ARTWORK_DELAY_MS)
+        artworkDue = true
+    }
+    val aioArtwork = rememberAddonArtworks(recommendations, enabled = aioEverywhere && (artworkDue || stage > 0))
+    val preserveCustomPoster = remember(aioEverywhere) {
+        aioEverywhere && CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.DETAILS).isNotBlank()
     }
 
     LaunchedEffect(shouldShow, autoHidden, controlsVisible, ended) {
@@ -144,6 +163,7 @@ fun MovieRecommendationCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(recommendations, key = { "${it.type}:${it.id}" }) { preview ->
+                    val shown = preview.withAddonArtwork(aioArtwork[preview.addonArtworkKey()], preserveCustomPoster)
                     Column(
                         modifier = Modifier
                             .width(72.dp)
@@ -151,7 +171,7 @@ fun MovieRecommendationCard(
                             .clickable(enabled = visible) { onOpen(preview) },
                     ) {
                         AsyncImage(
-                            model = preview.poster ?: preview.banner,
+                            model = shown.poster ?: shown.banner,
                             contentDescription = preview.name,
                             modifier = Modifier
                                 .size(width = 72.dp, height = 108.dp)
@@ -176,3 +196,4 @@ fun MovieRecommendationCard(
 }
 
 private const val MOVIE_RECOMMENDATION_AUTO_HIDE_MS = 10_000L
+private const val MOVIE_RECOMMENDATION_ARTWORK_DELAY_MS = 30_000L

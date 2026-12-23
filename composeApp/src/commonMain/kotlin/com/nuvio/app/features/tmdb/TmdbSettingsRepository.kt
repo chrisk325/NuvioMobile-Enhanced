@@ -1,5 +1,6 @@
 package com.nuvio.app.features.tmdb
 
+import com.nuvio.app.features.aiometadata.AioMetadataRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
@@ -45,7 +46,10 @@ object TmdbSettingsRepository {
         return _uiState.value
     }
 
-    fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY }
+    /** The personal key, else the build's own, else the one entered for AIOMetadata while it is on. */
+    fun effectiveApiKey(): String = snapshot().apiKey
+        .ifBlank { TmdbConfig.API_KEY }
+        .ifBlank { AioMetadataRepository.snapshot().takeIf { it.enabled }?.tmdbApiKey.orEmpty() }
 
     fun setEnabled(value: Boolean) {
         ensureLoaded()

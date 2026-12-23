@@ -4,9 +4,6 @@ import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.details.MoreLikeThisPage
-import com.nuvio.app.features.details.MoreLikeThisSource
-import com.nuvio.app.features.home.MetaPreview
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,48 +51,6 @@ class TmdbMetadataServiceTest {
         assertEquals(listOf("Cast Member"), result.cast.map { it.name })
         assertEquals(listOf("Studio"), result.productionCompanies.map { it.name })
     }
-
-    @Test
-    fun `related titles fill the collection and more like this rows a meta leaves out`() {
-        val base = MetaDetails(id = "tt0120737", type = "movie", name = "Kept", tagline = "Kept tagline")
-        val related = TmdbRelatedTitles(
-            moreLikeThis = MoreLikeThisPage(items = listOf(preview("tmdb:1")), hasMore = true),
-            collectionName = "Collection",
-            collectionItems = listOf(preview("tmdb:2"), preview("tmdb:3")),
-        )
-
-        val result = related.applyTo(base)
-
-        assertEquals(listOf("tmdb:1"), result.moreLikeThis.map { it.id })
-        assertEquals(MoreLikeThisSource.TMDB, result.moreLikeThisSource)
-        assertTrue(result.moreLikeThisHasMore)
-        assertEquals("Collection", result.collectionName)
-        assertEquals(listOf("tmdb:2", "tmdb:3"), result.collectionItems.map { it.id })
-        assertEquals("Kept", result.name)
-        assertEquals("Kept tagline", result.tagline)
-    }
-
-    @Test
-    fun `related titles keep the rows a meta already has`() {
-        val base = MetaDetails(
-            id = "tt0120737",
-            type = "movie",
-            name = "Movie",
-            moreLikeThis = listOf(preview("own:1")),
-            collectionName = "Own",
-            collectionItems = listOf(preview("own:2")),
-        )
-        val related = TmdbRelatedTitles(
-            moreLikeThis = MoreLikeThisPage(items = listOf(preview("tmdb:1")), hasMore = true),
-            collectionName = "Collection",
-            collectionItems = listOf(preview("tmdb:2")),
-        )
-
-        assertEquals(base, related.applyTo(base))
-        assertEquals(base, TmdbRelatedTitles().applyTo(base))
-    }
-
-    private fun preview(id: String) = MetaPreview(id = id, type = "movie", name = id)
 
     @Test
     fun `applyEnrichment replaces enabled metadata groups`() {

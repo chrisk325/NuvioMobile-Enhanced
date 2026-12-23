@@ -12,9 +12,11 @@ import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaNextEpisode
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.tmdb.TmdbGapOptions
 import com.nuvio.app.features.tmdb.TmdbMetadataService
-import com.nuvio.app.features.tmdb.TmdbRelatedTitles
+import com.nuvio.app.features.tmdb.TmdbSettings
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.tmdb.tmdbGaps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -210,15 +212,33 @@ object AioMetadataIntegration {
     }
 
     /**
-     * The collection and More Like This rows for a meta AIOMetadata built, which carries neither.
-     * They come from TMDB, as the TMDB enrichment toggles ask. Null when there is nothing to add.
+     * The TMDB enrichment settings to go by. While AIOMetadata is used everywhere TMDB only adds
+     * what AIOMetadata has nothing for, so it counts as on whatever its own switch says, in
+     * AIOMetadata's language; its toggles still leave parts out.
      */
-    internal suspend fun relatedTitles(meta: MetaDetails, fallbackId: String): TmdbRelatedTitles? {
-        TmdbSettingsRepository.ensureLoaded()
-        val tmdbSettings = TmdbSettingsRepository.snapshot()
-        if (!tmdbSettings.enabled || (!tmdbSettings.useMoreLikeThis && !tmdbSettings.useCollections)) return null
-        val tmdbId = tmdbIdOf(AioMetadataRepository.snapshot(), meta, fallbackId) ?: return null
-        return TmdbMetadataService.fetchRelatedTitles(tmdbId, meta.type, tmdbSettings)
+    fun tmdbSettings(): TmdbSettings {
+        val settings = TmdbSettingsRepository.snapshot()
+        if (!isActive()) return settings
+        return settings.copy(enabled = true, language = AioMetadataRepository.snapshot().language)
+    }
+
+    /**
+     * What TMDB has for the parts of the page [meta] leaves empty, decided title by title: each of
+     * AIOMetadata's providers leaves out something else, and none has collections or More Like
+     * This. Returns how to add it to the meta, or null when there is nothing to add.
+     */
+    suspend fun tmdbGapFill(meta: MetaDetails, fallbackId: String): ((MetaDetails) -> MetaDetails)? {
+        val aioSettings = AioMetadataRepository.snapshot()
+        val settings = tmdbSettings()
+        val options = TmdbGapOptions(
+            castLimit = aioSettings.castCount,
+            episodeThumbnails = !aioSettings.blurThumbs,
+        )
+        val gaps = meta.tmdbGaps(settings, options)
+        if (gaps.isEmpty) return null
+        val tmdbId = tmdbIdOf(aioSettings, meta, fallbackId) ?: return null
+        val fill = TmdbMetadataService.fetchGaps(tmdbId, meta.type, gaps, settings)
+        return { fill.applyTo(it, settings, options) }
     }
 
     private suspend fun tmdbIdOf(settings: AioMetadataSettings, meta: MetaDetails, fallbackId: String): Int? {
