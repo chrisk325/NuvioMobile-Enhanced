@@ -24,6 +24,8 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.cd_selected
+import nuvio.composeapp.generated.resources.settings_layout_cinema_layout
+import nuvio.composeapp.generated.resources.settings_layout_cinema_layout_description
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_description
 import nuvio.composeapp.generated.resources.settings_layout_section_feel
@@ -48,7 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
 import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.shorts.ShortsRepository
+import com.nuvio.app.navigation.LocalUseNativeNavigation
 import nuvio.composeapp.generated.resources.shorts_settings_toggle
 import nuvio.composeapp.generated.resources.shorts_settings_toggle_description
 import nuvio.composeapp.generated.resources.Res
@@ -159,11 +163,27 @@ internal fun LazyListScope.layoutSettingsContent(
         }
     }
     item {
+        val metaScreenSettings by remember {
+            MetaScreenSettingsRepository.ensureLoaded()
+            MetaScreenSettingsRepository.uiState
+        }.collectAsStateWithLifecycle()
+        // SwiftUI pushes and pops the pages itself there, so a card can't grow out of the poster.
+        val cinemaLayoutAvailable = !LocalUseNativeNavigation.current
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_detail_page),
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                if (cinemaLayoutAvailable) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_layout_cinema_layout),
+                        description = stringResource(Res.string.settings_layout_cinema_layout_description),
+                        checked = metaScreenSettings.cinemaLayoutEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = MetaScreenSettingsRepository::setCinemaLayoutEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_meta_screen),
                     description = stringResource(Res.string.settings_content_discovery_meta_screen_description),

@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -40,6 +41,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,6 +52,7 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.DisintegratingContainer
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.core.ui.DisintegrationRequest
+import com.nuvio.app.core.ui.LocalPosterClickAnchor
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.nuvioCardDepth
@@ -60,13 +63,22 @@ import com.nuvio.app.core.poster.rememberAddonArtworksFor
 import com.nuvio.app.core.poster.withAddonArtwork
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
 import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.PosterLiftSource
+import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.ScopedDisintegrationTracker
+import com.nuvio.app.core.ui.collectMappedAsState
+import com.nuvio.app.core.ui.heldCard
 import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleIndices
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
+import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
@@ -144,6 +156,19 @@ private fun ContinueWatchingItem.addonArtworkTarget(): AddonArtworkTarget? =
     } else {
         AddonArtworkTarget(type = parentMetaType, id = parentMetaId)
     }
+
+private fun ContinueWatchingItem.posterKey(): String = "$parentMetaType:$parentMetaId"
+
+/** The title itself; its stable key is [posterKey]. */
+private fun ContinueWatchingItem.toMetaPreview(): MetaPreview = MetaPreview(
+    id = parentMetaId,
+    type = parentMetaType,
+    name = title,
+    poster = poster,
+    banner = background ?: landscapePoster,
+    logo = logo,
+    landscapePoster = landscapePoster,
+)
 
 private fun ContinueWatchingItem.isCloudLibraryItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
@@ -289,6 +314,8 @@ internal fun HomeContinueWatchingSection(
     items: List<ContinueWatchingItem>,
     style: ContinueWatchingSectionStyle,
     dataSourceKey: WatchProgressSource,
+    /** Names the row, for a details card that was swiped to another of its titles. */
+    deckSource: String,
     useEpisodeThumbnails: Boolean = true,
     blurNextUp: Boolean = false,
     modifier: Modifier = Modifier,
@@ -317,6 +344,7 @@ internal fun HomeContinueWatchingSection(
             onItemClick = onItemClick,
             onItemLongPress = onItemLongPress,
             disintegrationRequest = disintegrationRequest,
+            deckSource = deckSource,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -334,6 +362,7 @@ internal fun HomeContinueWatchingSection(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 disintegrationRequest = disintegrationRequest,
+                deckSource = deckSource,
             )
         }
     }
@@ -354,6 +383,7 @@ private fun HomeContinueWatchingSectionContent(
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
+    deckSource: String,
 ) {
     key(dataSourceKey) {
         val disintegration = remember {
@@ -369,6 +399,31 @@ private fun HomeContinueWatchingSectionContent(
             entry.item.addonArtworkTarget()
         }.distinct()
         val addonArtworks = rememberAddonArtworksFor(artworkTargets)
+        CinemaReturnScrollEffect(source = deckSource, state = listState) { posterKey ->
+            displayEntries.indexOfFirst { it.item.posterKey() == posterKey }
+        }
+        val currentEntries by rememberUpdatedState(displayEntries)
+        val currentArtworks by rememberUpdatedState(addonArtworks)
+        // Offered on a click and on a hold, as the held card's menu leads to the details page too.
+        val offerDeck: (ContinueWatchingItem) -> Unit = remember(deckSource, listState) {
+            { opened ->
+                offerCinemaDeck(
+                    source = deckSource,
+                    opened = opened.toMetaPreview(),
+                    visible = listState::fullyVisibleIndices,
+                ) {
+                    currentEntries
+                        .filterNot { it.exiting || it.item.isCloudLibraryItem() }
+                        .map { entry ->
+                            val artwork = entry.item.addonArtworkTarget()?.let { currentArtworks[it.key] }
+                            entry.item.withAddonArtwork(artwork).toMetaPreview()
+                        }
+                }
+            }
+        }
+        val cinemaLayoutEnabled by MetaScreenSettingsRepository.uiState
+            .collectMappedAsState { it.cinemaLayoutEnabled }
+        val wideCardAnchor = LocalPosterClickAnchor.current.takeIf { cinemaLayoutEnabled }
         val todayIsoDate = CurrentDateProvider.todayIsoDate()
         val posterCardStyle = rememberPosterCardStyleUiState()
         val cardMetrics = remember(posterCardStyle.widthDp, posterCardStyle.cornerRadiusDp) {
@@ -391,8 +446,18 @@ private fun HomeContinueWatchingSectionContent(
             state = listState,
         ) { entry ->
             val sourceItem = entry.item
-            val onClick = if (entry.exiting) null else onItemClick?.let { { it(sourceItem) } }
-            val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(sourceItem) } }
+            val onClick = if (entry.exiting) null else onItemClick?.let { openItem ->
+                {
+                    offerDeck(sourceItem)
+                    openItem(sourceItem)
+                }
+            }
+            val onLongClick = if (entry.exiting) null else onItemLongPress?.let { holdItem ->
+                {
+                    offerDeck(sourceItem)
+                    holdItem(sourceItem)
+                }
+            }
             val addonArtwork = sourceItem.addonArtworkTarget()?.let { addonArtworks[it.key] }
             val item = remember(sourceItem, addonArtwork) { sourceItem.withAddonArtwork(addonArtwork) }
             DisintegratingContainer(
@@ -411,6 +476,7 @@ private fun HomeContinueWatchingSectionContent(
                     )
                     ContinueWatchingSectionStyle.Wide -> ContinueWatchingWideCard(
                         item = item,
+                        onClickAnchor = wideCardAnchor,
                         layout = layout,
                         useEpisodeThumbnails = useEpisodeThumbnails,
                         blurNextUp = blurNextUp,
@@ -756,6 +822,7 @@ private fun ContinueWatchingCard(
                 onLongClick = onLongClick,
                 zoomImageUrl = imageUrl,
                 zoomCornerRadius = cardMetrics.cornerRadius,
+                posterKey = item.posterKey(),
             ),
     ) {
         if (imageUrl != null) {
@@ -919,6 +986,8 @@ private fun continueWatchingCardBadgeText(
 @Composable
 private fun ContinueWatchingWideCard(
     item: ContinueWatchingItem,
+    /** Set while the cinema layout is on: takes the card a details page grows out of. */
+    onClickAnchor: ((PosterZoomAnchor) -> Unit)?,
     layout: ContinueWatchingLayout,
     useEpisodeThumbnails: Boolean,
     blurNextUp: Boolean,
@@ -926,8 +995,16 @@ private fun ContinueWatchingWideCard(
     onLongClick: (() -> Unit)?,
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
+    val liftSource = if (onClickAnchor != null) {
+        val graphicsContext = LocalGraphicsContext.current
+        val posterKey = item.posterKey()
+        remember(graphicsContext, posterKey) { PosterLiftSource(graphicsContext, posterKey = posterKey) }
+    } else {
+        null
+    }
     Row(
         modifier = Modifier
+            .then(if (liftSource != null) Modifier.heldCard(liftSource) else Modifier)
             .width(layout.wideCardWidth)
             .height(layout.wideCardHeight)
             .clip(RoundedCornerShape(cornerRadius))
@@ -939,7 +1016,17 @@ private fun ContinueWatchingWideCard(
             )
             .combinedClickable(
                 enabled = onClick != null || onLongClick != null,
-                onClick = { onClick?.invoke() },
+                onClick = {
+                    if (onClick != null) {
+                        liftSource?.bounds?.let { bounds ->
+                            onClickAnchor?.invoke(
+                                PosterZoomAnchor(bounds, imageUrl = null, cornerRadius = cornerRadius)
+                                    .also { it.source = liftSource },
+                            )
+                        }
+                        onClick()
+                    }
+                },
                 onLongClick = onLongClick,
             ),
     ) {
@@ -1080,6 +1167,7 @@ private fun ContinueWatchingPosterCard(
                     onLongClick = onLongClick,
                     zoomImageUrl = imageUrl,
                     zoomCornerRadius = cornerRadius,
+                    posterKey = item.posterKey(),
                 ),
         ) {
             val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(

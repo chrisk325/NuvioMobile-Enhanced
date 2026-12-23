@@ -102,6 +102,7 @@ import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvioOverlayGlass
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.details.HeroTrailerAudioState
 import com.nuvio.app.features.details.HeroTrailerSurface
 import com.nuvio.app.features.details.MetaDetails
@@ -278,7 +279,10 @@ private fun ShortsFeed(
                 }
             },
             onToggleMute = { HeroTrailerAudioState.toggleMuted(HeroTrailerSurface.Shorts) },
-            onOpenDetails = { onOpenDetails(item.preview) },
+            onOpenDetails = {
+                offerCinemaDeck(source = null, opened = item.preview) { items.map { it.preview } }
+                onOpenDetails(item.preview)
+            },
         )
     }
 }

@@ -3,6 +3,8 @@ package com.nuvio.app.features.player
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.network.LastPlayedStreamRepository
 import com.nuvio.app.features.watching.application.WatchingState
+import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.MetaPreview
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
@@ -1089,6 +1091,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         movieRecommendationStage = movieRecommendationStage,
         onOpenMovieRecommendation = { preview ->
             flushWatchProgress()
+            offerCinemaDeck(source = null, opened = preview) { movieRecommendationCandidates }
             args.onOpenMetaDetails?.invoke(preview)
         },
         onDismissMovieRecommendations = {
@@ -1547,16 +1550,9 @@ private fun PlayerScreenRuntime.rememberCinematicTrayContent(): CinematicTrayCon
         onOpenTitle = openDetails?.let { open ->
             { entry ->
                 flushWatchProgress()
-                open(
-                    com.nuvio.app.features.home.MetaPreview(
-                        id = entry.parentMetaId,
-                        type = entry.parentMetaType,
-                        name = entry.title,
-                        poster = entry.poster,
-                        banner = entry.background,
-                        logo = entry.logo,
-                    ),
-                )
+                val opened = entry.toMetaPreview()
+                offerCinemaDeck(source = null, opened = opened) { continueWatching.map { it.toMetaPreview() } }
+                open(opened)
             }
         },
         onTrayOpenChange = { open ->
@@ -1565,3 +1561,12 @@ private fun PlayerScreenRuntime.rememberCinematicTrayContent(): CinematicTrayCon
         },
     )
 }
+
+private fun WatchProgressEntry.toMetaPreview(): MetaPreview = MetaPreview(
+    id = parentMetaId,
+    type = parentMetaType,
+    name = title,
+    poster = poster,
+    banner = background,
+    logo = logo,
+)

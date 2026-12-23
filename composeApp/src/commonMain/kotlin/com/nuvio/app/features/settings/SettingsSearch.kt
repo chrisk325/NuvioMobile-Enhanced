@@ -53,6 +53,7 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
+import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_description
@@ -453,6 +454,16 @@ internal fun settingsSearchEntries(
         pageLabel = layoutPage,
         section = stringResource(Res.string.settings_appearance_section_home),
     )
+    if (!LocalUseNativeNavigation.current) {
+        addRow(
+            page = SettingsPage.Layout,
+            key = "cinema-layout",
+            title = stringResource(Res.string.settings_layout_cinema_layout),
+            description = stringResource(Res.string.settings_layout_cinema_layout_description),
+            pageLabel = layoutPage,
+            section = stringResource(Res.string.settings_appearance_section_detail_page),
+        )
+    }
     if (!isIos) {
         addRow(
             page = SettingsPage.Layout,

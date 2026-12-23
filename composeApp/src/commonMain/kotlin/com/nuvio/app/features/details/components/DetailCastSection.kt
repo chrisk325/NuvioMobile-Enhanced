@@ -39,6 +39,7 @@ import coil3.request.ImageRequest
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.nuvioCardDepth
+import com.nuvio.app.features.cinema.LocalCinemaCard
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.castAvatarSharedTransitionKey
 import nuvio.composeapp.generated.resources.*
@@ -173,8 +174,11 @@ private fun CastItem(
         null
     }
 
+    // A shared element is measured unscaled, so from a page still shown as a card the avatar crossfades.
+    val cinemaCard = LocalCinemaCard.current
     val avatarSharedElementModifier = if (
-        sharedTransitionScope != null &&
+        (cinemaCard == null || cinemaCard.isFullScreen) &&
+            sharedTransitionScope != null &&
             animatedVisibilityScope != null &&
             !sharedTransitionKey.isNullOrBlank()
     ) {

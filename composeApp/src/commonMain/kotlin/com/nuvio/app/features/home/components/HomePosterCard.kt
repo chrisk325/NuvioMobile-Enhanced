@@ -12,6 +12,7 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.home.stableKey
 
 @Composable
 fun HomePosterCard(
@@ -49,6 +50,7 @@ fun HomePosterCard(
         } else {
             null
         },
+        posterKey = item.stableKey(),
     )
 }
 

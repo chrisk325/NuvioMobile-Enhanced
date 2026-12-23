@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -46,6 +47,9 @@ internal fun backdropControlColor(default: Color): Color =
     }
 
 private val backdropCache = linkedMapOf<String, ImageBitmap>()
+
+/** About 230 KB each; enough to swipe through a row of titles and back without blurring them again. */
+private const val BackdropCacheSize = 24
 private val backdropScrim = Brush.verticalGradient(
     0f to Color.Black.copy(alpha = 0.34f),
     0.55f to Color.Black.copy(alpha = 0.48f),
@@ -53,7 +57,12 @@ private val backdropScrim = Brush.verticalGradient(
 )
 
 @Composable
-internal fun rememberArtworkBackdrop(imageUrl: String?, enabled: Boolean = true): ImageBitmap? {
+internal fun rememberArtworkBackdrop(
+    imageUrl: String?,
+    enabled: Boolean = true,
+    /** The loader whose cache may hold the image already; the app's default one if null. */
+    imageLoader: ImageLoader? = null,
+): ImageBitmap? {
     val context = LocalPlatformContext.current
     var image by remember(imageUrl) { mutableStateOf(backdropCache[imageUrl]) }
 
@@ -64,13 +73,13 @@ internal fun rememberArtworkBackdrop(imageUrl: String?, enabled: Boolean = true)
             .size(BackdropDecodeSize)
             .precision(Precision.EXACT)
             .build()
-        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
+        val result = (imageLoader ?: SingletonImageLoader.get(context)).execute(request) as? SuccessResult
             ?: return@LaunchedEffect
         val blurred = withContext(Dispatchers.Default) {
             runCatching { prepareArtworkBackdrop(result.image) }.getOrNull()
         } ?: return@LaunchedEffect
         backdropCache[imageUrl] = blurred
-        if (backdropCache.size > 8) backdropCache.remove(backdropCache.keys.first())
+        if (backdropCache.size > BackdropCacheSize) backdropCache.remove(backdropCache.keys.first())
         image = blurred
     }
 

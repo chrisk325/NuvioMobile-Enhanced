@@ -77,6 +77,10 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
+import com.nuvio.app.features.cinema.CinemaDeckFeed
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleIndices
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.components.PosterGridTile
@@ -215,6 +219,11 @@ fun CatalogScreen(
             )
         }
 
+        val deckSource = remember(target) { "catalog:$target" }
+        CinemaReturnScrollEffect(source = deckSource, state = gridState, columns = columns) { posterKey ->
+            uiState.items.indexOfFirst { it.stableKey() == posterKey }
+        }
+
         // The header floats over the grid as frosted glass of the posters scrolling under it.
         val headerBackdrop = rememberNuvioBackdrop()
         val headerGlass = isLiquidGlassSupported()
@@ -281,7 +290,17 @@ fun CatalogScreen(
                                 item = item,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                             ),
-                            onClick = onPosterClick?.let { { it(item) } },
+                            onClick = onPosterClick?.let { openTitle ->
+                                {
+                                    offerCinemaDeck(
+                                        source = deckSource,
+                                        opened = item,
+                                        visible = gridState::fullyVisibleIndices,
+                                        feed = ::catalogDeckFeed,
+                                    ) { uiState.items }
+                                    openTitle(item)
+                                }
+                            },
                             onLongClick = onPosterLongClick?.let { { it(item) } },
                         )
                     }
@@ -312,6 +331,14 @@ fun CatalogScreen(
         }
     }
 }
+
+/** Swiping through the cards of a catalog's titles loads its next page, as scrolling the grid does. */
+private fun catalogDeckFeed(): CinemaDeckFeed = CinemaDeckFeed(
+    state = CatalogRepository.uiState.map { state ->
+        CinemaDeckFeed.State(titles = state.items, nextPage = state.nextSkip.takeIf { !state.isLoading })
+    },
+    loadMore = CatalogRepository::loadMore,
+)
 
 @Composable
 private fun CatalogHeader(

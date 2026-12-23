@@ -125,8 +125,7 @@ object MetaDetailsRepository {
                         settingsFingerprint = metaScreenSettingsFingerprint,
                     )
                 }
-                _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
-                activeRequestKey = requestKey
+                publish(requestKey, MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter()))
             }
             return
         }
@@ -184,10 +183,7 @@ object MetaDetailsRepository {
 
                 log.w { "No addon provides meta for type=$type id=$id" }
                 InAppLogger.warn("Metadata/MetaDetailsRepository", "No addon provides meta type=$type id=$id lookup=$metaLookupId")
-                _uiState.value = MetaDetailsUiState(
-                    errorMessage = getString(Res.string.details_no_addon_meta),
-                )
-                activeRequestKey = null
+                publishFailure(requestKey, getString(Res.string.details_no_addon_meta))
                 return@launch
             }
 
@@ -220,11 +216,19 @@ object MetaDetailsRepository {
             }
 
             InAppLogger.error("Metadata/MetaDetailsRepository", "Failed to load meta from all providers type=$type id=$id lookup=$metaLookupId")
-            _uiState.value = MetaDetailsUiState(
-                errorMessage = getString(Res.string.details_load_failed_all_addons),
-            )
-            activeRequestKey = null
+            publishFailure(requestKey, getString(Res.string.details_load_failed_all_addons))
         }
+    }
+
+    /** Shows [state] unless another title has been asked for since: its page is on screen now. */
+    private fun publish(requestKey: String, state: MetaDetailsUiState) {
+        if (activeRequestKey == requestKey) _uiState.value = state
+    }
+
+    private fun publishFailure(requestKey: String, message: String) {
+        if (activeRequestKey != requestKey) return
+        _uiState.value = MetaDetailsUiState(errorMessage = message)
+        activeRequestKey = null
     }
 
     /**
@@ -758,14 +762,16 @@ object MetaDetailsRepository {
         cachedMetaByRequestKey[requestKey] = cachedEntry
 
         if (!shouldEnrichForMetaScreen(meta, fallbackItemId, mdbListSettings)) {
-            _uiState.value = MetaDetailsUiState(meta = meta.withUnreleasedFilter())
-            activeRequestKey = requestKey
+            publish(requestKey, MetaDetailsUiState(meta = meta.withUnreleasedFilter()))
             return
         }
 
-        _uiState.value = MetaDetailsUiState(
-            isLoading = true,
-            meta = meta,
+        publish(
+            requestKey,
+            MetaDetailsUiState(
+                isLoading = true,
+                meta = meta,
+            ),
         )
         val enrichedMeta = withContext(Dispatchers.Default) {
             enrichForMetaScreen(
@@ -781,8 +787,7 @@ object MetaDetailsRepository {
             metaScreenMeta = enrichedMeta,
             metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
         )
-        _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
-        activeRequestKey = requestKey
+        publish(requestKey, MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter()))
     }
 
     private suspend fun enrichForMetaScreen(

@@ -38,7 +38,7 @@ internal fun DetailsLoadingPlaceholder(
     }
 }
 
-private fun MetaPreview.toPlaceholderMeta(): MetaDetails =
+internal fun MetaPreview.toPlaceholderMeta(): MetaDetails =
     MetaDetails(
         id = id,
         type = type,

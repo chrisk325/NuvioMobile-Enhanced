@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,9 +55,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -159,6 +161,9 @@ private val PosterZoomMenuSpring = spring<Float>(
  * Long-press menu of a card: the pressed card grows where it stands, the app content behind is
  * blurred and dimmed, and the action menu opens on whichever side of the card has room for it.
  * Destructive actions burn the card away with [DisintegratingContainer] instead of shrinking it back.
+ *
+ * Everything is placed in the overlay's own coordinates, as the page it lies on may be shown scaled.
+ * [bottomInset] is the part of the overlay below the screen's edge, which the card and menu stay out of.
  */
 @Composable
 fun NuvioPosterZoomActionOverlay(
@@ -172,6 +177,7 @@ fun NuvioPosterZoomActionOverlay(
     backdrop: Backdrop,
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
 ) {
     val tokens = MaterialTheme.nuvio
     val previewShape = RoundedCornerShape(PosterZoomFinalCornerRadius)
@@ -194,7 +200,11 @@ fun NuvioPosterZoomActionOverlay(
     var lifted by remember { mutableStateOf(false) }
     var showFallback by remember { mutableStateOf(source == null) }
 
-    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var overlay by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // The pressed card, the place it returns to and the slot, all on the overlay.
+    val card by remember(anchor) {
+        derivedStateOf { anchor?.boundsInRoot?.let { overlay.rootToLocal(it) } }
+    }
     var slotBounds by remember { mutableStateOf<Rect?>(null) }
     var menuOrigin by remember { mutableStateOf(TransformOrigin.Center) }
 
@@ -216,7 +226,7 @@ fun NuvioPosterZoomActionOverlay(
 
     fun close(afterClose: (() -> Unit)? = null) {
         if (phase != PosterZoomPhase.Open) return
-        returnBounds = source?.bounds
+        returnBounds = source?.bounds?.let { overlay.rootToLocal(it) }
         phase = PosterZoomPhase.Closing
         scope.launch {
             coroutineScope {
@@ -254,13 +264,13 @@ fun NuvioPosterZoomActionOverlay(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .onGloballyPositioned { coordinates -> rootOrigin = coordinates.positionInRoot() }
+            .onPlaced { coordinates -> overlay = coordinates }
             .pointerInput(Unit) {
                 detectTapGestures { close() }
             },
     ) {
         val density = LocalDensity.current
-        val fullWidth = anchor != null && anchor.boundsInRoot.width.let { with(density) { it.toDp() } } > maxWidth * FullWidthCard
+        val fullWidth = card?.let { with(density) { it.width.toDp() } > maxWidth * FullWidthCard } == true
         // A row already as wide as the page can only grow into its margins.
         val sideMargin = if (fullWidth) NuvioTokens.Space.s8 else NuvioTokens.Space.s16
         val topMargin = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + NuvioTokens.Space.s12
@@ -268,9 +278,10 @@ fun NuvioPosterZoomActionOverlay(
         val menuWidth = min(PosterMenuWidth, maxWidth - sideMargin * 2)
         val posterSize = with(density) {
             enlargedPosterSize(
-                anchor = anchor,
+                card = card,
+                previewAspectRatio = anchor?.previewAspectRatio,
                 screenWidth = maxWidth,
-                screenHeight = maxHeight,
+                screenHeight = maxHeight - bottomInset,
                 availableWidth = maxWidth - sideMargin * 2,
             ).let { Size(it.width.toPx(), it.height.toPx()) }
         }
@@ -300,7 +311,7 @@ fun NuvioPosterZoomActionOverlay(
                 // Invisible slot marking where the enlarged card comes to rest.
                 Spacer(
                     modifier = Modifier.onGloballyPositioned { coordinates ->
-                        slotBounds = coordinates.boundsInRoot()
+                        slotBounds = overlay?.localBoundingBoxOf(coordinates, clipBounds = false)
                     },
                 )
 
@@ -370,22 +381,23 @@ fun NuvioPosterZoomActionOverlay(
                             }
                             val progress = zoom.value
                             val clamped = progress.coerceIn(0f, 1f)
-                            val start = returnBounds ?: posterStartBounds(anchor = anchor, slot = slot)
+                            val start = returnBounds ?: posterStartBounds(card = card, slot = slot)
                             val scale = lerp(start.width / slot.width, 1f, progress)
                             scaleX = scale
                             scaleY = lerp(start.height / slot.height, 1f, progress)
                             transformOrigin = TransformOrigin(0f, 0f)
-                            translationX = lerp(start.left, slot.left, progress) - rootOrigin.x
-                            translationY = lerp(start.top, slot.top, progress) - rootOrigin.y
+                            translationX = lerp(start.left, slot.left, progress)
+                            translationY = lerp(start.top, slot.top, progress)
                             alpha = when {
                                 lifted -> 1f
                                 !showFallback -> 0f
                                 anchor == null -> clamped
                                 else -> (clamped / 0.08f).coerceIn(0f, 1f)
                             }
+                            val pressed = card
                             shape = RoundedCornerShape(
-                                if (lifted && anchor != null) {
-                                    anchor.cornerRadius.toPx() * slot.width / anchor.boundsInRoot.width
+                                if (lifted && anchor != null && pressed != null) {
+                                    anchor.cornerRadius.toPx() * slot.width / pressed.width
                                 } else {
                                     posterCornerRadiusPx(anchor, clamped, scale)
                                 },
@@ -413,8 +425,9 @@ fun NuvioPosterZoomActionOverlay(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .drawBehind {
-                                        if (anchor != null && anchor.translucent) {
-                                            val radius = anchor.cornerRadius.toPx() * size.width / anchor.boundsInRoot.width
+                                        val pressed = card
+                                        if (anchor != null && anchor.translucent && pressed != null) {
+                                            val radius = anchor.cornerRadius.toPx() * size.width / pressed.width
                                             drawRoundRect(
                                                 color = tokens.colors.surfaceCard,
                                                 cornerRadius = CornerRadius(radius),
@@ -432,7 +445,7 @@ fun NuvioPosterZoomActionOverlay(
                                         val clamped = zoom.value.coerceIn(0f, 1f)
                                         val slot = slotBounds
                                         val scale = if (slot != null && slot.width > 0f) {
-                                            posterScale(anchor = anchor, slot = slot, progress = zoom.value)
+                                            posterScale(card = card, slot = slot, progress = zoom.value)
                                         } else {
                                             1f
                                         }
@@ -472,7 +485,7 @@ fun NuvioPosterZoomActionOverlay(
                                         val slot = slotBounds
                                         if (slot != null && slot.width > 0f) {
                                             val scale = posterScale(
-                                                anchor = anchor,
+                                                card = card,
                                                 slot = slot,
                                                 progress = zoom.value,
                                             ).coerceAtLeast(0.001f)
@@ -494,7 +507,7 @@ fun NuvioPosterZoomActionOverlay(
                 left = sideMargin.toPx(),
                 top = topMargin.toPx(),
                 right = width - sideMargin.toPx(),
-                bottom = height - bottomMargin.toPx(),
+                bottom = height - bottomInset.toPx() - bottomMargin.toPx(),
             )
             val menuPlaceable = menuMeasurable.measure(
                 Constraints(
@@ -505,7 +518,7 @@ fun NuvioPosterZoomActionOverlay(
             )
             val placement = placePosterMenu(
                 area = area,
-                anchor = anchor?.boundsInRoot?.translate(-rootOrigin.x, -rootOrigin.y),
+                anchor = card,
                 poster = posterSize,
                 menu = Size(menuPlaceable.width.toFloat(), menuPlaceable.height.toFloat()),
                 gap = NuvioTokens.Space.s12.toPx(),
@@ -529,20 +542,21 @@ fun NuvioPosterZoomActionOverlay(
 
 /** The size a pressed card grows to: large, in proportion to the screen, and never smaller than it was. */
 private fun Density.enlargedPosterSize(
-    anchor: PosterZoomAnchor?,
+    card: Rect?,
+    previewAspectRatio: Float?,
     screenWidth: Dp,
     screenHeight: Dp,
     availableWidth: Dp,
 ): DpSize {
-    val card = anchor?.boundsInRoot?.takeIf { it.width > 0f && it.height > 0f }
-    val aspect = anchor?.previewAspectRatio ?: card?.let { it.width / it.height } ?: 0.675f
+    val pressed = card?.takeIf { it.width > 0f && it.height > 0f }
+    val aspect = previewAspectRatio ?: pressed?.let { it.width / it.height } ?: 0.675f
     val widthLimit = if (aspect >= 1f) screenWidth * 0.88f else screenWidth * 0.62f
     val heightLimit = if (screenHeight > screenWidth) screenHeight * 0.48f else screenHeight * 0.72f
     var width = min(widthLimit, heightLimit * aspect)
-    if (card != null && anchor?.previewAspectRatio == null) {
-        val cardWidth = card.width.toDp()
+    if (pressed != null && previewAspectRatio == null) {
+        val cardWidth = pressed.width.toDp()
         // Text rows and season chips only need a nudge; blown up like a poster they look broken.
-        val growth = if (card.height.toDp() < 72.dp) 1.25f else 2.6f
+        val growth = if (pressed.height.toDp() < 72.dp) 1.25f else 2.6f
         width = if (cardWidth > screenWidth * FullWidthCard) {
             availableWidth
         } else {
@@ -591,11 +605,21 @@ private fun PosterZoomMenuRow(
 private fun lerp(start: Float, stop: Float, fraction: Float): Float =
     start + (stop - start) * fraction
 
-private fun posterStartBounds(anchor: PosterZoomAnchor?, slot: Rect): Rect =
-    anchor?.boundsInRoot ?: slot.scaleAboutCenter(0.85f)
+/** [bounds], given in root coordinates, in this layout's own; as they are until it is laid out. */
+private fun LayoutCoordinates?.rootToLocal(bounds: Rect): Rect {
+    if (this == null || !isAttached) return bounds
+    val root = findRootCoordinates()
+    return Rect(
+        topLeft = localPositionOf(root, bounds.topLeft),
+        bottomRight = localPositionOf(root, bounds.bottomRight),
+    )
+}
 
-private fun posterScale(anchor: PosterZoomAnchor?, slot: Rect, progress: Float): Float =
-    lerp(posterStartBounds(anchor = anchor, slot = slot).width / slot.width, 1f, progress)
+private fun posterStartBounds(card: Rect?, slot: Rect): Rect =
+    card ?: slot.scaleAboutCenter(0.85f)
+
+private fun posterScale(card: Rect?, slot: Rect, progress: Float): Float =
+    lerp(posterStartBounds(card = card, slot = slot).width / slot.width, 1f, progress)
 
 private fun Rect.scaleAboutCenter(factor: Float): Rect {
     val newWidth = width * factor

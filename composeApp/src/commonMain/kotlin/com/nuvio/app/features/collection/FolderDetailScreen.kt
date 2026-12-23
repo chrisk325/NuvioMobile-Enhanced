@@ -36,6 +36,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -59,6 +61,10 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
+import com.nuvio.app.features.cinema.CinemaDeckFeed
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleIndices
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
@@ -97,7 +103,8 @@ fun FolderDetailScreen(
     val density = LocalDensity.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val maxHeroHeightPx = with(density) { FolderCoverHeight.toPx() }
-    var heroHeightPx by remember(coverImageUrl, maxHeroHeightPx) {
+    // Saved, so that the list is where it was left when a title is closed again.
+    var heroHeightPx by rememberSaveable(coverImageUrl, maxHeroHeightPx) {
         mutableFloatStateOf(if (coverImageUrl != null) maxHeroHeightPx else 0f)
     }
 
@@ -294,6 +301,11 @@ private fun TabbedGridContent(
                 selectedTab.error != null && selectedTab.items.isEmpty() -> ErrorMessage(selectedTab.error)
                 selectedTab.items.isEmpty() -> EmptyMessage()
                 else -> {
+                    val deckSource = "folder:${uiState.selectedTabIndex}:${selectedTab.label}"
+                    CinemaReturnScrollEffect(source = deckSource, state = gridState, columns = columns) { posterKey ->
+                        selectedTab.items.indexOfFirst { it.stableKey() == posterKey }
+                    }
+                    val currentItems by rememberUpdatedState(selectedTab.items)
                     LazyVerticalGrid(
                         flingBehavior = rememberGlideFlingBehavior(),
                         columns = GridCells.Fixed(columns),
@@ -321,7 +333,15 @@ private fun TabbedGridContent(
                                     watchedKeys = watchedKeys,
                                     item = item,
                                 ),
-                                onClick = { onPosterClick(item) },
+                                onClick = {
+                                    offerCinemaDeck(
+                                        source = deckSource,
+                                        opened = item,
+                                        visible = gridState::fullyVisibleIndices,
+                                        feed = ::folderDeckFeed,
+                                    ) { currentItems }
+                                    onPosterClick(item)
+                                },
                                 onLongClick = onPosterLongClick?.let { { it(item) } },
                             )
                         }
@@ -337,6 +357,25 @@ private fun TabbedGridContent(
         }
     }
 }
+
+/** Swiping through the cards of a tab's titles loads its next page, as scrolling the grid does. */
+private fun folderDeckFeed(): CinemaDeckFeed = CinemaDeckFeed(
+    state = FolderDetailRepository.uiState.map { state ->
+        val tab = state.selectedTab
+        // The All tab shows every other tab's titles, and loads the next page of each.
+        val pages = if (tab?.isAllTab == true) state.tabs.filterNot { it.isAllTab } else listOfNotNull(tab)
+        val nextPages = pages.filter { it.canLoadMore && it.error == null }.mapNotNull { it.nextSkip }
+        CinemaDeckFeed.State(
+            titles = tab?.items.orEmpty(),
+            nextPage = if (nextPages.isEmpty() || pages.any { it.isLoading || it.isLoadingMore }) {
+                null
+            } else {
+                nextPages.sum()
+            },
+        )
+    },
+    loadMore = FolderDetailRepository::loadMoreSelectedTab,
+)
 
 @Composable
 private fun RowsContent(

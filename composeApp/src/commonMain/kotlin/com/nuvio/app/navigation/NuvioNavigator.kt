@@ -11,6 +11,8 @@ internal class NuvioNavigator(
     private val onExternalReplace: ((AppRoute) -> Unit)? = null,
     private val onLocalNavigate: ((AppRoute?, AppRoute) -> Unit)? = null,
     private val onLocalPop: (() -> Unit)? = null,
+    /** Asked when the page on screen is opened again; true if it dealt with that itself. */
+    private val onLocalReopen: ((AppRoute) -> Boolean)? = null,
 ) {
     val currentRoute: AppRoute?
         get() = backStack.lastOrNull() as? AppRoute
@@ -21,7 +23,10 @@ internal class NuvioNavigator(
     fun navigate(route: AppRoute, options: NuvioNavigateOptions.() -> Unit = {}) {
         val resolvedOptions = NuvioNavigateOptions().apply(options)
 
-        if (resolvedOptions.launchSingleTop && currentRoute == route) return
+        if (resolvedOptions.launchSingleTop && currentRoute == route) {
+            onLocalReopen?.invoke(route)
+            return
+        }
 
         val popUpToRoute = resolvedOptions.popUpToRoute
         if (popUpToRoute != null) {
@@ -47,6 +52,7 @@ internal class NuvioNavigator(
         if (onExternalNavigate != null) {
             onExternalNavigate.invoke(route, resolvedOptions.launchSingleTop)
         } else {
+            if (currentRoute == route && onLocalReopen?.invoke(route) == true) return
             onLocalNavigate?.invoke(currentRoute, route)
             backStack.add(route)
         }

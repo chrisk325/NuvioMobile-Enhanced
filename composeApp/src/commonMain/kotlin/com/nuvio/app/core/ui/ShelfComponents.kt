@@ -147,6 +147,8 @@ fun NuvioPosterCard(
     onLongClick: (() -> Unit)? = null,
     usePosterCache: Boolean = false,
     onPress: (() -> Unit)? = null,
+    /** The stable key of the title the card shows, if it opens one. See [PosterLiftSource.posterKey]. */
+    posterKey: String? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
@@ -178,6 +180,7 @@ fun NuvioPosterCard(
                     zoomImageUrl = imageUrl,
                     zoomCornerRadius = posterCardStyle.cornerRadiusDp.dp,
                     onPress = onPress,
+                    posterKey = posterKey,
                 ),
             contentAlignment = Alignment.Center,
         ) {

@@ -20,10 +20,13 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
+import com.nuvio.app.features.cinema.CinemaDeckFeed
+import com.nuvio.app.features.cinema.CinemaGridDeck
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
+import kotlinx.coroutines.flow.map
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -37,6 +40,7 @@ internal fun LazyListScope.discoverContent(
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    deck: CinemaGridDeck? = null,
 ) {
     when {
         (state.isLoading || isSourceLoading) && state.items.isEmpty() -> {
@@ -78,6 +82,7 @@ internal fun LazyListScope.discoverContent(
                     onPosterLongClick = onPosterLongClick,
                     usePosterCache = true,
                     useAioArtwork = aioEverywhere && takesAioArtwork,
+                    deck = deck,
                 )
             }
             if (state.isLoading) {
@@ -90,6 +95,18 @@ internal fun LazyListScope.discoverContent(
         }
     }
 }
+
+internal const val DiscoverDeckSource = "discover"
+
+internal fun discoverTitles(): List<MetaPreview> = SearchRepository.discoverUiState.value.items
+
+/** Swiping through the cards of Discover's titles loads its next page, as scrolling the grid does. */
+internal fun discoverDeckFeed(): CinemaDeckFeed = CinemaDeckFeed(
+    state = SearchRepository.discoverUiState.map { state ->
+        CinemaDeckFeed.State(titles = state.items, nextPage = state.nextSkip.takeIf { !state.isLoading })
+    },
+    loadMore = SearchRepository::loadMoreDiscover,
+)
 
 private const val DiscoverPosterRowContentType = "discover_poster_row"
 private const val DiscoverSkeletonRowContentType = "discover_skeleton_row"

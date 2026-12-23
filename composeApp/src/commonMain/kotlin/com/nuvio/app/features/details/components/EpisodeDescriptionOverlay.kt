@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -97,6 +98,8 @@ private val DescriptionMaxWidth = 560.dp
  * episode still sits at the top and the full overview lives in a scrollable
  * card underneath. Enters with a staggered spring (image first, then card)
  * and reverses on dismiss.
+ *
+ * [bottomInset] is the part of the overlay below the screen's edge, which the content stays out of.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -108,6 +111,7 @@ fun EpisodeDescriptionOverlay(
     backdrop: Backdrop?,
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
 ) {
     val tokens = MaterialTheme.nuvio
     val scope = rememberCoroutineScope()
@@ -192,6 +196,7 @@ fun EpisodeDescriptionOverlay(
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
+                .padding(bottom = bottomInset)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(vertical = NuvioTokens.Space.s24)
                 .width(contentWidth),

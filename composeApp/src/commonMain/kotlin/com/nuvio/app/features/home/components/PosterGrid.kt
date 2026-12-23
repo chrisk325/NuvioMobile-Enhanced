@@ -39,7 +39,10 @@ import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.cinema.CinemaGridDeck
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.core.ui.NuvioPosterShape
 import androidx.compose.foundation.layout.padding
@@ -100,6 +103,8 @@ internal fun PosterGridRow(
     useAioArtwork: Boolean = false,
     /** The screen whose custom poster URL pattern, when set, keeps its posters. */
     aioArtworkScreen: CustomPosterScreen = CustomPosterScreen.SEARCH,
+    /** The titles of the whole grid this row belongs to. */
+    deck: CinemaGridDeck? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val aioArtwork = rememberAddonArtworks(items, enabled = useAioArtwork)
@@ -128,7 +133,18 @@ internal fun PosterGridRow(
                     item = item,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                 ),
-                onClick = onPosterClick?.let { { it(item) } },
+                onClick = onPosterClick?.let { openTitle ->
+                    {
+                        offerCinemaDeck(
+                            source = deck?.source,
+                            opened = item,
+                            visible = deck?.visibleRows,
+                            feed = deck?.feed,
+                            previews = deck?.titles ?: { items },
+                        )
+                        openTitle(item)
+                    }
+                },
                 onLongClick = onPosterLongClick?.let { { it(item) } },
                 usePosterCache = usePosterCache,
             )
@@ -210,6 +226,7 @@ internal fun PosterGridTile(
                     } else {
                         null
                     },
+                    posterKey = item.stableKey(),
                 ),
         ) {
             if (imageUrl != null) {

@@ -52,6 +52,8 @@ data class MetaScreenSettingsUiState(
     val episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal,
     val blurUnwatchedEpisodes: Boolean = false,
     val posterTransitionEnabled: Boolean = false,
+    /** Titles open as a card that grows out of their poster, with the titles listed beside it on either side. */
+    val cinemaLayoutEnabled: Boolean = false,
     val showOverallRatings: Boolean = true,
     val episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL,
     val showRatingMap: Boolean = true,
@@ -142,6 +144,8 @@ private data class StoredMetaScreenSettingsPayload(
     val blurUnwatchedEpisodes: Boolean = false,
     @SerialName("poster_transition_enabled")
     val posterTransitionEnabled: Boolean = false,
+    @SerialName("cinema_layout_enabled")
+    val cinemaLayoutEnabled: Boolean = false,
     @SerialName("show_overall_ratings")
     val showOverallRatings: Boolean = true,
     @SerialName("episode_ratings_visibility")
@@ -240,6 +244,7 @@ object MetaScreenSettingsRepository {
     private var showRatingMap: Boolean = true
     private var themeMusic: Boolean = true
     private var posterTransitionEnabled: Boolean = false
+    private var cinemaLayoutEnabled: Boolean = false
     private fun localizedString(resource: StringResource): String = runBlocking { getString(resource) }
 
     fun ensureLoaded() {
@@ -266,6 +271,7 @@ object MetaScreenSettingsRepository {
                     ?: MetaEpisodeCardStyle.Horizontal
                 blurUnwatchedEpisodes = parsed.blurUnwatchedEpisodes
                 posterTransitionEnabled = parsed.posterTransitionEnabled
+                cinemaLayoutEnabled = parsed.cinemaLayoutEnabled
                 showOverallRatings = parsed.showOverallRatings
                 episodeRatingsVisibility = EpisodeRatingsVisibility.parse(parsed.episodeRatingsVisibility)
                 showRatingMap = parsed.showRatingMap
@@ -294,11 +300,12 @@ object MetaScreenSettingsRepository {
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
+        cinemaLayoutEnabled = false
         showOverallRatings = true
         episodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
         showRatingMap = true
         themeMusic = true
-        _uiState.value = MetaScreenSettingsUiState()
+        // Publishes the profile's own settings; the defaults in between would flash on screen.
         ensureLoaded()
     }
 
@@ -412,6 +419,15 @@ object MetaScreenSettingsRepository {
         persist()
     }
 
+    /** Set on the Layout page, so [resetToDefaults] (the details page's own reset) leaves it alone. */
+    fun setCinemaLayoutEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (cinemaLayoutEnabled == enabled) return
+        cinemaLayoutEnabled = enabled
+        publish()
+        persist()
+    }
+
     fun setTabGroup(key: MetaScreenSectionKey, groupId: Int?) {
         ensureLoaded()
         if (!key.canBeTabbed) return
@@ -437,6 +453,7 @@ object MetaScreenSettingsRepository {
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
+        cinemaLayoutEnabled = false
         showOverallRatings = true
         episodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
         showRatingMap = true
@@ -460,6 +477,7 @@ object MetaScreenSettingsRepository {
         episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL,
         showRatingMap: Boolean = true,
         themeMusic: Boolean = true,
+        cinemaLayoutEnabled: Boolean? = null,
     ) {
         ensureLoaded()
         this.backgroundMode = backgroundMode ?: MetaScreenBackgroundMode.fromLegacyCinematic(cinematicBackground)
@@ -474,6 +492,7 @@ object MetaScreenSettingsRepository {
         this.episodeCardStyle = episodeCardStyle
         this.blurUnwatchedEpisodes = blurUnwatchedEpisodes
         this.posterTransitionEnabled = posterTransitionEnabled
+        cinemaLayoutEnabled?.let { this.cinemaLayoutEnabled = it }
         this.showOverallRatings = showOverallRatings
         this.episodeRatingsVisibility = episodeRatingsVisibility
         this.showRatingMap = showRatingMap
@@ -586,6 +605,7 @@ object MetaScreenSettingsRepository {
             episodeCardStyle = episodeCardStyle,
             blurUnwatchedEpisodes = blurUnwatchedEpisodes,
             posterTransitionEnabled = posterTransitionEnabled,
+            cinemaLayoutEnabled = cinemaLayoutEnabled,
             showOverallRatings = showOverallRatings,
             episodeRatingsVisibility = episodeRatingsVisibility,
             showRatingMap = showRatingMap,
@@ -608,6 +628,7 @@ object MetaScreenSettingsRepository {
                     episodeCardStyle = MetaEpisodeCardStyle.persist(episodeCardStyle),
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     posterTransitionEnabled = posterTransitionEnabled,
+                    cinemaLayoutEnabled = cinemaLayoutEnabled,
                     showOverallRatings = showOverallRatings,
                     episodeRatingsVisibility = episodeRatingsVisibility.name,
                     showRatingMap = showRatingMap,

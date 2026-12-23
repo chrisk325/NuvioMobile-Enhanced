@@ -27,6 +27,7 @@ import com.nuvio.app.core.poster.rememberAddonArtworks
 import com.nuvio.app.core.poster.withAddonArtwork
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.features.cinema.CinemaGridDeck
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
@@ -192,6 +193,7 @@ internal fun LazyListScope.libraryVerticalContent(
     posterPattern: String,
     onPosterClick: ((LibraryItem) -> Unit)?,
     onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)?,
+    deck: CinemaGridDeck,
 ) {
     items(
         items = projection.entries.chunked(columns),
@@ -227,6 +229,7 @@ internal fun LazyListScope.libraryVerticalContent(
                     rowEntries.findEntry(preview)?.let { entry -> callback(entry.item, entry.section) }
                 }
             },
+            deck = deck,
         )
     }
 }

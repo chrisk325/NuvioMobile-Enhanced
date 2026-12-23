@@ -392,7 +392,7 @@ object FolderDetailRepository {
                         isLoading = false,
                         isLoadingMore = false,
                         nextSkip = if (reset) null else tab.nextSkip,
-                        error = error.message,
+                        error = error.message ?: error.toString(),
                     )
                 }
                 rebuildAllTab()

@@ -30,7 +30,11 @@ import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.PosterLandscapeAspectRatio
 import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.landscapePosterWidth
+import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleIndices
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.components.HomePosterCard
@@ -71,6 +75,13 @@ fun DetailPosterRailSection(
         TmdbSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
 
+    val rowState = rememberLookAheadRowState()
+    // Pages show several rails and can be open over each other, so the titles name the rail too.
+    val deckSource = remember(title, items) { "rail:$title:${items.first().stableKey()}" }
+    CinemaReturnScrollEffect(source = deckSource, state = rowState) { posterKey ->
+        items.indexOfFirst { it.stableKey() == posterKey }
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
         NuvioShelfSection(
             title = if (showHeader) title else "",
@@ -82,6 +93,7 @@ fun DetailPosterRailSection(
             rowModifier = Modifier.nuvioHorizontalScrollBleed(horizontalScrollPadding),
             onViewAllClick = onViewAllClick.takeIf { showHeader },
             key = { item -> item.stableKey() },
+            state = rowState,
         ) { item ->
             val landscape = posterCardStyle.catalogLandscapeModeEnabled || item.posterShape == PosterShape.Landscape
             val addonArtwork = rememberAddonArtwork(type = item.type, id = item.artworkLookupId, enabled = useAddonArtwork)
@@ -114,7 +126,12 @@ fun DetailPosterRailSection(
                         item = item,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     ),
-                    onClick = onPosterClick?.let { { it(item) } },
+                    onClick = onPosterClick?.let { openTitle ->
+                        {
+                            offerCinemaDeck(deckSource, item, rowState::fullyVisibleIndices) { items }
+                            openTitle(item)
+                        }
+                    },
                     onLongClick = onPosterLongClick?.let { { it(item) } },
                 )
             }
