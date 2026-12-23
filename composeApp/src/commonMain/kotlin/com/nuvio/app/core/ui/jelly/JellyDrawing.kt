@@ -37,8 +37,11 @@ internal fun DrawScope.jellyPillPath(
     val tabWidth = track.slotWidth(frame.position)
     val itemHeight = size.height - 2 * track.inset
     val centerX = track.center(frame.position)
-    val halfWidth = tabWidth * frame.pillScaleX / 2
-    val halfHeight = itemHeight * frame.pillScaleY / 2
+    val visibility = track.visibility(frame.position)
+    val scaleX = frame.pillScaleX * visibility
+    val scaleY = frame.pillScaleY * visibility
+    val halfWidth = tabWidth * scaleX / 2
+    val halfHeight = itemHeight * scaleY / 2
     val radius = min(tabWidth, itemHeight) * cornerRadiusPercent.coerceIn(0f, 50f) / 100f
     return Path().apply {
         addRoundRect(
@@ -47,7 +50,7 @@ internal fun DrawScope.jellyPillPath(
                 top = size.height / 2 - halfHeight,
                 right = centerX + halfWidth,
                 bottom = size.height / 2 + halfHeight,
-                cornerRadius = CornerRadius(radius * frame.pillScaleX, radius * frame.pillScaleY),
+                cornerRadius = CornerRadius(radius * scaleX, radius * scaleY),
             ),
         )
     }

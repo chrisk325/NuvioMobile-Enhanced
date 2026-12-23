@@ -2,7 +2,7 @@ package com.nuvio.app.core.ui.jelly
 
 import kotlin.math.floor
 
-/** Space between the tab pill and the detached circle once they have fully separated. */
+/** Space between the open tab pill and the detached circle. */
 internal const val JellyDetachedGap = 8f
 
 private const val JellyTrackInset = 4f
@@ -12,34 +12,31 @@ private const val JellyTrackInset = 4f
  * while the selection travels. All sizes share one unit: dp with [unit] 1, or px with [unit] set
  * to the density.
  *
- * With [detached], the last destination owns a circle of its own. [split] moves it between the
- * two layouts: 0 is one pill with equal slots, 1 is the pill and the circle side by side. A
- * spring may push it slightly past either end.
+ * With [detached], the last destination owns a circle at the end of the bar and the others share a
+ * pill. [open] folds that pill: 1 holds every tab, 0 is a circle around the first one at the start
+ * of the bar. A spring may push it slightly past either end.
  */
 internal class JellyTrack(
     private val width: Float,
     private val height: Float,
     private val count: Int,
     private val detached: Boolean = false,
-    private val split: Float = 0f,
+    private val open: Float = 1f,
     private val mirrored: Boolean = false,
     unit: Float = 1f,
 ) {
     val inset: Float = JellyTrackInset * unit
 
-    private val gap = JellyDetachedGap * unit
-    private val progress = split.coerceIn(0f, 1f)
-    private val evenSlot = ((width - 2 * inset) / count.coerceAtLeast(1)).coerceAtLeast(0f)
+    private val progress = open.coerceIn(0f, 1f)
     private val groupCount = if (detached) (count - 1).coerceAtLeast(1) else count.coerceAtLeast(1)
+    private val openPillEnd = if (detached) width - height - JellyDetachedGap * unit else width
+    private val pillEnd = if (detached) lerp(height, openPillEnd, progress) else width
+    private val circleSlot = (height - 2 * inset).coerceAtLeast(0f)
 
-    private val groupSlot = if (detached) {
-        val end = lerp(width - inset - evenSlot, width - height - gap - inset, progress)
-        ((end - inset) / groupCount).coerceAtLeast(0f)
-    } else {
-        evenSlot
+    private val groupSlot = ((openPillEnd - 2 * inset) / groupCount).coerceAtLeast(0f).let { openSlot ->
+        if (detached) lerp(circleSlot, openSlot, progress) else openSlot
     }
-    private val detachedSlot = lerp(evenSlot, height - 2 * inset, progress)
-    private val detachedCenter = lerp(width - inset - evenSlot / 2, width - height / 2, progress)
+    private val detachedCenter = width - height / 2
 
     fun center(position: Float): Float {
         val center = logicalCenter(mirror(position))
@@ -47,11 +44,23 @@ internal class JellyTrack(
     }
 
     fun slotWidth(position: Float): Float =
-        lerp(groupSlot, detachedSlot, detachedShare(mirror(position)))
+        lerp(groupSlot, circleSlot, detachedShare(mirror(position)))
+
+    /**
+     * How much of a tab the folding pill still shows. The pill's edge sweeps over the tabs from
+     * the last to the second, and each one is gone by the time the edge reaches its middle.
+     */
+    fun visibility(position: Float): Float {
+        if (!detached || groupSlot <= 0f) return 1f
+        val logical = mirror(position)
+        val covered = ((pillEnd - logicalCenter(minOf(logical, groupCount - 1f))) / (groupSlot / 2)).coerceIn(0f, 1f)
+        val eased = covered * covered * (3f - 2f * covered)
+        return lerp(eased, 1f, detachedShare(logical))
+    }
 
     fun indexAt(x: Float): Int {
         val logicalX = if (mirrored) width - x else x
-        val index = if (detached && logicalX > (inset + groupCount * groupSlot + detachedCenter - detachedSlot / 2) / 2) {
+        val index = if (detached && logicalX > (inset + groupCount * groupSlot + detachedCenter - circleSlot / 2) / 2) {
             count - 1
         } else if (groupSlot > 0f) {
             floor((logicalX - inset) / groupSlot).toInt().coerceIn(0, groupCount - 1)
