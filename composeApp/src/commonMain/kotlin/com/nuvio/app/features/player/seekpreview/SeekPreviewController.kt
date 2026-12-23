@@ -43,7 +43,13 @@ private const val WarmUpDelayMs = 1_200L
 private const val IdleReleaseMs = 30_000L
 
 private const val ThumbnailAskMs = 80L
-private const val ThumbnailFallbackMs = 15_000L
+/** Counted over the time spent seeking only, and long enough for a slow first request to be tried again. */
+private const val ThumbnailFallbackMs = 25_000L
+private const val ThumbnailRetryMs = 1_000L
+
+/** Longer than the thumbnailer waits before it opens a file again after a failed request. */
+private const val PrepareRetryMs = 5_000L
+private const val PrepareAttempts = 6
 
 private const val WarmAttempts = 3
 private const val WarmRetryMs = 11_000L
@@ -64,7 +70,7 @@ internal class SeekPreviewController(
     private val url: String,
     private val headers: Map<String, String>,
     /**
-     * Opens the stream for thumbnails only once the time line is dragged, and lets it go afterwards.
+     * Fetches thumbnails only while the time line is dragged; [prepareFeed] reads just the index ahead.
      * Otherwise thumbnails are fetched ahead during playback, over a second connection and decoder.
      */
     private val onlyWhileScrubbing: Boolean = false,
@@ -95,7 +101,8 @@ internal class SeekPreviewController(
     private var feedAskedAt: ValueTimeMark? = null
     private var feedAskJob: Job? = null
     private var feedDurationMs = 0L
-    private var feedFallbackJob: Job? = null
+    private var feedRetryJob: Job? = null
+    private var feedWaitedMs = 0L
     private var feedWarming = false
     private var feedAnchorMs = 0L
     private val feedCache = LinkedHashMap<Long, ImageBitmap>()
@@ -116,7 +123,6 @@ internal class SeekPreviewController(
         if (isUnavailable || durationMs <= 0L) return
         if (openFeed() != null) {
             scrubbing = true
-            releaseJob?.cancel()
             warmJob?.cancel()
             prefetchJob?.cancel()
             feedWarming = false
@@ -136,6 +142,20 @@ internal class SeekPreviewController(
         }
         requests.value = bucket
         if (worker == null) worker = scope.launch { decodeRequests() }
+    }
+
+    /**
+     * Reads the file's index during playback, a few short requests and no decoding, so that the first
+     * seek waits only for its picture. Call while playback isn't buffering, and cancel when it is.
+     */
+    suspend fun prepareFeed() {
+        delay(WarmUpDelayMs)
+        repeat(PrepareAttempts) {
+            if (disposed || scrubbing || isUnavailable) return
+            val opened = openFeed() ?: return
+            opened.prepare()
+            delay(PrepareRetryMs)
+        }
     }
 
     fun warmUpFeed(positionMs: Long, durationMs: Long) {
@@ -183,11 +203,9 @@ internal class SeekPreviewController(
             feedWanted = null
             feedAskJob?.cancel()
             feedAskJob = null
-            if (onlyWhileScrubbing) {
-                scheduleRelease()
-            } else if (hasSucceeded) {
-                startPrefetch()
-            }
+            feedRetryJob?.cancel()
+            // The feed stays open: it drops its decoders by itself, and opening a large file again is slow.
+            if (hasSucceeded) startPrefetch()
             return
         }
         requests.value = null
@@ -230,10 +248,23 @@ internal class SeekPreviewController(
         feedAskedAt = TimeSource.Monotonic.markNow()
         val wanted = feedWanted ?: return
         feed?.want(wanted, frame?.positionMs)
-        if (!hasSucceeded && feedFallbackJob == null) {
-            feedFallbackJob = scope.launch {
-                delay(ThumbnailFallbackMs)
-                if (!hasSucceeded) onFeedThumbnail(-1L, null, "no thumbnail after ${ThumbnailFallbackMs}ms")
+        if (feedRetryJob?.isActive != true) feedRetryJob = scope.launch { retryFeed() }
+    }
+
+    /**
+     * Asks again while the head is held still, since the thumbnailer drops requests after a failed read,
+     * and gives up on it once the viewer has waited too long for a first thumbnail.
+     */
+    private suspend fun retryFeed() {
+        while (true) {
+            delay(ThumbnailRetryMs)
+            val wanted = feedWanted ?: return
+            feed?.want(wanted, frame?.positionMs) ?: return
+            if (hasSucceeded) continue
+            feedWaitedMs += ThumbnailRetryMs
+            if (feedWaitedMs >= ThumbnailFallbackMs) {
+                onFeedThumbnail(-1L, null, "no thumbnail after ${feedWaitedMs}ms of seeking")
+                return
             }
         }
     }
@@ -247,7 +278,7 @@ internal class SeekPreviewController(
             feed = null
             feedAskJob?.cancel()
             feedAskJob = null
-            feedFallbackJob?.cancel()
+            feedRetryJob?.cancel()
             warmJob?.cancel()
             prefetchJob?.cancel()
             feedArrived = null
@@ -262,7 +293,6 @@ internal class SeekPreviewController(
             return
         }
         hasSucceeded = true
-        feedFallbackJob?.cancel()
         feedCache.remove(positionMs)
         feedCache[positionMs] = bitmap
         while (feedCache.size > MaxCachedFrames) {
@@ -338,20 +368,8 @@ internal class SeekPreviewController(
             delay(IdleReleaseMs)
             if (scrubbing) return@launch
             requests.value = null
-            releaseFeed()
             releaseConnection()
         }
-    }
-
-    /** Closes the thumbnail feed; the next drag opens it again. Its thumbnails are kept. */
-    private fun releaseFeed() {
-        val activeFeed = feed ?: return
-        feed = null
-        feedOpened = false
-        feedFallbackJob?.cancel()
-        feedFallbackJob = null
-        activeFeed.close()
-        InAppLogger.debug(LogTag, "thumbnail feed released")
     }
 
     private fun releaseConnection() {
