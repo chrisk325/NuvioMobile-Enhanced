@@ -5,8 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal data class JellyFrame(
@@ -28,7 +28,13 @@ internal object JellySelectionSource {
 }
 
 @Stable
-internal class JellyMotion(initialIndex: Int, count: Int) {
+internal class JellyMotion(
+    initialIndex: Int,
+    count: Int,
+    private val detached: Boolean = false,
+    private val mirrored: Boolean = false,
+    private val split: () -> Float = { 0f },
+) {
     private val position = JellySpring(initialIndex.coerceAtLeast(0).toDouble(), 1000.0, 1.0)
     private val velocity = JellySpring(0.0, 300.0, 0.5)
     private val press = JellySpring(0.0, 1000.0, 1.0)
@@ -40,6 +46,9 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     private val trackX = JellySpring(1.0, 240.0 / 0.9, distortionDamping)
     private val trackPress = JellySpring(1.0, 240.0 / 0.9, distortionDamping)
     private val glow = JellySpring(0.0, 240.0 / 0.9, distortionDamping)
+    // 1 while a tab is selected. The pill closes to nothing when the selection leaves the bar.
+    private val presence = JellySpring(if (initialIndex >= 0) 1.0 else 0.0, 420.0, 0.82)
+    private var presenceTarget = presence.value
     private var target = position.value
     private var pressTarget = 0.0
     private var shapeTarget = 1.0
@@ -55,7 +64,8 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     private var height = 64.0
     private var tabCount = count
     private val maxIndex get() = (tabCount - 1).coerceAtLeast(0)
-    private val tabWidth get() = ((width - 8) / tabCount.coerceAtLeast(1)).coerceAtLeast(0.0)
+    private val track get() = track(width.toFloat(), height.toFloat())
+    private val tabWidth get() = track.slotWidth(target.toFloat())
 
     var dragging = false
         private set
@@ -63,8 +73,19 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         private set
     var running by mutableStateOf(false)
         private set
-    var frame by mutableStateOf(JellyFrame(position.value.toFloat()))
+    var frame by mutableStateOf(
+        JellyFrame(
+            position = position.value.toFloat(),
+            pillScaleX = presence.value.toFloat(),
+            pillScaleY = presence.value.toFloat(),
+        ),
+    )
         private set
+    var selectionVisible by mutableStateOf(initialIndex >= 0)
+        private set
+
+    fun track(width: Float, height: Float, unit: Float = 1f): JellyTrack =
+        JellyTrack(width, height, tabCount, detached, split(), mirrored, unit)
 
     fun resize(width: Float, height: Float, count: Int) {
         this.width = width.toDouble()
@@ -78,7 +99,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     fun select(index: Int) {
         dragging = false
         tabIconRefractionActive = false
-        if (index >= 0) target = index.coerceAtMost(maxIndex).toDouble()
+        if (index >= 0) showSelectionAt(index.coerceAtMost(maxIndex).toDouble()) else presenceTarget = 0.0
         releasePending = true
         pressTarget = 0.0
         shapeTarget = 1.0
@@ -88,6 +109,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     fun snap(index: Int) {
         if (index < 0 || dragging) return
         tabIconRefractionActive = false
+        showSelectionAt(index.coerceAtMost(maxIndex).toDouble(), moveTarget = false)
         if (target == index.coerceAtMost(maxIndex).toDouble() && position.isAtRest(target)) return
         target = index.coerceAtMost(maxIndex).toDouble()
         position.snapTo(target)
@@ -102,7 +124,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         originX = downX.coerceIn(0.0, width)
         dragStartY = trackY.value
         movedDistance = 0.0
-        if (tabWidth > 0) target = indexAt(downX).toDouble()
+        if (tabWidth > 0) showSelectionAt(track.indexAt(downX.toFloat()).toDouble())
         dragStartTarget = target
         dragStartPanel = panel.value
         tabIconRefractionActive = false
@@ -121,7 +143,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         // A vertical settings-list scroll must not enable icon refraction. Only a meaningful
         // horizontal movement of the selected lens can turn this optional overlay on.
         if (abs(dx) >= 4.0) tabIconRefractionActive = true
-        target = (dragStartTarget + dx / tabWidth).coerceIn(0.0, maxIndex.toDouble())
+        target = track.run { positionAt(center(dragStartTarget.toFloat()) + dx.toFloat()) }.toDouble()
         panel.snapTo(dragStartPanel + dx)
         trackY.snapTo(dragStartY + jellyRubberBand(dy, height) * 0.25)
         trackX.snapTo(1 - (abs(dy) / 700).coerceAtMost(1.0) * 0.08)
@@ -132,8 +154,8 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
 
     fun finish(): Int {
         val wasDrag = !(movedDistance < 4 && tabWidth > 0)
-        val index = if (!wasDrag) indexAt(downX)
-        else floor(target + 0.5).toInt().coerceIn(0, maxIndex)
+        val index = if (!wasDrag) track.indexAt(downX.toFloat())
+        else target.roundToInt().coerceIn(0, maxIndex)
         JellySelectionSource.lastDragCommit = if (wasDrag) index else null
         dragging = false
         tabIconRefractionActive = false
@@ -178,6 +200,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
             shapeTarget = 1.0
         }
         press.advance(pressTarget, delta)
+        presence.advance(presenceTarget, delta)
         scaleX.advance(shapeTarget, delta)
         scaleY.advance(shapeTarget, delta)
         trackPress.advance(if (dragging) 1.025 else 1.0, delta)
@@ -189,19 +212,29 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         }
         publish()
         running = dragging || releasePending || !position.isAtRest(target) || !velocity.isAtRest(0.0) ||
-            !press.isAtRest(0.0) || !scaleX.isAtRest(1.0) || !scaleY.isAtRest(1.0) ||
+            !press.isAtRest(0.0) || !presence.isAtRest(presenceTarget) || !scaleX.isAtRest(1.0) || !scaleY.isAtRest(1.0) ||
             !panel.isAtRest(0.0) || !trackY.isAtRest(0.0) || !trackX.isAtRest(1.0) ||
             !trackPress.isAtRest(1.0) || !glow.isAtRest(0.0)
     }
 
-    private fun indexAt(x: Double): Int = floor((x - 4) / tabWidth).toInt().coerceIn(0, maxIndex)
+    /** A pill that is coming back opens where it is needed instead of sliding in from its old tab. */
+    private fun showSelectionAt(position: Double, moveTarget: Boolean = true) {
+        if (presence.value < 0.05) {
+            this.position.snapTo(position)
+            velocity.snapTo(0.0)
+        }
+        presenceTarget = 1.0
+        if (moveTarget) target = position
+    }
 
     private fun publish() {
         val speed = velocity.value / 10
+        val shown = presence.value.coerceAtLeast(0.0)
+        selectionVisible = shown > 0.01 || presenceTarget > 0.0
         frame = JellyFrame(
             position = position.value.toFloat(),
-            pillScaleX = (scaleX.value / (1 - (speed * 0.75).coerceIn(-0.2, 0.2))).toFloat(),
-            pillScaleY = (scaleY.value * (1 - (speed * 0.25).coerceIn(-0.2, 0.2))).toFloat(),
+            pillScaleX = (shown * scaleX.value / (1 - (speed * 0.75).coerceIn(-0.2, 0.2))).toFloat(),
+            pillScaleY = (shown * scaleY.value * (1 - (speed * 0.25).coerceIn(-0.2, 0.2))).toFloat(),
             contentScale = (1 + 0.2 * press.value).toFloat(),
             panelOffset = jellyPanelOffset(panel.value, width),
             trackScale = trackPress.value.toFloat(),

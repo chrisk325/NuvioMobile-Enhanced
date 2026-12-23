@@ -3,8 +3,6 @@ package com.nuvio.app.core.ui.jelly
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,10 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -32,8 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.accentBrush
@@ -44,7 +45,6 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.visualNavIndex
 import org.jetbrains.compose.resources.painterResource
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -52,6 +52,7 @@ internal fun JellyTabRow(
     items: List<FloatingNavigationItem>,
     labelFraction: () -> Float,
     motion: JellyMotion,
+    contentWidth: Dp,
     active: Boolean,
     compactSize: Boolean,
     modifier: Modifier,
@@ -67,13 +68,16 @@ internal fun JellyTabRow(
     val iconModifier = Modifier.size(iconSize)
         .then(if (active) Modifier.gradientMask(palette.accentBrush()) else Modifier)
     val iconTint = if (active) Color.White else color
-    Row(
-        modifier = modifier.padding(4.dp).clearAndSetSemantics {},
-        verticalAlignment = Alignment.CenterVertically,
+    JellySlots(
+        motion = motion,
+        count = items.size,
+        modifier = modifier.clearAndSetSemantics {},
+        verticalInset = 4.dp,
+        contentWidth = contentWidth,
     ) {
         items.forEach { item ->
             Box(
-                Modifier.weight(1f).fillMaxHeight().graphicsLayer {
+                Modifier.graphicsLayer {
                     val scale = if (active) motion.frame.contentScale else 1f
                     scaleX = scale
                     scaleY = scale
@@ -88,18 +92,23 @@ internal fun JellyTabRow(
                                 item.drawable != null -> Icon(painterResource(item.drawable), null, iconModifier, tint = iconTint)
                             }
                         }
-                        InlineJellyLabel(item.label, labelFraction, color, active)
+                        // The detached circle only has room for its icon.
+                        if (!item.detached) InlineJellyLabel(item.label, labelFraction, color, active)
                     }
                     return@Box
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(iconSize).graphicsLayer { translationY = 2.dp.toPx() * labelFraction() }) {
+                    Box(
+                        Modifier.size(iconSize).graphicsLayer {
+                            translationY = if (item.detached) 0f else 2.dp.toPx() * labelFraction()
+                        },
+                    ) {
                         when {
                             item.icon != null -> Icon(item.icon, null, iconModifier, tint = iconTint)
                             item.drawable != null -> Icon(painterResource(item.drawable), null, iconModifier, tint = iconTint)
                         }
                     }
-                    Box(Modifier.deferredHeight { labelHeight * labelFraction() }.fillMaxWidth().clipToBounds().deferredAlpha(labelFraction)) {
+                    if (!item.detached) Box(Modifier.deferredHeight { labelHeight * labelFraction() }.fillMaxWidth().clipToBounds().deferredAlpha(labelFraction)) {
                         Text(
                             text = item.label,
                             color = color,
@@ -120,18 +129,58 @@ internal fun JellyTabRow(
     }
 }
 
+/**
+ * Lays its children out on the bar's slots. The slots glide while the bar splits and merges, so
+ * children are positioned in the layer phase and follow the glass to the sub-pixel.
+ *
+ * @param contentWidth measures every child at this width whatever its slot is doing, which spares
+ * the labels a new text layout on each frame. Children are centred on their slot either way.
+ */
+@Composable
+private fun JellySlots(
+    motion: JellyMotion,
+    count: Int,
+    modifier: Modifier,
+    verticalInset: Dp = 0.dp,
+    contentWidth: Dp = Dp.Unspecified,
+    content: @Composable () -> Unit,
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val unit = density
+        val inset = verticalInset.roundToPx()
+        val childHeight = (height - 2 * inset).coerceAtLeast(0)
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val childWidth = if (contentWidth.isSpecified) {
+                contentWidth.toPx()
+            } else {
+                motion.track(width.toFloat(), height.toFloat(), unit)
+                    .slotWidth(visualNavIndex(index, count, isRtl).toFloat())
+            }
+            measurable.measure(Constraints.fixed(childWidth.roundToInt().coerceAtLeast(0), childHeight))
+        }
+        layout(width, height) {
+            placeables.forEachIndexed { index, placeable ->
+                val position = visualNavIndex(index, count, isRtl).toFloat()
+                placeable.placeWithLayer(0, inset) {
+                    val center = motion.track(width.toFloat(), height.toFloat(), unit).center(position)
+                    translationX = center - placeable.width / 2f
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun JellyTabTargets(
     items: List<FloatingNavigationItem>,
-    labelFraction: () -> Float,
     motion: JellyMotion,
-    compactSize: Boolean,
     modifier: Modifier,
-    inlineLabels: Boolean = false,
-    defaultIconColorOverride: Color? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Row(modifier.padding(horizontal = 4.dp).selectableGroup()) {
+    JellySlots(motion, items.size, modifier.selectableGroup()) {
         items.forEachIndexed { index, item ->
             val visualIndex = visualNavIndex(index, items.size, isRtl)
             val onClick = {
@@ -140,7 +189,7 @@ internal fun JellyTabTargets(
                 item.onClick()
             }
             Box(
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier
                     .selectable(
                         selected = item.selected,
                         role = Role.Tab,
@@ -154,48 +203,7 @@ internal fun JellyTabTargets(
                         contentDescription = item.label
                         onClick { onClick(); true }
                     },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.content != null && inlineLabels) {
-                    Row(
-                        modifier = Modifier.graphicsLayer {
-                            val frame = motion.frame
-                            val coverage = (1f - abs(frame.position - visualIndex)).coerceIn(0f, 1f)
-                            val scale = 1f + (frame.contentScale - 1f) * coverage
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(if (compactSize) Modifier.size(24.dp) else Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                            item.content(onClick, defaultIconColorOverride)
-                        }
-                        Box(Modifier.alpha(0f)) {
-                            InlineJellyLabel(item.label, labelFraction, Color.Transparent, active = false)
-                        }
-                    }
-                } else if (item.content != null) {
-                    Column(
-                        modifier = Modifier.graphicsLayer {
-                            val frame = motion.frame
-                            val coverage = (1f - abs(frame.position - visualIndex)).coerceIn(0f, 1f)
-                            val scale = 1f + (frame.contentScale - 1f) * coverage
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            Modifier
-                                .then(if (compactSize) Modifier.size(24.dp) else Modifier)
-                                .graphicsLayer { translationY = 2.dp.toPx() * labelFraction() },
-                        ) {
-                            item.content(onClick, defaultIconColorOverride)
-                        }
-                        Spacer(Modifier.deferredHeight { (if (compactSize) 14.dp else 16.dp) * labelFraction() })
-                    }
-                }
-            }
+            )
         }
     }
 }

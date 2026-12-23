@@ -18,8 +18,6 @@ enum NuvioTabBarBehavior: String, CaseIterable {
 
     var isEnabled: Bool { self != .off }
 
-    var usesCompactPill: Bool { self == .morphed }
-
     var respondsToScroll: Bool { self == .autoHide || self == .morphed }
 }
 
@@ -111,12 +109,18 @@ struct NuvioGlassTabBar: View {
         return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)
     }
 
+    static func playTapFeedback() {
+        guard tapHapticsEnabled else { return }
+        tapFeedback.impactOccurred()
+        tapFeedback.prepare()
+    }
+
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     private var isCompactHeight: Bool { verticalSizeClass == .compact || isPad }
 
     private var hidesWhenCollapsed: Bool {
-        isPad && appCoordinator.tabBarBehavior == .autoHide
+        appCoordinator.tabBarBehavior == .autoHide
     }
 
     private var isHidden: Bool { hidesWhenCollapsed && !isExpanded }
@@ -125,31 +129,39 @@ struct NuvioGlassTabBar: View {
         segmentedBar
             .padding(.horizontal, 16)
             .padding(.bottom, bottomInset)
-            .offset(y: isHidden ? NuvioSegmentedTabBar.height(compact: true) + bottomInset + 24 : 0)
+            .offset(y: isHidden ? NuvioSegmentedTabBar.height(compact: isCompactHeight) + bottomInset + 24 : 0)
             .opacity(isHidden ? 0 : 1)
             .allowsHitTesting(!isHidden)
-            .animation(.easeInOut(duration: 0.22), value: isHidden)
+            .animation(.spring(duration: 0.4, bounce: 0.12), value: isHidden)
             .ignoresSafeArea(.container, edges: .bottom)
     }
 
+    /// Search has the circle to itself and the profile is an avatar at the top of the screen.
+    private var pillTabs: [NuvioAppTab] {
+        appCoordinator.availableTabs.filter { $0 != .search && $0 != .settings }
+    }
+
+    private func segmentedItem(for tab: NuvioAppTab) -> NuvioSegmentedTabBarItem {
+        NuvioSegmentedTabBarItem(
+            title: appCoordinator.title(for: tab),
+            baseImage: iconStore.image(for: tab, selected: false),
+            accentImage: iconStore.image(for: tab, selected: true),
+            tintsBaseImage: tab != .settings,
+            tintsAccentImage: tab != .settings && iconStore.accentColors.count <= 1
+        )
+    }
+
     private var segmentedBar: some View {
-        let tabs = appCoordinator.availableTabs
-        let singleAccent = iconStore.accentColors.count <= 1
-        let items = tabs.map { tab in
-            NuvioSegmentedTabBarItem(
-                title: appCoordinator.title(for: tab),
-                baseImage: iconStore.image(for: tab, selected: false),
-                accentImage: iconStore.image(for: tab, selected: true),
-                tintsBaseImage: tab != .settings,
-                tintsAccentImage: tab != .settings && singleAccent
-            )
-        }
+        let tabs = pillTabs
         let contentKey = tabs.map { "\($0.rawValue):\(appCoordinator.title(for: $0))" }.joined(separator: "|")
             + "#\(iconStore.revision)#\(isCompactHeight)"
         return NuvioSegmentedTabBar(
-            items: items,
+            items: tabs.map(segmentedItem(for:)),
+            detachedItem: segmentedItem(for: .search),
+            collapsedItem: segmentedItem(for: selectedTab),
             contentKey: contentKey,
-            selectedIndex: tabs.firstIndex(of: selectedTab) ?? 0,
+            selectedIndex: tabs.firstIndex(of: selectedTab) ?? UISegmentedControl.noSegment,
+            isDetachedSelected: selectedTab == .search,
             isExpanded: isExpanded || hidesWhenCollapsed,
             isCompact: isCompactHeight,
             accentColor: iconStore.accentColor,
@@ -165,15 +177,16 @@ struct NuvioGlassTabBar: View {
                 guard tabs.indices.contains(index) else { return }
                 NativeTabBridgeKt.nativeTabSelect(tabName: tabs[index].rawValue)
             },
-            onLongPress: { index in
-                guard tabs.indices.contains(index), tabs[index] == .settings, appCoordinator.isAppReady else { return }
-                appCoordinator.isProfileSwitcherPresented = true
+            onDetachedTap: {
+                Self.playTapFeedback()
+                if selectedTab == .search {
+                    NativeTabBridgeKt.nativeTabSelect(tabName: NuvioAppTab.search.rawValue)
+                } else {
+                    appCoordinator.selectedTab = .search
+                }
             },
             onCollapsedTap: {
-                if Self.tapHapticsEnabled {
-                    Self.tapFeedback.impactOccurred()
-                    Self.tapFeedback.prepare()
-                }
+                Self.playTapFeedback()
                 appCoordinator.requestTabBarVisible(true)
             }
         )

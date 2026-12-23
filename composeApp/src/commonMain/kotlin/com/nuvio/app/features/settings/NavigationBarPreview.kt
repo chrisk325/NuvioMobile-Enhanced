@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.FloatingNavigationBar
@@ -41,7 +42,10 @@ import com.nuvio.app.TabletFloatingTopBar
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.shorts.ShortsTabIcon
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -68,13 +72,35 @@ internal fun NavigationBarPreview(
             if (topPill || style == NavBarStyle.COMPACT) collapse()
         }
     }
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    val items = listOf(
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_home), selectedIndex == 0, { selectedIndex = 0 }, icon = Icons.Default.Home),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_search), selectedIndex == 1, { selectedIndex = 1 }, drawable = Res.drawable.sidebar_search),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_library), selectedIndex == 2, { selectedIndex = 2 }, drawable = Res.drawable.sidebar_library),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_profile), selectedIndex == 3, { selectedIndex = 3 }, icon = Icons.Default.Person),
-    )
+    // The classic and the floating bar do not share all of their tabs.
+    var selectedIndex by remember(style == NavBarStyle.CLASSIC) { mutableIntStateOf(0) }
+    @Composable
+    fun item(index: Int, label: StringResource, icon: ImageVector? = null, drawable: DrawableResource? = null, detached: Boolean = false) =
+        FloatingNavigationItem(
+            label = stringResource(label),
+            selected = selectedIndex == index,
+            onClick = { selectedIndex = index },
+            icon = icon,
+            drawable = drawable,
+            detached = detached,
+        )
+    val home = item(0, Res.string.compose_nav_home, icon = Icons.Default.Home)
+    val library = item(2, Res.string.compose_nav_library, drawable = Res.drawable.sidebar_library)
+    val items = if (style == NavBarStyle.CLASSIC && !topPill) {
+        listOf(
+            home,
+            item(1, Res.string.compose_nav_search, drawable = Res.drawable.sidebar_search),
+            library,
+            item(3, Res.string.compose_nav_profile, icon = Icons.Default.Person),
+        )
+    } else {
+        listOf(
+            home,
+            item(4, Res.string.compose_nav_shorts, icon = ShortsTabIcon),
+            library,
+            item(1, Res.string.compose_nav_search, drawable = Res.drawable.sidebar_search, detached = true),
+        )
+    }
     Column(Modifier.padding(horizontal = 16.dp)) {
         Box(
             Modifier.fillMaxWidth()

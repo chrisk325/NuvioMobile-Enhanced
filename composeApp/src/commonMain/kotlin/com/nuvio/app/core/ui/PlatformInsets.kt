@@ -22,6 +22,9 @@ internal expect fun ResizeForKeyboard()
 
 internal val LocalNuvioBottomNavigationOverlayPadding = staticCompositionLocalOf { 0.dp }
 
+/** Room a tab's header leaves at its end for the profile avatar that floats over the top corner. */
+internal val LocalNuvioProfileAvatarInset = staticCompositionLocalOf { 0.dp }
+
 internal val LocalBottomInsetsConsumed = staticCompositionLocalOf { false }
 
 /** CompositionLocal providing the shared [NuvioNavBarScrollState] so child screens can attach the nestedScrollConnection. */

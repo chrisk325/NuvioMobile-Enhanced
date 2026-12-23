@@ -12,7 +12,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -34,6 +36,7 @@ import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.DynamicArtworkBackground
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -1115,6 +1118,9 @@ fun HomeScreen(
             { url -> activeHeroArtworkUrl = url }
         }
 
+        // The avatar floats over the hero; without one the first row title starts below it.
+        val clearsProfileAvatar = !showHeroSlot && LocalNuvioProfileAvatarInset.current > 0.dp
+
         DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
             NuvioScreen(
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
@@ -1124,6 +1130,12 @@ fun HomeScreen(
                 autoHidesNativeTabBar = true,
                 flingBehavior = rememberGlideFlingBehavior(),
             ) {
+                if (clearsProfileAvatar) {
+                    item(key = "home_profile_avatar_space", contentType = "profile_avatar_space") {
+                        Spacer(Modifier.height(36.dp))
+                    }
+                }
+
                 if (showHeroSlot) {
                     item(key = "home_hero", contentType = "hero") {
                         val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
