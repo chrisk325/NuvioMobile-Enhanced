@@ -20,14 +20,31 @@ import androidx.media3.exoplayer.ExoPlayer
 private const val BUFFER_BYTES = 2 * 1024 * 1024
 
 @Composable
-internal actual fun rememberThemeMusicPlayer(url: String, onFinished: () -> Unit): ThemeMusicPlayer {
+internal actual fun rememberThemeMusicPlayer(
+    url: String,
+    onPlayedThrough: () -> Unit,
+    onFailed: () -> Unit,
+): ThemeMusicPlayer {
     val context = LocalContext.current.applicationContext
-    val currentOnFinished by rememberUpdatedState(onFinished)
-    return remember(url) { ExoThemeMusicPlayer(context, url) { currentOnFinished() } }
+    val currentOnPlayedThrough by rememberUpdatedState(onPlayedThrough)
+    val currentOnFailed by rememberUpdatedState(onFailed)
+    return remember(url) {
+        ExoThemeMusicPlayer(
+            context,
+            url,
+            onPlayedThrough = { currentOnPlayedThrough() },
+            onFailed = { currentOnFailed() },
+        )
+    }
 }
 
 @OptIn(UnstableApi::class)
-private class ExoThemeMusicPlayer(context: Context, url: String, onFinished: () -> Unit) : ThemeMusicPlayer {
+private class ExoThemeMusicPlayer(
+    context: Context,
+    url: String,
+    onPlayedThrough: () -> Unit,
+    onFailed: () -> Unit,
+) : ThemeMusicPlayer {
     private val player = ExoPlayer.Builder(context)
         .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(BUFFER_BYTES).build())
         .build()
@@ -40,12 +57,13 @@ private class ExoThemeMusicPlayer(context: Context, url: String, onFinished: () 
                 /* handleAudioFocus = */ true,
             )
             volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
             addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_ENDED) onFinished()
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) onPlayedThrough()
                 }
 
-                override fun onPlayerError(error: PlaybackException) = onFinished()
+                override fun onPlayerError(error: PlaybackException) = onFailed()
             })
             setMediaItem(MediaItem.fromUri(url))
             prepare()
