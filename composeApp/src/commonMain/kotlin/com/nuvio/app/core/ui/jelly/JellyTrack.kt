@@ -13,8 +13,9 @@ private const val JellyTrackInset = 4f
  * to the density.
  *
  * With [detached], the last destination owns a circle at the end of the bar and the others share a
- * pill. [open] folds that pill: 1 holds every tab, 0 is a circle around the first one at the start
- * of the bar. A spring may push it slightly past either end.
+ * pill. [open] folds that pill: 1 holds every tab, 0 is a circle around the tab at [foldedTab] at
+ * the start of the bar. A spring may push it slightly past either end. [foldedTab] counts from the
+ * start of the bar, whichever way [mirrored] draws it, and may rest between two tabs.
  */
 internal class JellyTrack(
     private val width: Float,
@@ -23,6 +24,7 @@ internal class JellyTrack(
     private val detached: Boolean = false,
     private val open: Float = 1f,
     private val mirrored: Boolean = false,
+    foldedTab: Float = 0f,
     unit: Float = 1f,
 ) {
     val inset: Float = JellyTrackInset * unit
@@ -38,6 +40,9 @@ internal class JellyTrack(
     }
     private val detachedCenter = width - height / 2
 
+    /** Where the first slot starts. It leaves the bar as the pill folds around a later tab. */
+    private val groupStart = if (detached) inset - foldedTab * (1f - progress) * groupSlot else inset
+
     fun center(position: Float): Float {
         val center = logicalCenter(mirror(position))
         return if (mirrored) width - center else center
@@ -47,23 +52,24 @@ internal class JellyTrack(
         lerp(groupSlot, circleSlot, detachedShare(mirror(position)))
 
     /**
-     * How much of a tab the folding pill still shows. The pill's edge sweeps over the tabs from
-     * the last to the second, and each one is gone by the time the edge reaches its middle.
+     * How much of a tab the folding pill still shows. The tabs on either side of the one it folds
+     * around slide under its ends, and each is gone by the time an end reaches its middle.
      */
     fun visibility(position: Float): Float {
         if (!detached || groupSlot <= 0f) return 1f
         val logical = mirror(position)
-        val covered = ((pillEnd - logicalCenter(minOf(logical, groupCount - 1f))) / (groupSlot / 2)).coerceIn(0f, 1f)
-        val eased = covered * covered * (3f - 2f * covered)
+        val center = logicalCenter(minOf(logical, groupCount - 1f))
+        val shown = (minOf(center, pillEnd - center) / (groupSlot / 2)).coerceIn(0f, 1f)
+        val eased = shown * shown * (3f - 2f * shown)
         return lerp(eased, 1f, detachedShare(logical))
     }
 
     fun indexAt(x: Float): Int {
         val logicalX = if (mirrored) width - x else x
-        val index = if (detached && logicalX > (inset + groupCount * groupSlot + detachedCenter - circleSlot / 2) / 2) {
+        val index = if (detached && logicalX > (groupStart + groupCount * groupSlot + detachedCenter - circleSlot / 2) / 2) {
             count - 1
         } else if (groupSlot > 0f) {
-            floor((logicalX - inset) / groupSlot).toInt().coerceIn(0, groupCount - 1)
+            floor((logicalX - groupStart) / groupSlot).toInt().coerceIn(0, groupCount - 1)
         } else {
             0
         }
@@ -78,14 +84,14 @@ internal class JellyTrack(
             groupSlot <= 0f -> 0f
             detached && logicalX > lastOfGroup && detachedCenter > lastOfGroup ->
                 groupCount - 1 + (logicalX - lastOfGroup) / (detachedCenter - lastOfGroup)
-            else -> (logicalX - inset) / groupSlot - 0.5f
+            else -> (logicalX - groupStart) / groupSlot - 0.5f
         }
         return mirror(position.coerceIn(0f, (count - 1).coerceAtLeast(0).toFloat()))
     }
 
     private fun logicalCenter(position: Float): Float {
         val share = detachedShare(position)
-        val inGroup = inset + (minOf(position, if (detached) groupCount - 1f else position) + 0.5f) * groupSlot
+        val inGroup = groupStart + (minOf(position, if (detached) groupCount - 1f else position) + 0.5f) * groupSlot
         return lerp(inGroup, detachedCenter, share)
     }
 

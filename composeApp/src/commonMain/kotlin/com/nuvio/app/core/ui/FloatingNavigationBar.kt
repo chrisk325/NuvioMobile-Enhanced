@@ -122,7 +122,7 @@ internal fun floatingNavigationBarPadding(): PaddingValues = PaddingValues(
  * drag-to-select, spring motion and haze glass. Only the glass backdrop is per platform.
  *
  * @param foldsWhenCollapsed what a collapsed [scrollState] does to a bar with a detached item.
- * Folding closes the pill into a circle around its first tab at one end of the bar and leaves the
+ * Folding closes the pill into a circle around its current tab at one end of the bar and leaves the
  * detached circle at the other; otherwise the bar only drops its labels.
  */
 @Composable
@@ -183,6 +183,15 @@ internal fun FloatingNavigationBar(
     val layoutDirection = LocalLayoutDirection.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val selectedIndex = items.indexOfFirst { it.selected }
+    // The tab the pill folds around. It stays the last one that was selected in the pill while the
+    // detached item or a destination outside the bar is.
+    val foldedTab = remember(items.size) { mutableIntStateOf(0) }
+    if (selectedIndex >= 0 && !items[selectedIndex].detached) foldedTab.intValue = selectedIndex
+    val foldedTabState = animateFloatAsState(
+        targetValue = foldedTab.intValue.toFloat(),
+        animationSpec = PillFoldSpring,
+        label = "folded_tab",
+    )
     val visualSelectedIndex = visualNavIndex(selectedIndex, items.size, isRtl)
     val motion = remember(items.size, isRtl, detached) {
         JellyMotion(
@@ -191,6 +200,7 @@ internal fun FloatingNavigationBar(
             detached = detached,
             mirrored = isRtl,
             open = { openState.value },
+            foldedTab = { foldedTabState.value },
         )
     }
     val lastScrollBounceTrigger = remember(motion) { mutableIntStateOf(scrollBounceTrigger) }
@@ -637,7 +647,7 @@ internal fun FloatingNavigationBar(
                     items = items,
                     motion = motion,
                     modifier = Modifier.matchParentSize(),
-                    folded = folded,
+                    foldedTab = if (folded) foldedTab.intValue else null,
                     onUnfold = { scrollState?.expand() },
                 )
             }

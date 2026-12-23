@@ -5,8 +5,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class JellyTrackTest {
-    private fun track(open: Float, mirrored: Boolean = false) =
-        JellyTrack(width = 334f, height = 64f, count = 5, detached = true, open = open, mirrored = mirrored)
+    private fun track(open: Float, mirrored: Boolean = false, foldedTab: Float = 0f) = JellyTrack(
+        width = 334f,
+        height = 64f,
+        count = 5,
+        detached = true,
+        open = open,
+        mirrored = mirrored,
+        foldedTab = foldedTab,
+    )
 
     @Test
     fun `open track shares the pill between the tabs and centres the last one in its circle`() {
@@ -45,12 +52,38 @@ class JellyTrackTest {
     }
 
     @Test
+    fun `pill folds around whichever tab is current`() {
+        for (tab in 0..3) {
+            val folded = track(open = 0f, foldedTab = tab.toFloat())
+            assertEquals(32f, folded.center(tab.toFloat()), 0.001f)
+            assertEquals(334f - 32f, folded.center(4f), 0.001f)
+            for (index in 0..4) {
+                val expected = if (index == tab || index == 4) 1f else 0f
+                assertEquals(expected, folded.visibility(index.toFloat()), 0.001f, "tab $index around $tab")
+            }
+            for (step in 0..100) {
+                val track = track(open = step / 100f, foldedTab = tab.toFloat())
+                assertEquals(1f, track.visibility(tab.toFloat()), 0.001f, "tab $tab at $step")
+            }
+            val open = track(open = 1f, foldedTab = tab.toFloat())
+            for (index in 0..4) {
+                assertEquals(track(open = 1f).center(index.toFloat()), open.center(index.toFloat()), 0.001f)
+            }
+        }
+    }
+
+    @Test
     fun `mirrored track is the same track seen from the other side`() {
         for (open in listOf(0f, 0.4f, 1f)) {
             for (index in 0..4) {
                 val position = index.toFloat()
                 assertEquals(334f - track(open).center(4f - index), track(open, mirrored = true).center(position), 0.001f)
                 assertEquals(track(open).visibility(4f - index), track(open, mirrored = true).visibility(position), 0.001f)
+                assertEquals(
+                    334f - track(open, foldedTab = 2f).center(4f - index),
+                    track(open, mirrored = true, foldedTab = 2f).center(position),
+                    0.001f,
+                )
             }
         }
     }

@@ -182,28 +182,28 @@ private fun JellySlots(
 }
 
 /**
- * The touch and accessibility targets of the tabs. While [folded], only the two circles are there
- * and the one at the start opens the pill through [onUnfold] instead of selecting its tab.
+ * The touch and accessibility targets of the tabs. While the pill is folded around [foldedTab], only
+ * the two circles are there and that tab opens the pill through [onUnfold] instead of selecting.
  */
 @Composable
 internal fun JellyTabTargets(
     items: List<FloatingNavigationItem>,
     motion: JellyMotion,
     modifier: Modifier,
-    folded: Boolean = false,
+    foldedTab: Int? = null,
     onUnfold: () -> Unit = {},
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val unfoldLabel = if (folded) stringResource(Res.string.action_expand) else null
+    val unfoldLabel = if (foldedTab != null) stringResource(Res.string.action_expand) else null
     JellySlots(motion, items.size, modifier.selectableGroup()) {
         items.forEachIndexed { index, item ->
-            if (folded && index > 0 && !item.detached) {
+            if (foldedTab != null && index != foldedTab && !item.detached) {
                 Box(Modifier)
                 return@forEachIndexed
             }
             val visualIndex = visualNavIndex(index, items.size, isRtl)
             val onClick = {
-                if (folded && !item.detached) {
+                if (foldedTab != null && !item.detached) {
                     onUnfold()
                 } else {
                     JellySelectionSource.lastDragCommit = null

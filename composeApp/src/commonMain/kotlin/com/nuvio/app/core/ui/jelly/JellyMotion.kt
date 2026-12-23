@@ -34,6 +34,7 @@ internal class JellyMotion(
     private val detached: Boolean = false,
     private val mirrored: Boolean = false,
     private val open: () -> Float = { 1f },
+    private val foldedTab: () -> Float = { 0f },
 ) {
     private val position = JellySpring(initialIndex.coerceAtLeast(0).toDouble(), 1000.0, 1.0)
     private val velocity = JellySpring(0.0, 300.0, 0.5)
@@ -85,7 +86,7 @@ internal class JellyMotion(
         private set
 
     fun track(width: Float, height: Float, unit: Float = 1f): JellyTrack =
-        JellyTrack(width, height, tabCount, detached, open(), mirrored, unit)
+        JellyTrack(width, height, tabCount, detached, open(), mirrored, foldedTab(), unit)
 
     fun resize(width: Float, height: Float, count: Int) {
         this.width = width.toDouble()
