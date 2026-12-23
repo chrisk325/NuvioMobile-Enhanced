@@ -11,7 +11,8 @@ struct NuvioSegmentedTabBarItem {
 }
 
 /// The glass tab bar: a pill with the tabs and a circle of its own for one detached destination.
-/// Collapsing draws the circle back into the pill until a single drop is left.
+/// Collapsing folds the pill into a circle around its current tab in one corner and leaves the
+/// detached circle in the other.
 @available(iOS 26.0, *)
 struct NuvioSegmentedTabBar: UIViewRepresentable {
     static let barHeight: CGFloat = 62
@@ -23,8 +24,6 @@ struct NuvioSegmentedTabBar: UIViewRepresentable {
 
     let items: [NuvioSegmentedTabBarItem]
     let detachedItem: NuvioSegmentedTabBarItem
-    /// Stands for the current destination while collapsed, including one that is not in the bar.
-    let collapsedItem: NuvioSegmentedTabBarItem
     let contentKey: String
     /// `UISegmentedControl.noSegment` while the current destination is not in the pill.
     let selectedIndex: Int
@@ -72,16 +71,15 @@ struct NuvioSegmentedTabBar: UIViewRepresentable {
         view.onCollapsedTap = onCollapsedTap
         view.setDetachedItem(detachedItem, tint: accentColor)
         view.setDetachedSelected(isDetachedSelected)
-        view.setCollapsedIcon(collapsedItem.accentImage, tinted: collapsedItem.tintsAccentImage, tint: accentColor)
+        view.setCollapsedItem(from: items, selectedIndex: selectedIndex, tint: accentColor)
         view.setExpanded(isExpanded)
     }
 }
 
 @available(iOS 26.0, *)
 final class NuvioSegmentedTabBarView: UIView {
-    private var collapsedSize: CGSize {
-        isCompact ? CGSize(width: 56, height: 40) : CGSize(width: 56, height: 48)
-    }
+    /// Diameter of both circles while collapsed.
+    private var collapsedSize: CGFloat { isCompact ? 40 : 48 }
     private static let expandedInset: CGFloat = 4
     private static let detachedGap: CGFloat = 8
     private static let selectionInset: CGFloat = 3
@@ -91,25 +89,34 @@ final class NuvioSegmentedTabBarView: UIView {
     var onCollapsedTap: () -> Void = {}
     var onDetachedTap: () -> Void = {}
 
-    /// Renders both pieces of glass together, which is what lets them flow into each other.
+    /// Renders both pieces of glass together, so they sample the content as one surface.
     private let glassContainer: UIVisualEffectView
     private let glassView: UIVisualEffectView
     private let detachedGlass: UIVisualEffectView
     private let detachedSelection = UIView()
     private let detachedBaseIcon = UIImageView()
     private let detachedAccentIcon = UIImageView()
+    private let collapsedSelection = UIView()
     private let collapsedIcon = UIImageView()
     private var isExpanded = true
     private var isCompact = false
     private var isDetachedSelected = false
+    /// The tab the pill folds around: the last one selected in it, also while the detached item or a
+    /// destination outside the bar is current.
+    private var collapsedIndex = 0
+    private var collapsedItemCount = 0
+    private var isCollapsedItemSelected = false
     private var hasLaidOut = false
-    private var detachedLeadingConstraint: NSLayoutConstraint!
+    private var detachedTrailingConstraint: NSLayoutConstraint!
     private var detachedSizeConstraint: NSLayoutConstraint!
     private var leadingConstraint: NSLayoutConstraint!
     private var widthConstraint: NSLayoutConstraint!
     private var heightConstraint: NSLayoutConstraint!
     private var controlWidthConstraint: NSLayoutConstraint!
     private var controlHeightConstraint: NSLayoutConstraint!
+    private var collapsedCenterXConstraint: NSLayoutConstraint!
+    private var collapsedCenterYConstraint: NSLayoutConstraint!
+    private var collapsedSelectionSizeConstraint: NSLayoutConstraint!
     private lazy var collapsedTap = UITapGestureRecognizer(target: self, action: #selector(handleCollapsedTap))
     private lazy var detachedTap = UITapGestureRecognizer(target: self, action: #selector(handleDetachedTap))
 
@@ -120,7 +127,7 @@ final class NuvioSegmentedTabBarView: UIView {
         let detached = UIGlassEffect()
         detached.isInteractive = true
         detachedGlass = UIVisualEffectView(effect: detached)
-        // Closer than the resting gap, so the pieces only reach for each other while they move.
+        // Below the resting gap, so the pieces only reach for each other if the spring brings them close.
         let container = UIGlassContainerEffect()
         container.spacing = 6
         glassContainer = UIVisualEffectView(effect: container)
@@ -129,7 +136,6 @@ final class NuvioSegmentedTabBarView: UIView {
 
         addSubview(glassContainer)
         glassContainer.translatesAutoresizingMaskIntoConstraints = false
-        // Below the pill, so the collapsed icon stays on top once the circle has slid under it.
         glassContainer.contentView.addSubview(detachedGlass)
         detachedGlass.translatesAutoresizingMaskIntoConstraints = false
         glassContainer.contentView.addSubview(glassView)
@@ -137,20 +143,37 @@ final class NuvioSegmentedTabBarView: UIView {
         glassView.contentView.clipsToBounds = true
         glassView.contentView.addSubview(segmentedControl)
         segmentedControl.translatesAutoresizingMaskIntoConstraints = false
+        glassView.contentView.addSubview(collapsedSelection)
+        collapsedSelection.translatesAutoresizingMaskIntoConstraints = false
+        Self.styleSelection(collapsedSelection)
         glassView.contentView.addSubview(collapsedIcon)
         collapsedIcon.translatesAutoresizingMaskIntoConstraints = false
         collapsedIcon.contentMode = .scaleAspectFit
         collapsedIcon.alpha = 0
+        Self.addLegibilityShadow(to: collapsedIcon)
+        glassView.accessibilityTraits = .button
         setUpDetachedContent()
 
         let bar = glassContainer.contentView
-        detachedLeadingConstraint = detachedGlass.leadingAnchor.constraint(equalTo: bar.leadingAnchor)
+        detachedTrailingConstraint = detachedGlass.trailingAnchor.constraint(
+            equalTo: bar.trailingAnchor,
+            constant: -Self.expandedInset
+        )
         detachedSizeConstraint = detachedGlass.heightAnchor.constraint(equalToConstant: NuvioSegmentedTabBar.barHeight)
         leadingConstraint = glassView.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: Self.expandedInset)
         widthConstraint = glassView.widthAnchor.constraint(equalToConstant: 300)
         heightConstraint = glassView.heightAnchor.constraint(equalToConstant: NuvioSegmentedTabBar.barHeight)
         controlWidthConstraint = segmentedControl.widthAnchor.constraint(equalToConstant: 296)
         controlHeightConstraint = segmentedControl.heightAnchor.constraint(equalToConstant: NuvioSegmentedTabBar.barHeight - 5)
+        // From the leading edge, which stays put while the pill closes from the other side.
+        collapsedCenterXConstraint = collapsedIcon.centerXAnchor.constraint(
+            equalTo: glassView.contentView.leadingAnchor,
+            constant: collapsedSize / 2
+        )
+        collapsedCenterYConstraint = collapsedIcon.centerYAnchor.constraint(equalTo: glassView.contentView.centerYAnchor)
+        collapsedSelectionSizeConstraint = collapsedSelection.heightAnchor.constraint(
+            equalToConstant: collapsedSize - Self.selectionInset * 2
+        )
 
         let padding: CGFloat = 2
         NSLayoutConstraint.activate([
@@ -161,7 +184,7 @@ final class NuvioSegmentedTabBarView: UIView {
             glassContainer.trailingAnchor.constraint(equalTo: trailingAnchor),
             glassContainer.topAnchor.constraint(equalTo: topAnchor),
             glassContainer.bottomAnchor.constraint(equalTo: bottomAnchor),
-            detachedLeadingConstraint,
+            detachedTrailingConstraint,
             detachedSizeConstraint,
             detachedGlass.widthAnchor.constraint(equalTo: detachedGlass.heightAnchor),
             detachedGlass.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
@@ -170,8 +193,12 @@ final class NuvioSegmentedTabBarView: UIView {
             controlWidthConstraint,
             segmentedControl.topAnchor.constraint(equalTo: glassView.contentView.topAnchor, constant: padding),
             controlHeightConstraint,
-            collapsedIcon.centerXAnchor.constraint(equalTo: glassView.contentView.centerXAnchor),
-            collapsedIcon.centerYAnchor.constraint(equalTo: glassView.contentView.centerYAnchor),
+            collapsedCenterXConstraint,
+            collapsedCenterYConstraint,
+            collapsedSelectionSizeConstraint,
+            collapsedSelection.widthAnchor.constraint(equalTo: collapsedSelection.heightAnchor),
+            collapsedSelection.centerXAnchor.constraint(equalTo: collapsedIcon.centerXAnchor),
+            collapsedSelection.centerYAnchor.constraint(equalTo: glassView.contentView.centerYAnchor),
             collapsedIcon.widthAnchor.constraint(equalToConstant: 24),
             collapsedIcon.heightAnchor.constraint(equalToConstant: 24),
         ])
@@ -186,19 +213,27 @@ final class NuvioSegmentedTabBarView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// The circular counterpart of the segmented control's selection.
+    private static func styleSelection(_ view: UIView) {
+        view.backgroundColor = UIColor.black.withAlphaComponent(0.34)
+        view.layer.borderColor = UIColor.white.withAlphaComponent(0.28).cgColor
+        view.layer.borderWidth = 1
+        view.isUserInteractionEnabled = false
+        view.alpha = 0
+    }
+
+    private static func addLegibilityShadow(to view: UIView) {
+        view.layer.shadowColor = UIColor.black.cgColor
+        view.layer.shadowRadius = 2
+        view.layer.shadowOffset = .zero
+        view.layer.shadowOpacity = 0.35
+    }
+
     private func setUpDetachedContent() {
         let content = detachedGlass.contentView
-        detachedSelection.backgroundColor = UIColor.black.withAlphaComponent(0.34)
-        detachedSelection.layer.borderColor = UIColor.white.withAlphaComponent(0.28).cgColor
-        detachedSelection.layer.borderWidth = 1
-        detachedSelection.layer.cornerRadius = NuvioSegmentedTabBar.barHeight / 2 - Self.selectionInset
-        detachedSelection.isUserInteractionEnabled = false
-        detachedSelection.alpha = 0
+        Self.styleSelection(detachedSelection)
         detachedBaseIcon.tintColor = .white
-        detachedBaseIcon.layer.shadowColor = UIColor.black.cgColor
-        detachedBaseIcon.layer.shadowOpacity = 0.35
-        detachedBaseIcon.layer.shadowRadius = 2
-        detachedBaseIcon.layer.shadowOffset = .zero
+        Self.addLegibilityShadow(to: detachedBaseIcon)
         detachedAccentIcon.alpha = 0
 
         content.addSubview(detachedSelection)
@@ -246,13 +281,11 @@ final class NuvioSegmentedTabBarView: UIView {
         Self.animateSpring(duration: 0.4) { self.applyDetachedContent() }
     }
 
-    /// The circle's content is only there while it is a piece of its own.
     private func applyDetachedContent() {
-        let selected = isExpanded && isDetachedSelected
-        detachedSelection.alpha = selected ? 1 : 0
+        detachedSelection.alpha = isDetachedSelected ? 1 : 0
         detachedSelection.transform = isDetachedSelected ? .identity : CGAffineTransform(scaleX: 0.6, y: 0.6)
-        detachedAccentIcon.alpha = selected ? 1 : 0
-        detachedBaseIcon.alpha = isExpanded && !isDetachedSelected ? 1 : 0
+        detachedAccentIcon.alpha = isDetachedSelected ? 1 : 0
+        detachedBaseIcon.alpha = isDetachedSelected ? 0 : 1
     }
 
     private static func animateSpring(duration: TimeInterval, _ animations: @escaping () -> Void) {
@@ -266,9 +299,25 @@ final class NuvioSegmentedTabBarView: UIView {
         )
     }
 
-    func setCollapsedIcon(_ image: UIImage, tinted: Bool, tint: UIColor) {
-        collapsedIcon.image = tinted ? image.withRenderingMode(.alwaysTemplate) : image.withRenderingMode(.alwaysOriginal)
-        collapsedIcon.tintColor = tint
+    func setCollapsedItem(from items: [NuvioSegmentedTabBarItem], selectedIndex: Int, tint: UIColor) {
+        guard !items.isEmpty else { return }
+        let selected = items.indices.contains(selectedIndex)
+        if selected {
+            collapsedIndex = selectedIndex
+        } else if items.count != collapsedItemCount {
+            collapsedIndex = 0
+        }
+        collapsedItemCount = items.count
+        let item = items[collapsedIndex]
+        let image = selected ? item.accentImage : item.baseImage
+        let tinted = selected ? item.tintsAccentImage : item.tintsBaseImage
+        collapsedIcon.image = image.withRenderingMode(tinted ? .alwaysTemplate : .alwaysOriginal)
+        collapsedIcon.tintColor = selected ? tint : .white
+        collapsedIcon.layer.shadowOpacity = selected ? 0 : 0.35
+        glassView.accessibilityLabel = item.title
+        isCollapsedItemSelected = selected
+        collapsedSelection.alpha = !isExpanded && selected ? 1 : 0
+        placeCollapsedIcon()
     }
 
     func setCompact(_ compact: Bool) {
@@ -277,19 +326,19 @@ final class NuvioSegmentedTabBarView: UIView {
         applyState()
     }
 
-    /// Where the two pieces rest while apart.
-    private var expandedFrame: (leading: CGFloat, width: CGFloat, detachedLeading: CGFloat) {
+    /// Where the two pieces rest while the pill is open.
+    private var expandedFrame: (leading: CGFloat, width: CGFloat, detachedTrailing: CGFloat) {
         let circle = NuvioSegmentedTabBar.height(compact: isCompact)
         let available = max(
             bounds.width - Self.expandedInset * 2 - Self.detachedGap - circle,
-            collapsedSize.width
+            collapsedSize
         )
         guard isCompact else {
-            return (Self.expandedInset, available, Self.expandedInset + available + Self.detachedGap)
+            return (Self.expandedInset, available, Self.expandedInset)
         }
-        let width = min(available, max(segmentedControl.preferredCompactWidth, collapsedSize.width))
+        let width = min(available, max(segmentedControl.preferredCompactWidth, collapsedSize))
         let leading = (bounds.width - width - Self.detachedGap - circle) / 2
-        return (leading, width, leading + width + Self.detachedGap)
+        return (leading, width, leading)
     }
 
     func setExpanded(_ expanded: Bool) {
@@ -300,33 +349,53 @@ final class NuvioSegmentedTabBarView: UIView {
             return
         }
         layoutIfNeeded()
-        Self.animateSpring(duration: 0.55) {
-            self.applyState()
+        // The labels clear out ahead of the closing edge, and come back behind the opening one.
+        UIView.animate(
+            withDuration: expanded ? 0.28 : 0.18,
+            delay: expanded ? 0.1 : 0,
+            options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseInOut]
+        ) {
+            self.segmentedControl.alpha = expanded ? 1 : 0
+        }
+        Self.animateSpring(duration: 0.5) {
+            self.applyLayoutState()
             self.layoutIfNeeded()
         }
     }
 
     private func applyState() {
+        segmentedControl.alpha = isExpanded ? 1 : 0
+        applyLayoutState()
+    }
+
+    private func applyLayoutState() {
         let expanded = expandedFrame
         let barHeight = NuvioSegmentedTabBar.height(compact: isCompact)
         leadingConstraint.constant = isExpanded ? expanded.leading : 0
-        widthConstraint.constant = isExpanded ? expanded.width : collapsedSize.width
-        heightConstraint.constant = isExpanded ? barHeight : collapsedSize.height
-        // Collapsed, the circle rests inside the pill and adds nothing to its outline.
-        detachedLeadingConstraint.constant = isExpanded
-            ? expanded.detachedLeading
-            : (collapsedSize.width - collapsedSize.height) / 2
-        detachedSizeConstraint.constant = isExpanded ? barHeight : collapsedSize.height
+        widthConstraint.constant = isExpanded ? expanded.width : collapsedSize
+        heightConstraint.constant = isExpanded ? barHeight : collapsedSize
+        detachedTrailingConstraint.constant = isExpanded ? -expanded.detachedTrailing : 0
+        detachedSizeConstraint.constant = isExpanded ? barHeight : collapsedSize
         controlWidthConstraint.constant = expanded.width - 4
         controlHeightConstraint.constant = barHeight - 5
-        segmentedControl.alpha = isExpanded ? 1 : 0
+        placeCollapsedIcon()
+        collapsedSelectionSizeConstraint.constant = collapsedSize - Self.selectionInset * 2
+        collapsedSelection.layer.cornerRadius = collapsedSelectionSizeConstraint.constant / 2
+        collapsedSelection.alpha = !isExpanded && isCollapsedItemSelected ? 1 : 0
         collapsedIcon.alpha = isExpanded ? 0 : 1
         segmentedControl.isUserInteractionEnabled = isExpanded
         collapsedTap.isEnabled = !isExpanded
         detachedSelection.layer.cornerRadius = detachedSizeConstraint.constant / 2 - Self.selectionInset
-        detachedGlass.isUserInteractionEnabled = isExpanded
-        detachedGlass.isAccessibilityElement = isExpanded
+        glassView.isAccessibilityElement = !isExpanded
         applyDetachedContent()
+    }
+
+    /// Open, the collapsed icon lies over the one in its tab, so it reads as a single icon that
+    /// travels between the tab and the circle.
+    private func placeCollapsedIcon() {
+        let tabIcon = segmentedControl.iconOffset(at: collapsedIndex, controlWidth: expandedFrame.width - 4)
+        collapsedCenterXConstraint.constant = isExpanded ? 2 + tabIcon.x : collapsedSize / 2
+        collapsedCenterYConstraint.constant = isExpanded ? tabIcon.y : 0
     }
 
     override func layoutSubviews() {
@@ -343,7 +412,7 @@ final class NuvioSegmentedTabBarView: UIView {
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        glassView.frame.contains(point) || (isExpanded && detachedGlass.frame.contains(point))
+        glassView.frame.contains(point) || detachedGlass.frame.contains(point)
     }
 
     @objc private func handleCollapsedTap() {
@@ -422,6 +491,14 @@ final class NuvioTabSegmentedControl: UISegmentedControl {
     var preferredCompactWidth: CGFloat {
         let widest = baseViews.map(\.intrinsicContentSize.width).max() ?? 60
         return CGFloat(numberOfSegments) * (widest + 24) + 4
+    }
+
+    /// Centre of a segment's icon: from the leading edge, and from the vertical centre.
+    func iconOffset(at index: Int, controlWidth: CGFloat) -> CGPoint {
+        guard numberOfSegments > 0, baseViews.indices.contains(index) else { return .zero }
+        let segmentCenter = controlWidth / CGFloat(numberOfSegments) * (CGFloat(index) + 0.5)
+        let offset = baseViews[index].iconOffset
+        return CGPoint(x: segmentCenter + offset.x, y: offset.y)
     }
 
     /// Selects a segment, or none, from outside the control.
@@ -770,6 +847,14 @@ final class NuvioTabItemContentView: UIView {
             )
         }
         return CGSize(width: ceil(max(Self.iconSize, text.width)) + 4, height: Self.iconArea + ceil(text.height))
+    }
+
+    /// Where the icon is drawn, relative to the centre of the view.
+    var iconOffset: CGPoint {
+        let size = intrinsicContentSize
+        return horizontal
+            ? CGPoint(x: (Self.iconSize + 4 - size.width) / 2, y: 0)
+            : CGPoint(x: 0, y: Self.iconArea / 2 - 1 - size.height / 2)
     }
 
     override func draw(_ rect: CGRect) {

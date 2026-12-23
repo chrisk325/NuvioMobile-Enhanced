@@ -31,11 +31,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -70,6 +76,7 @@ import com.nuvio.app.core.ui.glass.LiquidGlassFrostedBar
 import com.nuvio.app.core.ui.glass.LiquidGlassSelectionSurface
 import com.nuvio.app.core.ui.glass.shouldCaptureFloatingBar
 import com.nuvio.app.core.ui.glass.shouldCaptureTabIcons
+import com.nuvio.app.core.ui.jelly.JellyDetachedGap
 import com.nuvio.app.core.ui.jelly.JellyMotion
 import com.nuvio.app.core.ui.jelly.JellySelectionSource
 import com.nuvio.app.core.ui.jelly.JellyTabRow
@@ -110,8 +117,14 @@ internal fun floatingNavigationBarPadding(): PaddingValues = PaddingValues(
         nuvioBottomNavigationExtraVerticalPadding + 8.dp,
 )
 
-// Shared by Android and iOS (the iPad pill and iPhone before iOS 26): the jelly pill with
-// drag-to-select, spring motion and haze glass. Only the glass backdrop is per platform.
+/**
+ * Shared by Android and iOS (the iPad pill and iPhone before iOS 26): the jelly pill with
+ * drag-to-select, spring motion and haze glass. Only the glass backdrop is per platform.
+ *
+ * @param foldsWhenCollapsed what a collapsed [scrollState] does to a bar with a detached item.
+ * Folding closes the pill into a circle around its current tab at one end of the bar and leaves the
+ * detached circle at the other; otherwise the bar only drops its labels.
+ */
 @Composable
 internal fun FloatingNavigationBar(
     items: List<FloatingNavigationItem>,
@@ -126,6 +139,7 @@ internal fun FloatingNavigationBar(
     liquidGlassSelectionEffects: LiquidGlassEffectSettings = LiquidGlassEffectDefaults.selectionLens,
     inlineLabels: Boolean = false,
     defaultIconColorOverride: Color? = null,
+    foldsWhenCollapsed: Boolean = false,
     scrollBounceTrigger: Int = 0,
     scrollBounceDirection: Float = 0f,
 ) {
@@ -153,12 +167,15 @@ internal fun FloatingNavigationBar(
         animationSpec = LabelCollapseSpring,
         label = "jelly_labels",
     )
+    val detached = items.size > 1 && items.last().detached
+    val folds = foldsWhenCollapsed && detached
+    val folded = folds && scrollState != null && scrollState.labelVisibility == 0f
     // Springs carry their speed into the next target, so a scroll that changes direction halfway
-    // turns the drops around instead of restarting them.
-    val splitState = animateFloatAsState(
-        targetValue = scrollState?.labelVisibility ?: 1f,
-        animationSpec = LiquidSplitSpring,
-        label = "liquid_split",
+    // turns the pill around instead of restarting it.
+    val openState = animateFloatAsState(
+        targetValue = if (folded) 0f else 1f,
+        animationSpec = PillFoldSpring,
+        label = "pill_fold",
     )
     // Read only from layout/draw lambdas: the label collapse runs while the user scrolls, and
     // reading it here would recompose the entire glass bar and every tab row each frame.
@@ -166,15 +183,24 @@ internal fun FloatingNavigationBar(
     val layoutDirection = LocalLayoutDirection.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val selectedIndex = items.indexOfFirst { it.selected }
+    // The tab the pill folds around. It stays the last one that was selected in the pill while the
+    // detached item or a destination outside the bar is.
+    val foldedTab = remember(items.size) { mutableIntStateOf(0) }
+    if (selectedIndex >= 0 && !items[selectedIndex].detached) foldedTab.intValue = selectedIndex
+    val foldedTabState = animateFloatAsState(
+        targetValue = foldedTab.intValue.toFloat(),
+        animationSpec = PillFoldSpring,
+        label = "folded_tab",
+    )
     val visualSelectedIndex = visualNavIndex(selectedIndex, items.size, isRtl)
-    val detached = items.size > 1 && items.last().detached
     val motion = remember(items.size, isRtl, detached) {
         JellyMotion(
             initialIndex = visualSelectedIndex,
             count = items.size,
             detached = detached,
             mirrored = isRtl,
-            split = { splitState.value },
+            open = { openState.value },
+            foldedTab = { foldedTabState.value },
         )
     }
     val lastScrollBounceTrigger = remember(motion) { mutableIntStateOf(scrollBounceTrigger) }
@@ -221,17 +247,17 @@ internal fun FloatingNavigationBar(
     val floatingBarShape = remember(floatingBarCornerRadiusPercent) {
         RoundedCornerShape(floatingBarCornerRadiusPercent)
     }
-    // Null while the bar is a single pill. Read from layer and draw lambdas only.
+    // Null when the bar is a single pill. Read from layer and draw lambdas only.
     val liquidBarShape = remember(motion, floatingBarCornerRadiusPercent) {
         derivedStateOf {
-            val split = splitState.value
-            if (!detached || split < MergedSplit) {
+            if (!detached) {
                 null
             } else {
+                val open = openState.value
                 LiquidBarShape(
-                    split = split,
+                    open = open,
                     bridge = if (motion.selectionVisible) {
-                        jellyDetachedCrossing(motion.frame.position, items.size, isRtl)
+                        jellyDetachedCrossing(motion.frame.position, items.size, isRtl) * open.coerceIn(0f, 1f)
                     } else {
                         0f
                     },
@@ -260,6 +286,7 @@ internal fun FloatingNavigationBar(
     val selectionPillCornerRadiusPercent = selectionLensCornerRadiusPercent.toFloat()
     val currentItems by rememberUpdatedState(items)
     val currentIsRtl by rememberUpdatedState(isRtl)
+    val currentFolded by rememberUpdatedState(folded)
     val density = LocalDensity.current
     val expandedTrackHeight = 48.dp + when {
         inlineLabels -> 4.dp
@@ -298,10 +325,11 @@ internal fun FloatingNavigationBar(
         contentAlignment = Alignment.BottomCenter,
     ) {
         // Inline (tablet) pill: expanded fits icon + label per tab, compact shrinks to icon-only
-        // slots instead of keeping most of the expanded width.
+        // slots instead of keeping most of the expanded width. A folded bar has only its two
+        // circles left, which move out to the corners.
         val expandedWidth = min(maxWidth - 56.dp, if (inlineLabels) 640.dp else 400.dp).coerceAtLeast(0.dp)
-        val collapsedWidth = min(maxWidth - 116.dp, if (inlineLabels) 64.dp * items.size + 8.dp else 400.dp)
-            .coerceAtLeast(0.dp)
+        val compactWidth = min(maxWidth - 116.dp, if (inlineLabels) 64.dp * items.size + 8.dp else 400.dp)
+        val collapsedWidth = (if (folds) maxWidth - 40.dp else compactWidth).coerceAtLeast(0.dp)
         val trackWidth: () -> Dp = { lerp(collapsedWidth, expandedWidth, labelFraction()) }
         // The tab contents keep the size they have in the open bar, whatever their slot is doing.
         val tabContentWidth = JellyTrack(
@@ -309,7 +337,6 @@ internal fun FloatingNavigationBar(
             height = expandedTrackHeight.value,
             count = items.size,
             detached = detached,
-            split = 1f,
         ).slotWidth(0f).dp
         val selectionTrack: Density.() -> JellyTrack = {
             motion.track(trackWidth().toPx(), trackHeight().toPx(), this.density)
@@ -328,8 +355,10 @@ internal fun FloatingNavigationBar(
             )
             translationY = track.inset
             // A closed pill has no inverse to sample through.
-            scaleX = frame.pillScaleX.coerceAtLeast(0.01f)
-            scaleY = frame.pillScaleY.coerceAtLeast(0.01f)
+            val visibility = track.visibility(frame.position)
+            scaleX = (frame.pillScaleX * visibility).coerceAtLeast(0.01f)
+            scaleY = (frame.pillScaleY * visibility).coerceAtLeast(0.01f)
+            alpha = if (visibility > 0.01f) 1f else 0f
         }
         val selectionBounds = Modifier
             .deferredWidth { with(density) { selectionTrack().slotWidth(motion.frame.position).toDp() } }
@@ -340,9 +369,6 @@ internal fun FloatingNavigationBar(
                 .deferredHeight(trackHeight)
                 .onSizeChanged {
                     motion.resize(it.width / density.density, it.height / density.density, items.size)
-                }
-                .pointerInput(motion, density, items.size, isRtl) {
-                    detectJellyTabGestures(motion, density.density, { currentItems }, { currentIsRtl })
                 },
             contentAlignment = Alignment.TopStart,
         ) {
@@ -594,9 +620,36 @@ internal fun FloatingNavigationBar(
                                 }
                             }
                         }
-                        JellyTabTargets(items, motion, Modifier.matchParentSize())
                     }
                 }
+            }
+            // Touches go to the glass only: between the circles of a folded bar they belong to the
+            // content below. A clipped layer is what keeps them out of the hit test, and it holds
+            // nothing that is drawn.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        clip = true
+                        shape = liquidBarShape.value?.let(::BarTouchShape) ?: RectangleShape
+                    }
+                    .pointerInput(motion, density, items.size, isRtl) {
+                        detectJellyTabGestures(
+                            motion = motion,
+                            density = density.density,
+                            currentItems = { currentItems },
+                            isRtl = { currentIsRtl },
+                            isFolded = { currentFolded },
+                        )
+                    },
+            ) {
+                JellyTabTargets(
+                    items = items,
+                    motion = motion,
+                    modifier = Modifier.matchParentSize(),
+                    foldedTab = if (folded) foldedTab.intValue else null,
+                    onUnfold = { scrollState?.expand() },
+                )
             }
         }
     }
@@ -695,9 +748,12 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
     density: Float,
     currentItems: () -> List<FloatingNavigationItem>,
     isRtl: () -> Boolean,
+    isFolded: () -> Boolean = { false },
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // Two circles have nothing to drag across: their own targets handle the tap.
+        if (isFolded()) return@awaitEachGesture
         motion.begin(down.position.x / density, down.position.y / density)
         var claimed = false
         var finished = false
@@ -743,8 +799,30 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
 private val SolidSelectionPillFill = Color.Black.copy(alpha = 0.34f)
 private val SolidSelectionPillEdge = Color.White.copy(alpha = 0.28f)
 
-/** Below this the two drops are drawn as the plain pill, exactly as an undivided bar. */
-private const val MergedSplit = 0.0005f
+/** The bounds of the pill and of the circle. The gap between them counts too while it is narrow. */
+private class BarTouchShape(private val bar: LiquidBarShape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val silhouette = bar.silhouette(size, density)
+        val circleStart = size.width - size.height
+        val narrowGap = (JellyDetachedGap + 4f) * density.density
+        if (circleStart - silhouette.bodyEnd <= narrowGap) return Outline.Rectangle(size.toRect())
+        val pill = Rect(0f, 0f, silhouette.bodyEnd, size.height)
+        val circle = Rect(circleStart, 0f, size.width, size.height)
+        return Outline.Generic(
+            Path().apply {
+                for (rect in listOf(pill, circle)) {
+                    addRect(
+                        if (bar.mirrored) {
+                            Rect(size.width - rect.right, rect.top, size.width - rect.left, rect.bottom)
+                        } else {
+                            rect
+                        },
+                    )
+                }
+            },
+        )
+    }
+}
 
 /** The labels and the bar's size settle without a bounce, and slightly ahead of the glass. */
 private val LabelCollapseSpring = spring(
@@ -753,9 +831,9 @@ private val LabelCollapseSpring = spring(
     visibilityThreshold = 0.001f,
 )
 
-/** The drops lag a little and overshoot by a hair as they part, which is what makes them liquid. */
-private val LiquidSplitSpring = spring(
-    dampingRatio = 0.76f,
-    stiffness = 320f,
+/** Slow enough to follow the pill closing over its tabs, and close to no bounce at either end. */
+private val PillFoldSpring = spring(
+    dampingRatio = 0.9f,
+    stiffness = 260f,
     visibilityThreshold = 0.0005f,
 )

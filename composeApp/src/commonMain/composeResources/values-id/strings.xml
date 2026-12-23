@@ -744,7 +744,7 @@
     <string name="settings_tab_bar_behavior_auto_hide">Sembunyi otomatis</string>
     <string name="settings_tab_bar_behavior_auto_hide_description">Bergeser keluar saat Anda menggulir ke bawah, kembali saat menggulir ke atas.</string>
     <string name="settings_tab_bar_behavior_morphed">Morphed</string>
-    <string name="settings_tab_bar_behavior_morphed_description">Menyusut menjadi kapsul ringkas saat Anda menggulir ke bawah, membesar saat menggulir ke atas.</string>
+    <string name="settings_tab_bar_behavior_morphed_description">Menyusut menjadi lingkaran tab saat ini dan Pencarian saat Anda menggulir ke bawah, membesar saat menggulir ke atas.</string>
     <string name="settings_appearance_dynamic_artwork_background_description">Beri rona beranda dengan gradien lembut dari warna artwork unggulan.</string>
     <string name="settings_appearance_app_icon">Ikon Aplikasi</string>
     <string name="settings_appearance_app_icon_arctic_blue">Biru Arktik</string>

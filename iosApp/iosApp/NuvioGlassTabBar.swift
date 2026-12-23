@@ -158,7 +158,6 @@ struct NuvioGlassTabBar: View {
         return NuvioSegmentedTabBar(
             items: tabs.map(segmentedItem(for:)),
             detachedItem: segmentedItem(for: .search),
-            collapsedItem: segmentedItem(for: selectedTab),
             contentKey: contentKey,
             selectedIndex: tabs.firstIndex(of: selectedTab) ?? UISegmentedControl.noSegment,
             isDetachedSelected: selectedTab == .search,

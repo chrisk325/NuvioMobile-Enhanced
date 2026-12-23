@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -64,8 +65,6 @@ import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
-import com.nuvio.app.core.ui.glass.LiquidGlassEffectDefaults
-import com.nuvio.app.core.ui.glass.LiquidGlassEffectSettings
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
@@ -119,6 +118,10 @@ internal fun MainTabsDestination(
         val tabsRouteActive = rootRouteActive
         val navBarScrollState = rememberNuvioNavBarScrollState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
+        // Another tab may not scroll at all, so it always opens with every tab in reach.
+        LaunchedEffect(highlightedTab) {
+            if (navBarStyleSetting == NavBarStyle.ADAPTIVE) navBarScrollState.expand()
+        }
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val navBarPosition by ThemeSettingsRepository.navBarPosition.collectAsStateWithLifecycle()
         val navBarGlass by ThemeSettingsRepository.navBarGlass.collectAsStateWithLifecycle()
@@ -220,8 +223,10 @@ internal fun MainTabsDestination(
                         contentPadding = if (floatingBarOnTop) {
                             PaddingValues(
                                 top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarMargin,
-                                // Phones have no spare width beside the bar for the avatar.
-                                end = if (isTabletLayout) 0.dp else 40.dp,
+                                // Keeps the bar clear of the avatar. Phones have no width to spare
+                                // for centring it as well.
+                                start = if (isTabletLayout) 44.dp else 0.dp,
+                                end = 44.dp,
                                 bottom = 8.dp,
                             )
                         } else {
@@ -232,6 +237,7 @@ internal fun MainTabsDestination(
                         inlineLabels = isTabletLayout,
                         glassStyle = navBarGlass,
                         defaultIconColorOverride = navBarDefaultIconColorOverride,
+                        foldsWhenCollapsed = navBarStyleSetting == NavBarStyle.ADAPTIVE,
                     )
                     FloatingProfileAvatar(
                         selected = highlightedTab == AppScreenTab.Settings,
@@ -354,6 +360,7 @@ private fun MainFloatingNavigationBar(
     inlineLabels: Boolean,
     glassStyle: LiquidGlassStyle,
     defaultIconColorOverride: Color?,
+    foldsWhenCollapsed: Boolean,
 ) {
     val liquidGlassBarEffects by ThemeSettingsRepository.navBarLiquidGlassBarEffects.collectAsStateWithLifecycle()
     val liquidGlassSelectionEffects by ThemeSettingsRepository.navBarLiquidGlassSelectionEffects.collectAsStateWithLifecycle()
@@ -370,6 +377,7 @@ private fun MainFloatingNavigationBar(
         liquidGlassSelectionEffects = liquidGlassSelectionEffects,
         inlineLabels = inlineLabels,
         defaultIconColorOverride = defaultIconColorOverride,
+        foldsWhenCollapsed = foldsWhenCollapsed,
     )
 }
 

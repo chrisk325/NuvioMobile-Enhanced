@@ -24,16 +24,17 @@ import kotlin.math.sqrt
 
 /**
  * The navigation bar's silhouette: a tab pill and a circle that behave like two drops of the same
- * liquid. As [split] falls from 1 to 0 the pill reaches for the circle, a neck forms between
- * them, thickens and finally disappears into a single pill. Going back up it thins and pinches off.
+ * liquid. As [open] falls from 1 to 0 the pill draws back from the circle until it is a circle
+ * itself, one at either end of the bar.
  *
  * It is one shape rather than two surfaces, so blur, refraction, tint and rim light all follow
  * the neck and nothing is drawn twice where the drops overlap.
  *
- * @param bridge pulls the drops together for as long as the selection crosses between them.
+ * @param bridge pulls the drops together for as long as the selection crosses between them: a neck
+ * forms, carries it over, then thins and pinches off.
  */
 internal data class LiquidBarShape(
-    val split: Float,
+    val open: Float,
     val bridge: Float,
     val cornerRadiusPercent: Int,
     val mirrored: Boolean,
@@ -49,7 +50,7 @@ internal data class LiquidBarShape(
             width = size.width,
             height = size.height,
             cornerRadius = size.minDimension * cornerRadiusPercent / 100f,
-            split = split,
+            open = open,
             bridge = bridge,
             unit = density.density,
             mirrored = mirrored,
@@ -162,18 +163,20 @@ internal fun liquidBarSilhouette(
     width: Float,
     height: Float,
     cornerRadius: Float,
-    split: Float,
+    open: Float,
     bridge: Float,
     unit: Float,
     mirrored: Boolean,
 ): LiquidBarSilhouette {
     fun whole() = LiquidBarSilhouette(width, height, cornerRadius, bodyEnd = width, mirrored = mirrored)
 
-    val apart = width - (height + JellyDetachedGap * unit) * split.coerceAtLeast(0f)
+    val travel = width - 2f * height - JellyDetachedGap * unit
+    // Not laid out yet, or too narrow to hold two drops.
+    if (height <= 0f || travel <= 0f) return whole()
+
+    val apart = height + travel * open.coerceAtLeast(0f)
     val touching = width - height * BridgedOverlap
     val bodyEnd = maxOf(apart, apart + (touching - apart) * bridge.coerceIn(0f, 1f))
-    // Not laid out yet, or too narrow to hold two drops.
-    if (height <= 0f || bodyEnd <= height) return whole()
 
     val space = width - height - bodyEnd
     val centers = space + 2f * cornerRadius

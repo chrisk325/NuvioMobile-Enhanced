@@ -44,7 +44,10 @@ import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.visualNavIndex
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_expand
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
@@ -130,8 +133,9 @@ internal fun JellyTabRow(
 }
 
 /**
- * Lays its children out on the bar's slots. The slots glide while the bar splits and merges, so
- * children are positioned in the layer phase and follow the glass to the sub-pixel.
+ * Lays its children out on the bar's slots. The slots glide while the pill folds and opens, so
+ * children are positioned in the layer phase and follow the glass to the sub-pixel. Tabs the pill
+ * closes over shrink and fade as its edge reaches them.
  *
  * @param contentWidth measures every child at this width whatever its slot is doing, which spares
  * the labels a new text layout on each frame. Children are centred on their slot either way.
@@ -165,28 +169,47 @@ private fun JellySlots(
             placeables.forEachIndexed { index, placeable ->
                 val position = visualNavIndex(index, count, isRtl).toFloat()
                 placeable.placeWithLayer(0, inset) {
-                    val center = motion.track(width.toFloat(), height.toFloat(), unit).center(position)
-                    translationX = center - placeable.width / 2f
+                    val track = motion.track(width.toFloat(), height.toFloat(), unit)
+                    val visibility = track.visibility(position)
+                    translationX = track.center(position) - placeable.width / 2f
+                    alpha = visibility
+                    scaleX = 0.6f + 0.4f * visibility
+                    scaleY = scaleX
                 }
             }
         }
     }
 }
 
+/**
+ * The touch and accessibility targets of the tabs. While the pill is folded around [foldedTab], only
+ * the two circles are there and that tab opens the pill through [onUnfold] instead of selecting.
+ */
 @Composable
 internal fun JellyTabTargets(
     items: List<FloatingNavigationItem>,
     motion: JellyMotion,
     modifier: Modifier,
+    foldedTab: Int? = null,
+    onUnfold: () -> Unit = {},
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val unfoldLabel = if (foldedTab != null) stringResource(Res.string.action_expand) else null
     JellySlots(motion, items.size, modifier.selectableGroup()) {
         items.forEachIndexed { index, item ->
+            if (foldedTab != null && index != foldedTab && !item.detached) {
+                Box(Modifier)
+                return@forEachIndexed
+            }
             val visualIndex = visualNavIndex(index, items.size, isRtl)
             val onClick = {
-                JellySelectionSource.lastDragCommit = null
-                motion.select(visualIndex)
-                item.onClick()
+                if (foldedTab != null && !item.detached) {
+                    onUnfold()
+                } else {
+                    JellySelectionSource.lastDragCommit = null
+                    motion.select(visualIndex)
+                    item.onClick()
+                }
             }
             Box(
                 modifier = Modifier
@@ -201,7 +224,7 @@ internal fun JellyTabTargets(
                         role = Role.Tab
                         selected = item.selected
                         contentDescription = item.label
-                        onClick { onClick(); true }
+                        onClick(label = unfoldLabel.takeUnless { item.detached }) { onClick(); true }
                     },
             )
         }

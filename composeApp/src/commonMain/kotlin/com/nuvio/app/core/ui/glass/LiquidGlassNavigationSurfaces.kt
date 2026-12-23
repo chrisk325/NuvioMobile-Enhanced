@@ -110,8 +110,8 @@ private class RemeasureOnKeyChangeNode(
  * numbers (already filtered by the material), [style] the vibrancy/highlight/shadow flags.
  * Nuvio's existing JellyMotion and glow remain responsible for navigation interaction.
  *
- * [liquidShape] replaces the capsule while the bar is split; it is read in the layer, draw and
- * effect phases only, so animating it never recomposes the bar.
+ * [liquidShape] replaces the capsule when the bar has a detached circle; it is read in the layer,
+ * draw and effect phases only, so animating it never recomposes the bar.
  */
 @Composable
 internal fun LiquidGlassFrostedBar(

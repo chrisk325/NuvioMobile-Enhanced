@@ -172,6 +172,7 @@ internal fun NavigationBarPreview(
                     inlineLabels = tabletLayout,
                     defaultIconColorOverride = defaultIconColorOverride,
                     glassStyle = glassStyle,
+                    foldsWhenCollapsed = !topPill && style == NavBarStyle.ADAPTIVE,
                     scrollBounceTrigger = scrollBounceTrigger,
                     scrollBounceDirection = scrollBounceDirection,
                 )
