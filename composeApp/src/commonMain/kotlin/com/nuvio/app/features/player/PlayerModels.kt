@@ -56,6 +56,8 @@ data class PlayerLaunch(
     val sourceFromLinkCache: Boolean = false,
     /** The source was picked by auto source selection (or reused from the link cache). */
     val sourceAutoSelected: Boolean = false,
+    /** Set when this player replaced the streams page, so backing out of loading can open it. */
+    val streamLaunch: com.nuvio.app.features.streams.StreamLaunch? = null,
 )
 
 object PlayerLaunchStore {

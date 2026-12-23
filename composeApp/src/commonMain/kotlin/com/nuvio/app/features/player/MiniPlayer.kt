@@ -154,6 +154,8 @@ internal fun PlayerScreenRuntime.BindMiniPlayerEffects(presentation: Boolean?) {
         if (!handOffToMiniPlayer()) flushWatchProgress()
         args.onBack()
     }
+    // Registered last, so it wins over the mini player hand-off while a source is loading.
+    PlatformBackHandler(enabled = presentation != true && backOpensStreams) { exitPlayer() }
 }
 
 @Composable
