@@ -12,6 +12,8 @@ import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaNextEpisode
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.tmdb.TmdbMetadataService
+import com.nuvio.app.features.tmdb.TmdbRelatedTitles
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -107,15 +109,7 @@ object AioMetadataIntegration {
             return meta
         }
         return try {
-            val tmdbId = listOfNotNull(meta.id, meta.imdbId, fallbackId).distinct().firstNotNullOfOrNull { id ->
-                try {
-                    AioMetaEngine.tmdbIdFor(settings, isMovie, id)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Throwable) {
-                    null
-                }
-            } ?: return meta
+            val tmdbId = tmdbIdOf(settings, meta, fallbackId) ?: return meta
             val details = AioHttp.tmdb(
                 settings,
                 if (isMovie) "/movie/$tmdbId" else "/tv/$tmdbId",
@@ -212,6 +206,31 @@ object AioMetadataIntegration {
         } catch (error: Throwable) {
             InAppLogger.warn("AIOMetadata", "detail gaps for ${meta.id} failed: ${InAppLogger.throwableSummary(error)}")
             meta
+        }
+    }
+
+    /**
+     * The collection and More Like This rows for a meta AIOMetadata built, which carries neither.
+     * They come from TMDB, as the TMDB enrichment toggles ask. Null when there is nothing to add.
+     */
+    internal suspend fun relatedTitles(meta: MetaDetails, fallbackId: String): TmdbRelatedTitles? {
+        TmdbSettingsRepository.ensureLoaded()
+        val tmdbSettings = TmdbSettingsRepository.snapshot()
+        if (!tmdbSettings.enabled || (!tmdbSettings.useMoreLikeThis && !tmdbSettings.useCollections)) return null
+        val tmdbId = tmdbIdOf(AioMetadataRepository.snapshot(), meta, fallbackId) ?: return null
+        return TmdbMetadataService.fetchRelatedTitles(tmdbId, meta.type, tmdbSettings)
+    }
+
+    private suspend fun tmdbIdOf(settings: AioMetadataSettings, meta: MetaDetails, fallbackId: String): Int? {
+        val isMovie = meta.type.equals("movie", ignoreCase = true)
+        return listOfNotNull(meta.id, meta.imdbId, fallbackId).distinct().firstNotNullOfOrNull { id ->
+            try {
+                AioMetaEngine.tmdbIdFor(settings, isMovie, id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                null
+            }
         }
     }
 

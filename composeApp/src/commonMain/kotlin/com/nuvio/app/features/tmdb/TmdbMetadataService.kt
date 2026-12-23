@@ -839,6 +839,44 @@ object TmdbMetadataService {
         return updated
     }
 
+    /**
+     * The collection a title belongs to and the titles like it, as the enrichment toggles ask, for
+     * metas that are otherwise kept as their provider wrote them. Null when both are turned off.
+     */
+    internal suspend fun fetchRelatedTitles(
+        tmdbId: Int,
+        type: String,
+        settings: TmdbSettings,
+    ): TmdbRelatedTitles? {
+        val mediaType = normalizeMetaType(type)
+        val wantsCollection = settings.useCollections && mediaType == "movie"
+        if (!settings.enabled || (!settings.useMoreLikeThis && !wantsCollection)) return null
+        val language = normalizeTmdbLanguage(settings.language)
+        return withContext(Dispatchers.Default) {
+            coroutineScope {
+                val moreLikeThis = async {
+                    if (settings.useMoreLikeThis) fetchMoreLikeThis(tmdbId, mediaType, language) else MoreLikeThisPage()
+                }
+                val collection = async {
+                    if (!wantsCollection) return@async null
+                    fetch<TmdbDetailsResponse>(
+                        endpoint = "$mediaType/$tmdbId",
+                        query = mapOf("language" to language),
+                    )?.belongsToCollection?.let { ref ->
+                        val collectionId = ref.id ?: return@let null
+                        val (name, items) = fetchCollection(collectionId = collectionId, language = language)
+                        (ref.name?.trim()?.takeIf(String::isNotBlank) ?: name) to items
+                    }
+                }
+                TmdbRelatedTitles(
+                    moreLikeThis = moreLikeThis.await(),
+                    collectionName = collection.await()?.first,
+                    collectionItems = collection.await()?.second.orEmpty(),
+                )
+            }
+        }
+    }
+
     suspend fun prefetchEnrichment(
         type: String,
         id: String,
@@ -1698,6 +1736,28 @@ internal data class TmdbEnrichment(
             collectionItems.isNotEmpty() ||
             moreLikeThis.isNotEmpty() ||
             trailers.isNotEmpty()
+}
+
+internal data class TmdbRelatedTitles(
+    val moreLikeThis: MoreLikeThisPage = MoreLikeThisPage(),
+    val collectionName: String? = null,
+    val collectionItems: List<MetaPreview> = emptyList(),
+) {
+    /** Adds these to [meta], keeping what it already lists. */
+    fun applyTo(meta: MetaDetails): MetaDetails {
+        var updated = meta
+        if (updated.moreLikeThis.isEmpty() && moreLikeThis.items.isNotEmpty()) {
+            updated = updated.copy(
+                moreLikeThis = moreLikeThis.items,
+                moreLikeThisSource = MoreLikeThisSource.TMDB,
+                moreLikeThisHasMore = moreLikeThis.hasMore,
+            )
+        }
+        if (updated.collectionItems.isEmpty() && collectionName != null && collectionItems.isNotEmpty()) {
+            updated = updated.copy(collectionName = collectionName, collectionItems = collectionItems)
+        }
+        return updated
+    }
 }
 
 private data class EnrichmentPayload(

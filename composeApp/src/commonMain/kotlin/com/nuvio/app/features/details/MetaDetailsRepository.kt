@@ -641,10 +641,17 @@ object MetaDetailsRepository {
         // enrichment would overwrite them, so they are kept as they are while it is used everywhere.
         val keepAsIs = AioMetadataIntegration.isBuiltIn(manifest) && AioMetadataIntegration.isActive()
         val tmdbEnrichedBase = if (keepAsIs) {
-            // Only what the details screen needs is added: season posters and cast members' TMDB ids.
-            withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
-                AioMetadataIntegration.fillDetailGaps(result, id)
-            } ?: result
+            // Only what the details screen needs and AIOMetadata leaves out is added: season posters,
+            // cast members' TMDB ids and such, and the collection and More Like This rows.
+            coroutineScope {
+                val related = async {
+                    withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) { AioMetadataIntegration.relatedTitles(result, id) }
+                }
+                val filled = withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
+                    AioMetadataIntegration.fillDetailGaps(result, id)
+                } ?: result
+                related.await()?.applyTo(filled) ?: filled
+            }
         } else runCatching {
             withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
                 tmdbWarmup?.await()
