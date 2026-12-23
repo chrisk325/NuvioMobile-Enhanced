@@ -15,12 +15,15 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -36,6 +39,9 @@ internal const val TMDB_RECOMMENDATIONS_PAGE_SIZE = 20
 object TmdbMetadataService {
     private val log = Logger.withTag("TmdbMetadata")
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** Under the time the details screen gives the whole gap fill, so what came in time is kept. */
+    private const val GAP_TIMEOUT_MS = 4_000L
 
     fun cachedOriginalTitle(tmdbId: String, type: String): String? {
         val mediaType = TmdbService.normalizeMediaType(type)
@@ -839,6 +845,109 @@ object TmdbMetadataService {
         return updated
     }
 
+    /**
+     * Asks TMDB for [gaps] and nothing else. Each part has its own time limit, so a slow one (the
+     * trailers of a long show, say) does not cost the others.
+     */
+    internal suspend fun fetchGaps(
+        tmdbId: Int,
+        type: String,
+        gaps: TmdbGaps,
+        settings: TmdbSettings,
+    ): TmdbGapFill = withContext(Dispatchers.Default) {
+        if (gaps.isEmpty) return@withContext TmdbGapFill()
+        val mediaType = normalizeMetaType(type)
+        val language = normalizeTmdbLanguage(settings.language)
+        val localized = mapOf("language" to language)
+        coroutineScope {
+            val details = async(start = CoroutineStart.LAZY) {
+                withTimeoutOrNull(GAP_TIMEOUT_MS) {
+                    fetch<TmdbDetailsResponse>(endpoint = "$mediaType/$tmdbId", query = localized)
+                }
+            }
+            val credits = async {
+                if (!gaps.credits) return@async null
+                withTimeoutOrNull(GAP_TIMEOUT_MS) {
+                    if (mediaType == "tv") {
+                        fetch<TmdbAggregateCreditsResponse>("tv/$tmdbId/aggregate_credits", localized)?.toStandard()
+                    } else {
+                        fetch<TmdbCreditsResponse>("movie/$tmdbId/credits", localized)
+                    }
+                }
+            }
+            val images = async {
+                if (!gaps.logo) return@async null
+                withTimeoutOrNull(GAP_TIMEOUT_MS) { fetch<TmdbImagesResponse>("$mediaType/$tmdbId/images") }
+            }
+            val trailers = async {
+                if (!gaps.trailers) return@async emptyList<MetaTrailer>()
+                withTimeoutOrNull(GAP_TIMEOUT_MS) {
+                    fetchTrailers(tmdbId, mediaType, language, seasonCount = { details.await()?.numberOfSeasons })
+                }.orEmpty()
+            }
+            val moreLikeThis = async {
+                if (!gaps.moreLikeThis) return@async null
+                withTimeoutOrNull(GAP_TIMEOUT_MS) { fetchMoreLikeThis(tmdbId, mediaType, language) }
+            }
+            val collection = async {
+                if (!gaps.collection) return@async null
+                withTimeoutOrNull(GAP_TIMEOUT_MS) {
+                    val collectionId = details.await()?.belongsToCollection?.id ?: return@withTimeoutOrNull null
+                    fetchCollection(collectionId = collectionId, language = language)
+                }
+            }
+            val episodes = async {
+                if (gaps.seasons.isEmpty()) return@async emptyMap<Pair<Int, Int>, TmdbEpisodeEnrichment>()
+                withTimeoutOrNull(GAP_TIMEOUT_MS) {
+                    fetchEpisodeEnrichment(tmdbId.toString(), gaps.seasons, language)
+                }.orEmpty()
+            }
+
+            val loadedDetails = if (gaps.details || gaps.credits || gaps.logo || gaps.collection) details.await() else null
+            val loadedCredits = credits.await()
+            val people = loadedDetails.takeIf { gaps.credits } ?: TmdbDetailsResponse()
+            val names = emptyMap<Int, String>()
+            val directors = buildDirectors(people, loadedCredits, mediaType, language, names)
+            val fill = TmdbGapFill(
+                description = loadedDetails?.overview?.trim()?.takeIf(String::isNotBlank),
+                genres = loadedDetails?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotBlank) },
+                status = loadedDetails?.status?.trim()?.takeIf(String::isNotBlank),
+                runtime = (loadedDetails?.runtime ?: loadedDetails?.episodeRunTime?.firstOrNull())
+                    ?.takeIf { it > 0 }?.formatRuntime(),
+                country = loadedDetails?.productionCountries.orEmpty()
+                    .mapNotNull { it.iso31661?.trim()?.takeIf(String::isNotBlank) }
+                    .ifEmpty { loadedDetails?.originCountry.orEmpty().filter(String::isNotBlank) }
+                    .takeIf { it.isNotEmpty() }?.joinToString(", "),
+                language = loadedDetails?.originalLanguage?.trim()?.takeIf(String::isNotBlank),
+                budget = loadedDetails?.budget?.takeIf { it > 0L },
+                revenue = loadedDetails?.revenue?.takeIf { it > 0L },
+                poster = buildImageUrl(loadedDetails?.posterPath, "w500"),
+                background = buildImageUrl(loadedDetails?.backdropPath, "w1280"),
+                logo = buildImageUrl(
+                    images.await()?.logos.orEmpty().selectTitleLogoPath(
+                        normalizedLanguage = language,
+                        originalLanguage = loadedDetails?.originalLanguage?.trim()?.lowercase()?.takeIf(String::isNotBlank),
+                        preferOriginal = false,
+                    ),
+                    "w500",
+                ),
+                cast = buildPeople(people, loadedCredits, mediaType, language, names),
+                crew = buildCrew(people, loadedCredits, mediaType, language, names),
+                directors = directors,
+                writers = buildWriters(loadedCredits, mediaType, directors.isNotEmpty(), language, names),
+                trailers = trailers.await(),
+                moreLikeThis = moreLikeThis.await() ?: MoreLikeThisPage(),
+                collectionName = collection.await()?.first ?: loadedDetails?.belongsToCollection?.name?.trim()
+                    ?.takeIf(String::isNotBlank),
+                collectionItems = collection.await()?.second.orEmpty(),
+                episodes = episodes.await(),
+            )
+            // Not started when nothing needed it; a scope waits for all it holds.
+            details.cancel()
+            fill
+        }
+    }
+
     suspend fun prefetchEnrichment(
         type: String,
         id: String,
@@ -1407,6 +1516,8 @@ object TmdbMetadataService {
         return runCatching {
             json.decodeFromString<T>(com.nuvio.app.core.cache.MetadataCache.fetch(url) { httpGetText(url) })
         }.onFailure { error ->
+            // A lookup that ran out of time is not an empty answer to keep.
+            if (error is CancellationException) throw error
             log.w { "TMDB request failed for $endpoint: ${error.message}" }
         }.getOrNull()
     }

@@ -2,13 +2,13 @@ package com.nuvio.app.features.catalog
 
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.withCustomPosterUrls
+import com.nuvio.app.features.aiometadata.AioMetadataIntegration
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.details.MoreLikeThisSource
 import com.nuvio.app.features.simkl.SimklRelatedRepository
 import com.nuvio.app.features.details.MoreLikeThisPage
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.tmdb.TmdbMetadataService
-import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.trakt.TraktRelatedRepository
 import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
 import com.nuvio.app.features.collection.catalogRouteKey
@@ -263,12 +263,11 @@ private suspend fun fetchMoreLikeThisCatalogPage(
         )
 
         MoreLikeThisSource.TMDB -> {
-            TmdbSettingsRepository.ensureLoaded()
             TmdbMetadataService.fetchMoreLikeThisPage(
                 itemId = target.itemId,
                 itemType = target.itemType,
                 page = page,
-                settings = TmdbSettingsRepository.snapshot(),
+                settings = AioMetadataIntegration.tmdbSettings(),
             )
         }
 

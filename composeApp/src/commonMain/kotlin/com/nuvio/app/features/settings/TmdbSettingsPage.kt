@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.aiometadata.AioMetadataIntegration
 import com.nuvio.app.features.tmdb.TmdbSettings
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbTitleLanguage
@@ -70,7 +71,8 @@ internal fun LazyListScope.tmdbSettingsContent(
     isTablet: Boolean,
     settings: TmdbSettings,
 ) {
-    val enrichmentControlsEnabled = settings.enabled
+    // With AIOMetadata used everywhere these choose what TMDB may add to its results.
+    val enrichmentControlsEnabled = settings.enabled || AioMetadataIntegration.isActive()
 
     item {
         SettingsSection(
