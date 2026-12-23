@@ -5,15 +5,21 @@ import com.nuvio.app.core.poster.CustomPosterScreen
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioShelfSectionHeader
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.features.cinema.CinemaGridDeck
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleRows
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -115,6 +121,7 @@ internal suspend fun loadServerShelves(): List<LibraryServerShelf> = coroutineSc
 
 internal fun LazyListScope.serverLibraryContent(
     shelves: List<LibraryServerShelf>?,
+    listState: LazyListState,
     layoutMode: LibraryLayoutMode,
     columns: Int,
     watchedKeys: Set<String>,
@@ -147,11 +154,13 @@ internal fun LazyListScope.serverLibraryContent(
             )
         }
 
-        else -> shelves.forEach { shelf ->
+        else -> shelves.forEachIndexed { shelfIndex, shelf ->
             val section = shelf.section
             if (section != null && section.items.isNotEmpty() && layoutMode == LibraryLayoutMode.VERTICAL) {
                 serverShelfGrid(
                     section = section,
+                    listState = listState,
+                    headers = shelves.take(shelfIndex).sumOf { it.gridItemCount(columns) } + 1,
                     columns = columns,
                     watchedKeys = watchedKeys,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -185,8 +194,42 @@ internal fun LazyListScope.serverLibraryContent(
     }
 }
 
+private fun serverGridDeckSource(sectionKey: String): String = "server-grid:$sectionKey"
+
+/** How many list items a shelf takes up in [serverLibraryContent], laid out as a grid. */
+private fun LibraryServerShelf.gridItemCount(columns: Int): Int {
+    val titles = section?.items?.size ?: 0
+    return when {
+        titles > 0 -> 1 + (titles + columns - 1) / columns
+        failure != null -> 1
+        else -> 0
+    }
+}
+
+/** For the vertical layout, which has all shelves as grids in one list. */
+@Composable
+internal fun ServerGridReturnScrollEffects(shelves: List<LibraryServerShelf>, columns: Int, listState: LazyListState) {
+    var itemsAbove = 0
+    for (shelf in shelves) {
+        val section = shelf.section?.takeIf { it.items.isNotEmpty() }
+        if (section != null) {
+            val headers = itemsAbove + 1
+            key(section.key) {
+                CinemaReturnScrollEffect(serverGridDeckSource(section.key), listState) { posterKey ->
+                    val index = section.items.indexOfFirst { it.stableKey() == posterKey }
+                    if (index >= 0) headers + index / columns else -1
+                }
+            }
+        }
+        itemsAbove += shelf.gridItemCount(columns)
+    }
+}
+
 private fun LazyListScope.serverShelfGrid(
     section: HomeCatalogSection,
+    listState: LazyListState,
+    /** The list items before the grid's rows, its own header included. */
+    headers: Int,
     columns: Int,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
@@ -217,6 +260,13 @@ private fun LazyListScope.serverShelfGrid(
             onPosterLongClick = onPosterLongClick,
             useAioArtwork = rememberAioMetadataEverywhere(),
             aioArtworkScreen = CustomPosterScreen.LIBRARY,
+            deck = remember(section.key, section.items, listState, headers) {
+                CinemaGridDeck(
+                    source = serverGridDeckSource(section.key),
+                    visibleRows = { listState.fullyVisibleRows(headers) },
+                    titles = { section.items },
+                )
+            },
         )
     }
 }

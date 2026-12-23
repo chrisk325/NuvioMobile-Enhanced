@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.cinema.CinemaDeckHolder
+import com.nuvio.app.features.cinema.offerAgain
 import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
@@ -48,6 +50,8 @@ internal typealias ContentPlayAction = (
 internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> Unit {
     val scope = rememberCoroutineScope()
     return { preview ->
+        // Kept by this click while the id is looked up, however long that takes.
+        val deck = CinemaDeckHolder.consume()
         scope.launch {
             val resolvedId = if (preview.id.startsWith("tmdb:")) {
                 val tmdbId = preview.id.removePrefix("tmdb:").toIntOrNull()
@@ -61,6 +65,7 @@ internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> U
             } else {
                 preview.id
             }
+            deck?.offerAgain()
             navController.openPreview(preview.copy(id = resolvedId))
         }
     }
@@ -78,6 +83,8 @@ internal fun DetailsDestination(
     onPlayFromStart: ContentPlayAction,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    /** The title on show, when the page has been swiped from the one it was opened for. */
+    shownRoute: DetailRoute = route,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val onOpenMeta = rememberOpenMeta(navController)
@@ -86,10 +93,10 @@ internal fun DetailsDestination(
     val writerRole = stringResource(Res.string.person_role_writer)
     val creatorRole = stringResource(Res.string.person_role_creator)
     MetaDetailsScreen(
-        type = route.type,
-        id = route.id,
-        initialSeasonNumber = route.initialSeasonNumber,
-        initialEpisodeNumber = route.initialEpisodeNumber,
+        type = shownRoute.type,
+        id = shownRoute.id,
+        initialSeasonNumber = shownRoute.initialSeasonNumber,
+        initialEpisodeNumber = shownRoute.initialEpisodeNumber,
         onBack = onBack,
         onPlay = onPlay,
         onPlayManually = onPlayManually,
@@ -149,7 +156,7 @@ internal fun DetailsDestination(
                         entityKind = entityKind,
                         entityId = tmdbId,
                         entityName = company.name,
-                        sourceType = route.type,
+                        sourceType = shownRoute.type,
                     ),
                 )
             }

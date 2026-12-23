@@ -723,6 +723,8 @@
     <string name="settings_aiometadata_list_remove">Remove</string>
     <string name="compose_settings_page_omdb">OMDb Ratings</string>
     <string name="compose_settings_page_meta_screen">Detail Page</string>
+    <string name="settings_layout_cinema_layout">Cinema Layout</string>
+    <string name="settings_layout_cinema_layout_description">Open titles as a card that grows out of the poster. Swipe sideways for the next title, scroll down for the full page.</string>
     <string name="settings_appearance_section_detail_page">DETAIL PAGE</string>
     <string name="compose_settings_page_notifications">Notifications</string>
     <string name="compose_settings_page_playback">Playback</string>

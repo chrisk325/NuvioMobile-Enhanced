@@ -63,6 +63,8 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.SeriesPrimaryAction
 import com.nuvio.app.features.details.seriesPrimaryAction
 import com.nuvio.app.features.details.sortedPlayableEpisodes
+import com.nuvio.app.features.cinema.CinemaDeckFeed
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -120,6 +122,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -1155,7 +1158,12 @@ fun HomeScreen(
                                     trailerStartUnmuted = homeSettingsUiState.heroTrailerStartUnmuted,
                                     showImdbRating = homeHeroState.showImdbRating,
                                     showMdbListRatings = homeHeroState.showMdbListRatings,
-                                    onItemClick = onPosterClick,
+                                    onItemClick = onPosterClick?.let { openTitle ->
+                                        { item ->
+                                            offerCinemaDeck(source = null, opened = item) { homeHeroState.items }
+                                            openTitle(item)
+                                        }
+                                    },
                                     onActiveArtworkChange = onActiveHeroArtworkChange,
                                     onReachedLastItem = HomeRepository::loadNextHeroBatch,
                                 )
@@ -1358,6 +1366,7 @@ fun HomeScreen(
                                                 null
                                             },
                                             isRefreshing = isRowRefreshing,
+                                            deckFeed = ::homeRowDeckFeed,
                                         )
                                     }
                                 }
@@ -1392,6 +1401,7 @@ private fun LazyListScope.homeContinueWatchingSections(
             HomeContinueWatchingSection(
                 items = continueWatchingItems,
                 dataSourceKey = dataSourceKey,
+                deckSource = HOME_CONTINUE_WATCHING_SECTION_KEY,
                 style = preferences.style,
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,
                 blurNextUp = preferences.blurNextUp,
@@ -1411,6 +1421,7 @@ private fun LazyListScope.homeContinueWatchingSections(
             HomeContinueWatchingSection(
                 items = nextUpItems,
                 dataSourceKey = dataSourceKey,
+                deckSource = HOME_NEXT_UP_SECTION_KEY,
                 style = preferences.style,
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,
                 blurNextUp = preferences.blurNextUp,
@@ -1431,6 +1442,7 @@ private fun LazyListScope.homeContinueWatchingSections(
             HomeContinueWatchingSection(
                 items = upcomingItems,
                 dataSourceKey = dataSourceKey,
+                deckSource = HOME_UPCOMING_SECTION_KEY,
                 style = preferences.style,
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,
                 blurNextUp = preferences.blurNextUp,
@@ -1962,6 +1974,19 @@ private fun String.nextUpTitleKey(): String? = lowercase().filter { it.isLetterO
 internal fun ContinueWatchingItem.isUpcoming(nowEpochMs: Long = WatchProgressClock.nowEpochMs()): Boolean =
     isNextUp && parseReleaseDateToEpochMs(released)
         ?.let { releaseEpochMs -> releaseEpochMs > nowEpochMs } == true
+
+/** Swiping through the cards of a row's titles loads its next page, as scrolling the row does. */
+private fun homeRowDeckFeed(sectionKey: String): CinemaDeckFeed? {
+    fun HomeUiState.row(): HomeCatalogSection? = sections.firstOrNull { it.key == sectionKey }
+    if (HomeRepository.uiState.value.row()?.nextSkip == null) return null
+    return CinemaDeckFeed(
+        state = HomeRepository.uiState.map { state ->
+            val row = state.row()
+            CinemaDeckFeed.State(titles = row?.items.orEmpty(), nextPage = row?.nextSkip)
+        },
+        loadMore = { HomeRepository.loadMoreSection(sectionKey) },
+    )
+}
 
 internal fun ContinueWatchingClickAction.opensDetails(
     item: ContinueWatchingItem,

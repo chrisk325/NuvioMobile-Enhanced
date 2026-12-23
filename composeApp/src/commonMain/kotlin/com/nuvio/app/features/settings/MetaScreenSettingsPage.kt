@@ -63,6 +63,7 @@ import com.nuvio.app.features.details.MetaScreenSectionItem
 import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
+import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
@@ -164,6 +165,8 @@ internal fun LazyListScope.metaScreenSettingsContent(
                         title = stringResource(Res.string.settings_meta_poster_transition),
                         description = stringResource(Res.string.settings_meta_poster_transition_description),
                         checked = uiState.posterTransitionEnabled,
+                        // Cinema Layout brings its own transition from the poster.
+                        enabled = !uiState.cinemaLayoutEnabled || LocalUseNativeNavigation.current,
                         isTablet = isTablet,
                         onCheckedChange = MetaScreenSettingsRepository::setPosterTransitionEnabled,
                     )

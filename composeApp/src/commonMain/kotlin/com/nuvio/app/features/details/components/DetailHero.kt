@@ -89,6 +89,8 @@ fun DetailHero(
     onHeroTrailerReady: () -> Unit = {},
     onHeroTrailerEnded: () -> Unit = {},
     onHeroTrailerError: () -> Unit = {},
+    /** False keeps the backdrop centered and still, for a hero that only stands in for the page's. */
+    panEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
@@ -144,11 +146,21 @@ fun DetailHero(
                         var backdropAspect by remember(imageUrl) { mutableStateOf(DefaultBackdropAspect) }
                         val panBias = rememberBackdropPanBias(
                             key = imageUrl,
-                            enabled = panBackdrop && backdropFocus.isResolved && !heroTrailerReady,
+                            enabled = panBackdrop && panEnabled && backdropFocus.isResolved && !heroTrailerReady,
                         )
                         val containerWidth = heroContainerWidth
                         val panWidth = maxOf(containerWidth, heroHeight * backdropAspect)
                         val panOverflowPx = with(LocalDensity.current) { (panWidth - containerWidth).toPx() }
+                        // A stand-in has other artwork under its backdrop, so the backdrop dissolves in over it.
+                        val dissolve = if (panEnabled) {
+                            null
+                        } else {
+                            animateFloatAsState(
+                                targetValue = backdropFocus.revealAlpha,
+                                animationSpec = NuvioMotion.standard(),
+                                label = "detail_hero_backdrop_dissolve",
+                            )
+                        }
                         AsyncImage(
                             model = imageUrl,
                             contentDescription = meta.name,
@@ -161,7 +173,7 @@ fun DetailHero(
                                 .height(heroHeight)
                                 .heroStretchZoom(stretchPx)
                                 .graphicsLayer {
-                                    alpha = backdropFocus.revealAlpha
+                                    alpha = dissolve?.value ?: backdropFocus.revealAlpha
                                     translationY = scrollOffset() * 0.5f
                                     // bias -1 shows the left edge, 1 the right edge.
                                     translationX = if (panBackdrop) -panBias.value * panOverflowPx / 2f else 0f
@@ -367,7 +379,7 @@ private const val DefaultBackdropAspect = 16f / 9f
 
 private const val BackdropPanSweepMillis = 12_000
 
-private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
+internal fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
         (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
     } else {

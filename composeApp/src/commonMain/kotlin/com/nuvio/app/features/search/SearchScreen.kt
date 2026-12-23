@@ -53,6 +53,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
@@ -83,9 +84,13 @@ import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.firstEnabledManifestError
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
+import com.nuvio.app.features.cinema.CinemaGridDeck
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleRows
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
+import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
@@ -353,6 +358,21 @@ fun SearchScreen(
             )
         }
 
+        val showsRecentSearches = query.isBlank() && isSearchFocused && recentSearches.isNotEmpty()
+        val itemsAboveDiscover by rememberUpdatedState(if (showsRecentSearches) 1 else 0)
+        val discoverDeck = remember(listState) {
+            CinemaGridDeck(
+                source = DiscoverDeckSource,
+                visibleRows = { listState.fullyVisibleRows(headers = itemsAboveDiscover) },
+                feed = ::discoverDeckFeed,
+                titles = ::discoverTitles,
+            )
+        }
+        CinemaReturnScrollEffect(source = DiscoverDeckSource, state = listState) { posterKey ->
+            val index = if (query.isBlank()) discoverUiState.items.indexOfFirst { it.stableKey() == posterKey } else -1
+            if (index >= 0) itemsAboveDiscover + index / discoverColumns else -1
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             NuvioScreen(
                 horizontalPadding = 0.dp,
@@ -364,7 +384,7 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (query.isBlank()) {
-                    if (isSearchFocused && recentSearches.isNotEmpty()) {
+                    if (showsRecentSearches) {
                         item(key = "recent_searches") {
                             SearchRecentSection(
                                 recentSearches = recentSearches,
@@ -393,6 +413,7 @@ fun SearchScreen(
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         onPosterClick = onPosterClick,
                         onPosterLongClick = onPosterLongClick,
+                        deck = discoverDeck,
                     )
                 } else {
                     val normalizedQuery = query.trim()

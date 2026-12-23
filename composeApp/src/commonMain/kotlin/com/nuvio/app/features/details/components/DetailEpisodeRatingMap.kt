@@ -40,11 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +70,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.absoluteValue
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import androidx.compose.ui.unit.toSize
 
 private enum class RatingMapSource(val label: String) {
     IMDB("IMDb"),
@@ -470,7 +469,13 @@ private fun RatingMapCellView(
                     placement[0]?.takeIf { it.isAttached }?.let { placed ->
                         PosterZoomAnchorHolder.stash(
                             PosterZoomAnchor(
-                                boundsInRoot = Rect(placed.positionInRoot(), placed.size.toSize()),
+                                // Both corners, as the page may be shown scaled down.
+                                boundsInRoot = Rect(
+                                    topLeft = placed.localToRoot(Offset.Zero),
+                                    bottomRight = placed.localToRoot(
+                                        Offset(placed.size.width.toFloat(), placed.size.height.toFloat()),
+                                    ),
+                                ),
                                 imageUrl = null,
                                 cornerRadius = RatingMapCellRadius,
                                 previewAspectRatio = 16f / 9f,

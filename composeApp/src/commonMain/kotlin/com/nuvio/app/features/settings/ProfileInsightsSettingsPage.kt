@@ -113,6 +113,7 @@ import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaLookupOutcome
 import com.nuvio.app.features.details.MetaDetails
@@ -1061,6 +1062,9 @@ private fun ProfileInsightCollectionSheet(
                         onClick = onPosterClick?.let { callback ->
                             { preview ->
                                 onDismiss()
+                                offerCinemaDeck(source = null, opened = preview) {
+                                    collection.items.mapNotNull { it.toMetaPreview() }
+                                }
                                 callback(preview)
                             }
                         },
@@ -1069,6 +1073,20 @@ private fun ProfileInsightCollectionSheet(
             }
         }
     }
+}
+
+/** The title a tile opens, with the artwork known so far; null if the tile can't be opened. */
+private fun ProfileInsightPosterItem.toMetaPreview(): MetaPreview? {
+    val type = lookupType?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val id = lookupId?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    return MetaPreview(
+        id = id,
+        type = type,
+        name = title,
+        poster = imageUrl?.trim()?.takeIf { it.isNotBlank() }
+            ?: profileCachedMeta(type, id).profileMetaArtworkUrl(),
+        releaseInfo = releaseInfo,
+    )
 }
 
 @Composable

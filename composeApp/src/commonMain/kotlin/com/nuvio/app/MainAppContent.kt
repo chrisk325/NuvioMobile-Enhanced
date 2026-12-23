@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -60,9 +61,15 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import com.nuvio.app.core.ui.LocalPosterClickAnchor
+import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.cinema.CinemaDeck
+import com.nuvio.app.features.cinema.CinemaDeckHolder
+import com.nuvio.app.features.cinema.CinemaDetailsHost
+import com.nuvio.app.features.cinema.CinemaNavigationState
+import com.nuvio.app.features.cinema.offerAgain
 import com.nuvio.app.navigation.PosterNavigationState
 import com.nuvio.app.navigation.posterNavigationEntry
 import com.nuvio.app.core.auth.AuthRepository
@@ -258,21 +265,48 @@ internal fun MainAppContent(
             MetaScreenSettingsRepository.ensureLoaded()
             MetaScreenSettingsRepository.uiState
         }.collectMappedAsState { it.posterTransitionEnabled }
+        val cinemaNavigation = remember(navBackStack) {
+            CinemaNavigationState.shared.apply { retain(navBackStack.filterIsInstance<DetailRoute>().toSet()) }
+        }
+        val cinemaLayoutEnabled by remember { MetaScreenSettingsRepository.uiState }
+            .collectMappedAsState { it.cinemaLayoutEnabled }
+        // Details cards need the page they open from to stay below them, which SwiftUI's stack can't do.
+        val cinemaEnabled = cinemaLayoutEnabled && onNavigate == null
         val posterNavigationEnabled = supportsPosterNavigationMotion &&
-            posterTransitionEnabled && onNavigate == null
+            posterTransitionEnabled && onNavigate == null && !cinemaEnabled
+        /** For pages on [OpaqueAppSurfaces]; the others let the app's background image through. */
+        val opaquePageMotion = if (cinemaEnabled) CinemaPageTransition.metadata else PageSlideTransition.metadata
+        val pageMotion = if (cinemaEnabled && LocalAppBackgroundActive.current) {
+            CinemaPageTransition.seeThroughMetadata
+        } else {
+            opaquePageMotion
+        }
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->
+                if (key is DetailRoute) cinemaNavigation.dispose(key)
                 if (key is AppRoute) disposeRoute(key)
             }
         }
-        val navController = remember(navBackStack, onNavigate, onGoBack, onReplace, posterNavigationEnabled) {
+        // Pages keep the navigator they were first shown with, so it looks up the current mode itself.
+        val currentCinemaEnabled by rememberUpdatedState(cinemaEnabled)
+        val currentPosterNavigationEnabled by rememberUpdatedState(posterNavigationEnabled)
+        val navController = remember(navBackStack, onNavigate, onGoBack, onReplace) {
             NuvioNavigator(
                 backStack = navBackStack,
                 onExternalNavigate = onNavigate,
                 onExternalBack = onGoBack,
                 onExternalReplace = onReplace,
-                onLocalNavigate = if (posterNavigationEnabled) posterNavigation::navigate else null,
-                onLocalPop = if (posterNavigationEnabled) posterNavigation::clear else null,
+                onLocalNavigate = { from, to ->
+                    when {
+                        currentCinemaEnabled -> cinemaNavigation.navigate(from, to)
+                        currentPosterNavigationEnabled -> posterNavigation.navigate(from, to)
+                    }
+                },
+                onLocalPop = {
+                    if (currentPosterNavigationEnabled) posterNavigation.clear()
+                    (navBackStack.lastOrNull() as? DetailRoute)?.let(cinemaNavigation::pop)
+                },
+                onLocalReopen = { route -> currentCinemaEnabled && cinemaNavigation.reopen(route) },
             )
         }
         val appUpdaterController = rememberAppUpdaterController()
@@ -325,6 +359,8 @@ internal fun MainAppContent(
         val overlayGlassBackdrop = rememberNuvioSheetBackdrop()
         var selectedContinueWatchingForActions by remember { mutableStateOf<ContinueWatchingItem?>(null) }
         var selectedContinueWatchingZoomAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
+        // The held title's row, for the menu's way to the details page.
+        var selectedContinueWatchingDeck by remember { mutableStateOf<CinemaDeck?>(null) }
         val libraryDisintegrationRequests = remember { DisintegrationRequestController<String>() }
         val continueWatchingDisintegrationRequests = remember { DisintegrationRequestController<String>() }
         var requestedSettingsPageName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1556,6 +1592,8 @@ internal fun MainAppContent(
                     ),
                 )
             } else {
+                // The row offers its titles on every click; this one doesn't open a page.
+                CinemaDeckHolder.consume()
                 openContinueWatching(item, false, false)
             }
         }
@@ -1592,6 +1630,7 @@ internal fun MainAppContent(
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             val zoomAnchor = PosterZoomAnchorHolder.consume()
             selectedContinueWatchingZoomAnchor = zoomAnchor
+            selectedContinueWatchingDeck = CinemaDeckHolder.consume()
             selectedContinueWatchingForActions = item
         }
 
@@ -1686,7 +1725,11 @@ internal fun MainAppContent(
             SharedTransitionLayout {
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides settingsRouteBottomOverlay,
-                    LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
+                    LocalPosterClickAnchor provides when {
+                        cinemaEnabled -> cinemaNavigation::prepare
+                        posterNavigationEnabled -> posterNavigation::prepare
+                        else -> null
+                    },
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
@@ -1708,7 +1751,8 @@ internal fun MainAppContent(
                     MainTabsDestination(
                         selectedTab = selectedTab,
                         initialHomeReady = initialHomeReady,
-                        rootRouteActive = currentRoute is TabsRoute,
+                        // Below a details card the bar stays in place; the card opens over it and closes back onto it.
+                        rootRouteActive = cinemaEnabled || currentRoute is TabsRoute,
                         useTabletFloatingTabBar = useTabletFloatingTabBar,
                         useNativeNavigation = useNativeNavigation,
                         useNativeTabBar = useNativeTabBar,
@@ -1896,10 +1940,13 @@ internal fun MainAppContent(
                         onAddProfileRequested = onSwitchProfile,
                     )
                 }
-                entry<DetailRoute>(metadata = PageSlideTransition.metadata) { route ->
-                    OpaqueAppSurfaces {
+                entry<DetailRoute>(
+                    metadata = if (cinemaEnabled) CinemaPageTransition.detailsMetadata else opaquePageMotion,
+                ) { route ->
+                    val details: @Composable (DetailRoute) -> Unit = { shownRoute ->
                         DetailsDestination(
                             route = route,
+                            shownRoute = shownRoute,
                             navController = navController,
                             onPlay = onPlay,
                             onPlayManually = onPlayManually,
@@ -1910,8 +1957,25 @@ internal fun MainAppContent(
                             animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                         )
                     }
+                    OpaqueAppSurfaces {
+                        if (cinemaEnabled) {
+                            val session = remember(route) { cinemaNavigation.session(route) }
+                            // The same title further down the stack keeps its own scroll position.
+                            key(session.ordinal) {
+                                CinemaDetailsHost(
+                                    route = route,
+                                    session = session,
+                                    navController = navController,
+                                    onBack = rememberGuardedPopBackStack(navController, route),
+                                    page = details,
+                                )
+                            }
+                        } else {
+                            details(route)
+                        }
+                    }
                 }
-                entry<PersonDetailRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<PersonDetailRoute>(metadata = opaquePageMotion) { route ->
                     OpaqueAppSurfaces {
                         PersonDestination(
                             route = route,
@@ -1921,10 +1985,10 @@ internal fun MainAppContent(
                         )
                     }
                 }
-                entry<EntityBrowseRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<EntityBrowseRoute>(metadata = pageMotion) { route ->
                     EntityDestination(route = route, navController = navController)
                 }
-                entry<StreamRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<StreamRoute>(metadata = opaquePageMotion) { route ->
                     OpaqueAppSurfaces {
                         StreamDestination(
                             route = route,
@@ -1985,29 +2049,29 @@ internal fun MainAppContent(
                     }
                     }
                 }
-                entry<CatalogRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<CatalogRoute>(metadata = pageMotion) { route ->
                     CatalogDestination(
                         route = route,
                         navController = navController,
                         onPosterLongClick = openPosterActions,
                     )
                 }
-                entry<HomescreenSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<HomescreenSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         HomescreenSettingsScreen(onBack = onBack)
                     }
                 }
-                entry<MetaScreenSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<MetaScreenSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         MetaScreenSettingsScreen(onBack = onBack)
                     }
                 }
-                entry<ContinueWatchingSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<ContinueWatchingSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         ContinueWatchingSettingsScreen(onBack = onBack)
                     }
                 }
-                entry<SettingsPageRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<SettingsPageRoute>(metadata = pageMotion) { route ->
                     SettingsRootDestination(
                         route = route,
                         navController = navController,
@@ -2023,7 +2087,7 @@ internal fun MainAppContent(
                         onEditProfile = pushEditProfile,
                     )
                 }
-                entry<ProfileEditRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<ProfileEditRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         ProfileEditScreen(
                             profile = ProfileRepository.state.value.activeProfile,
@@ -2032,33 +2096,33 @@ internal fun MainAppContent(
                         )
                     }
                 }
-                entry<DownloadsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<DownloadsRoute>(metadata = pageMotion) { route ->
                     DownloadsDestination(
                         route = route,
                         navController = navController,
                         onOpenDownload = ::openDownloadedItem,
                     )
                 }
-                entry<DownloadShowRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<DownloadShowRoute>(metadata = pageMotion) { route ->
                     DownloadShowDestination(
                         route = route,
                         navController = navController,
                         onOpenDownload = ::openDownloadedItem,
                     )
                 }
-                entry<AddonsSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<AddonsSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         AddonsSettingsScreen(onBack = onBack)
                     }
                 }
                 if (AppFeaturePolicy.pluginsEnabled) {
-                    entry<PluginsSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                    entry<PluginsSettingsRoute>(metadata = pageMotion) { route ->
                         SettingsDestination(route, navController) { onBack ->
                             PluginsSettingsScreen(onBack = onBack)
                         }
                     }
                 }
-                entry<PartyRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<PartyRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         PartyScreen(
                             initialCode = route.code,
@@ -2067,12 +2131,12 @@ internal fun MainAppContent(
                         )
                     }
                 }
-                entry<AccountSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<AccountSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         AccountSettingsScreen(onBack = onBack)
                     }
                 }
-                entry<SupportersContributorsSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<SupportersContributorsSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         if (AppFeaturePolicy.supportersContributorsPageEnabled) {
                             SupportersContributorsSettingsScreen(onBack = onBack)
@@ -2081,37 +2145,37 @@ internal fun MainAppContent(
                         }
                     }
                 }
-                entry<LicensesAttributionsSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<LicensesAttributionsSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         LicensesAttributionsSettingsScreen(onBack = onBack)
                     }
                 }
-                entry<WhatsNewSettingsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<WhatsNewSettingsRoute>(metadata = pageMotion) { route ->
                     SettingsDestination(route, navController) { onBack ->
                         WhatsNewSettingsScreen(onBack = onBack)
                     }
                 }
-                entry<CollectionsRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<CollectionsRoute>(metadata = pageMotion) { route ->
                     CollectionsDestination(
                         route = route,
                         navController = navController,
                         newCollectionTitle = newCollectionTitle,
                     )
                 }
-                entry<CollectionEditorRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<CollectionEditorRoute>(metadata = pageMotion) { route ->
                     CollectionEditorDestination(
                         route = route,
                         navController = navController,
                         useNativeNavigation = useNativeNavigation,
                     )
                 }
-                entry<CollectionEditorPageRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<CollectionEditorPageRoute>(metadata = pageMotion) { route ->
                     CollectionEditorPageDestination(
                         route = route,
                         navController = navController,
                     )
                 }
-                entry<FolderDetailRoute>(metadata = PageSlideTransition.metadata) { route ->
+                entry<FolderDetailRoute>(metadata = pageMotion) { route ->
                     FolderDestination(
                         route = route,
                         navController = navController,
@@ -2123,7 +2187,12 @@ internal fun MainAppContent(
                         { key ->
                             routeDisposalDecorator.register(
                                 key = key,
-                                entry = if (posterNavigationEnabled) {
+                                // The tabs keep their wrapper when Cinema Layout takes over: losing it would
+                                // build them anew just as the first card opens.
+                                entry = if (
+                                    posterNavigationEnabled ||
+                                    key is TabsRoute && cinemaEnabled && supportsPosterNavigationMotion && posterTransitionEnabled
+                                ) {
                                     posterNavigationEntry(key, provider(key), posterNavigation)
                                 } else {
                                     provider(key)
@@ -2413,6 +2482,7 @@ internal fun MainAppContent(
                                             icon = Icons.Default.Info,
                                             label = stringResource(Res.string.cw_action_go_to_details),
                                             onSelected = {
+                                                selectedContinueWatchingDeck?.offerAgain()
                                                 navController.navigate(
                                                     DetailRoute(
                                                         type = item.parentMetaType,
@@ -2479,6 +2549,7 @@ internal fun MainAppContent(
                 onDismiss = { selectedContinueWatchingForActions = null },
                 onOpenDetails = {
                     selectedContinueWatchingForActions?.let { item ->
+                        selectedContinueWatchingDeck?.offerAgain()
                         navController.navigate(
                             DetailRoute(
                                 type = item.parentMetaType,

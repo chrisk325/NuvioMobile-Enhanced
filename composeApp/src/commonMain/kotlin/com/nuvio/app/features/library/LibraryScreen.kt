@@ -3,6 +3,7 @@ package com.nuvio.app.features.library
 import com.nuvio.app.core.ui.rememberNuvioDialogMotion
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
+import com.nuvio.app.core.ui.rememberLookAheadRowState
 import androidx.compose.material.icons.rounded.CalendarMonth
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
@@ -87,6 +88,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -144,8 +146,14 @@ import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.cinema.CinemaGridDeck
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleIndices
+import com.nuvio.app.features.cinema.fullyVisibleRows
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerFavorites
 import com.nuvio.app.features.servers.ServerRepository
@@ -677,6 +685,22 @@ fun LibraryScreen(
                 )
             }
 
+            val gridEntries by rememberUpdatedState(verticalProjection.entries)
+            val gridDeck = remember(listState) {
+                CinemaGridDeck(
+                    source = LibraryGridDeckSource,
+                    visibleRows = { listState.fullyVisibleRows(headers = LibraryGridHeaders) },
+                    titles = { gridEntries.map { entry -> entry.item.toMetaPreview() } },
+                )
+            }
+            CinemaReturnScrollEffect(source = LibraryGridDeckSource, state = listState) { posterKey ->
+                val index = gridEntries.indexOfFirst { it.item.toMetaPreview().stableKey() == posterKey }
+                if (index >= 0) LibraryGridHeaders + index / gridColumns else -1
+            }
+            if (sourceMode == LibraryViewMode.Servers && displaySettings.serverLayoutMode == LibraryLayoutMode.VERTICAL) {
+                serverShelves?.let { ServerGridReturnScrollEffects(it, gridColumns, listState) }
+            }
+
             LibraryServerPullToRefresh(
                 enabled = sourceMode == LibraryViewMode.Servers,
                 isRefreshing = serverShelvesRefreshing,
@@ -730,6 +754,7 @@ fun LibraryScreen(
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(
                     shelves = serverShelves,
+                    listState = listState,
                     layoutMode = displaySettings.serverLayoutMode,
                     columns = gridColumns,
                     watchedKeys = watchedUiState.watchedKeys,
@@ -859,6 +884,7 @@ fun LibraryScreen(
                                 posterPattern = effectivePosterPattern,
                                 onPosterClick = onPosterClick,
                                 onPosterLongClick = onPosterLongClick,
+                                deck = gridDeck,
                             )
                         }
                     }
@@ -1713,6 +1739,11 @@ private fun CloudSkeletonBlock(
     )
 }
 
+private const val LibraryGridDeckSource = "library-grid"
+
+/** The saved library's controls come before its rows of posters. */
+private const val LibraryGridHeaders = 1
+
 @Composable
 private fun LibraryReleaseCalendarPanel(
     events: List<LibraryCalendarEvent>,
@@ -1742,13 +1773,20 @@ private fun LibraryReleaseCalendarPanel(
     val eventsByDate = remember(events) { events.groupBy { event -> event.date.iso } }
 
     val selectedEvents = eventsByDate[selectedDateIso].orEmpty()
+    val offerDayDeck: (LibraryCalendarEvent) -> Unit = { event ->
+        offerCinemaDeck(source = null, opened = event.item.toMetaPreview()) {
+            selectedEvents.map { it.item.toMetaPreview() }
+        }
+    }
     val handleEventClick: ((LibraryCalendarEvent) -> Unit)? = when {
         onCalendarEpisodeClick != null -> { event ->
             onDismiss()
+            offerDayDeck(event)
             onCalendarEpisodeClick(event.item, event.seasonNumber, event.episodeNumber)
         }
         onPosterClick != null -> { event ->
             onDismiss()
+            offerDayDeck(event)
             onPosterClick(event.item)
         }
         else -> null
@@ -2169,6 +2207,12 @@ private fun LazyListScope.librarySections(
         items = displaySections,
         key = { section -> "library-horizontal:${section.type}" },
     ) { section ->
+        val rowState = rememberLookAheadRowState()
+        val deckSource = "library:${section.type}"
+        CinemaReturnScrollEffect(source = deckSource, state = rowState) { posterKey ->
+            section.previewEntries.indexOfFirst { it.item.toMetaPreview().stableKey() == posterKey }
+        }
+        val currentEntries by rememberUpdatedState(section.previewEntries)
         NuvioShelfSection(
             title = localizedLibrarySectionTitle(section.type, section.displayTitle),
             entries = section.previewEntries,
@@ -2182,6 +2226,7 @@ private fun LazyListScope.librarySections(
             viewAllPillSize = NuvioViewAllPillSize.Compact,
             key = { entry -> entry.globalKey },
             animatePlacement = true,
+            state = rowState,
         ) { entry ->
             val item = entry.item
             val addonArtwork = rememberAddonArtwork(type = item.type, id = item.id)
@@ -2203,7 +2248,18 @@ private fun LazyListScope.librarySections(
                         item = posterItem,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     ),
-                    onClick = if (entry.exiting) null else onPosterClick?.let { { it(item) } },
+                    onClick = if (entry.exiting) null else onPosterClick?.let { openTitle ->
+                        {
+                            offerCinemaDeck(
+                                source = deckSource,
+                                opened = item.toMetaPreview(),
+                                visible = rowState::fullyVisibleIndices,
+                            ) {
+                                currentEntries.filterNot { it.exiting }.map { it.item.toMetaPreview() }
+                            }
+                            openTitle(item)
+                        }
+                    },
                     onLongClick = if (entry.exiting || entrySource == null) {
                         null
                     } else {

@@ -24,6 +24,10 @@ import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.PosterRowImagePrefetchEffect
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.features.cinema.CinemaDeckFeed
+import com.nuvio.app.features.cinema.CinemaReturnScrollEffect
+import com.nuvio.app.features.cinema.fullyVisibleIndices
+import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
@@ -32,7 +36,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
 @Composable
-fun HomeCatalogRowSection(
+internal fun HomeCatalogRowSection(
     section: HomeCatalogSection,
     modifier: Modifier = Modifier,
     entries: List<MetaPreview> = section.items,
@@ -46,6 +50,8 @@ fun HomeCatalogRowSection(
     onLoadMore: (() -> Unit)? = null,
     onRefreshClick: (() -> Unit)? = null,
     isRefreshing: Boolean = false,
+    /** For a row that loads more titles in place: its feed, by its key. Asked for when a title is opened. */
+    deckFeed: ((sectionKey: String) -> CinemaDeckFeed?)? = null,
 ) {
     if (sectionPadding != null) {
         HomeCatalogRowSectionContent(
@@ -62,6 +68,7 @@ fun HomeCatalogRowSection(
             onLoadMore = onLoadMore,
             onRefreshClick = onRefreshClick,
             isRefreshing = isRefreshing,
+            deckFeed = deckFeed,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -79,6 +86,7 @@ fun HomeCatalogRowSection(
                 onLoadMore = onLoadMore,
                 onRefreshClick = onRefreshClick,
                 isRefreshing = isRefreshing,
+                deckFeed = deckFeed,
             )
         }
     }
@@ -99,9 +107,16 @@ private fun HomeCatalogRowSectionContent(
     onLoadMore: (() -> Unit)?,
     onRefreshClick: (() -> Unit)?,
     isRefreshing: Boolean,
+    deckFeed: ((sectionKey: String) -> CinemaDeckFeed?)?,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val rowState = rememberLookAheadRowState()
+    val sectionKey = section.key
+    CinemaReturnScrollEffect(source = sectionKey, state = rowState) { posterKey ->
+        entries.indexOfFirst { it.stableKey() == posterKey }
+    }
+    // Read on click only, so that a page added to the row doesn't recompose the cards it already has.
+    val currentEntries by rememberUpdatedState(entries)
     // With AIOMetadata used everywhere, rows from other addons show its artwork.
     val aioEverywhere = rememberAioMetadataEverywhere()
     val useAioArtwork = aioEverywhere && section.target.takesAioArtwork()
@@ -165,7 +180,17 @@ private fun HomeCatalogRowSectionContent(
                 item = item,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
             ),
-            onClick = onPosterClick?.let { { it(item) } },
+            onClick = onPosterClick?.let { openTitle ->
+                {
+                    offerCinemaDeck(
+                        source = sectionKey,
+                        opened = item,
+                        visible = rowState::fullyVisibleIndices,
+                        feed = deckFeed?.let { feedOf -> { feedOf(sectionKey) } },
+                    ) { currentEntries }
+                    openTitle(item)
+                }
+            },
             onLongClick = onPosterLongClick?.let { { it(item) } },
             usePosterCache = usePosterCache,
         )

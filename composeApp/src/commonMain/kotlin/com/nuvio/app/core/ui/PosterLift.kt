@@ -30,10 +30,12 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
+import com.nuvio.app.features.cinema.CinemaCard
+import com.nuvio.app.features.cinema.LocalCinemaCard
+import com.nuvio.app.features.cinema.PosterLiftRegistry
 import kotlinx.coroutines.launch
 
 /** How far a poster shrinks while it is held down. */
@@ -61,8 +63,16 @@ internal class PosterPlacement {
 internal class PosterLiftSource(
     private val graphicsContext: GraphicsContext,
     internal val placement: PosterPlacement = PosterPlacement(),
+    /** Names the title the card shows, so that a closing details card can find its way back to it. */
+    val posterKey: String? = null,
+    /** The details card whose page the poster is on, if any. */
+    val owner: CinemaCard? = null,
 ) : RememberObserver {
     val layer = graphicsContext.createGraphicsLayer()
+
+    /** [bounds], but null once the card has left the screen. */
+    val liveBounds: Rect?
+        get() = if (placement.coordinates?.isAttached == true) bounds else null
 
     /**
      * The card's place on screen is worked out only when it is asked for (on a click or a long
@@ -75,12 +85,12 @@ internal class PosterLiftSource(
     val bounds: Rect?
         get() {
             val current = placement.coordinates?.takeIf { it.isAttached } ?: return lastBounds
-            val position = current.positionInRoot()
+            // Both corners, as a card can sit on a page that is itself shown scaled down.
             return Rect(
-                left = position.x,
-                top = position.y,
-                right = position.x + current.size.width,
-                bottom = position.y + current.size.height,
+                topLeft = current.localToRoot(Offset.Zero),
+                bottomRight = current.localToRoot(
+                    Offset(current.size.width.toFloat(), current.size.height.toFloat()),
+                ),
             ).also { lastBounds = it }
         }
 
@@ -104,10 +114,12 @@ internal class PosterLiftSource(
 
     override fun onRemembered() {
         rememberCount++
+        if (rememberCount == 1) PosterLiftRegistry.add(this)
     }
 
     override fun onForgotten() {
         rememberCount--
+        if (rememberCount == 0) PosterLiftRegistry.remove(this)
         if (rememberCount == 0 && !isLifted) release()
     }
 
@@ -131,10 +143,15 @@ internal fun Modifier.posterCardClickable(
     onPress: (() -> Unit)? = null,
     /** False for a card whose click does not open a title, so it takes no part in that transition. */
     opensPoster: Boolean = true,
+    /** The stable key of the title the card shows, if it opens one. See [PosterLiftSource.posterKey]. */
+    posterKey: String? = null,
 ): Modifier {
     val graphicsContext = LocalGraphicsContext.current
     val placement = remember { PosterPlacement() }
-    val source = remember(graphicsContext, zoomImageUrl) { PosterLiftSource(graphicsContext, placement) }
+    val owner = LocalCinemaCard.current
+    val source = remember(graphicsContext, zoomImageUrl, posterKey, owner) {
+        PosterLiftSource(graphicsContext, placement, posterKey, owner)
+    }
     val onPosterClickAnchor = LocalPosterClickAnchor.current.takeIf { opensPoster }
     val interactive = onClick != null || onLongClick != null
     val interactionSource = remember { MutableInteractionSource() }

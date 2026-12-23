@@ -9,6 +9,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -61,6 +62,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -70,7 +72,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -117,6 +121,8 @@ import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.features.downloads.DownloadsSettingsRepository
+import com.nuvio.app.features.cinema.CinemaCard
+import com.nuvio.app.features.cinema.LocalCinemaCard
 import com.nuvio.app.features.details.components.DetailActions
 import com.nuvio.app.features.details.components.CommentDetailSheet
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
@@ -195,7 +201,9 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -244,6 +252,16 @@ fun MetaDetailsScreen(
     // The card the title was opened from stands in while its details load.
     val listedPreview = remember(type, id) { MetaDetailsRepository.listedPreview(type, id) }
     var listedPlaceholderShown by remember(type, id) { mutableStateOf(false) }
+    val cinemaCard = LocalCinemaCard.current
+    val overscanBottom = cinemaCard?.overscanBottom ?: 0.dp
+    // In a card the page is see-through until its hero has artwork to show, then fades in over the
+    // stand-in the card draws below it. Saved, so that a page returned to is there at once.
+    var cardPageRevealed by rememberSaveable(type, id) { mutableStateOf(false) }
+    var cardPageFading by remember(type, id) {
+        mutableStateOf(cinemaCard != null && !(cardPageRevealed && displayedMeta != null))
+    }
+    var cardHeroLoaded by remember(type, id) { mutableStateOf(false) }
+    val cardReveal = remember(type, id) { Animatable(if (cardPageFading) 0f else 1f) }
     val metaScreenSettingsUiState by remember {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
@@ -455,28 +473,73 @@ fun MetaDetailsScreen(
         }
     }
 
+    val detailsReady = displayedMeta != null
+    val detailsFailed = displayedMeta == null && uiState.errorMessage != null
+    val pageOpaque = cinemaCard == null || detailsFailed || (detailsReady && !cardPageFading)
+    if (cinemaCard != null) {
+        LaunchedEffect(type, id, detailsReady, detailsFailed) {
+            when {
+                detailsFailed -> {
+                    cardReveal.snapTo(1f)
+                    cardPageFading = false
+                }
+
+                // Loading, also when it is tried again after a failure.
+                !detailsReady -> {
+                    cardReveal.snapTo(0f)
+                    cardPageFading = true
+                }
+
+                cardPageFading -> {
+                    withTimeoutOrNull(CARD_HERO_WAIT_MS) {
+                        snapshotFlow { cardHeroLoaded }.first { it }
+                        // The hero frames its artwork just after loading it.
+                        delay(CARD_HERO_FRAMING_MS)
+                    }
+                    cardReveal.animateTo(1f, NuvioMotion.standard())
+                    cardPageFading = false
+                    cardPageRevealed = true
+                }
+            }
+        }
+        DisposableEffect(cinemaCard, pageOpaque) {
+            cinemaCard.isPageShown = pageOpaque
+            onDispose { cinemaCard.isPageShown = false }
+        }
+    }
+
+    val pageBackground = if (pageOpaque) Modifier.background(MaterialTheme.colorScheme.background) else Modifier
+    val overlayOpen = selectedEpisodeZoomAnchor != null ||
+        selectedSeasonZoomAnchor != null ||
+        selectedEpisodeForDescription != null
+    if (cinemaCard != null && overlayOpen) {
+        DisposableEffect(cinemaCard) {
+            cinemaCard.overlayOpen = true
+            onDispose { cinemaCard.overlayOpen = false }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .then(pageBackground),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (
-                        selectedEpisodeZoomAnchor != null ||
-                        selectedSeasonZoomAnchor != null ||
-                        selectedEpisodeForDescription != null
-                    ) {
+                    if (overlayOpen) {
                         Modifier.nuvioBackdropSource(episodeOverlayBackdrop)
                     } else {
                         Modifier
                     },
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .then(pageBackground),
         ) {
             when {
+            // The card shows its stand-in through the empty page.
+            displayedMeta == null && uiState.isLoading && cinemaCard != null -> Unit
+
             displayedMeta == null && uiState.isLoading -> {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     // Tablets lay their hero out differently, so they keep the plain indicator.
@@ -1192,6 +1255,10 @@ fun MetaDetailsScreen(
                 val listState = rememberLookAheadLazyListState()
                 val episodeNavigator = rememberEpisodeNavigatorState(meta.id)
                 val heroStretchState = rememberHeroStretchState(listState)
+                DisposableEffect(cinemaCard, listState) {
+                    cinemaCard?.attach(listState)
+                    onDispose { cinemaCard?.detach(listState) }
+                }
                 val density = LocalDensity.current
                 val safeAreaTopPx = with(density) {
                     WindowInsets.statusBars
@@ -1229,11 +1296,11 @@ fun MetaDetailsScreen(
 
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val colorScheme = MaterialTheme.colorScheme
-                    val useTabletLayout = minOf(maxWidth, maxHeight) >= 600.dp
-                    val screenHeight = maxHeight
+                    val screenHeight = maxHeight - overscanBottom
+                    val useTabletLayout = minOf(maxWidth, screenHeight) >= 600.dp
                     val isTablet = useTabletLayout || maxWidth >= 720.dp
-                    val tabletViewportHeight = maxHeight
-                    val isTabletLandscape = maxWidth > maxHeight
+                    val tabletViewportHeight = screenHeight
+                    val isTabletLandscape = maxWidth > screenHeight
                     val contentHorizontalPadding = if (isTablet) 32.dp else 18.dp
                     val contentMaxWidth = detailTabletContentMaxWidth(maxWidth, isTablet)
                     val backdropUrl = meta.background ?: meta.poster
@@ -1270,6 +1337,7 @@ fun MetaDetailsScreen(
                     var heroBackdropPainter by remember(backdropUrl) { mutableStateOf<Painter?>(null) }
                     val onBackdropLoaded: (Painter, ImageBitmap?) -> Unit = { painter, _ ->
                         heroBackdropPainter = painter
+                        cardHeroLoaded = true
                     }
                     val onHeroTrailerReady: () -> Unit = {
                         if (!heroTrailerFinished) {
@@ -1289,9 +1357,18 @@ fun MetaDetailsScreen(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .detailsContentReveal(
-                                    // Already revealed with the placeholder it replaces, so it doesn't fade in again.
-                                    metaScreenSettingsUiState.posterTransitionEnabled && !listedPlaceholderShown,
+                                .then(
+                                    if (cinemaCard != null) {
+                                        // Fades in together with its background, to cover the stand-in.
+                                        Modifier
+                                            .graphicsLayer { alpha = cardReveal.value }
+                                            .background(colorScheme.background)
+                                    } else {
+                                        // Already revealed with the placeholder it replaces, so it doesn't fade in again.
+                                        Modifier.detailsContentReveal(
+                                            metaScreenSettingsUiState.posterTransitionEnabled && !listedPlaceholderShown,
+                                        )
+                                    },
                                 )
                                 .then(if (cinematicGlassEnabled) Modifier.nuvioBackdropSource(cinematicContentBackdrop) else Modifier),
                         ) {
@@ -1343,7 +1420,14 @@ fun MetaDetailsScreen(
                                     state = listState,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .nestedScroll(heroStretchState.nestedScrollConnection)
+                                        .then(
+                                            // Pulling a card down at its top moves the card, not the hero.
+                                            if (cinemaCard == null) {
+                                                Modifier.nestedScroll(heroStretchState.nestedScrollConnection)
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                         .zIndex(1f),
                                 ) {
                                     item(key = "detail-hero") {
@@ -1549,7 +1633,7 @@ fun MetaDetailsScreen(
                                     }
 
                                     item(key = "detail-bottom-spacer") {
-                                        Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(32.dp)))
+                                        Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(32.dp) + overscanBottom))
                                     }
                                 }
 
@@ -1590,6 +1674,7 @@ fun MetaDetailsScreen(
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
                             glassBackdrop = cinematicContentBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
+                            cinemaCard = cinemaCard,
                         )
 
                         selectedEpisodeForActions
@@ -1918,7 +2003,7 @@ fun MetaDetailsScreen(
             }
         }
 
-        if (displayedMeta == null) {
+        if (displayedMeta == null && (cinemaCard == null || cinemaCard.isFullScreen || detailsFailed)) {
             NuvioBackButton(
                 onClick = onBack,
                 modifier = Modifier.padding(
@@ -2117,6 +2202,7 @@ fun MetaDetailsScreen(
                     }
                 },
                 backdrop = episodeOverlayBackdrop,
+                bottomInset = overscanBottom,
                 onDismissed = {
                     selectedEpisodeForActions = null
                     selectedEpisodeZoomAnchor = null
@@ -2228,6 +2314,7 @@ fun MetaDetailsScreen(
                     }
                 },
                 backdrop = episodeOverlayBackdrop,
+                bottomInset = overscanBottom,
                 onDismissed = {
                     selectedSeasonForActions = null
                     selectedSeasonZoomAnchor = null
@@ -2255,6 +2342,7 @@ fun MetaDetailsScreen(
                 blurArtwork = metaScreenSettingsUiState.blurUnwatchedEpisodes && !isDescriptionEpisodeWatched,
                 backdrop = episodeOverlayBackdrop,
                 onDismissed = { selectedEpisodeForDescription = null },
+                bottomInset = overscanBottom,
             )
         }
 
@@ -2271,8 +2359,10 @@ private fun DetailHeaderOverlay(
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
     glassBackdrop: Backdrop? = null,
+    cinemaCard: CinemaCard? = null,
 ) {
-    val headerTarget = if (isHeroCollapsed.value) 1f else 0f
+    val fullScreen = cinemaCard == null || cinemaCard.isFullScreen
+    val headerTarget = if (fullScreen && isHeroCollapsed.value) 1f else 0f
     val headerProgress by animateFloatAsState(
         targetValue = headerTarget,
         animationSpec = tween(
@@ -2282,10 +2372,24 @@ private fun DetailHeaderOverlay(
         label = "detail_floating_header_progress",
     )
 
-    if (headerProgress <= 0.05f) {
+    // A card has no button of its own; it fades in as the card grows to the full screen.
+    val backButtonShown by remember(cinemaCard) {
+        derivedStateOf { cinemaCard == null || cinemaCard.expansion > CARD_BACK_BUTTON_FADE_START }
+    }
+    if (headerProgress <= 0.05f && backButtonShown) {
         NuvioBackButton(
             onClick = onBack,
             modifier = Modifier
+                .then(
+                    if (cinemaCard != null) {
+                        Modifier.graphicsLayer {
+                            alpha = ((cinemaCard.expansion - CARD_BACK_BUTTON_FADE_START) / (1f - CARD_BACK_BUTTON_FADE_START))
+                                .coerceIn(0f, 1f)
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(LocalVerticalBarPadding.current)
                 .padding(
                     start = 12.dp,
@@ -2313,6 +2417,13 @@ private fun DetailHeaderOverlay(
 }
 
 private const val RATING_SHEET_OPEN_DELAY_MS = 350L
+
+/** How long a card's page waits for its hero artwork before it shows without it. */
+private const val CARD_HERO_WAIT_MS = 600L
+private const val CARD_HERO_FRAMING_MS = 90L
+
+/** The part of the card's growth after which its back button starts to appear. */
+private const val CARD_BACK_BUTTON_FADE_START = 0.6f
 
 @Composable
 private fun selectedSeasonLabel(season: Int): String =
@@ -2899,9 +3010,9 @@ private fun TabbedSectionGroup(
 ) {
     if (tabs.isEmpty()) return
 
-    var selectedIndex by remember { mutableIntStateOf(0) }
-    val clampedIndex = selectedIndex.coerceIn(0, tabs.lastIndex)
-    if (clampedIndex != selectedIndex) selectedIndex = clampedIndex
+    // Saved by name: when the page is returned to, its tabs may not all be there yet.
+    var selectedTab by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedIndex = tabs.indexOfFirst { it.first.name == selectedTab }.coerceAtLeast(0)
 
     val headerColor = MaterialTheme.colorScheme.onBackground
 
@@ -2940,7 +3051,7 @@ private fun TabbedSectionGroup(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                            ) { selectedIndex = index },
+                            ) { selectedTab = tabs[index].first.name },
                     )
                 }
             }
@@ -2956,8 +3067,8 @@ private fun TabbedSectionGroup(
     }
 }
 
-private const val DETAIL_HERO_BLEND_FADE_IN_FRACTION = 0.42f
-private val DETAIL_HERO_BLEND_FADE_OUT = 200.dp
+internal const val DETAIL_HERO_BLEND_FADE_IN_FRACTION = 0.42f
+internal val DETAIL_HERO_BLEND_FADE_OUT = 200.dp
 private const val DETAIL_HERO_BLEND_PEAK_ALPHA = 0.96f
 
 /**
@@ -2965,7 +3076,7 @@ private const val DETAIL_HERO_BLEND_PEAK_ALPHA = 0.96f
  * (the hero's bottom edge) and transparent again at the bottom, using smootherstep easing on both
  * sides so neither end of the band shows an edge.
  */
-private fun detailHeroBlendBrush(color: Color, peakFraction: Float): Brush {
+internal fun detailHeroBlendBrush(color: Color, peakFraction: Float): Brush {
     val peak = peakFraction.coerceIn(0.01f, 0.99f)
     val steps = 12
     fun ease(t: Float) = t * t * t * (t * (t * 6f - 15f) + 10f)
@@ -2985,14 +3096,14 @@ private val tabletHeroSectionKeys = setOf(
     MetaScreenSectionKey.OVERVIEW,
 )
 
-private fun detailTabletContentMaxWidth(maxWidth: Dp, isTablet: Boolean): Dp =
+internal fun detailTabletContentMaxWidth(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
         maxWidth
     } else {
         (maxWidth * 0.6f).coerceIn(520.dp, 680.dp)
     }
 
-private fun dominantBackdropBlendColor(dominantColor: Color, backgroundColor: Color): Color =
+internal fun dominantBackdropBlendColor(dominantColor: Color, backgroundColor: Color): Color =
     backgroundColor.blendTowards(dominantColor, fraction = 0.42f)
 
 private fun Color.blendTowards(target: Color, fraction: Float): Color {

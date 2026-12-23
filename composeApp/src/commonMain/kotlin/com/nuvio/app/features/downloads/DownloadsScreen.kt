@@ -47,6 +47,8 @@ import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioAnimateItem
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.features.cinema.offerCinemaDeck
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.settings.DownloadsSettingsScreen
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -120,6 +122,14 @@ fun DownloadsScreen(
     val onOpenActions: (DownloadItem) -> Unit = {
         actionsAnchor = PosterZoomAnchorHolder.consume()
         actionsItemId = it.id
+    }
+
+    val openTitleDetails: (DownloadItem) -> Unit = { item ->
+        // A show's own page lists only that show.
+        if (selectedShowId == null) {
+            offerCinemaDeck(source = null, opened = item.toMetaPreview()) { uiState.items.titlesInListOrder() }
+        }
+        onOpenDetails(item)
     }
 
     if (showSettings) {
@@ -233,7 +243,7 @@ fun DownloadsScreen(
                     },
                     onPlay = { onOpenDownload(actionsItem) },
                     onToggleTransfer = { actionsItem.toggleTransfer() },
-                    onOpenDetails = { onOpenDetails(actionsItem) },
+                    onOpenDetails = { openTitleDetails(actionsItem) },
                     onDelete = { deleteItemId = actionsItem.id },
                 )
             }
@@ -246,7 +256,7 @@ fun DownloadsScreen(
         onDismiss = { actionsItemId = null },
         onPlay = { actionsItem?.let(onOpenDownload) },
         onToggleTransfer = { actionsItem?.toggleTransfer() },
-        onOpenDetails = { actionsItem?.let(onOpenDetails) },
+        onOpenDetails = { actionsItem?.let(openTitleDetails) },
         onDelete = { deleteItemId = actionsItem?.id },
     )
 
@@ -561,6 +571,27 @@ private fun List<DownloadItem>.downloadedEntries(): List<DownloadedEntry> {
         }
     return (movies + shows).sortedByDescending { it.addedAtEpochMs }
 }
+
+/** The titles as the root page lists them: active downloads first, then what is downloaded. */
+private fun List<DownloadItem>.titlesInListOrder(): List<MetaPreview> {
+    val active = filter { it.status != DownloadStatus.Completed }
+    val downloaded = downloadedEntries().map { entry ->
+        when (entry) {
+            is DownloadedEntry.Movie -> entry.item
+            is DownloadedEntry.Show -> entry.episodes.first()
+        }
+    }
+    return (active + downloaded).map { it.toMetaPreview() }
+}
+
+private fun DownloadItem.toMetaPreview(): MetaPreview = MetaPreview(
+    id = parentMetaId,
+    type = parentMetaType,
+    name = title,
+    poster = poster,
+    banner = background,
+    logo = logo,
+)
 
 private fun DownloadItem.toggleTransfer() {
     when (status) {
