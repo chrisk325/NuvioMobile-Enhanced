@@ -4,19 +4,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.player.ExternalPlayerIntentResult
 import com.nuvio.app.features.player.ExternalPlayerPlatform
+import com.nuvio.app.features.player.PlayerEpisodeTarget
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.PlayerScreen
+import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.watchprogress.ResumePromptRepository
 import com.nuvio.app.navigation.DetailRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PlayerRoute
+import com.nuvio.app.navigation.StreamRoute
 
 @Composable
 internal fun PlayerDestination(
@@ -40,6 +46,35 @@ internal fun PlayerDestination(
         }
         Box(modifier = Modifier.fillMaxSize())
         return
+    }
+    var streamsOpened by remember(route) { mutableStateOf(false) }
+    val onBackToStreams: ((PlayerEpisodeTarget) -> Unit)? = launch.streamLaunch?.let { streamLaunch ->
+        { target: PlayerEpisodeTarget ->
+            if (!streamsOpened && navController.currentRoute == route) {
+                streamsOpened = true
+                val sameEpisode = target.seasonNumber == streamLaunch.seasonNumber &&
+                    target.episodeNumber == streamLaunch.episodeNumber
+                val targetLaunch = if (sameEpisode) {
+                    streamLaunch
+                } else {
+                    streamLaunch.copy(
+                        videoId = target.videoId ?: streamLaunch.videoId,
+                        seasonNumber = target.seasonNumber,
+                        episodeNumber = target.episodeNumber,
+                        episodeTitle = target.episodeTitle,
+                        episodeThumbnail = target.episodeThumbnail,
+                        pauseDescription = null,
+                        resumePositionMs = null,
+                        resumeProgressFraction = null,
+                    )
+                }
+                // Manual, so the list stays open instead of picking a source again.
+                val streamLaunchId = StreamLaunchStore.put(targetLaunch.copy(manualSelection = true))
+                navController.navigate(StreamRoute(launchId = streamLaunchId, title = targetLaunch.title)) {
+                    popUpTo<PlayerRoute> { inclusive = true }
+                }
+            }
+        }
     }
     LaunchedEffect(launch.videoId) {
         launch.videoId?.let { ResumePromptRepository.markPlayerEntered(it) }
@@ -84,6 +119,7 @@ internal fun PlayerDestination(
         sourceFromLinkCache = launch.sourceFromLinkCache,
         sourceAutoSelected = launch.sourceAutoSelected,
         onBack = onBack,
+        onBackToStreams = onBackToStreams,
         onOpenInExternalPlayer = { request ->
             val playerLaunch = PlayerLaunch(
                 profileId = launch.profileId,

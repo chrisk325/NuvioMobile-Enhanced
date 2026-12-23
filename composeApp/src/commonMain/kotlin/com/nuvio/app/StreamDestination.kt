@@ -9,6 +9,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -22,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
@@ -42,6 +44,7 @@ import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.builtInUsenetSeries
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import com.nuvio.app.features.streams.StreamsRepository
@@ -54,6 +57,7 @@ import com.nuvio.app.features.usenet.isBuiltInUsenetGroup
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.navigation.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -94,6 +98,41 @@ internal fun StreamDestination(
         }
         return
     }
+    // Backing out of the loading screen shows the source list, as on TV. A new key drops everything
+    // the loading screen was still opening, so a late result cannot start playback.
+    var cancelledLoads by rememberSaveable(route.launchId) { mutableStateOf(0) }
+    key(cancelledLoads) {
+        StreamDestinationContent(
+            route = route,
+            launch = if (cancelledLoads > 0) launch.copy(manualSelection = true) else launch,
+            navController = navController,
+            p2pEnabled = p2pEnabled,
+            openExternalPlayback = openExternalPlayback,
+            openExternalStreamUrl = openExternalStreamUrl,
+            onLandscapeLoadingChanged = onLandscapeLoadingChanged,
+            onBack = onBack,
+            onCancelLoading = {
+                if (navController.currentRoute == route) {
+                    StreamsRepository.setOverlayVisible(false)
+                    cancelledLoads += 1
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun StreamDestinationContent(
+    route: StreamRoute,
+    launch: StreamLaunch,
+    navController: NuvioNavigator,
+    p2pEnabled: Boolean,
+    openExternalPlayback: suspend (PlayerLaunch) -> Boolean,
+    openExternalStreamUrl: (String) -> Boolean,
+    onLandscapeLoadingChanged: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onCancelLoading: () -> Unit,
+) {
     val pauseDescription = launch.pauseDescription
     val streamRouteScope = rememberCoroutineScope()
     var autoPlayNavigationStarted by remember(route.launchId) { mutableStateOf(false) }
@@ -262,6 +301,7 @@ internal fun StreamDestination(
             contentLanguage = resolveLaunchContentLanguage(),
             sourceFilename = stream.behaviorHints.filename,
             stream = stream,
+            streamLaunch = launch.takeIf { replaceStreamRoute },
         )
 
         autoPlayNavigationStarted = replaceStreamRoute
@@ -386,6 +426,7 @@ internal fun StreamDestination(
                     sourceFilename = prepared.behaviorHints.filename,
                     stream = prepared,
                     sourceAutoSelected = true,
+                    streamLaunch = launch,
                 )
                 if (playerSettings.externalPlayerEnabled) {
                     openExternalPlayback(playerLaunch)
@@ -482,6 +523,7 @@ internal fun StreamDestination(
                 ),
                 sourceFromLinkCache = true,
                 sourceAutoSelected = true,
+                streamLaunch = launch,
             )
             if (playerSettings.externalPlayerEnabled && cached.clearKeys == null) {
                 openExternalPlayback(playerLaunch)
@@ -519,6 +561,7 @@ internal fun StreamDestination(
         manualSelection = launch.manualSelection,
     )
     SideEffect { onLandscapeLoadingChanged(useLandscapeLoading) }
+    PlatformBackHandler(enabled = showLoadingScreen && !autoPlayNavigationStarted, onBack = onCancelLoading)
 
     // With prefetching on, the first Usenet release opens once per search while the list is read.
     // Play claims that session; leaving the screen or the app drops it. Auto-play opens its own pick.
@@ -585,7 +628,7 @@ internal fun StreamDestination(
                     stream = selectedStream,
                     season = launch.seasonNumber,
                     episode = launch.episodeNumber,
-                )
+                ).also { ensureActive() }
             ) {
                 is DirectDebridPlayableResult.Success -> resolved.stream
                 else -> {
@@ -702,6 +745,7 @@ internal fun StreamDestination(
             sourceFilename = stream.behaviorHints.filename,
             stream = stream,
             sourceAutoSelected = true,
+            streamLaunch = launch,
         )
         if (playerSettings.externalPlayerEnabled && stream.serverTarget == null && stream.behaviorHints.clearKeys == null) {
             openExternalPlayback(playerLaunch)
@@ -725,7 +769,7 @@ internal fun StreamDestination(
                 state = StreamsUiState(),
                 showStatus = playerSettings.showPlayerLoadingStatus,
                 resolvingDebridStream = false,
-                onBack = onBack,
+                onBack = onCancelLoading,
             )
             return
         }
@@ -821,6 +865,7 @@ internal fun StreamDestination(
                     season = launch.seasonNumber,
                     episode = launch.episodeNumber,
                 )
+                ensureActive()
                 resolvingDebridStream = false
                 when (resolved) {
                     is DirectDebridPlayableResult.Success -> openSelectedStream(
@@ -863,6 +908,7 @@ internal fun StreamDestination(
             streamRouteScope.launch {
                 resolvingYouTubeStream = true
                 val resolved = YouTubeStreamResolver.Default.resolve(stream)
+                ensureActive()
                 resolvingYouTubeStream = false
                 if (resolved == null) {
                     NuvioToastController.show(getString(Res.string.youtube_resolution_failed))
@@ -1069,7 +1115,7 @@ internal fun StreamDestination(
                 showStatus = playerSettings.showPlayerLoadingStatus,
                 resolvingDebridStream = resolvingDebridStream,
                 resolvingYouTubeStream = resolvingYouTubeStream,
-                onBack = onBack,
+                onBack = onCancelLoading,
                 preparingPlayback = preparingServerStream,
                 preparingMessage = usenetFallbackMessage,
             )
