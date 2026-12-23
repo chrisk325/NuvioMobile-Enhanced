@@ -24,6 +24,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * Motion of one details card: it grows with its page's scroll position (see [CinemaCard.attach])
@@ -53,6 +54,9 @@ internal class CinemaCardState(
 
     override val expansion: Float
         get() = shownExpansion
+
+    override val expandDistance: Int
+        get() = metrics.expandDistance.roundToInt()
 
     /** How far the card is pulled down, in pixels. */
     var pull by mutableFloatStateOf(0f)

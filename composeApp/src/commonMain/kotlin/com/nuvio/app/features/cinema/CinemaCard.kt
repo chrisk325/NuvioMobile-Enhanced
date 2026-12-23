@@ -3,6 +3,10 @@ package com.nuvio.app.features.cinema
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 
 /** The card a details page is shown in while Cinema Layout is on. */
@@ -22,6 +26,12 @@ internal interface CinemaCard {
      * reaches the bottom edge. Anything placed at the page's bottom has to stay clear of it.
      */
     val overscanBottom: Dp
+
+    /**
+     * How far the page scrolls, in pixels, until it fills the screen. Its list begins with that much
+     * empty space, see [cinemaCardList].
+     */
+    val expandDistance: Int
 
     /**
      * Set by the page once it is there in full and opaque, reset when it goes. Until then it draws
@@ -44,3 +54,23 @@ internal interface CinemaCard {
 
 /** Null when the page is a plain screen (Cinema Layout off). */
 internal val LocalCinemaCard = staticCompositionLocalOf<CinemaCard?> { null }
+
+/**
+ * Keeps the page's content in place while its card grows, so that the full screen page starts with
+ * its whole artwork. The scrolling that grows the card only uses up the empty space the list begins
+ * with ([CinemaCard.expandDistance]), which this holds above the card. The list is that much taller
+ * than the page to still reach its bottom, so it needs as much more space at its end.
+ */
+internal fun Modifier.cinemaCardList(card: CinemaCard, list: LazyListState): Modifier =
+    layout { measurable, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val placeable = measurable.measure(Constraints.fixed(width, height + card.expandDistance))
+        layout(width, height) { placeable.place(0, 0) }
+    }.graphicsLayer {
+        translationY = if (list.firstVisibleItemIndex > 0) {
+            0f
+        } else {
+            (list.firstVisibleItemScrollOffset - card.expandDistance).coerceAtMost(0).toFloat()
+        }
+    }

@@ -27,7 +27,7 @@ internal data class CinemaMetrics(
     val top: Int,
     /** Corner radius of a card, on screen. */
     val corner: Float,
-    /** How far the page scrolls until its card fills the screen. */
+    /** How far the page scrolls until its card fills the screen, in whole pixels: the page starts with as much empty space. */
     val expandDistance: Float,
 ) {
     val cardWidth: Int = (width - 2 * inset).coerceAtLeast(1)
@@ -90,7 +90,7 @@ internal fun cinemaMetrics(width: Int, height: Int, statusBar: Int, density: Flo
         gap = dp(12f).roundToInt(),
         top = statusBar + dp(26f).roundToInt(),
         corner = dp(28f),
-        expandDistance = dp(220f),
+        expandDistance = dp(220f).roundToInt().toFloat(),
     )
 }
 

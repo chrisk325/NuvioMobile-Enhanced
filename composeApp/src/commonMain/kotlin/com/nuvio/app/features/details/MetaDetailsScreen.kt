@@ -123,6 +123,7 @@ import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.features.downloads.DownloadsSettingsRepository
 import com.nuvio.app.features.cinema.CinemaCard
 import com.nuvio.app.features.cinema.LocalCinemaCard
+import com.nuvio.app.features.cinema.cinemaCardList
 import com.nuvio.app.features.details.components.DetailActions
 import com.nuvio.app.features.details.components.CommentDetailSheet
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
@@ -1267,10 +1268,14 @@ fun MetaDetailsScreen(
                         .toPx()
                 }
                 val heroHeightPx = remember(meta.id) { mutableIntStateOf(0) }
-                val detailScrollOffsetPx = remember(listState, heroHeightPx) {
+                // The content of a card only starts to scroll once the card fills the screen.
+                val cardExpandDistance = with(density) { (cinemaCard?.expandDistance ?: 0).toDp() }
+                val detailScrollOffsetPx = remember(listState, heroHeightPx, cinemaCard) {
                     {
                         if (listState.firstVisibleItemIndex == 0) {
-                            listState.firstVisibleItemScrollOffset.toFloat()
+                            (listState.firstVisibleItemScrollOffset - (cinemaCard?.expandDistance ?: 0))
+                                .coerceAtLeast(0)
+                                .toFloat()
                         } else {
                             heroHeightPx.intValue.toFloat() + listState.firstVisibleItemScrollOffset
                         }
@@ -1419,6 +1424,7 @@ fun MetaDetailsScreen(
                                     flingBehavior = rememberGlideFlingBehavior(),
                                     state = listState,
                                     modifier = Modifier
+                                        .then(if (cinemaCard != null) Modifier.cinemaCardList(cinemaCard, listState) else Modifier)
                                         .fillMaxSize()
                                         .then(
                                             // Pulling a card down at its top moves the card, not the hero.
@@ -1431,6 +1437,8 @@ fun MetaDetailsScreen(
                                         .zIndex(1f),
                                 ) {
                                     item(key = "detail-hero") {
+                                        // Scrolled through while the card grows, above the hero in the same item.
+                                        if (cinemaCard != null) Spacer(modifier = Modifier.height(cardExpandDistance))
                                         if (useTabletLayout) {
                                             TabletDetailHero(
                                                 meta = meta,
@@ -1633,7 +1641,7 @@ fun MetaDetailsScreen(
                                     }
 
                                     item(key = "detail-bottom-spacer") {
-                                        Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(32.dp) + overscanBottom))
+                                        Spacer(modifier = Modifier.height(nuvioSafeBottomPadding(32.dp) + overscanBottom + cardExpandDistance))
                                     }
                                 }
 
