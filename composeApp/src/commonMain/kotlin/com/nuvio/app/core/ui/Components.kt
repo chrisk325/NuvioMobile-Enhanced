@@ -241,7 +241,11 @@ fun NuvioScreenHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = sideBleed)
-                .padding(top = resolvedTopPadding, bottom = NuvioTokens.Space.s4),
+                .padding(
+                    top = resolvedTopPadding,
+                    end = LocalNuvioProfileAvatarInset.current,
+                    bottom = NuvioTokens.Space.s4,
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom,
         ) {

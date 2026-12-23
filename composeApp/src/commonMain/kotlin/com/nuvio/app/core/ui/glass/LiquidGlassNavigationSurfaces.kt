@@ -13,8 +13,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
@@ -106,6 +109,9 @@ private class RemeasureOnKeyChangeNode(
  * vibrancy, background blur, capsule refraction and a theme-aware tint. [settings] holds the
  * numbers (already filtered by the material), [style] the vibrancy/highlight/shadow flags.
  * Nuvio's existing JellyMotion and glow remain responsible for navigation interaction.
+ *
+ * [liquidShape] replaces the capsule while the bar is split; it is read in the layer, draw and
+ * effect phases only, so animating it never recomposes the bar.
  */
 @Composable
 internal fun LiquidGlassFrostedBar(
@@ -115,6 +121,7 @@ internal fun LiquidGlassFrostedBar(
     settings: LiquidGlassEffectSettings = LiquidGlassEffectDefaults.floatingBar,
     style: LiquidGlassStyle = LiquidGlassStyle.Default,
     includeRefraction: Boolean = true,
+    liquidShape: () -> LiquidBarShape? = { null },
 ) {
     val safeSettings = settings.sanitized(
         LiquidGlassEffectDefaults.floatingBar,
@@ -133,45 +140,70 @@ internal fun LiquidGlassFrostedBar(
             .remeasureOnKeyChange(cornerRadiusPercent)
             .drawBackdrop(
                 backdrop = backdrop,
-                shape = { cornerShape },
+                shape = { liquidShape() ?: cornerShape },
                 effects = {
                     if (style.vibrancy) vibrancy()
                     if (safeSettings.blurRadiusDp > 0f) {
                         blur(safeSettings.blurRadiusDp.dp.toPx())
                     }
                     if (includeRefraction && safeSettings.refractionHeightDp > 0f && safeSettings.refractionAmountDp > 0f) {
-                        lens(
-                            refractionHeight = safeSettings.refractionHeightDp.dp.toPx(),
-                            refractionAmount = safeSettings.refractionAmountDp.dp.toPx(),
-                            depthEffect = safeSettings.depthEffect,
-                            chromaticAberration = safeSettings.chromaticAberration,
-                        )
+                        val liquid = liquidShape()
+                        if (liquid != null) {
+                            liquidBarLens(
+                                shape = liquid,
+                                refractionHeight = safeSettings.refractionHeightDp.dp.toPx(),
+                                refractionAmount = safeSettings.refractionAmountDp.dp.toPx(),
+                                depthEffect = safeSettings.depthEffect,
+                                chromaticAberration = safeSettings.chromaticAberration,
+                            )
+                        } else {
+                            lens(
+                                refractionHeight = safeSettings.refractionHeightDp.dp.toPx(),
+                                refractionAmount = safeSettings.refractionAmountDp.dp.toPx(),
+                                depthEffect = safeSettings.depthEffect,
+                                chromaticAberration = safeSettings.chromaticAberration,
+                            )
+                        }
                     }
                 },
-                highlight = if (style.edgeHighlight) DefaultGlassHighlight else null,
+                highlight = if (style.edgeHighlight) {
+                    { liquidShape()?.let(::liquidBarHighlight) ?: Highlight.Default }
+                } else {
+                    null
+                },
                 shadow = if (style.shadow) DefaultGlassShadow else null,
                 onDrawSurface = {
                     // The optional layerBackdrop captures this rendered child separately, so
                     // draw the tint with capsule geometry instead of relying on an outer clip.
-                    val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
-                    drawRoundRect(
-                        color = containerColor,
-                        cornerRadius = CornerRadius(cornerRadius),
-                    )
+                    val liquid = liquidShape()
+                    if (liquid != null) {
+                        drawPath(liquid.silhouette(size, this).path, containerColor)
+                    } else {
+                        val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
+                        drawRoundRect(
+                            color = containerColor,
+                            cornerRadius = CornerRadius(cornerRadius),
+                        )
+                    }
                 },
                 onDrawFront = {
                     // Keep the rim in this rendered child so the optional layerBackdrop source
                     // captures the complete visible floating-bar glass surface.
                     val width = 0.75.dp.toPx()
-                    val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
-                    drawRoundRect(
-                        brush = LiquidGlassBarEdgeBrush,
-                        topLeft = Offset(width / 2, width / 2),
-                        size = Size(size.width - width, size.height - width),
-                        cornerRadius = CornerRadius((cornerRadius - width / 2).coerceAtLeast(0f)),
-                        style = Stroke(width),
-                        alpha = glowStrength,
-                    )
+                    val liquid = liquidShape()
+                    if (liquid != null) {
+                        drawLiquidRim(liquid.silhouette(size, this).path, LiquidGlassBarEdgeBrush, width, glowStrength)
+                    } else {
+                        val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
+                        drawRoundRect(
+                            brush = LiquidGlassBarEdgeBrush,
+                            topLeft = Offset(width / 2, width / 2),
+                            size = Size(size.width - width, size.height - width),
+                            cornerRadius = CornerRadius((cornerRadius - width / 2).coerceAtLeast(0f)),
+                            style = Stroke(width),
+                            alpha = glowStrength,
+                        )
+                    }
                 },
             ),
     )
@@ -289,20 +321,28 @@ internal val GlassSurfaceColor = Color(0xFF1C1C1E)
  * glass turned off app-wide, or no RenderEffect). The glass version is [LiquidGlassFrostedBar].
  */
 @Composable
-internal fun SolidGlassBar(modifier: Modifier, edgeHighlight: Boolean = true) {
+internal fun SolidGlassBar(
+    modifier: Modifier,
+    edgeHighlight: Boolean = true,
+    liquidShape: () -> LiquidBarShape? = { null },
+) {
     Box(
         modifier
             .drawWithCache {
                 val fill = GlassSurfaceColor.copy(alpha = 0.82f)
-                val edge = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.27f), Color.White.copy(alpha = 0.02f)),
-                )
                 val width = 0.75.dp.toPx()
                 onDrawBehind {
+                    val liquid = liquidShape()
+                    if (liquid != null) {
+                        val path = liquid.silhouette(size, this).path
+                        drawPath(path, fill)
+                        if (edgeHighlight) drawLiquidRim(path, LiquidGlassBarEdgeBrush, width, 1f)
+                        return@onDrawBehind
+                    }
                     drawRoundRect(fill, cornerRadius = CornerRadius(size.height / 2))
                     if (edgeHighlight) {
                         drawRoundRect(
-                            brush = edge,
+                            brush = LiquidGlassBarEdgeBrush,
                             topLeft = Offset(width / 2, width / 2),
                             size = Size(size.width - width, size.height - width),
                             cornerRadius = CornerRadius((size.height - width) / 2),
@@ -312,4 +352,11 @@ internal fun SolidGlassBar(modifier: Modifier, edgeHighlight: Boolean = true) {
                 }
             },
     )
+}
+
+/** A rim of [width] along the inside of [path]: twice as wide a stroke with its outer half clipped off. */
+private fun DrawScope.drawLiquidRim(path: Path, brush: Brush, width: Float, alpha: Float) {
+    clipPath(path) {
+        drawPath(path = path, brush = brush, alpha = alpha, style = Stroke(width * 2f))
+    }
 }

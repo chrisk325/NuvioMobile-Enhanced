@@ -95,6 +95,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
+import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
@@ -370,6 +371,7 @@ private fun ShortsPage(
                 backdrop = glass,
                 modifier = Modifier
                     .padding(horizontal = 20.dp)
+                    .padding(end = LocalNuvioProfileAvatarInset.current)
                     .shortsReveal(revealed, order = 0),
             )
             Spacer(Modifier.height(14.dp))

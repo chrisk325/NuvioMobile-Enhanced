@@ -1,8 +1,6 @@
 package com.nuvio.app.core.ui
 
 import android.app.Application
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,7 +10,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,7 +25,6 @@ import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -39,7 +35,6 @@ class FloatingNavigationBarGestureTest {
     private val direction = mutableStateOf(LayoutDirection.Ltr)
     private lateinit var motion: JellyMotion
     private val clicks = mutableListOf<Int>()
-    private var profilePopupOpened = false
 
     @Test
     fun tapsKeepTheirDestinationBeforeSelectionRecomposes() {
@@ -54,23 +49,6 @@ class FloatingNavigationBarGestureTest {
         }
     }
 
-    @Test
-    fun profileHoldReturnsToSelectedTabWithoutNavigating() {
-        setContent()
-        for (layoutDirection in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
-            reset(layoutDirection)
-            compose.onNodeWithContentDescription("Tab 3").performTouchInput { longClick() }
-            assertSettlesAt(0)
-            compose.runOnIdle {
-                assertTrue(profilePopupOpened)
-                assertTrue(clicks.isEmpty())
-            }
-            compose.onNodeWithContentDescription("Tab 1").performTouchInput { click() }
-            assertSettlesAt(1)
-            compose.runOnIdle { assertEquals(listOf(1), clicks) }
-        }
-    }
-
     private fun setContent() {
         motion = JellyMotion(0, 4).apply { resize(320f, 64f, 4) }
         compose.setContent {
@@ -80,20 +58,6 @@ class FloatingNavigationBarGestureTest {
                     label = "Tab $index",
                     selected = index == 0,
                     onClick = { clicks += index },
-                    content = if (index == 3) {
-                        { onClick ->
-                            Box(
-                                Modifier.size(28.dp)
-                                    .clickable(onClick = onClick)
-                                    .pointerInput(Unit) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { profilePopupOpened = true },
-                                            onDrag = { change, _ -> change.consume() },
-                                        )
-                                    },
-                            )
-                        }
-                    } else null,
                 )
             }
             CompositionLocalProvider(
@@ -106,7 +70,7 @@ class FloatingNavigationBarGestureTest {
                             detectJellyTabGestures(motion, 1f, { items }, { isRtl })
                         },
                     ) {
-                        JellyTabTargets(items, { 1f }, motion, false, Modifier.matchParentSize())
+                        JellyTabTargets(items, motion, Modifier.matchParentSize())
                     }
                 }
             }
@@ -117,7 +81,6 @@ class FloatingNavigationBarGestureTest {
         compose.runOnIdle {
             direction.value = layoutDirection
             clicks.clear()
-            profilePopupOpened = false
             motion.select(visualNavIndex(0, 4, layoutDirection == LayoutDirection.Rtl))
             repeat(240) { motion.advance(1.0 / 60) }
         }

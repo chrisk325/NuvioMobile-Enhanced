@@ -6,9 +6,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrain
-import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.offset
 
 /*
  * Phase-deferred equivalents of size / padding / alpha modifiers.
@@ -28,6 +25,15 @@ internal fun Modifier.deferredHeight(height: () -> Dp): Modifier = layout { meas
     layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
 }
 
+/** Deferred [androidx.compose.foundation.layout.width]. */
+internal fun Modifier.deferredWidth(width: () -> Dp): Modifier = layout { measurable, constraints ->
+    val widthPx = width().roundToPx().coerceAtLeast(0)
+    val placeable = measurable.measure(
+        constraints.constrain(Constraints(minWidth = widthPx, maxWidth = widthPx)),
+    )
+    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+}
+
 /** Deferred [androidx.compose.foundation.layout.size] (square). */
 internal fun Modifier.deferredSize(size: () -> Dp): Modifier = layout { measurable, constraints ->
     val sizePx = size().roundToPx().coerceAtLeast(0)
@@ -37,23 +43,6 @@ internal fun Modifier.deferredSize(size: () -> Dp): Modifier = layout { measurab
         ),
     )
     layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-}
-
-/** Deferred [androidx.compose.foundation.layout.widthIn] with only `max` specified. */
-internal fun Modifier.deferredMaxWidth(maxWidth: () -> Dp): Modifier = layout { measurable, constraints ->
-    val maxWidthPx = maxWidth().roundToPx().coerceAtLeast(0)
-    val placeable = measurable.measure(constraints.constrain(Constraints(maxWidth = maxWidthPx)))
-    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-}
-
-/** Deferred `Modifier.padding(horizontal = …)`. */
-internal fun Modifier.deferredHorizontalPadding(padding: () -> Dp): Modifier = layout { measurable, constraints ->
-    val paddingPx = padding().roundToPx()
-    val horizontal = paddingPx + paddingPx
-    val placeable = measurable.measure(constraints.offset(horizontal = -horizontal))
-    val width = constraints.constrainWidth(placeable.width + horizontal)
-    val height = constraints.constrainHeight(placeable.height)
-    layout(width, height) { placeable.placeRelative(paddingPx, 0) }
 }
 
 /** Deferred [androidx.compose.ui.draw.alpha]: same clip-while-translucent behaviour, draw-phase read. */

@@ -81,6 +81,7 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.LocalDynamicArtworkWash
+import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.drawArtworkWashFade
 import com.nuvio.app.core.ui.rememberArtworkWashFadeAnchor
 import com.nuvio.app.core.ui.platformPhysicalTopInset
@@ -728,7 +729,7 @@ internal fun HomeHeroSection(
                                 .align(Alignment.TopEnd)
                                 .padding(
                                     top = muteTopPadding,
-                                    end = if (layout.isTablet) 32.dp else 18.dp,
+                                    end = (if (layout.isTablet) 32.dp else 18.dp) + LocalNuvioProfileAvatarInset.current,
                                 )
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.35f))

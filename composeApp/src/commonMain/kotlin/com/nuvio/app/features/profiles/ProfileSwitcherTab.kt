@@ -99,6 +99,7 @@ fun ProfileSwitcherTab(
     backdrop: Backdrop? = null,
     popupBelowAnchor: Boolean = false,
     defaultIconColorOverride: Color? = null,
+    avatarSize: Int = 28,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -287,7 +288,7 @@ fun ProfileSwitcherTab(
                 profile = activeProfile,
                 avatars = avatars,
                 selected = selected,
-                size = 28,
+                size = avatarSize,
                 iconColorOverride = defaultIconColorOverride,
             )
         }

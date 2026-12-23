@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import com.nuvio.app.core.ui.jelly.JellyMotion
+import com.nuvio.app.core.ui.jelly.JellyTrack
 import com.nuvio.app.core.ui.glass.LiquidGlassEffectDefaults
 import com.nuvio.app.core.ui.glass.LiquidGlassMaterial
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
@@ -219,20 +220,24 @@ class FloatingNavigationBarRtlTest {
         assertEquals(3, rightVisual)
         assertEquals(3, logicalNavIndex(rightVisual, count, isRtl))
     }
+
     @Test
     fun `selection lens offset follows visual slots in LTR and mirrored RTL`() {
         val count = 4
+        val width = 320f
         val tabWidth = 78f
         val inset = 4f
 
-        for (position in 0 until count) {
+        // The lens sits inside the parent layer that applies motion.frame.panelOffset, so the
+        // offset must be local to the slot and never include the panel offset a second time.
+        for (position in listOf(0f, 1f, 1.5f, 2f, 2.5f, 3f)) {
             assertEquals(
                 inset + tabWidth * position,
                 liquidGlassSelectionTranslationX(
-                    position = position.toFloat(),
-                    count = count,
-                    tabWidthPx = tabWidth,
-                    insetPx = inset,
+                    track = JellyTrack(width, 64f, count),
+                    position = position,
+                    lensWidth = tabWidth,
+                    trackWidth = width,
                     isRtl = false,
                 ),
                 0.001f,
@@ -241,57 +246,15 @@ class FloatingNavigationBarRtlTest {
             assertEquals(
                 -inset - tabWidth * (count - 1 - position),
                 liquidGlassSelectionTranslationX(
-                    position = position.toFloat(),
-                    count = count,
-                    tabWidthPx = tabWidth,
-                    insetPx = inset,
+                    track = JellyTrack(width, 64f, count, mirrored = true),
+                    position = position,
+                    lensWidth = tabWidth,
+                    trackWidth = width,
                     isRtl = true,
                 ),
                 0.001f,
                 "RTL visual slot $position",
             )
         }
-
-        assertEquals(
-            -inset - tabWidth * 0.5f,
-            liquidGlassSelectionTranslationX(
-                position = 2.5f,
-                count = count,
-                tabWidthPx = tabWidth,
-                insetPx = inset,
-                isRtl = true,
-            ),
-            0.001f,
-            "RTL lens should interpolate between visual slots",
-        )
-
-        // The selected lens remains inside the same parent graphics layer as the bar,
-        // which applies motion.frame.panelOffset to both. Keep this helper local to the slot
-        // so the parent offset is inherited once rather than added a second time.
-        assertEquals(
-            inset + tabWidth * 1.5f,
-            liquidGlassSelectionTranslationX(
-                position = 1.5f,
-                count = count,
-                tabWidthPx = tabWidth,
-                insetPx = inset,
-                isRtl = false,
-            ),
-            0.001f,
-            "LTR lens slot offset must not duplicate the parent panel offset",
-        )
-        assertEquals(
-            -inset - tabWidth * (count - 1 - 1.5f),
-            liquidGlassSelectionTranslationX(
-                position = 1.5f,
-                count = count,
-                tabWidthPx = tabWidth,
-                insetPx = inset,
-                isRtl = true,
-            ),
-            0.001f,
-            "RTL lens slot offset must not duplicate the parent panel offset",
-        )
     }
-
 }

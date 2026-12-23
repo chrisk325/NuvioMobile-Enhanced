@@ -4,8 +4,9 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -14,12 +15,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.TransformOrigin
@@ -47,9 +49,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.min
+import com.nuvio.app.core.ui.glass.LiquidBarShape
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
 import com.nuvio.app.core.ui.glass.SolidGlassBar
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
@@ -67,20 +74,26 @@ import com.nuvio.app.core.ui.jelly.JellyMotion
 import com.nuvio.app.core.ui.jelly.JellySelectionSource
 import com.nuvio.app.core.ui.jelly.JellyTabRow
 import com.nuvio.app.core.ui.jelly.JellyTabTargets
+import com.nuvio.app.core.ui.jelly.JellyTrack
 import com.nuvio.app.core.ui.jelly.drawJellyGlow
 import com.nuvio.app.core.ui.jelly.drawJellyPill
+import com.nuvio.app.core.ui.jelly.jellyDetachedCrossing
 import com.nuvio.app.core.ui.jelly.jellyPillPath
 import kotlin.math.abs
 import kotlin.math.max
 import org.jetbrains.compose.resources.DrawableResource
 
+/**
+ * @property detached gives the destination a glass circle of its own beside the pill. Only the
+ * last item can be detached; it shows its icon alone.
+ */
 internal class FloatingNavigationItem(
     val label: String,
     val selected: Boolean,
     val onClick: () -> Unit,
     val icon: ImageVector? = null,
     val drawable: DrawableResource? = null,
-    val content: (@Composable (onClick: () -> Unit, defaultIconColorOverride: Color?) -> Unit)? = null,
+    val detached: Boolean = false,
 )
 
 /**
@@ -137,8 +150,15 @@ internal fun FloatingNavigationBar(
     }
     val labelFractionState = animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
-        animationSpec = tween(NuvioTokens.Motion.sheetEnterMillis, easing = NuvioTokens.Motion.standard),
+        animationSpec = LabelCollapseSpring,
         label = "jelly_labels",
+    )
+    // Springs carry their speed into the next target, so a scroll that changes direction halfway
+    // turns the drops around instead of restarting them.
+    val splitState = animateFloatAsState(
+        targetValue = scrollState?.labelVisibility ?: 1f,
+        animationSpec = LiquidSplitSpring,
+        label = "liquid_split",
     )
     // Read only from layout/draw lambdas: the label collapse runs while the user scrolls, and
     // reading it here would recompose the entire glass bar and every tab row each frame.
@@ -147,7 +167,16 @@ internal fun FloatingNavigationBar(
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val selectedIndex = items.indexOfFirst { it.selected }
     val visualSelectedIndex = visualNavIndex(selectedIndex, items.size, isRtl)
-    val motion = remember(items.size, isRtl) { JellyMotion(visualSelectedIndex, items.size) }
+    val detached = items.size > 1 && items.last().detached
+    val motion = remember(items.size, isRtl, detached) {
+        JellyMotion(
+            initialIndex = visualSelectedIndex,
+            count = items.size,
+            detached = detached,
+            mirrored = isRtl,
+            split = { splitState.value },
+        )
+    }
     val lastScrollBounceTrigger = remember(motion) { mutableIntStateOf(scrollBounceTrigger) }
     LaunchedEffect(motion, scrollBounceTrigger) {
         if (scrollBounceTrigger == lastScrollBounceTrigger.intValue) return@LaunchedEffect
@@ -157,7 +186,7 @@ internal fun FloatingNavigationBar(
     val glassMode = resolveNavigationGlass(
         style = glassStyle,
         hasBackdrop = backdrop != null,
-        hasSelection = selectedIndex >= 0,
+        hasSelection = motion.selectionVisible,
         glassSupported = isLiquidGlassSupported(),
         refractionSupported = isLiquidRefractionSupported(),
     )
@@ -192,6 +221,26 @@ internal fun FloatingNavigationBar(
     val floatingBarShape = remember(floatingBarCornerRadiusPercent) {
         RoundedCornerShape(floatingBarCornerRadiusPercent)
     }
+    // Null while the bar is a single pill. Read from layer and draw lambdas only.
+    val liquidBarShape = remember(motion, floatingBarCornerRadiusPercent) {
+        derivedStateOf {
+            val split = splitState.value
+            if (!detached || split < MergedSplit) {
+                null
+            } else {
+                LiquidBarShape(
+                    split = split,
+                    bridge = if (motion.selectionVisible) {
+                        jellyDetachedCrossing(motion.frame.position, items.size, isRtl)
+                    } else {
+                        0f
+                    },
+                    cornerRadiusPercent = floatingBarCornerRadiusPercent,
+                    mirrored = isRtl,
+                )
+            }
+        }
+    }
     val selectionLensShape = remember(selectionLensCornerRadiusPercent) {
         RoundedCornerShape(selectionLensCornerRadiusPercent)
     }
@@ -212,22 +261,12 @@ internal fun FloatingNavigationBar(
     val currentItems by rememberUpdatedState(items)
     val currentIsRtl by rememberUpdatedState(isRtl)
     val density = LocalDensity.current
-    val trackHeight: () -> Dp = {
-        if (inlineLabels) 48.dp + 4.dp * labelFraction()
-        else 48.dp + (if (compactSize) 8.dp else 16.dp) * labelFraction()
+    val expandedTrackHeight = 48.dp + when {
+        inlineLabels -> 4.dp
+        compactSize -> 8.dp
+        else -> 16.dp
     }
-    // Inline (tablet) pill: expanded fits icon + label per tab, compact shrinks to icon-only
-    // slots instead of keeping most of the expanded width.
-    val itemCount = items.size
-    val maxTrackWidth: () -> Dp = {
-        if (inlineLabels) {
-            val compactWidth = 64.dp * itemCount + 8.dp
-            val expandedWidth = 640.dp
-            compactWidth + (expandedWidth - compactWidth) * labelFraction()
-        } else {
-            400.dp
-        }
-    }
+    val trackHeight: () -> Dp = { lerp(48.dp, expandedTrackHeight, labelFraction()) }
 
     SideEffect {
         if (visualSelectedIndex >= 0 && JellySelectionSource.lastDragCommit == visualSelectedIndex) {
@@ -252,17 +291,52 @@ internal fun FloatingNavigationBar(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(contentPadding)
-            .deferredHorizontalPadding { 58.dp - 30.dp * labelFraction() },
+            .padding(contentPadding),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        BoxWithConstraints(
+        // Inline (tablet) pill: expanded fits icon + label per tab, compact shrinks to icon-only
+        // slots instead of keeping most of the expanded width.
+        val expandedWidth = min(maxWidth - 56.dp, if (inlineLabels) 640.dp else 400.dp).coerceAtLeast(0.dp)
+        val collapsedWidth = min(maxWidth - 116.dp, if (inlineLabels) 64.dp * items.size + 8.dp else 400.dp)
+            .coerceAtLeast(0.dp)
+        val trackWidth: () -> Dp = { lerp(collapsedWidth, expandedWidth, labelFraction()) }
+        // The tab contents keep the size they have in the open bar, whatever their slot is doing.
+        val tabContentWidth = JellyTrack(
+            width = expandedWidth.value,
+            height = expandedTrackHeight.value,
+            count = items.size,
+            detached = detached,
+            split = 1f,
+        ).slotWidth(0f).dp
+        val selectionTrack: Density.() -> JellyTrack = {
+            motion.track(trackWidth().toPx(), trackHeight().toPx(), this.density)
+        }
+        val moveToSelection: GraphicsLayerScope.() -> Unit = {
+            // Apply the moving lens transform inside drawBackdrop so Kyant's backdrop sampler can
+            // invert it for source mapping. The parent layer already applies panelOffset.
+            val frame = motion.frame
+            val track = selectionTrack()
+            translationX = liquidGlassSelectionTranslationX(
+                track = track,
+                position = frame.position,
+                lensWidth = size.width,
+                trackWidth = trackWidth().toPx(),
+                isRtl = isRtl,
+            )
+            translationY = track.inset
+            // A closed pill has no inverse to sample through.
+            scaleX = frame.pillScaleX.coerceAtLeast(0.01f)
+            scaleY = frame.pillScaleY.coerceAtLeast(0.01f)
+        }
+        val selectionBounds = Modifier
+            .deferredWidth { with(density) { selectionTrack().slotWidth(motion.frame.position).toDp() } }
+            .deferredHeight { trackHeight() - 8.dp }
+        Box(
             modifier = Modifier
-                .deferredMaxWidth(maxTrackWidth)
-                .fillMaxWidth()
+                .deferredWidth(trackWidth)
                 .deferredHeight(trackHeight)
                 .onSizeChanged {
                     motion.resize(it.width / density.density, it.height / density.density, items.size)
@@ -272,7 +346,6 @@ internal fun FloatingNavigationBar(
                 },
             contentAlignment = Alignment.TopStart,
         ) {
-            val liquidGlassSelectionTabWidth = ((maxWidth - 8.dp) / items.size).coerceAtLeast(0.dp)
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -308,7 +381,8 @@ internal fun FloatingNavigationBar(
                                     Modifier.matchParentSize()
                                         .drawWithContent {
                                             drawContent()
-                                            val outline = floatingBarShape.createOutline(size, layoutDirection, this)
+                                            val outline = (liquidBarShape.value ?: floatingBarShape)
+                                                .createOutline(size, layoutDirection, this)
                                             clipPath(Path().apply { addOutline(outline) }) {
                                                 drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
                                             }
@@ -321,6 +395,7 @@ internal fun FloatingNavigationBar(
                                             glowStrength = glowStrength,
                                             settings = floatingBarEffects,
                                             style = glassStyle,
+                                            liquidShape = { liquidBarShape.value },
                                         )
                                         if (liquidGlassBarBackdrop != null) {
                                             // Capture the frosted glass surface without its own lens effect.
@@ -338,19 +413,24 @@ internal fun FloatingNavigationBar(
                                                     settings = floatingBarEffects,
                                                     style = glassStyle.copy(shadow = false),
                                                     includeRefraction = false,
+                                                    liquidShape = { liquidBarShape.value },
                                                 )
                                             }
                                         }
                                     } else {
-                                        SolidGlassBar(Modifier.matchParentSize(), glassStyle.edgeHighlight)
+                                        SolidGlassBar(
+                                            modifier = Modifier.matchParentSize(),
+                                            edgeHighlight = glassStyle.edgeHighlight,
+                                            liquidShape = { liquidBarShape.value },
+                                        )
                                     }
                                 }
                             }
                             Box(
                                 Modifier.matchParentSize().drawWithContent {
-                                    if (selectedIndex >= 0) {
+                                    if (motion.selectionVisible) {
                                         clipPath(
-                                            jellyPillPath(motion.frame, items.size, selectionPillCornerRadiusPercent),
+                                            jellyPillPath(motion, selectionPillCornerRadiusPercent),
                                             ClipOp.Difference,
                                         ) {
                                             this@drawWithContent.drawContent()
@@ -360,7 +440,7 @@ internal fun FloatingNavigationBar(
                                     }
                                 },
                             ) {
-                                JellyTabRow(items, labelFraction, motion, active = false, compactSize = compactSize, modifier = Modifier.matchParentSize(), inlineLabels = inlineLabels, inactiveColorOverride = defaultIconColorOverride)
+                                JellyTabRow(items, labelFraction, motion, tabContentWidth, active = false, compactSize = compactSize, modifier = Modifier.matchParentSize(), inlineLabels = inlineLabels, inactiveColorOverride = defaultIconColorOverride)
                             }
                             if (liquidGlassIconsBackdrop != null) {
                                 // Capture the active tab row only when explicitly requested.
@@ -377,13 +457,9 @@ internal fun FloatingNavigationBar(
                                         // underneath the active icon source inside the selected pill.
                                         Box(
                                             Modifier.matchParentSize().drawWithContent {
-                                                if (selectedIndex >= 0) {
+                                                if (motion.selectionVisible) {
                                                     clipPath(
-                                                        jellyPillPath(
-                                                            motion.frame,
-                                                            items.size,
-                                                            selectionPillCornerRadiusPercent,
-                                                        ),
+                                                        jellyPillPath(motion, selectionPillCornerRadiusPercent),
                                                         ClipOp.Difference,
                                                     ) {
                                                         this@drawWithContent.drawContent()
@@ -397,6 +473,7 @@ internal fun FloatingNavigationBar(
                                                 items,
                                                 labelFraction,
                                                 motion,
+                                                tabContentWidth,
                                                 active = false,
                                                 compactSize = compactSize,
                                                 modifier = Modifier.matchParentSize(),
@@ -406,13 +483,9 @@ internal fun FloatingNavigationBar(
                                         }
                                         Box(
                                             Modifier.matchParentSize().drawWithContent {
-                                                if (selectedIndex >= 0) {
+                                                if (motion.selectionVisible) {
                                                     clipPath(
-                                                        jellyPillPath(
-                                                            motion.frame,
-                                                            items.size,
-                                                            selectionPillCornerRadiusPercent,
-                                                        ),
+                                                        jellyPillPath(motion, selectionPillCornerRadiusPercent),
                                                     ) {
                                                         this@drawWithContent.drawContent()
                                                     }
@@ -425,6 +498,7 @@ internal fun FloatingNavigationBar(
                                                 items,
                                                 labelFraction,
                                                 motion,
+                                                tabContentWidth,
                                                 active = true,
                                                 compactSize = compactSize,
                                                 modifier = Modifier.matchParentSize(),
@@ -435,38 +509,19 @@ internal fun FloatingNavigationBar(
                                 }
                             }
                         }
-                        if (selectedIndex >= 0) {
+                        if (motion.selectionVisible) {
                             if (liquidGlassSelectionBackdrop != null) {
                                 KeyedLiquidGlassRadius(
                                     cornerRadiusPercent = selectionLensCornerRadiusPercent.toFloat(),
                                 ) {
-                                    Box(
-                                        Modifier
-                                            .width(liquidGlassSelectionTabWidth)
-                                            .deferredHeight { trackHeight() - 8.dp },
-                                    ) {
+                                    Box(selectionBounds) {
                                         LiquidGlassSelectionSurface(
                                             backdrop = liquidGlassSelectionBackdrop,
                                             pressProgress = { ((motion.frame.contentScale - 1f) / 0.2f).coerceIn(0f, 1f) },
                                             shape = { selectionLensShape },
                                             modifier = Modifier.matchParentSize(),
                                             settings = selectionLensEffects,
-                                            layerBlock = {
-                                                // Apply the moving lens transform inside drawBackdrop so
-                                                // Kyant's backdrop sampler can invert it for source mapping.
-                                                val frame = motion.frame
-                                                // This lens is inside the same parent layer that applies panelOffset.
-                                                translationX = liquidGlassSelectionTranslationX(
-                                                    position = frame.position,
-                                                    count = items.size,
-                                                    tabWidthPx = liquidGlassSelectionTabWidth.toPx(),
-                                                    insetPx = 4.dp.toPx(),
-                                                    isRtl = isRtl,
-                                                )
-                                                translationY = 4.dp.toPx()
-                                                scaleX = frame.pillScaleX
-                                                scaleY = frame.pillScaleY
-                                            },
+                                            layerBlock = moveToSelection,
                                         )
                                     }
                                 }
@@ -477,7 +532,7 @@ internal fun FloatingNavigationBar(
                                         .drawBehind {
                                             val frame = motion.frame
                                             val emphasis = 1f - 0.5f * ((frame.contentScale - 1f) / 0.2f).coerceIn(0f, 1f)
-                                            val pill = jellyPillPath(frame, items.size, selectionPillCornerRadiusPercent)
+                                            val pill = jellyPillPath(motion, selectionPillCornerRadiusPercent)
                                             drawPath(pill, selectionHighlightBase, alpha = emphasis)
                                             drawPath(pill, selectionHighlightFill, alpha = emphasis)
                                             drawPath(
@@ -493,29 +548,13 @@ internal fun FloatingNavigationBar(
                             // Keep icon refraction separate from the main screen/bar lens: the
                             // configured lens blur must not blur this icon-only source a second time.
                             if (liquidGlassIconsBackdrop != null && motion.tabIconRefractionActive) {
-                                Box(
-                                    Modifier
-                                        .width(liquidGlassSelectionTabWidth)
-                                        .deferredHeight { trackHeight() - 8.dp },
-                                ) {
+                                Box(selectionBounds) {
                                     LiquidGlassIconRefractionSurface(
                                         backdrop = liquidGlassIconsBackdrop,
                                         shape = { selectionLensShape },
                                         modifier = Modifier.matchParentSize(),
                                         settings = selectionLensEffects,
-                                        layerBlock = {
-                                            val frame = motion.frame
-                                            translationX = liquidGlassSelectionTranslationX(
-                                                position = frame.position,
-                                                count = items.size,
-                                                tabWidthPx = liquidGlassSelectionTabWidth.toPx(),
-                                                insetPx = 4.dp.toPx(),
-                                                isRtl = isRtl,
-                                            )
-                                            translationY = 4.dp.toPx()
-                                            scaleX = frame.pillScaleX
-                                            scaleY = frame.pillScaleY
-                                        },
+                                        layerBlock = moveToSelection,
                                     )
                                 }
                             }
@@ -530,11 +569,7 @@ internal fun FloatingNavigationBar(
                                             if (liquidGlassSelectionBackdrop != null) {
                                                 Modifier.drawWithContent {
                                                     clipPath(
-                                                        jellyPillPath(
-                                                            motion.frame,
-                                                            items.size,
-                                                            selectionPillCornerRadiusPercent,
-                                                        ),
+                                                        jellyPillPath(motion, selectionPillCornerRadiusPercent),
                                                     ) {
                                                         this@drawWithContent.drawContent()
                                                     }
@@ -542,13 +577,12 @@ internal fun FloatingNavigationBar(
                                             } else {
                                                 Modifier.drawWithContent {
                                                     drawJellyPill(
-                                                        motion.frame,
-                                                        items.size,
+                                                        motion,
                                                         SolidSelectionPillFill,
                                                         accentColor.copy(alpha = accentColor.alpha * glowStrength),
                                                     ) { this@drawWithContent.drawContent() }
                                                     drawPath(
-                                                        path = jellyPillPath(motion.frame, items.size),
+                                                        path = jellyPillPath(motion),
                                                         color = SolidSelectionPillEdge,
                                                         style = Stroke(1.dp.toPx()),
                                                     )
@@ -556,19 +590,11 @@ internal fun FloatingNavigationBar(
                                             },
                                         ),
                                 ) {
-                                    JellyTabRow(items, labelFraction, motion, active = true, compactSize = compactSize, modifier = Modifier.matchParentSize(), inlineLabels = inlineLabels)
+                                    JellyTabRow(items, labelFraction, motion, tabContentWidth, active = true, compactSize = compactSize, modifier = Modifier.matchParentSize(), inlineLabels = inlineLabels)
                                 }
                             }
                         }
-                        JellyTabTargets(
-                            items,
-                            labelFraction,
-                            motion,
-                            compactSize,
-                            Modifier.matchParentSize(),
-                            inlineLabels = inlineLabels,
-                            defaultIconColorOverride = defaultIconColorOverride,
-                        )
+                        JellyTabTargets(items, motion, Modifier.matchParentSize())
                     }
                 }
             }
@@ -576,6 +602,37 @@ internal fun FloatingNavigationBar(
     }
 }
 
+/** A piece of the bar's glass on its own, for controls that float next to it. */
+@Composable
+internal fun FloatingNavigationGlass(
+    backdrop: Backdrop?,
+    glassStyle: LiquidGlassStyle,
+    effects: LiquidGlassEffectSettings,
+    modifier: Modifier,
+) {
+    val mode = resolveNavigationGlass(
+        style = glassStyle,
+        hasBackdrop = backdrop != null,
+        hasSelection = false,
+        glassSupported = isLiquidGlassSupported(),
+        refractionSupported = isLiquidRefractionSupported(),
+    )
+    if (backdrop == null || !mode.bar) {
+        SolidGlassBar(modifier, glassStyle.edgeHighlight)
+        return
+    }
+    val settings = effects.sanitized(
+        LiquidGlassEffectDefaults.floatingBar,
+        LiquidGlassEffectDefaults.floatingBarLimits,
+    ).forNavigationMaterial(glassStyle, mode.barRefraction)
+    LiquidGlassFrostedBar(
+        backdrop = backdrop,
+        modifier = modifier,
+        glowStrength = 1f,
+        settings = settings.copy(refractionHeightDp = settings.refractionHeightDp.coerceAtMost(12f)),
+        style = glassStyle,
+    )
+}
 
 internal data class NavigationGlassMode(
     val bar: Boolean,
@@ -619,24 +676,18 @@ internal fun logicalNavIndex(visualIndex: Int, count: Int, isRtl: Boolean): Int 
     if (visualIndex in 0 until count && isRtl) count - 1 - visualIndex else visualIndex
 
 /**
- * Converts the selected visual slot into an offset from Box's logical-start alignment.
- * That alignment is left in LTR and right in RTL, so the physical translation must mirror.
- */
-/**
- * Converts a selected visual slot to an offset local to the already translated navigation row.
- * JellyMotion's physical panelOffset is applied once by the shared parent graphics layer; applying
- * it here as well would make the selected lens drift twice as far as the visible tabs.
+ * Offset that centres the selection lens on [position]. A Box aligns the lens to its logical
+ * start, which is the track's left edge in LTR and its right edge in RTL.
  */
 internal fun liquidGlassSelectionTranslationX(
+    track: JellyTrack,
     position: Float,
-    count: Int,
-    tabWidthPx: Float,
-    insetPx: Float,
+    lensWidth: Float,
+    trackWidth: Float,
     isRtl: Boolean,
-): Float = if (isRtl) {
-    -insetPx - tabWidthPx * (count - 1 - position)
-} else {
-    insetPx + tabWidthPx * position
+): Float {
+    val left = track.center(position) - lensWidth / 2f
+    return if (isRtl) left + lensWidth - trackWidth else left
 }
 
 internal suspend fun PointerInputScope.detectJellyTabGestures(
@@ -691,3 +742,20 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
 
 private val SolidSelectionPillFill = Color.Black.copy(alpha = 0.34f)
 private val SolidSelectionPillEdge = Color.White.copy(alpha = 0.28f)
+
+/** Below this the two drops are drawn as the plain pill, exactly as an undivided bar. */
+private const val MergedSplit = 0.0005f
+
+/** The labels and the bar's size settle without a bounce, and slightly ahead of the glass. */
+private val LabelCollapseSpring = spring(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 380f,
+    visibilityThreshold = 0.001f,
+)
+
+/** The drops lag a little and overshoot by a hair as they part, which is what makes them liquid. */
+private val LiquidSplitSpring = spring(
+    dampingRatio = 0.76f,
+    stiffness = 320f,
+    visibilityThreshold = 0.0005f,
+)

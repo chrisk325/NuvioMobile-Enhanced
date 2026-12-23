@@ -2,6 +2,16 @@ package com.nuvio.app
 
 import androidx.compose.runtime.collectAsState
 import com.nuvio.app.core.ui.NativeTabBridge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,7 +19,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Tv
@@ -23,13 +35,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.FloatingNavigationBar
+import com.nuvio.app.core.ui.FloatingNavigationGlass
 import com.nuvio.app.core.ui.FloatingNavigationItem
+import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
+import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.LocalNuvioTabletNavLayout
 import com.nuvio.app.core.ui.floatingNavigationBarPadding
@@ -116,10 +138,6 @@ internal fun MainTabsDestination(
             showLiveTv = showLiveTvInNavigation,
             showShorts = showShortsInNavigation,
             onTabSelected = onTabSelected,
-            onProfileSelected = onProfileSelected,
-            onAddProfileRequested = onAddProfileRequested,
-            backdrop = navBarBackdrop,
-            defaultIconColorOverride = navBarDefaultIconColorOverride,
         )
 
         Scaffold(
@@ -150,6 +168,9 @@ internal fun MainTabsDestination(
                         tabsRouteActive && navBarStyleSetting != NavBarStyle.CLASSIC && !floatingBarOnTop -> 72.dp
                         else -> 0.dp
                     },
+                    // Not tied to the active route: headers would reflow under a page transition.
+                    LocalNuvioProfileAvatarInset provides
+                        if (useNativeBottomTabs || navBarStyleSetting != NavBarStyle.CLASSIC) 48.dp else 0.dp,
                     LocalNuvioNavBarScrollState provides navBarScrollState,
                     LocalNuvioTabletNavLayout provides isTabletLayout,
                 ) {
@@ -198,7 +219,9 @@ internal fun MainTabsDestination(
                         backdrop = navBarBackdrop,
                         contentPadding = if (floatingBarOnTop) {
                             PaddingValues(
-                                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
+                                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarMargin,
+                                // Phones have no spare width beside the bar for the avatar.
+                                end = if (isTabletLayout) 0.dp else 40.dp,
                                 bottom = 8.dp,
                             )
                         } else {
@@ -210,11 +233,111 @@ internal fun MainTabsDestination(
                         glassStyle = navBarGlass,
                         defaultIconColorOverride = navBarDefaultIconColorOverride,
                     )
+                    FloatingProfileAvatar(
+                        selected = highlightedTab == AppScreenTab.Settings,
+                        scrollState = navBarScrollState,
+                        // Every other tab pins a header that keeps this corner clear.
+                        hidesOnScroll = highlightedTab == AppScreenTab.Home && navBarStyleSetting == NavBarStyle.ADAPTIVE,
+                        barHeights = when {
+                            !floatingBarOnTop -> null
+                            isTabletLayout -> 48.dp to 52.dp
+                            else -> 48.dp to 64.dp
+                        },
+                        backdrop = navBarBackdrop,
+                        glassStyle = navBarGlass,
+                        onClick = { onTabSelected(AppScreenTab.Settings) },
+                        onProfileSelected = onProfileSelected,
+                        onAddProfileRequested = onAddProfileRequested,
+                        defaultIconColorOverride = navBarDefaultIconColorOverride,
+                    )
                 }
             }
         }
     }
 }
+
+/**
+ * The profile destination, floating in the top corner in the bar's own glass. Tapping opens the
+ * profile tab, holding opens the profile switcher.
+ *
+ * @param barHeights the collapsed and expanded height of a bar at the top of the screen, which the
+ * avatar stays level with; null when the bar is at the bottom.
+ */
+@Composable
+private fun BoxScope.FloatingProfileAvatar(
+    selected: Boolean,
+    scrollState: NuvioNavBarScrollState,
+    hidesOnScroll: Boolean,
+    barHeights: Pair<Dp, Dp>?,
+    backdrop: Backdrop?,
+    glassStyle: LiquidGlassStyle,
+    onClick: () -> Unit,
+    onProfileSelected: (NuvioProfile) -> Unit,
+    onAddProfileRequested: () -> Unit,
+    defaultIconColorOverride: Color?,
+) {
+    val barEffects by ThemeSettingsRepository.navBarLiquidGlassBarEffects.collectAsStateWithLifecycle()
+    val expansion = animateFloatAsState(
+        targetValue = scrollState.labelVisibility,
+        animationSpec = spring(Spring.DampingRatioNoBouncy, stiffness = 380f, visibilityThreshold = 0.001f),
+        label = "profile_avatar_follow",
+    )
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val profileLabel = stringResource(Res.string.compose_nav_profile)
+    AnimatedVisibility(
+        visible = !(hidesOnScroll && scrollState.labelVisibility == 0f),
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = statusBarTop, end = 12.dp)
+            .offset {
+                val barCenter = barHeights?.let { (collapsed, expanded) ->
+                    TopBarMargin + lerp(collapsed, expanded, expansion.value) / 2
+                }
+                IntOffset(0, ((barCenter ?: (ProfileAvatarTouchSize / 2)) - ProfileAvatarTouchSize / 2).roundToPx())
+            },
+        enter = fadeIn(spring(stiffness = 380f)) +
+            scaleIn(spring(dampingRatio = 0.76f, stiffness = 320f), initialScale = 0.8f) +
+            slideInVertically(spring(dampingRatio = 0.76f, stiffness = 320f)) { -it / 3 },
+        exit = fadeOut(spring(stiffness = 380f)) +
+            scaleOut(spring(stiffness = 380f), targetScale = 0.8f) +
+            slideOutVertically(spring(stiffness = 380f)) { -it / 3 },
+        label = "profile_avatar",
+    ) {
+        Box(
+            modifier = Modifier.size(ProfileAvatarTouchSize),
+            contentAlignment = Alignment.Center,
+        ) {
+            FloatingNavigationGlass(
+                backdrop = backdrop,
+                glassStyle = glassStyle,
+                effects = barEffects,
+                modifier = Modifier.size(40.dp),
+            )
+            ProfileSwitcherTab(
+                selected = selected,
+                onClick = onClick,
+                onProfileSelected = onProfileSelected,
+                onAddProfileRequested = onAddProfileRequested,
+                modifier = Modifier
+                    .matchParentSize()
+                    .semantics {
+                        role = Role.Tab
+                        contentDescription = profileLabel
+                        this.selected = selected
+                    },
+                backdrop = backdrop,
+                popupBelowAnchor = true,
+                defaultIconColorOverride = defaultIconColorOverride,
+                avatarSize = 32,
+            )
+        }
+    }
+}
+
+/** Space between the status bar and a floating bar placed at the top. */
+private val TopBarMargin = 10.dp
+
+private val ProfileAvatarTouchSize = 48.dp
 
 /**
  * Keep the high-frequency glass-effect draft flows subscribed in the navigation-bar leaf.
@@ -223,7 +346,7 @@ internal fun MainTabsDestination(
 @Composable
 private fun MainFloatingNavigationBar(
     modifier: Modifier,
-    scrollState: com.nuvio.app.core.ui.NuvioNavBarScrollState?,
+    scrollState: NuvioNavBarScrollState?,
     backdrop: Backdrop?,
     contentPadding: PaddingValues,
     items: List<FloatingNavigationItem>,
@@ -250,16 +373,16 @@ private fun MainFloatingNavigationBar(
     )
 }
 
+/**
+ * Destinations of the floating bar. Profile is not among them: [FloatingProfileAvatar] shows it in
+ * the top corner, and while it is open nothing in the bar is selected.
+ */
 @Composable
 internal fun mainFloatingNavigationItems(
     highlightedTab: AppScreenTab,
     showLiveTv: Boolean,
     showShorts: Boolean = false,
     onTabSelected: (AppScreenTab) -> Unit,
-    onProfileSelected: (NuvioProfile) -> Unit,
-    onAddProfileRequested: () -> Unit,
-    backdrop: Backdrop?,
-    defaultIconColorOverride: Color? = null,
 ): List<FloatingNavigationItem> = buildList {
     add(
         FloatingNavigationItem(
@@ -267,14 +390,6 @@ internal fun mainFloatingNavigationItems(
             onClick = { onTabSelected(AppScreenTab.Home) },
             icon = Icons.Filled.Home,
             label = stringResource(Res.string.compose_nav_home),
-        ),
-    )
-    add(
-        FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Search,
-            onClick = { onTabSelected(AppScreenTab.Search) },
-            drawable = Res.drawable.sidebar_search,
-            label = stringResource(Res.string.compose_nav_search),
         ),
     )
     if (showShorts) {
@@ -307,20 +422,11 @@ internal fun mainFloatingNavigationItems(
     }
     add(
         FloatingNavigationItem(
-            selected = highlightedTab == AppScreenTab.Settings,
-            onClick = { onTabSelected(AppScreenTab.Settings) },
-            label = stringResource(Res.string.compose_nav_profile),
-            content = { onClick, iconColorOverride ->
-                ProfileSwitcherTab(
-                    selected = highlightedTab == AppScreenTab.Settings,
-                    onClick = onClick,
-                    onProfileSelected = onProfileSelected,
-                    onAddProfileRequested = onAddProfileRequested,
-                    backdrop = backdrop,
-                    popupBelowAnchor = false,
-                    defaultIconColorOverride = iconColorOverride ?: defaultIconColorOverride,
-                )
-            },
+            selected = highlightedTab == AppScreenTab.Search,
+            onClick = { onTabSelected(AppScreenTab.Search) },
+            drawable = Res.drawable.sidebar_search,
+            label = stringResource(Res.string.compose_nav_search),
+            detached = true,
         ),
     )
 }
@@ -449,21 +555,17 @@ internal fun BoxScope.SettingsRouteNavigationBar(
                     showLiveTv = showLiveTv,
                     showShorts = showShorts,
                     onTabSelected = onTabSelected,
-                    onProfileSelected = onProfileSelected,
-                    onAddProfileRequested = onAddProfileRequested,
-                    backdrop = backdrop,
-                    defaultIconColorOverride = defaultIconColorOverride,
                 ),
                 modifier = Modifier.align(if (onTop) Alignment.TopCenter else Alignment.BottomCenter),
                 scrollState = if (style == NavBarStyle.COMPACT) {
-                    remember { com.nuvio.app.core.ui.NuvioNavBarScrollState().apply { collapse() } }
+                    remember { NuvioNavBarScrollState().apply { collapse() } }
                 } else {
                     null
                 },
                 backdrop = backdrop,
                 contentPadding = if (onTop) {
                     PaddingValues(
-                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
+                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TopBarMargin,
                         bottom = 8.dp,
                     )
                 } else {
