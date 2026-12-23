@@ -575,6 +575,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     }
     LaunchedEffect(seekPreview, steadySnapshot.isLoading) {
         seekPreview?.playbackBuffering = steadySnapshot.isLoading
+        if (!steadySnapshot.isLoading) seekPreview?.prepareFeed()
     }
     // The Cinematic controls follow time through the clock, so only the time line moves with it.
     val cinematicControls = playerSettingsUiState.useCinematicPlayerLayout && !folded
