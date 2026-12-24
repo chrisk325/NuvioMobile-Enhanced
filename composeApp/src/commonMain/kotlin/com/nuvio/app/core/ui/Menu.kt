@@ -27,10 +27,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.glass.liquidGlassSurface
 
 private val MenuShape = RoundedCornerShape(NuvioTokens.Space.s20)
 
 private val MenuMinWidth = 180.dp
+
+/** Dark enough to keep the options readable over bright artwork. */
+private const val LiquidMenuTint = 0.42f
 
 @Composable
 fun Menu(
@@ -39,6 +43,8 @@ fun Menu(
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(NuvioTokens.Space.none, NuvioTokens.Space.s6),
     containerColor: Color = MaterialTheme.nuvio.colors.surfacePopover,
+    /** Clearer glass that bends the content behind it more, for menus over artwork. */
+    liquid: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -49,7 +55,21 @@ fun Menu(
         onDismissRequest = onDismissRequest,
         modifier = modifier
             .widthIn(min = MenuMinWidth)
-            .nuvioOverlayGlass(glassBackdrop, MenuShape, containerColor),
+            .then(
+                if (liquid) {
+                    Modifier.liquidGlassSurface(
+                        backdrop = glassBackdrop,
+                        shape = MenuShape,
+                        tint = containerColor.copy(alpha = containerColor.alpha * LiquidMenuTint),
+                        fallback = containerColor,
+                        blurRadius = 14.dp,
+                        refractionHeight = 20.dp,
+                        refractionAmount = 48.dp,
+                    )
+                } else {
+                    Modifier.nuvioOverlayGlass(glassBackdrop, MenuShape, containerColor)
+                },
+            ),
         offset = offset,
         shape = MenuShape,
         containerColor = Color.Transparent,

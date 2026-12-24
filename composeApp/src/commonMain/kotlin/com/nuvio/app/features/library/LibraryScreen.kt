@@ -99,8 +99,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -122,11 +120,17 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.DisintegratingContainer
 import com.nuvio.app.core.ui.DisintegrationRequest
+import com.nuvio.app.core.ui.ArtworkGlassIconButton
+import com.nuvio.app.core.ui.ArtworkGlassPill
+import com.nuvio.app.core.ui.ArtworkPage
+import com.nuvio.app.core.ui.ArtworkPageMaxTitles
+import com.nuvio.app.core.ui.ArtworkPageTopFade
+import com.nuvio.app.core.ui.LocalArtworkPage
+import com.nuvio.app.core.ui.artworkPageCover
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
-import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
@@ -550,8 +554,29 @@ fun LibraryScreen(
         emptyList()
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth().appBackgroundCover(Color.Transparent)) {
+    val artworkUrls = remember(sourceMode, verticalProjection.entries, sortedSections, serverShelves, uiState.items) {
+        val shown = when (sourceMode) {
+            LibraryViewMode.Saved -> verticalProjection.entries.asSequence().map { it.item.artworkUrl() } +
+                sortedSections.asSequence().flatMap { it.items.take(ARTWORK_TITLES_PER_SECTION) }.map { it.artworkUrl() }
+            LibraryViewMode.Servers -> serverShelves.orEmpty().asSequence()
+                .flatMap { it.section?.items.orEmpty().take(ARTWORK_TITLES_PER_SECTION) }
+                .map { it.artworkUrl() }
+            // Cloud files have no artwork of their own.
+            LibraryViewMode.Cloud -> emptySequence<String?>()
+        }
+        shown.pageArtwork().ifEmpty { uiState.items.asSequence().map { it.artworkUrl() }.pageArtwork() }
+    }
+    val upcomingEpisodes by remember { libraryUpcomingEpisodesFlow() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    ArtworkPage(artworkUrls = artworkUrls, modifier = modifier) {
+    val showsArtwork = LocalArtworkPage.current?.showsArtwork == true
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (showsArtwork) Modifier else Modifier.appBackgroundCover(Color.Transparent)),
+        ) {
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -572,6 +597,7 @@ fun LibraryScreen(
                         }
                     },
                     modifier = Modifier.padding(horizontal = 16.dp),
+                    showBackground = !showsArtwork,
                 )
                 LibrarySourceSwitch(
                     selectedMode = sourceMode,
@@ -596,7 +622,7 @@ fun LibraryScreen(
                         } else {
                             LibraryLayoutMode.HORIZONTAL
                         }
-                        IconButton(
+                        ArtworkGlassIconButton(
                             onClick = {
                                 if (isServers) {
                                     LibraryDisplaySettingsRepository.setServerLayoutMode(targetLayout)
@@ -621,49 +647,61 @@ fun LibraryScreen(
                                     } else {
                                         stringResource(Res.string.library_layout_show_horizontal)
                                     },
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
                     }
                     if (sourceMode == LibraryViewMode.Saved) {
                         val openCalendarLabel = stringResource(Res.string.library_calendar_open)
-                        IconButton(
+                        ArtworkGlassIconButton(
                             onClick = { showReleaseCalendar = true },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .semantics { contentDescription = openCalendarLabel },
+                            contentDescription = openCalendarLabel,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CalendarMonth,
                                 contentDescription = null,
                                 modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
                     if (sourceMode == LibraryViewMode.Cloud) {
                         val cloudSearchLabel = stringResource(Res.string.cloud_library_search_label)
-                        IconButton(
+                        ArtworkGlassIconButton(
                             onClick = {
                                 if (cloudSearchVisible) cloudSearchQuery = ""
                                 cloudSearchVisible = !cloudSearchVisible
                             },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .semantics { contentDescription = cloudSearchLabel },
+                            contentDescription = cloudSearchLabel,
                         ) {
                             Icon(
                                 imageVector = if (cloudSearchVisible) Icons.Rounded.Close else Icons.Rounded.Search,
                                 contentDescription = null,
                                 modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
                     if (onDownloadsClick != null) {
                         LibraryDownloadsButton(onClick = onDownloadsClick)
                     }
+                }
+                if (sourceMode == LibraryViewMode.Saved && uiState.isLoaded && uiState.sections.isNotEmpty()) {
+                    LibrarySavedControls(
+                        layoutMode = displaySettings.layoutMode,
+                        sourceMode = uiState.sourceMode,
+                        sortOption = effectiveSortOption,
+                        verticalProjection = verticalProjection,
+                        watchedFilter = libraryWatchedFilter,
+                        onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
+                        onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
+                        onGenreSelected = { genre -> libraryGenre = genre },
+                        onYearSelected = { year -> libraryYear = year },
+                        onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
+                        onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
@@ -709,7 +747,7 @@ fun LibraryScreen(
             NuvioScreen(
                 modifier = Modifier.fillMaxSize(),
                 horizontalPadding = 0.dp,
-                topPadding = 0.dp,
+                topPadding = if (sourceMode == LibraryViewMode.Cloud) 0.dp else LibraryListFade,
                 listState = listState,
                 autoHidesNativeTabBar = true,
                 flingBehavior = rememberGlideFlingBehavior(),
@@ -833,34 +871,13 @@ fun LibraryScreen(
                     }
 
                     else -> {
-                        stickyHeader(
-                            key = "library-saved-controls:${uiState.sourceMode}:" +
-                                "${displaySettings.layoutMode}:$effectiveSortOption",
-                        ) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .appBackgroundCover(MaterialTheme.colorScheme.background)
-                                        .nuvioConsumePointerEvents(),
-                                )
-                                LibrarySavedControls(
-                                    layoutMode = displaySettings.layoutMode,
-                                    sourceMode = uiState.sourceMode,
-                                    sortOption = effectiveSortOption,
-                                    verticalProjection = verticalProjection,
-                                    watchedFilter = libraryWatchedFilter,
-                                    onSectionSelected = LibraryDisplaySettingsRepository::setSelectedSection,
-                                    onTypeSelected = LibraryDisplaySettingsRepository::setSelectedType,
-                                    onGenreSelected = { genre -> libraryGenre = genre },
-                                    onYearSelected = { year -> libraryYear = year },
-                                    onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
-                                    onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
-                                    modifier = libraryContentTransitionModifier()
-                                        .padding(horizontal = 16.dp)
-                                        .padding(top = 8.dp, bottom = 14.dp),
-                                )
-                            }
+                        // Always present, so the grid's rows start at the same index with or without a card.
+                        item(key = LibraryUpcomingItemKey) {
+                            LibraryUpcomingCard(
+                                episodes = upcomingEpisodes,
+                                onClick = { showReleaseCalendar = true },
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
                         }
                         when (displaySettings.layoutMode) {
                             LibraryLayoutMode.HORIZONTAL -> librarySections(
@@ -892,6 +909,11 @@ fun LibraryScreen(
             }
         }
             }
+            // The cloud list pins its own controls to this edge.
+            if (sourceMode != LibraryViewMode.Cloud) {
+                ArtworkPageTopFade(height = LibraryListFade, modifier = Modifier.align(Alignment.TopCenter))
+            }
+    }
     }
     }
 
@@ -1016,7 +1038,7 @@ private fun LazyListScope.cloudLibraryContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .appBackgroundCover(MaterialTheme.colorScheme.background)
+                            .artworkPageCover(MaterialTheme.colorScheme.background)
                             .nuvioConsumePointerEvents(),
                     ) {
                         CloudLibraryToolbar(
@@ -1177,10 +1199,16 @@ private fun LibrarySourceSwitch(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
         // A lone chip has nothing to switch to, so it is left out.
         if (visibleModes.size > 1) {
             visibleModes.forEach { mode ->
-                LibraryChip(
+                ArtworkGlassPill(
                     label = when (mode) {
                         LibraryViewMode.Saved -> stringResource(Res.string.library_source_saved)
                         LibraryViewMode.Cloud -> stringResource(Res.string.library_source_cloud)
@@ -1188,12 +1216,13 @@ private fun LibrarySourceSwitch(
                     },
                     selected = selectedMode == mode,
                     onClick = { onModeSelected(mode) },
+                    solidSelection = false,
                 )
             }
         }
-        Spacer(modifier = Modifier.weight(1f))
+        }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = trailingActions,
         )
@@ -1280,60 +1309,13 @@ private fun CloudLibraryToolbar(
                     },
                 )
             }
-            IconButton(onClick = onRefresh) {
+            ArtworkGlassIconButton(onClick = onRefresh) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = stringResource(Res.string.cloud_library_refresh),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun LibraryChip(
-    label: String,
-    selected: Boolean,
-    loading: Boolean = false,
-    error: Boolean = false,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    expanded: Boolean = false,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
-        border = if (selected) BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)) else null,
-    ) {
-        Row(
-            modifier = if (expanded) {
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            } else {
-                Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-            },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (expanded) Arrangement.Center else Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = label,
-                modifier = Modifier.shimmer(loading),
-                style = MaterialTheme.typography.labelMedium,
-                color = when {
-                    error -> colorScheme.error
-                    selected -> colorScheme.onPrimaryContainer
-                    else -> colorScheme.onSurfaceVariant
-                },
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -1741,8 +1723,24 @@ private fun CloudSkeletonBlock(
 
 private const val LibraryGridDeckSource = "library-grid"
 
-/** The saved library's controls come before its rows of posters. */
+/** The upcoming episodes card comes before the saved library's rows of posters. */
 private const val LibraryGridHeaders = 1
+private const val LibraryUpcomingItemKey = "library-upcoming"
+
+/** How far posters fade out beneath the pinned controls. */
+private val LibraryListFade = 12.dp
+
+/** How many of a shelf's titles the background cycles through before the next shelf's. */
+private const val ARTWORK_TITLES_PER_SECTION = 5
+
+private fun LibraryItem.artworkUrl(): String? =
+    listOf(rawPosterUrl, poster, banner).firstOrNull { !it.isNullOrBlank() }
+
+private fun MetaPreview.artworkUrl(): String? =
+    listOf(rawPosterUrl, poster, banner).firstOrNull { !it.isNullOrBlank() }
+
+private fun Sequence<String?>.pageArtwork(): List<String> =
+    filterNotNull().distinct().take(ArtworkPageMaxTitles).toList()
 
 @Composable
 private fun LibraryReleaseCalendarPanel(

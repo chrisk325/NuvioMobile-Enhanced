@@ -151,6 +151,7 @@ fun DetailTrailersSection(
                     Menu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
+                        liquid = true,
                     ) {
                         grouped.keys.forEach { category ->
                             val count = grouped[category]?.size ?: 0

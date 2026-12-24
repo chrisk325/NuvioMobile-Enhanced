@@ -2647,6 +2647,10 @@
     <string name="library_calendar_today">Today</string>
     <string name="library_calendar_title">Calendar</string>
     <string name="library_calendar_upcoming">Coming soon</string>
+    <plurals name="library_new_episodes_today">
+        <item quantity="one">%1$d new episode today</item>
+        <item quantity="other">%1$d new episodes today</item>
+    </plurals>
     <string name="library_calendar_weekday_fri">Fri</string>
     <string name="library_calendar_weekday_mon">Mon</string>
     <string name="library_calendar_weekday_sat">Sat</string>

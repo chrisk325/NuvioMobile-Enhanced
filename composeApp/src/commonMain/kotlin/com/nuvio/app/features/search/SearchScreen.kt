@@ -15,9 +15,7 @@ import com.nuvio.app.features.aiometadata.AioMetadataAddon
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.LocalScreenActive
-import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,7 +40,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.mutableIntStateOf
-import com.nuvio.app.core.ui.NuvioIconActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,9 +70,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.ui.ArtworkGlassIconButton
+import com.nuvio.app.core.ui.ArtworkPage
+import com.nuvio.app.core.ui.ArtworkPageMaxTitles
+import com.nuvio.app.core.ui.artworkGlass
+import com.nuvio.app.core.ui.artworkPageCover
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
-import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
@@ -292,8 +294,27 @@ fun SearchScreen(
         }
     }
 
+    // Discover's background moves through its titles; a search keeps its first result's.
+    val discoverArtwork = remember(discoverUiState.items) {
+        discoverUiState.items.asSequence()
+            .mapNotNull { it.artworkUrl() }
+            .distinct()
+            .take(ArtworkPageMaxTitles)
+            .toList()
+    }
+    val firstResultArtwork = uiState.sections.firstNotNullOfOrNull { section -> section.items.firstOrNull() }?.artworkUrl()
+    var searchArtwork by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(query.isBlank(), firstResultArtwork) {
+        // Kept while the next search loads, so typing on does not flash back to Discover's.
+        searchArtwork = if (query.isBlank()) null else firstResultArtwork ?: searchArtwork
+    }
+    val artworkUrls = remember(discoverArtwork, searchArtwork) {
+        searchArtwork?.let { url -> listOf(url) } ?: discoverArtwork
+    }
+
+    ArtworkPage(artworkUrls = artworkUrls, modifier = modifier) {
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
     ) {
         val posterCardStyle = rememberPosterCardStyleUiState()
         val discoverPosterSize = posterCardStyle.discoverPosterSize
@@ -343,9 +364,7 @@ fun SearchScreen(
             (headerHeightPx.toDp() - DiscoverHeaderFade / 4).coerceAtLeast(0.dp)
         }
         val searchAction: @Composable () -> Unit = {
-            NuvioIconActionButton(
-                icon = if (searchShown) Icons.Rounded.Close else Icons.Rounded.Search,
-                contentDescription = stringResource(Res.string.compose_nav_search),
+            ArtworkGlassIconButton(
                 onClick = {
                     if (searchShown) {
                         query = ""
@@ -356,7 +375,13 @@ fun SearchScreen(
                         searchFocusRequest++
                     }
                 },
-            )
+            ) {
+                Icon(
+                    imageVector = if (searchShown) Icons.Rounded.Close else Icons.Rounded.Search,
+                    contentDescription = stringResource(Res.string.compose_nav_search),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
+            }
         }
 
         val showsRecentSearches = query.isBlank() && isSearchFocused && recentSearches.isNotEmpty()
@@ -575,8 +600,10 @@ fun SearchScreen(
                             onValueChange = { query = it },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                            shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                            shape = SearchFieldShape,
+                            containerColor = Color.Transparent,
                             modifier = Modifier
+                                .artworkGlass(shape = SearchFieldShape, fallback = MaterialTheme.nuvio.colors.surfaceCard)
                                 .focusRequester(focusRequester)
                                 .onFocusChanged { isSearchFocused = it.isFocused },
                             trailingContent = if (query.isNotBlank()) {
@@ -610,7 +637,13 @@ fun SearchScreen(
             }
         }
     }
+    }
 }
+
+private val SearchFieldShape = RoundedCornerShape(28.dp)
+
+private fun MetaPreview.artworkUrl(): String? =
+    listOf(rawPosterUrl, poster, banner).firstOrNull { !it.isNullOrBlank() }
 
 /** How far the pinned header's lower edge fades into the posters scrolling beneath it. */
 private val DiscoverHeaderFade = 40.dp
@@ -636,7 +669,7 @@ private fun DiscoverHeaderBackdrop(
                 }
             },
     ) {
-        Box(Modifier.fillMaxSize().appBackgroundCover(MaterialTheme.colorScheme.background))
+        Box(Modifier.fillMaxSize().artworkPageCover(MaterialTheme.colorScheme.background))
         AnimatedVisibility(visible = showWall, enter = fadeIn(), exit = fadeOut()) {
             PosterWall(
                 posters = posters,
@@ -757,11 +790,8 @@ internal fun SearchRecentRow(
             .fillMaxWidth()
             .clickable(onClick = onSearchPress)
             .padding(vertical = 2.dp)
-            .background(
-                color = MaterialTheme.colorScheme.background,
-                shape = RoundedCornerShape(16.dp),
-            )
-            .padding(start = 2.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .artworkGlass(shape = RoundedCornerShape(16.dp), fallback = MaterialTheme.colorScheme.background)
+            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
