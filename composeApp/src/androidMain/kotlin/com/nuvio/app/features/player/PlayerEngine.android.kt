@@ -111,6 +111,7 @@ import com.nuvio.app.features.player.dolbyvision.DolbyVisionFallback
 import com.nuvio.app.features.player.dolbyvision.DolbyVisionP5Player
 import com.nuvio.app.features.player.dolbyvision.DolbyVisionP5Stream
 import com.nuvio.app.features.player.dolbyvision.DolbyVisionPlan
+import com.nuvio.app.features.player.swdecoder.SoftwareVideoDecoder
 import com.nuvio.app.features.player.swdecoder.SoftwareVideoRenderer
 import com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator
 import com.nuvio.app.R
@@ -449,6 +450,9 @@ private fun ExoPlayerSurface(
     var decoderPriorityOverride by remember(playerSourceKey) { mutableStateOf<Int?>(null) }
     var fallbackStartPositionMs by remember(playerSourceKey) { mutableStateOf<Long?>(null) }
     var initializedVideoDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
+    // Hi10P and the like. The software decoder's renderer (a DecoderVideoRenderer) ignores video
+    // effects, so libass can't draw into its frames and draws over them whatever the render mode.
+    val softwareVideoDecoding = initializedVideoDecoderName?.startsWith(SoftwareVideoDecoder.NAME_PREFIX) == true
     var initializedAudioDecoderName by remember(playerSourceKey) { mutableStateOf<String?>(null) }
     var playerChapters by remember(playerSourceKey) { mutableStateOf<List<PlayerChapter>>(emptyList()) }
     var chaptersProbeDone by remember(playerSourceKey) { mutableStateOf(false) }
@@ -2219,7 +2223,7 @@ private fun ExoPlayerSurface(
                     syncLibassOverlay(
                         player = exoPlayer,
                         enabled = useLibass,
-                        renderMode = if (dolbyVisionP5Attached) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
+                        renderMode = if (dolbyVisionP5Attached || softwareVideoDecoding) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
                         tunnelingEnabled = playerSettings.tunnelingEnabled,
                     )
                     aiostreamsAss?.attach(this)
@@ -2239,7 +2243,7 @@ private fun ExoPlayerSurface(
                 playerView.syncLibassOverlay(
                     player = exoPlayer,
                     enabled = useLibass,
-                    renderMode = if (dolbyVisionP5Attached) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
+                    renderMode = if (dolbyVisionP5Attached || softwareVideoDecoding) "OVERLAY" else exoVideoEffects.libassRenderMode(libassRenderMode),
                     tunnelingEnabled = playerSettings.tunnelingEnabled,
                 )
                 aiostreamsAss?.attach(playerView)

@@ -46,7 +46,7 @@ internal class SoftwareVideoDecoder(
         )
     }
 
-    override fun getName(): String = "nuvio-sw-$codecName"
+    override fun getName(): String = "$NAME_PREFIX$codecName"
 
     override fun createInputBuffer(): DecoderInputBuffer =
         DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_DIRECT)
@@ -123,6 +123,7 @@ internal class SoftwareVideoDecoder(
     }
 
     companion object {
+        const val NAME_PREFIX = "nuvio-sw-"
         private const val TAG = "SoftwareVideoDecoder"
         private const val INPUT_BUFFERS = 6
         private const val OUTPUT_BUFFERS = 6

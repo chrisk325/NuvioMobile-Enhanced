@@ -18,6 +18,7 @@ import androidx.media3.extractor.SeekPoint
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.DolbyVisionBlockAdditions
 import androidx.media3.extractor.mkv.EbmlProcessor
+import androidx.media3.extractor.mkv.InflatesZlibBlocks
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.mkv.writeDolbyVisionRpu
 import androidx.media3.extractor.text.SubtitleParser
@@ -121,7 +122,9 @@ internal class MatroskaReader(
  */
 @OptIn(UnstableApi::class)
 private class Matroska(private val attachments: (position: Long, length: Long?) -> Unit) :
-    MatroskaExtractor(SubtitleParser.Factory.UNSUPPORTED, FLAG_EMIT_RAW_SUBTITLE_DATA), DolbyVisionBlockAdditions {
+    MatroskaExtractor(SubtitleParser.Factory.UNSUPPORTED, FLAG_EMIT_RAW_SUBTITLE_DATA),
+    DolbyVisionBlockAdditions,
+    InflatesZlibBlocks {
     override var writesRpus = false
     val index = SubtitleIndex()
     private var segment = 0L
