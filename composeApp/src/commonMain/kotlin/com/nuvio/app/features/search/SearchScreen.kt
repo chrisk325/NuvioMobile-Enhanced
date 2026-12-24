@@ -515,6 +515,7 @@ fun SearchScreen(
                 DiscoverHeaderBackdrop(
                     posters = wallPosters,
                     showWall = !searchShown,
+                    pageScrolling = remember(listState) { { listState.isScrollInProgress } },
                     modifier = Modifier.matchParentSize(),
                 )
                 // Touches on the header stay there; its faded edge leaves them to the posters.
@@ -619,6 +620,7 @@ private val DiscoverHeaderFade = 40.dp
 private fun DiscoverHeaderBackdrop(
     posters: List<PosterWallPoster>,
     showWall: Boolean,
+    pageScrolling: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
     val screenActive = LocalScreenActive.current
@@ -639,6 +641,7 @@ private fun DiscoverHeaderBackdrop(
             PosterWall(
                 posters = posters,
                 moving = screenActive && showWall,
+                pageScrolling = pageScrolling,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
