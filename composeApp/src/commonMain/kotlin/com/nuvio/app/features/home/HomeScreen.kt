@@ -618,7 +618,7 @@ fun HomeScreen(
             isDroppedShow = WatchProgressRepository::isDroppedShow,
         )
     }
-    val (mainContinueWatchingItems, upcomingItems) = remember(
+    val (mainContinueWatchingItems, watchedShowUpcomingItems) = remember(
         shuffledContinueWatchingItems,
         serverNextUpItems,
         continueWatchingPreferences.sortMode,
@@ -626,6 +626,28 @@ fun HomeScreen(
         splitUpcomingItems(
             items = shuffledContinueWatchingItems + serverNextUpItems.map { it.second },
             mode = continueWatchingPreferences.sortMode,
+        )
+    }
+    // Everything in the library that is still to be released, watched or not.
+    val libraryUpcomingItems = rememberLibraryUpcomingItems(
+        profileId = activeProfileId,
+        enabled = continueWatchingPreferences.isVisible &&
+            continueWatchingPreferences.showUnairedNextUp &&
+            continueWatchingPreferences.sortMode == ContinueWatchingSortMode.SPLIT_UPCOMING,
+        watchedKeys = watchedUiState.watchedKeys,
+        dismissedNextUpKeys = continueWatchingPreferences.dismissedNextUpKeys,
+        hiddenContentIds = watchProgressUiState.hiddenContentIds,
+    )
+    val upcomingItems = remember(
+        watchedShowUpcomingItems,
+        mainContinueWatchingItems,
+        libraryUpcomingItems,
+        cwPosterPattern,
+    ) {
+        mergeLibraryUpcomingItems(
+            upcomingItems = watchedShowUpcomingItems,
+            otherItems = mainContinueWatchingItems,
+            libraryItems = libraryUpcomingItems.withCustomPosterUrls(cwPosterPattern),
         )
     }
     val nextUpSeedTimestamps = remember(effectivNextUpItems, serverNextUpItems) {

@@ -138,6 +138,10 @@ internal fun continueWatchingHeroViewportReserveHeight(
 private fun continueWatchingProgressPercent(progressFraction: Float): Int =
     (progressFraction * 100f).roundToInt().coerceIn(1, 99)
 
+/** Unstarted episodes, and unreleased movies from the library. */
+private fun ContinueWatchingItem.showsReleaseBadge(): Boolean =
+    progressFraction <= 0f && ((seasonNumber != null && episodeNumber != null) || isNextUp)
+
 @Composable
 private fun localizedContinueWatchingMetaLine(item: ContinueWatchingItem): String =
     when {
@@ -782,7 +786,7 @@ private fun ContinueWatchingCard(
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
-    val airDateText = if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
+    val airDateText = if (item.showsReleaseBadge()) {
         computeAirDateBadgeText(item.released, todayIsoDate)
     } else {
         null
@@ -1072,7 +1076,7 @@ private fun ContinueWatchingWideCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (item.shufflePlayback) ShuffleBadge()
-                    if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
+                    if (item.showsReleaseBadge()) {
                         val todayIsoDate = CurrentDateProvider.todayIsoDate()
                         val badgeText = when {
                             item.isReleaseAlert -> {
@@ -1191,7 +1195,7 @@ private fun ContinueWatchingPosterCard(
                 )
             }
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
-            if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
+            if (item.showsReleaseBadge()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
