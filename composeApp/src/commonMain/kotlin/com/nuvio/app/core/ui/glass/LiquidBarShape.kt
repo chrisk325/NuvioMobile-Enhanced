@@ -249,6 +249,26 @@ internal fun BackdropEffectScope.liquidBarLens(
     }
 }
 
+/**
+ * Keeps blurred glass without a lens inside [LiquidBarShape]. [liquidBarLens] does this itself.
+ * See [LiquidBarCoverage] for why the layer's clip is not enough.
+ */
+internal fun BackdropEffectScope.liquidBarMask(shape: LiquidBarShape) {
+    if (!isLiquidRefractionSupported()) return
+    if (size.width <= 0f || size.height <= 0f) return
+
+    val silhouette = shape.silhouette(size, this)
+    val shaderOffset = -padding
+    runtimeShaderEffect(
+        key = "LiquidBarMask",
+        shaderString = LiquidBarMaskShader,
+        uniformShaderName = "content",
+    ) {
+        setSilhouette(silhouette)
+        setFloatUniform("offset", shaderOffset, shaderOffset)
+    }
+}
+
 /** [Highlight.Default], lit along the liquid silhouette. */
 internal fun liquidBarHighlight(shape: LiquidBarShape): Highlight =
     Highlight.Default.copy(style = LiquidBarHighlightStyle(shape))
@@ -343,19 +363,52 @@ private const val LiquidBarDistance = """
         point.x - neck.x,
         min(point.y, size.y - point.y) - (radius - filletOffset)
     );
-    if (neck.w > 0.0 && fromFillet.y > 0.0 && fromFillet.y <= filletOffset + 0.5 &&
+    if (neck.w > 0.0 && fromFillet.y > 0.0 &&
         abs(fromFillet.x) * filletOffset < neck.y * fromFillet.y) {
-        float filletDistance = length(fromFillet);
-        sd = neck.w - filletDistance;
-        edge = -fromFillet / filletDistance;
-        if (point.y > size.y * 0.5) {
-            edge.y = -edge.y;
+        if (fromFillet.y <= filletOffset + 0.5) {
+            float filletDistance = length(fromFillet);
+            sd = neck.w - filletDistance;
+            edge = -fromFillet / filletDistance;
+            if (point.y > size.y * 0.5) {
+                edge.y = -edge.y;
+            }
+        } else {
+            // Between the flat sides of less rounded drops, the neck is solid.
+            sd = min(sd, 0.0);
         }
     }
     if (mirrored > 0.5) {
         edge.x = -edge.x;
         local.x = -local.x;
     }
+"""
+
+/**
+ * After [LiquidBarDistance]: how much of the pixel the silhouette covers.
+ *
+ * A render effect has no bounds of its own: outside the bar the blur repeats its edge pixels and
+ * the lens keeps bending and splitting them, across the whole screen. The layer's path clip hides
+ * that, but the clip can go missing when the tabs return from another page. The extra half pixel
+ * leaves edge antialiasing to the clip.
+ */
+private const val LiquidBarCoverage = """
+    float coverage = clamp(1.5 - sd, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        return half4(0.0);
+    }
+"""
+
+private const val LiquidBarMaskShader = """
+uniform shader content;
+uniform float2 offset;
+$LiquidBarUniforms
+$RoundedRectFunctions
+half4 main(float2 coord) {
+    float2 point = coord + offset;
+$LiquidBarDistance
+$LiquidBarCoverage
+    return content.eval(coord) * half(coverage);
+}
 """
 
 private const val LiquidBarLensUniforms = """
@@ -374,6 +427,7 @@ float circleMap(float x) {
 private const val LiquidBarRefraction = """
     float2 point = coord + offset;
 $LiquidBarDistance
+$LiquidBarCoverage
     if (-sd >= refractionHeight) {
         return content.eval(coord);
     }
@@ -387,7 +441,7 @@ private const val LiquidBarRefractionShader = """
 $LiquidBarLensUniforms
 half4 main(float2 coord) {
 $LiquidBarRefraction
-    return content.eval(refractedCoord);
+    return content.eval(refractedCoord) * half(coverage);
 }
 """
 
@@ -411,7 +465,7 @@ $LiquidBarRefraction
     color.g = orange.g / 7.0 + (yellow.g + green.g + cyan.g) / 3.5;
     color.b = (cyan.b + blue.b + purple.b) / 3.0;
     color.a = (red.a + orange.a + yellow.a + green.a + cyan.a + blue.a + purple.a) / 7.0;
-    return color;
+    return color * half(coverage);
 }
 """
 
