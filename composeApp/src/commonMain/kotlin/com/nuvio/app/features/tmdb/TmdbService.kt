@@ -84,6 +84,13 @@ object TmdbService {
             query = mapOf("language" to "en-US"),
         )?.let { it.title ?: it.name }?.takeIf(String::isNotBlank)
 
+    /** The collection a TMDB movie belongs to, or null when it stands alone. Throws when TMDB cannot be asked. */
+    suspend fun movieCollectionId(tmdbId: Int): Int? {
+        val movie = fetch<TmdbMovieCollectionResponse>("movie/$tmdbId", TmdbSettingsRepository.effectiveApiKey())
+            ?: error("TMDB has no details for movie $tmdbId")
+        return movie.collection?.id
+    }
+
     /** Resolves a TVDB series id to its IMDb id via TMDB's /find endpoint. */
     suspend fun tvdbToImdb(tvdbId: Int): String? {
         val apiKey = TmdbSettingsRepository.effectiveApiKey()
@@ -196,6 +203,11 @@ private data class TmdbExternalResult(
 @Serializable
 private data class TmdbExternalIdsResponse(
     @SerialName("imdb_id") val imdbId: String? = null,
+)
+
+@Serializable
+private data class TmdbMovieCollectionResponse(
+    @SerialName("belongs_to_collection") val collection: TmdbExternalResult? = null,
 )
 
 @Serializable
