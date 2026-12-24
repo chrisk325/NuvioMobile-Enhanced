@@ -225,7 +225,9 @@ object AioMetadataIntegration {
     /**
      * What TMDB has for the parts of the page [meta] leaves empty, decided title by title: each of
      * AIOMetadata's providers leaves out something else, and none has collections or More Like
-     * This. Returns how to add it to the meta, or null when there is nothing to add.
+     * This. Trailers are the exception: with TMDB enrichment and its trailers switched on, TMDB's
+     * replace AIOMetadata's, in the rows and as background trailers. Returns how to add it to the
+     * meta, or null when there is nothing to add.
      */
     suspend fun tmdbGapFill(meta: MetaDetails, fallbackId: String): ((MetaDetails) -> MetaDetails)? {
         val aioSettings = AioMetadataRepository.snapshot()
@@ -233,11 +235,21 @@ object AioMetadataIntegration {
         val options = TmdbGapOptions(
             castLimit = aioSettings.castCount,
             episodeThumbnails = !aioSettings.blurThumbs,
+            // The user's own switch, which tmdbSettings() leaves out.
+            preferredTrailerLanguage = TmdbSettingsRepository.snapshot()
+                .takeIf { it.enabled && it.useTrailers }
+                ?.language,
         )
         val gaps = meta.tmdbGaps(settings, options)
         if (gaps.isEmpty) return null
         val tmdbId = tmdbIdOf(aioSettings, meta, fallbackId) ?: return null
-        val fill = TmdbMetadataService.fetchGaps(tmdbId, meta.type, gaps, settings)
+        val fill = TmdbMetadataService.fetchGaps(
+            tmdbId = tmdbId,
+            type = meta.type,
+            gaps = gaps,
+            settings = settings,
+            trailerLanguage = options.preferredTrailerLanguage ?: settings.language,
+        )
         return { fill.applyTo(it, settings, options) }
     }
 

@@ -57,6 +57,7 @@ object TmdbSettingsRepository {
         enabled = value
         publish()
         TmdbSettingsStorage.saveEnabled(value)
+        invalidateTrailerMetadata()
     }
 
     fun setApiKey(value: String) {
@@ -82,7 +83,10 @@ object TmdbSettingsRepository {
         current = useTrailers,
         next = value,
         update = { useTrailers = it },
-        persist = TmdbSettingsStorage::saveUseTrailers,
+        persist = {
+            TmdbSettingsStorage.saveUseTrailers(it)
+            invalidateTrailerMetadata()
+        },
     )
 
     fun setUseArtwork(value: Boolean) = setBoolean(
@@ -198,6 +202,7 @@ object TmdbSettingsRepository {
         val wasLoaded = hasLoaded
         val previousApiKey = apiKey
         val previousUseEpisodeRatings = useEpisodeRatings
+        val previousTrailers = enabled to useTrailers
         hasLoaded = true
         enabled = TmdbSettingsStorage.loadEnabled() ?: false
         apiKey = TmdbSettingsStorage.loadApiKey()?.trim().orEmpty()
@@ -223,6 +228,9 @@ object TmdbSettingsRepository {
         }
         if (wasLoaded && previousUseEpisodeRatings != useEpisodeRatings) {
             invalidateEpisodeRatingMetadata()
+        }
+        if (wasLoaded && previousTrailers != (enabled to useTrailers)) {
+            invalidateTrailerMetadata()
         }
     }
 
@@ -251,6 +259,12 @@ object TmdbSettingsRepository {
     private fun invalidateMetadata() {
         MetaDetailsRepository.clear()
         ContinueWatchingEnrichmentCache.clearAll(ProfileRepository.activeProfileId)
+    }
+
+    /** Loaded titles keep the trailers they were loaded with, so they are fetched again. */
+    private fun invalidateTrailerMetadata() {
+        TmdbMetadataService.clearEnrichmentCache()
+        MetaDetailsRepository.clear()
     }
 
     private fun invalidateEpisodeRatingMetadata() {
