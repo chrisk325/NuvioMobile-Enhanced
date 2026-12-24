@@ -24,15 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
@@ -43,6 +37,8 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import coil3.request.transformations
+import coil3.size.Scale
 import com.nuvio.app.core.cache.rememberPosterImageLoader
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.core.poster.CustomPosterScreen
@@ -56,8 +52,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -120,7 +114,8 @@ internal fun rememberPosterWallPosters(
 
 /**
  * A tilted wall of posters whose columns slowly drift past each other. It is a single drawing,
- * so a frame of movement costs no recomposition or layout.
+ * so a frame of movement costs no recomposition or layout. It is redrawn less often while
+ * [pageScrolling], which leaves those frames to the posters scrolling under it.
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -129,8 +124,9 @@ internal fun PosterWall(
     moving: Boolean,
     modifier: Modifier = Modifier,
     posterWidth: Dp = 96.dp,
+    pageScrolling: () -> Boolean = { false },
 ) {
-    val drift = rememberPosterWallDrift(moving && posters.isNotEmpty())
+    val drift = rememberPosterWallDrift(moving && posters.isNotEmpty(), pageScrolling)
     // Crossfades between walls of different titles; new artwork for the same ones just loads in.
     updateTransition(posters, label = "posterWall").Crossfade(
         modifier = modifier.clipToBounds(),
@@ -149,10 +145,14 @@ private fun PosterWallGrid(posters: List<PosterWallPoster>, posterWidth: Dp, dri
     val corner = with(LocalDensity.current) { PosterWallCorner.toPx() }
     val tiles = posters.map { poster ->
         key(poster.id) {
-            val request = remember(poster, tile, context) {
+            val request = remember(poster, tile, corner, context) {
                 ImageRequest.Builder(context)
                     .data(poster.url)
                     .size(tile.width.roundToInt(), tile.height.roundToInt())
+                    // Cropped and rounded once while loading: clipping every poster on every
+                    // frame is too much for a weak phone's GPU.
+                    .scale(Scale.FILL)
+                    .transformations(posterWallRounding(corner))
                     .apply {
                         poster.fallbackUrl?.let {
                             memoryCacheKeyExtras(mapOf(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to it))
@@ -175,39 +175,34 @@ private fun PosterWallGrid(posters: List<PosterWallPoster>, posterWidth: Dp, dri
         }
     }
     val pattern = remember(tiles.size) { PosterWallPattern(tiles.size) }
-    val outline = remember(tile, corner) {
-        Path().apply { addRoundRect(RoundRect(tile.toRect(), CornerRadius(corner))) }
-    }
     Canvas(Modifier.fillMaxSize()) {
         drawPosterWall(tiles, pattern, tile, drift.floatValue) { item ->
             val alpha = item.alpha.value
-            val source = item.painter.intrinsicSize
-            if (alpha > 0f && source.isSpecified && source.width > 0f && source.height > 0f) {
-                val scale = max(tile.width / source.width, tile.height / source.height)
-                val drawn = Size(source.width * scale, source.height * scale)
-                clipPath(outline) {
-                    translate((tile.width - drawn.width) / 2f, (tile.height - drawn.height) / 2f) {
-                        with(item.painter) { draw(drawn, alpha) }
-                    }
-                }
-            }
+            if (alpha > 0f) with(item.painter) { draw(tile, alpha) }
         }
     }
 }
 
 /** Distance drifted so far. Only read while drawing, so moving never recomposes anything. */
 @Composable
-private fun rememberPosterWallDrift(moving: Boolean): FloatState {
+private fun rememberPosterWallDrift(moving: Boolean, pageScrolling: () -> Boolean): FloatState {
     val drift = remember { mutableFloatStateOf(0f) }
     val speed = with(LocalDensity.current) { PosterWallSpeed.toPx() }
-    LaunchedEffect(moving, speed) {
+    LaunchedEffect(moving, speed, pageScrolling) {
         // Animations turned off on the device: the wall stays still.
         if (!moving || coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        // At this speed fewer redraws look the same. The distance follows the clock, so the speed
+        // does not depend on how often it is redrawn.
         var last = 0L
         while (true) {
             withFrameNanos { now ->
-                if (last != 0L) drift.floatValue += speed * ((now - last) / 1e9f).coerceAtMost(0.1f)
-                last = now
+                val step = if (pageScrolling()) PosterWallScrollStepNanos else PosterWallStepNanos
+                if (last == 0L) {
+                    last = now
+                } else if (now - last >= step) {
+                    drift.floatValue += speed * ((now - last) / 1e9f).coerceAtMost(0.1f)
+                    last = now
+                }
             }
         }
     }
@@ -230,7 +225,9 @@ private fun DrawScope.drawPosterWall(
     // How far the tilted grid has to reach from the centre to still cover the corners.
     val reachX = (size.width * cosine + size.height * abs(sine)) / 2f
     val reachY = (size.width * abs(sine) + size.height * cosine) / 2f
-    val tileRadius = hypot(tile.width, tile.height) / 2f
+    // Half the room a tilted poster takes on screen.
+    val tileReachX = (tile.width * cosine + tile.height * abs(sine)) / 2f
+    val tileReachY = (tile.width * abs(sine) + tile.height * cosine) / 2f
     val columns = ceil(reachX * 2f / cellWidth).toInt() + 1
     val left = center.x - columns * cellWidth / 2f
     val travelled = drift % (pattern.period * cellHeight)
@@ -248,8 +245,8 @@ private fun DrawScope.drawPosterWall(
                 val dy = y + tile.height / 2f - center.y
                 val screenX = center.x + dx * cosine - dy * sine
                 val screenY = center.y + dx * sine + dy * cosine
-                if (screenX < -tileRadius || screenX > size.width + tileRadius) continue
-                if (screenY < -tileRadius || screenY > size.height + tileRadius) continue
+                if (screenX < -tileReachX || screenX > size.width + tileReachX) continue
+                if (screenY < -tileReachY || screenY > size.height + tileReachY) continue
                 translate(x, y) { drawTile(tiles[pattern.posterAt(column, row)]) }
             }
         }
@@ -292,3 +289,7 @@ private const val PosterWallTileFadeMs = 450
 private val PosterWallGap = 8.dp
 private val PosterWallCorner = 9.dp
 private val PosterWallSpeed = 10.dp
+/** About 30 redraws a second: just under two frames at 60 Hz, so one that comes early still counts. */
+private const val PosterWallStepNanos = 30_000_000L
+/** Likewise about 15 a second. */
+private const val PosterWallScrollStepNanos = 62_000_000L
