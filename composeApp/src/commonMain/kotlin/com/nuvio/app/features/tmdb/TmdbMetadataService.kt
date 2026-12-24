@@ -854,6 +854,7 @@ object TmdbMetadataService {
         type: String,
         gaps: TmdbGaps,
         settings: TmdbSettings,
+        trailerLanguage: String = settings.language,
     ): TmdbGapFill = withContext(Dispatchers.Default) {
         if (gaps.isEmpty) return@withContext TmdbGapFill()
         val mediaType = normalizeMetaType(type)
@@ -882,7 +883,12 @@ object TmdbMetadataService {
             val trailers = async {
                 if (!gaps.trailers) return@async emptyList<MetaTrailer>()
                 withTimeoutOrNull(GAP_TIMEOUT_MS) {
-                    fetchTrailers(tmdbId, mediaType, language, seasonCount = { details.await()?.numberOfSeasons })
+                    fetchTrailers(
+                        tmdbId = tmdbId,
+                        mediaType = mediaType,
+                        language = normalizeTmdbLanguage(trailerLanguage),
+                        seasonCount = { details.await()?.numberOfSeasons },
+                    )
                 }.orEmpty()
             }
             val moreLikeThis = async {
@@ -1173,12 +1179,8 @@ object TmdbMetadataService {
             )
         }
 
-        if (enrichment != null && settings.useTrailers && enrichment.trailers.isNotEmpty()) {
-            // TMDB only lists YouTube videos: keep the addon's direct-URL trailers, which every
-            // build can play in the app.
-            val tmdbKeys = enrichment.trailers.mapTo(mutableSetOf()) { it.key }
-            val addonDirectTrailers = meta.trailers.filter { it.isDirect && it.key !in tmdbKeys }
-            updated = updated.copy(trailers = enrichment.trailers + addonDirectTrailers)
+        if (enrichment != null && settings.useTrailers) {
+            updated = updated.withTmdbTrailers(enrichment.trailers)
         }
 
         return updated

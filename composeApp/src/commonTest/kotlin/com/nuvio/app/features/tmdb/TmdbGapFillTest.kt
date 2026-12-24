@@ -104,6 +104,22 @@ class TmdbGapFillTest {
     }
 
     @Test
+    fun `preferred trailers replace the meta's own but keep direct ones`() {
+        val direct = MetaTrailer(id = "2", key = "direct", name = "Trailer", site = "Direct", url = "https://example.com/t.mp4")
+        val movie = completeMovie.copy(trailers = completeMovie.trailers + direct)
+        val tmdb = MetaTrailer(id = "3", key = "tmdb", name = "Trailer", site = "YouTube")
+        val options = TmdbGapOptions(preferredTrailerLanguage = "en")
+        val trailerFill = TmdbGapFill(trailers = listOf(tmdb))
+
+        assertTrue(movie.tmdbGaps(settings, options).trailers)
+        assertFalse(movie.tmdbGaps(settings).trailers)
+        assertFalse(movie.tmdbGaps(settings.copy(useTrailers = false), options).trailers)
+        assertEquals(listOf(tmdb, direct), trailerFill.applyTo(movie, settings, options).trailers)
+        assertEquals(movie.trailers, trailerFill.applyTo(movie, settings).trailers)
+        assertEquals(movie.trailers, TmdbGapFill().applyTo(movie, settings, options).trailers)
+    }
+
+    @Test
     fun `episodes are filled only where the air dates agree`() {
         val show = MetaDetails(
             id = "tt2",

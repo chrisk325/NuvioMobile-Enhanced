@@ -35,7 +35,12 @@ internal data class TmdbGapOptions(
     val castLimit: Int = Int.MAX_VALUE,
     /** False while episode stills are hidden as spoilers. */
     val episodeThumbnails: Boolean = true,
-)
+    /** The language to take TMDB's trailers over the meta's own in; null only fills in missing ones. */
+    val preferredTrailerLanguage: String? = null,
+) {
+    val preferTrailers: Boolean
+        get() = preferredTrailerLanguage != null
+}
 
 internal fun MetaDetails.tmdbGaps(settings: TmdbSettings, options: TmdbGapOptions = TmdbGapOptions()): TmdbGaps {
     val isMovie = !isTmdbSeries()
@@ -49,7 +54,7 @@ internal fun MetaDetails.tmdbGaps(settings: TmdbSettings, options: TmdbGapOption
         details = basicInfo || facts || artwork,
         logo = settings.useArtwork && logo.isNullOrBlank(),
         credits = settings.useCredits && (cast.isEmpty() && options.castLimit > 0 || crew.isEmpty()),
-        trailers = settings.useTrailers && trailers.isEmpty(),
+        trailers = settings.useTrailers && (options.preferTrailers || trailers.isEmpty()),
         moreLikeThis = settings.useMoreLikeThis && moreLikeThis.isEmpty(),
         collection = settings.useCollections && isMovie && collectionItems.isEmpty(),
         seasons = if (isMovie) {
@@ -137,8 +142,8 @@ internal data class TmdbGapFill(
                 writer = if (fillCrew) updated.writer.ifEmpty { writers } else updated.writer,
             )
         }
-        if (settings.useTrailers && updated.trailers.isEmpty()) {
-            updated = updated.copy(trailers = trailers)
+        if (settings.useTrailers && (options.preferTrailers || updated.trailers.isEmpty())) {
+            updated = updated.withTmdbTrailers(trailers)
         }
         if (settings.useMoreLikeThis && updated.moreLikeThis.isEmpty() && moreLikeThis.items.isNotEmpty()) {
             updated = updated.copy(
@@ -180,6 +185,16 @@ internal data class TmdbGapFill(
         }
         return filled
     }
+}
+
+/**
+ * This meta with TMDB's [tmdbTrailers] in place of its own, when there are any. TMDB only lists
+ * YouTube videos, so direct-URL trailers, which every build can play in the app, are kept.
+ */
+internal fun MetaDetails.withTmdbTrailers(tmdbTrailers: List<MetaTrailer>): MetaDetails {
+    if (tmdbTrailers.isEmpty()) return this
+    val tmdbKeys = tmdbTrailers.mapTo(mutableSetOf()) { it.key }
+    return copy(trailers = tmdbTrailers + trailers.filter { it.isDirect && it.key !in tmdbKeys })
 }
 
 /** Whether both dates are known and at most a day apart, as time zones can shift them. */
