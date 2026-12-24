@@ -15,6 +15,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.nuvio.app.features.player.PlatformPlaybackDataSourceFactory
 
 // A short audio clip needs a fraction of the default video-sized buffer.
 private const val BUFFER_BYTES = 2 * 1024 * 1024
@@ -47,6 +49,17 @@ private class ExoThemeMusicPlayer(
 ) : ThemeMusicPlayer {
     private val player = ExoPlayer.Builder(context)
         .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(BUFFER_BYTES).build())
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(
+                PlatformPlaybackDataSourceFactory.create(
+                    context = context,
+                    defaultRequestHeaders = emptyMap(),
+                    defaultResponseHeaders = emptyMap(),
+                    // YouTube slows down files that are not read in chunks.
+                    useYoutubeChunkedPlayback = "googlevideo.com/videoplayback" in url,
+                ),
+            ),
+        )
         .build()
         .apply {
             setAudioAttributes(
@@ -56,6 +69,10 @@ private class ExoThemeMusicPlayer(
                     .build(),
                 /* handleAudioFocus = */ true,
             )
+            // Some themes only come with a picture, which is never shown.
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                .build()
             volume = 0f
             repeatMode = Player.REPEAT_MODE_ONE
             addListener(object : Player.Listener {

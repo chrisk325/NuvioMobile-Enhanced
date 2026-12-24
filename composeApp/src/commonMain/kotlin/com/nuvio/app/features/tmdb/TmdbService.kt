@@ -76,11 +76,6 @@ object TmdbService {
         return imdbId
     }
 
-    /** The TVDB id of a TMDB series, when TMDB knows it. */
-    suspend fun tvdbId(tmdbId: Int): Int? =
-        fetch<TmdbExternalIdsResponse>("tv/$tmdbId/external_ids", TmdbSettingsRepository.effectiveApiKey())
-            ?.tvdbId?.takeIf { it > 0 }
-
     /** The English title of a TMDB movie or series. */
     suspend fun englishTitle(tmdbId: Int, mediaType: String): String? =
         fetch<TmdbTitleResponse>(
@@ -201,7 +196,6 @@ private data class TmdbExternalResult(
 @Serializable
 private data class TmdbExternalIdsResponse(
     @SerialName("imdb_id") val imdbId: String? = null,
-    @SerialName("tvdb_id") val tvdbId: Int? = null,
 )
 
 @Serializable

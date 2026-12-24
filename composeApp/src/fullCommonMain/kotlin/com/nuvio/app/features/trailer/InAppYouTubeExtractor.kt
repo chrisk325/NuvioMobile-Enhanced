@@ -42,6 +42,9 @@ private data class WatchConfig(
     val visitorData: String?,
 )
 
+/** What the caller's player can take. */
+private enum class ExtractionMode { VIDEO_AND_AUDIO, SINGLE_URL, AUDIO }
+
 internal data class StreamCandidate(
     val client: String,
     val priority: Int,
@@ -163,7 +166,7 @@ class InAppYouTubeExtractor {
     private val log = Logger.withTag(TRAILER_EXTRACTOR_TAG)
 
     suspend fun extractPlaybackSource(youtubeUrl: String): TrailerPlaybackSource? =
-        extract(youtubeUrl, singleUrl = false)
+        extract(youtubeUrl, ExtractionMode.VIDEO_AND_AUDIO)
 
     /**
      * Returns one URL that carries both video and audio, for players that take a
@@ -172,17 +175,24 @@ class InAppYouTubeExtractor {
      * formats are skipped because their audio is a separate file.
      */
     suspend fun extractSingleUrl(youtubeUrl: String): String? =
-        extract(youtubeUrl, singleUrl = true)?.videoUrl
+        extract(youtubeUrl, ExtractionMode.SINGLE_URL)?.videoUrl
+
+    /**
+     * Returns the URL of the sound alone, or of a file or playlist that also carries
+     * the picture when the video has no separate audio.
+     */
+    suspend fun extractAudioUrl(youtubeUrl: String): String? =
+        extract(youtubeUrl, ExtractionMode.AUDIO)?.videoUrl
 
     private suspend fun extract(
         youtubeUrl: String,
-        singleUrl: Boolean,
+        mode: ExtractionMode,
     ): TrailerPlaybackSource? = withContext(Dispatchers.Default) {
         if (youtubeUrl.isBlank()) return@withContext null
 
         runCatching {
             withTimeout(EXTRACTOR_TIMEOUT_MS) {
-                extractPlaybackSourceInternal(youtubeUrl, singleUrl)
+                extractPlaybackSourceInternal(youtubeUrl, mode)
             }
         }.onFailure {
             log.w { "Trailer extractor failed for $youtubeUrl: ${it.message}" }
@@ -191,7 +201,7 @@ class InAppYouTubeExtractor {
 
     private suspend fun extractPlaybackSourceInternal(
         youtubeUrl: String,
-        singleUrl: Boolean,
+        mode: ExtractionMode,
     ): TrailerPlaybackSource? {
         val videoId = extractVideoId(youtubeUrl) ?: return null
 
@@ -215,6 +225,7 @@ class InAppYouTubeExtractor {
         val adaptiveVideo = mutableListOf<StreamCandidate>()
         val adaptiveAudio = mutableListOf<StreamCandidate>()
         val manifestUrls = mutableListOf<Triple<String, Int, String>>()
+        val rejectedClients = mutableSetOf<String>()
 
         for (client in CLIENTS) {
             runCatching {
@@ -328,6 +339,10 @@ class InAppYouTubeExtractor {
             }.onFailure { error ->
                 log.w { "client=" + client.key + " failed: " + (error.message ?: "unknown") }
             }
+            // The first client's audio is as good as any, so the rest are only asked when it fails.
+            if (mode == ExtractionMode.AUDIO) {
+                resolveAudio(client.key, adaptiveAudio, rejectedClients)?.let { return it }
+            }
         }
 
         if (manifestUrls.isEmpty() && progressive.isEmpty() && adaptiveVideo.isEmpty() && adaptiveAudio.isEmpty()) {
@@ -335,8 +350,7 @@ class InAppYouTubeExtractor {
             return null
         }
 
-        val rejectedClients = mutableSetOf<String>()
-        if (singleUrl) {
+        if (mode == ExtractionMode.SINGLE_URL) {
             // Single-source players (upstream's YouTube stream resolver) need one URL that
             // carries both video and audio: the HLS master playlist first, then a muxed
             // progressive file. Adaptive formats are skipped because their audio is separate.
@@ -345,12 +359,31 @@ class InAppYouTubeExtractor {
             log.w { "single-url: no playable HLS or progressive candidate" }
             return null
         }
-        resolveAdaptive(adaptiveVideo, adaptiveAudio, rejectedClients)?.let { return it }
+        if (mode == ExtractionMode.VIDEO_AND_AUDIO) {
+            resolveAdaptive(adaptiveVideo, adaptiveAudio, rejectedClients)?.let { return it }
+        }
         resolveProgressive(progressive, rejectedClients)?.let { return it }
         resolveHls(manifestUrls, rejectedClients)?.let { return it }
 
         log.w { "All candidates rejected - googlevideo likely requires a GVS PO token for every client" }
         return null
+    }
+
+    private suspend fun resolveAudio(
+        clientKey: String,
+        audio: List<StreamCandidate>,
+        rejectedClients: MutableSet<String>,
+    ): TrailerPlaybackSource? {
+        if (clientKey !in TOKEN_FREE_CLIENTS) return null
+        val best = sortCandidates(audio.filter { it.client == clientKey }).firstOrNull() ?: return null
+        val url = TrailerExtractionPlatform.resolvePlayableUrl(best.url)
+        if (url == null) {
+            rejectedClients += clientKey
+            log.i { "audio rejected client=" + clientKey + " itag=" + best.itag }
+            return null
+        }
+        log.i { "using audio client=" + clientKey + " itag=" + best.itag }
+        return TrailerPlaybackSource(videoUrl = url)
     }
 
     private suspend fun resolveAdaptive(
