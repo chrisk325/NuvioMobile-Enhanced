@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.405",
+          "buildVersion": "380",
+          "date": "2026-12-24T21:47:49Z",
+          "localizedDescription": "- [Library, Discover and search: liquid glass over blurred artwork (#265)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/265) @chrisk325  \n- [Draw libass subtitles for zlib-compressed tracks and Hi10P video (#264)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/264) @chrisk325  \n- [Discover: make the drifting poster wall cheaper to draw (#263)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/263) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.405-beta/nuvio-1.1.405-enhanced-release.ipa",
+          "size": 111634802,
+          "sha256": "5cf7f7e5b5044203951f79be036508f7ced95b4d3ea10eefc6e83caf8baee07f",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.402",
           "buildVersion": "377",
           "date": "2026-12-24T12:16:03Z",
