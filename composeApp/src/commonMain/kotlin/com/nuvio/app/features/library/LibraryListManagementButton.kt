@@ -3,7 +3,6 @@ package com.nuvio.app.features.library
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +16,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.tracking.providerId
 import kotlinx.coroutines.launch
+import com.nuvio.app.core.ui.ArtworkGlassIconButton
+import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_create_list
 import org.jetbrains.compose.resources.stringResource
@@ -34,11 +35,11 @@ internal fun LibraryListManagementButton() {
     if (context == null) return
     val provider = context.source.providerId?.let(TrackingProviderRegistry::libraryProvider) ?: return
     val manager = provider.listManager ?: return
-    IconButton(onClick = controller::create) {
+    ArtworkGlassIconButton(onClick = controller::create) {
         Icon(
             imageVector = Icons.Rounded.Add,
             contentDescription = stringResource(Res.string.library_create_list),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.nuvio.colors.textPrimary,
         )
     }
     state?.let { dialog ->

@@ -1,6 +1,5 @@
 package com.nuvio.app.core.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -35,7 +36,7 @@ data class NuvioDropdownOption(
     val detail: String? = null,
 )
 
-/** A pill that picks one of [options] from a glass menu dropping down from it. */
+/** A liquid glass pill that picks one of [options] from a glass menu dropping down from it. */
 @Composable
 fun NuvioDropdownChip(
     title: String,
@@ -45,7 +46,6 @@ fun NuvioDropdownChip(
     enabled: Boolean = true,
     onSelected: (NuvioDropdownOption) -> Unit,
     modifier: Modifier = Modifier,
-    fillWidth: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
     var isOpen by remember { mutableStateOf(false) }
@@ -53,8 +53,8 @@ fun NuvioDropdownChip(
     Box(modifier = modifier, propagateMinConstraints = true) {
         Row(
             modifier = Modifier
-                .clip(tokens.shapes.compactCard)
-                .background(tokens.colors.surface)
+                .artworkGlass(shape = CircleShape, fallback = tokens.colors.surface)
+                .clip(CircleShape)
                 .then(
                     if (enabled) {
                         Modifier.clickable(onClickLabel = title) { isOpen = true }
@@ -62,17 +62,17 @@ fun NuvioDropdownChip(
                         Modifier
                     },
                 )
-                .padding(horizontal = NuvioTokens.Space.s12, vertical = tokens.components.chipVerticalPadding),
+                .padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s10),
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = if (fillWidth) Modifier.weight(1f) else Modifier,
             )
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
@@ -103,6 +103,7 @@ private fun NuvioDropdownPickerMenu(
         expanded = expanded,
         onDismissRequest = onDismissed,
         containerColor = MaterialTheme.nuvio.colors.surfaceSheet,
+        liquid = true,
     ) {
         val wide = options.any { it.detail != null || it.label.length > MenuNarrowLabelLength }
         val width = if (wide) MenuWideWidth else MenuNarrowWidth

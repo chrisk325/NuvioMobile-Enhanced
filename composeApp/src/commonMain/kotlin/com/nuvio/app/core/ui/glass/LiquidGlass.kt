@@ -374,6 +374,10 @@ internal fun Modifier.ambientLiquidGlass(
     )
 }
 
+/** The part of [backdrop] behind this node as it is, drawn without any effect. */
+internal fun Modifier.backdropSlice(backdrop: NuvioBackdrop): Modifier =
+    clip(RectangleShape) then StaticBackdropGlassElement(backdrop, Color.Transparent)
+
 private class StaticBackdropGlassElement(
     val backdrop: NuvioBackdrop,
     val tint: Color,
