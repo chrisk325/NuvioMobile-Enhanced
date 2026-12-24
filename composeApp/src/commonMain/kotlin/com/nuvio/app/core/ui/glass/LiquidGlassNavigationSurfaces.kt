@@ -146,8 +146,8 @@ internal fun LiquidGlassFrostedBar(
                     if (safeSettings.blurRadiusDp > 0f) {
                         blur(safeSettings.blurRadiusDp.dp.toPx())
                     }
+                    val liquid = liquidShape()
                     if (includeRefraction && safeSettings.refractionHeightDp > 0f && safeSettings.refractionAmountDp > 0f) {
-                        val liquid = liquidShape()
                         if (liquid != null) {
                             liquidBarLens(
                                 shape = liquid,
@@ -164,6 +164,8 @@ internal fun LiquidGlassFrostedBar(
                                 chromaticAberration = safeSettings.chromaticAberration,
                             )
                         }
+                    } else if (includeRefraction && liquid != null) {
+                        liquidBarMask(liquid)
                     }
                 },
                 highlight = if (style.edgeHighlight) {
