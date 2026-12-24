@@ -18,6 +18,8 @@ private const val PROBE_TIMEOUT_MS = 2_000L
 private const val PROBE_TIER_TIMEOUT_MS = 3_000L
 
 internal object TrailerExtractionPlatform {
+    const val playsAudioOnlyFiles = true
+
     val defaultHeaders: Map<String, String> = mapOf(
         "accept-language" to "en-US,en;q=0.9",
         "user-agent" to

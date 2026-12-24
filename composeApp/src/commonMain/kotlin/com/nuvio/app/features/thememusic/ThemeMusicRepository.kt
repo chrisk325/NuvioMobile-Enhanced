@@ -5,65 +5,132 @@ import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.trailer.TrailerPlaybackResolver
 import io.ktor.http.encodeURLParameter
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val SHOW_THEMES_URL = "https://tvthemes.plexapp.com"
+private const val THEMERR_DB_URL = "https://themerr.lizardbyte.dev/ThemerrDB"
 private const val ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
+private const val HTTP_NOT_FOUND = 404
 private const val CACHE_ENTRIES = 200
 
-/**
- * Finds a short piece of theme music for a title: a show's opening from Plex's theme archive, else
- * (and for every movie) the preview clip of its soundtrack's main theme from the iTunes store.
- */
+/** Where a theme comes from, in the order they are tried. */
+internal enum class ThemeMusicSource(val lookupTimeoutMs: Long) {
+    /** The full theme picked by the ThemerrDB community, played from YouTube. */
+    THEMERR(lookupTimeoutMs = 10_000L),
+
+    /** A short preview clip of the soundtrack's main theme from the iTunes store. */
+    ITUNES(lookupTimeoutMs = 6_000L),
+}
+
+internal data class ThemeMusic(val url: String, val source: ThemeMusicSource)
+
+@Serializable
+internal data class ThemerrEntry(
+    @SerialName("youtube_theme_url") val youtubeThemeUrl: String? = null,
+)
+
+/** Finds the theme music of a movie or show. */
 internal object ThemeMusicRepository {
+    /** How long the answer of one source holds; [url] is null when it has no theme. */
+    private class Lookup(val url: String?, validFor: Duration) {
+        private val expiry = TimeSource.Monotonic.markNow() + validFor
+        val expired: Boolean get() = expiry.hasPassedNow()
+    }
+
     private val log = Logger.withTag("ThemeMusic")
     private val json = Json { ignoreUnknownKeys = true }
     private val year = Regex("""\b(19|20)\d{2}\b""")
 
-    /** Finished lookups by title; null records that a title has no theme. */
-    private val cache = linkedMapOf<String, String?>()
+    private val settled = 24.hours
+    /** YouTube's audio links stop working after about six hours. */
+    private val streamLifetime = 3.hours
+    /** Whatever kept a theme from playing may pass, so it is tried again after a while. */
+    private val failurePause = 10.minutes
+
+    private val cache = linkedMapOf<String, Lookup>()
     private val cacheMutex = Mutex()
 
-    /** The url of the title's theme, or null when it has none or it could not be looked up. */
-    suspend fun find(meta: MetaDetails): String? {
+    /** The title's theme from the first source not in [failed] that has one, or null when none does. */
+    suspend fun find(meta: MetaDetails, failed: Set<ThemeMusicSource>): ThemeMusic? {
         val mediaType = TmdbService.normalizeMediaType(meta.type)
         if (mediaType != "movie" && mediaType != "tv") return null
-        return try {
-            val tmdbId = TmdbService.ensureTmdbId(meta.id, meta.type, meta.imdbId)?.toIntOrNull() ?: return null
-            val key = "$mediaType:$tmdbId"
-            cacheMutex.withLock { if (key in cache) return cache[key] }
-            val url = (if (mediaType == "tv") showTheme(meta, tmdbId) else null)
-                ?: soundtrackPreview(meta, tmdbId, mediaType)
-            cacheMutex.withLock {
-                if (cache.size >= CACHE_ENTRIES) cache.remove(cache.keys.first())
-                cache[key] = url
-            }
-            url
+        val tmdbId = try {
+            TmdbService.ensureTmdbId(meta.id, meta.type, meta.imdbId)?.toIntOrNull()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            // Not cached, so the title is tried again on the next visit.
             log.w { "Theme lookup failed for ${meta.id}: ${error.message}" }
             null
+        } ?: return null
+
+        for (source in ThemeMusicSource.entries) {
+            val key = "$mediaType:$tmdbId:$source"
+            if (source in failed) {
+                remember(key, Lookup(null, failurePause))
+                continue
+            }
+            val lookup = cached(key) ?: lookUp(source, meta, tmdbId, mediaType)?.also { remember(key, it) }
+            lookup?.url?.let { return ThemeMusic(it, source) }
         }
+        return null
     }
 
-    private suspend fun showTheme(meta: MetaDetails, tmdbId: Int): String? {
-        val tvdbId = meta.tvdbId?.toIntOrNull() ?: TmdbService.tvdbId(tmdbId) ?: return null
-        val url = "$SHOW_THEMES_URL/$tvdbId.mp3"
-        return try {
-            val response = httpRequestRaw(method = "HEAD", url = url, headers = emptyMap(), body = "")
-            url.takeIf { response.status in 200..299 }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Throwable) {
-            log.w { "Show theme lookup failed: ${error.message}" }
-            null
+    private suspend fun cached(key: String): Lookup? = cacheMutex.withLock {
+        cache[key]?.takeUnless { it.expired }
+    }
+
+    private suspend fun remember(key: String, lookup: Lookup) = cacheMutex.withLock {
+        cache.remove(key)
+        if (cache.size >= CACHE_ENTRIES) cache.remove(cache.keys.first())
+        cache[key] = lookup
+    }
+
+    /** Null when the source could not be asked, so the title is tried again on the next visit. */
+    private suspend fun lookUp(
+        source: ThemeMusicSource,
+        meta: MetaDetails,
+        tmdbId: Int,
+        mediaType: String,
+    ): Lookup? = try {
+        withTimeoutOrNull(source.lookupTimeoutMs.milliseconds) {
+            when (source) {
+                ThemeMusicSource.THEMERR -> fullTheme(tmdbId, mediaType)
+                ThemeMusicSource.ITUNES -> Lookup(soundtrackPreview(meta, tmdbId, mediaType), settled)
+            }
         }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        log.w { "$source theme lookup failed for ${meta.id}: ${error.message}" }
+        null
+    }
+
+    private suspend fun fullTheme(tmdbId: Int, mediaType: String): Lookup {
+        val collection = if (mediaType == "tv") "tv_shows" else "movies"
+        val response = httpRequestRaw(
+            method = "GET",
+            url = "$THEMERR_DB_URL/$collection/themoviedb/$tmdbId.json",
+            headers = mapOf("Accept" to "application/json"),
+            body = "",
+        )
+        if (response.status == HTTP_NOT_FOUND) return Lookup(null, settled)
+        if (response.status !in 200..299) error("ThemerrDB returned ${response.status}")
+        val youtubeUrl = json.decodeFromString<ThemerrEntry>(response.body).youtubeThemeUrl
+        if (youtubeUrl.isNullOrBlank()) return Lookup(null, settled)
+        val audioUrl = TrailerPlaybackResolver.resolveAudioFromYouTubeUrl(youtubeUrl)
+        return Lookup(audioUrl, if (audioUrl == null) failurePause else streamLifetime)
     }
 
     private suspend fun soundtrackPreview(meta: MetaDetails, tmdbId: Int, mediaType: String): String? {

@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,9 +26,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
-private const val LOOKUP_TIMEOUT_MS = 8_000L
+/** A full theme can run for minutes, too long to keep a trailer waiting. */
+private const val MAX_TRAILER_WAIT_MS = 30_000L
 private const val VOLUME = 0.5f
 private const val FADE_IN_MS = 1_500L
 private const val FADE_OUT_MS = 400L
@@ -57,20 +58,32 @@ internal expect fun rememberThemeMusicPlayer(
 internal class ThemeMusicState(finished: MutableState<Boolean>) {
     var finished by finished
         private set
-    var url by mutableStateOf<String?>(null)
+    var theme by mutableStateOf<ThemeMusic?>(null)
         internal set
+
+    /** Sources whose theme could not be played on this visit. */
+    var failed by mutableStateOf(emptySet<ThemeMusicSource>())
+        private set
     private var playedThrough by mutableStateOf(false)
 
+    /** The theme reached its end, or played long enough that a waiting trailer may take over. */
     fun onPlayedThrough() {
         playedThrough = true
     }
 
-    fun stop() {
-        finished = true
-        url = null
+    /** Gives up on [theme], so the next source gets its turn. */
+    fun onFailed(theme: ThemeMusic) {
+        if (this.theme != theme) return
+        failed = failed + theme.source
+        this.theme = null
     }
 
-    /** Suspends until the theme has played through once, was stopped, or was never going to play. */
+    fun stop() {
+        finished = true
+        theme = null
+    }
+
+    /** Suspends until the theme has had its turn (see [onPlayedThrough]), was stopped, or was never going to play. */
     suspend fun awaitPlayedThrough() {
         snapshotFlow { finished || playedThrough }.first { it }
     }
@@ -86,24 +99,32 @@ internal fun rememberThemeMusic(meta: MetaDetails, enabled: Boolean, ready: Bool
     val finished = rememberSaveable(meta.type, meta.id) { mutableStateOf(false) }
     val state = remember(finished) { ThemeMusicState(finished) }
     val videoPlaying = MiniPlayerController.isActive
-    LaunchedEffect(state, enabled, ready, videoPlaying) {
+    LaunchedEffect(state, enabled, ready, videoPlaying, state.failed) {
         if (!enabled || videoPlaying) {
             state.stop()
-        } else if (ready && !state.finished && state.url == null) {
-            state.url = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { ThemeMusicRepository.find(meta) }
-            if (state.url == null) state.stop()
+        } else if (ready && !state.finished && state.theme == null) {
+            state.theme = ThemeMusicRepository.find(meta, state.failed)
+            if (state.theme == null) state.stop()
         }
     }
 
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = LocalScreenActive.current && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
-    state.url?.let { url ->
-        ThemeMusicPlayback(
-            url = url,
-            playing = visible,
-            onPlayedThrough = state::onPlayedThrough,
-            onFailed = state::stop,
-        )
+    state.theme?.let { theme ->
+        key(theme) {
+            ThemeMusicPlayback(
+                url = theme.url,
+                playing = visible,
+                onPlayedThrough = state::onPlayedThrough,
+                onFailed = { state.onFailed(theme) },
+            )
+            LaunchedEffect(visible) {
+                if (visible) {
+                    delay(MAX_TRAILER_WAIT_MS)
+                    state.onPlayedThrough()
+                }
+            }
+        }
     }
     return state
 }

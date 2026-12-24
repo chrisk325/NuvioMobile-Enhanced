@@ -5,4 +5,7 @@ expect object TrailerPlaybackResolver {
 
     /** One URL with video and audio together, for playing a YouTube video as a stream. */
     suspend fun resolveSingleUrlFromYouTubeUrl(youtubeUrl: String): String?
+
+    /** One URL to play a YouTube video's sound from, without the picture where the platform allows. */
+    suspend fun resolveAudioFromYouTubeUrl(youtubeUrl: String): String?
 }

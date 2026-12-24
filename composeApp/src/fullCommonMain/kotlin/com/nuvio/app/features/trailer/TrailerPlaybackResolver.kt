@@ -12,4 +12,13 @@ actual object TrailerPlaybackResolver {
         if (youtubeUrl.isBlank()) return null
         return extractor.extractSingleUrl(youtubeUrl)
     }
+
+    actual suspend fun resolveAudioFromYouTubeUrl(youtubeUrl: String): String? {
+        if (youtubeUrl.isBlank()) return null
+        return if (TrailerExtractionPlatform.playsAudioOnlyFiles) {
+            extractor.extractAudioUrl(youtubeUrl)
+        } else {
+            extractor.extractSingleUrl(youtubeUrl)
+        }
+    }
 }
