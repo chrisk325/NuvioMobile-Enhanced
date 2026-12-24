@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.402",
+          "buildVersion": "377",
+          "date": "2026-12-24T12:16:03Z",
+          "localizedDescription": "- [Keep the navigation bar's glass inside its outline (#262)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/262) @chrisk325  \n- [Use TMDB trailers with AIOMetadata when its toggle is on (#261)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/261) @chrisk325  \n- [theme music series fallback (#260)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/260) @chrisk325  \n- [Play full theme music from ThemerrDB (#259)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/259) @chrisk325  \n- [Show every unreleased library title in the Upcoming row (#258)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/258) @chrisk325  \n- [fixes (#257)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/257) @chrisk325  \n- [Split the navigation bar into a tab pill and a search circle (#256)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/256) @chrisk325  \n- [Keep the full artwork when a cinema card expands to full screen (#255)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/255) @chrisk325  \n- [fixes (#254)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/254) @chrisk325  \n- [Add Cinema Layout for details pages (#253)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/253) @chrisk325  \n- [Loop theme music on the details page (#252)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/252) @chrisk325  \n- [Streams: back from the loading screen opens the streams page (#251)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/251) @chrisk325  \n- [Seek preview: fix thumbnails never showing on heavy files (#250)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/250) @chrisk325  \n- [Library: open the filters as glass dropdown menus (#249)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/249) @chrisk325  \n- [fixes to new discover look inspired by odin (#248)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/248) @chrisk325  \n- [perf and fixes (#247)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/247) @chrisk325  \n- [Discover: pinned header with a drifting poster wall (#246)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/246) @chrisk325  \n- [fixes and improvements (#245)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/245) @chrisk325  \n- [feat init libdovi (#244)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/244) @chrisk325  \n- [Play theme music on the details page (#243)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/243) @chrisk325  \n- [Anime4K: add Motion Smoothing (frame interpolation up to 60 FPS) (#242)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/242) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.402-beta/nuvio-1.1.402-enhanced-release.ipa",
+          "size": 111600688,
+          "sha256": "a7713f9e415dfa05501d9ad4333d219ce287a692368d5fafd72c63148d3cfadd",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.382",
           "buildVersion": "359",
           "date": "2026-12-21T11:36:36Z",
