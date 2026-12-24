@@ -118,19 +118,29 @@ internal object ThemeMusicRepository {
     }
 
     private suspend fun fullTheme(tmdbId: Int, mediaType: String): Lookup {
-        val collection = if (mediaType == "tv") "tv_shows" else "movies"
+        val youtubeUrl = if (mediaType == "tv") {
+            themerrVideo("tv_shows", tmdbId)
+        } else {
+            // A new film often has no theme of its own yet, while its series does.
+            themerrVideo("movies", tmdbId)
+                ?: TmdbService.movieCollectionId(tmdbId)?.let { themerrVideo("movie_collections", it) }
+        }
+        if (youtubeUrl == null) return Lookup(null, settled)
+        val audioUrl = TrailerPlaybackResolver.resolveAudioFromYouTubeUrl(youtubeUrl)
+        return Lookup(audioUrl, if (audioUrl == null) failurePause else streamLifetime)
+    }
+
+    /** The YouTube link of a ThemerrDB entry, or null when the title is not listed. */
+    private suspend fun themerrVideo(category: String, tmdbId: Int): String? {
         val response = httpRequestRaw(
             method = "GET",
-            url = "$THEMERR_DB_URL/$collection/themoviedb/$tmdbId.json",
+            url = "$THEMERR_DB_URL/$category/themoviedb/$tmdbId.json",
             headers = mapOf("Accept" to "application/json"),
             body = "",
         )
-        if (response.status == HTTP_NOT_FOUND) return Lookup(null, settled)
+        if (response.status == HTTP_NOT_FOUND) return null
         if (response.status !in 200..299) error("ThemerrDB returned ${response.status}")
-        val youtubeUrl = json.decodeFromString<ThemerrEntry>(response.body).youtubeThemeUrl
-        if (youtubeUrl.isNullOrBlank()) return Lookup(null, settled)
-        val audioUrl = TrailerPlaybackResolver.resolveAudioFromYouTubeUrl(youtubeUrl)
-        return Lookup(audioUrl, if (audioUrl == null) failurePause else streamLifetime)
+        return json.decodeFromString<ThemerrEntry>(response.body).youtubeThemeUrl?.takeIf { it.isNotBlank() }
     }
 
     private suspend fun soundtrackPreview(meta: MetaDetails, tmdbId: Int, mediaType: String): String? {
