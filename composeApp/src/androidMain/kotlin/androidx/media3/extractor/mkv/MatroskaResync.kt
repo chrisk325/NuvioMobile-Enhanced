@@ -12,6 +12,9 @@ import java.lang.reflect.Field
  * after construction. The new reader is given the extractor's own processor, which the old reader
  * was initialised with. If Media3 changes these fields the extractor is left as it is: playback
  * works as before, without the resync.
+ *
+ * The processor is wrapped in a [ZlibBlockInflater] on the way, as Media3 can't read zlib-compressed
+ * tracks, which mkvmerge makes of text subtitles; not for an extractor that [InflatesZlibBlocks].
  */
 @UnstableApi
 internal object MatroskaResync {
@@ -40,7 +43,7 @@ internal object MatroskaResync {
             val processor = processorField.get(current) as? EbmlProcessor
                 ?: return unavailable("reader has no processor")
             val replacement = ResyncingEbmlReader()
-            replacement.init(processor)
+            replacement.init(if (extractor is InflatesZlibBlocks) processor else ZlibBlockInflater(processor))
             readerField.set(extractor, replacement)
             true
         } catch (e: ReflectiveOperationException) {

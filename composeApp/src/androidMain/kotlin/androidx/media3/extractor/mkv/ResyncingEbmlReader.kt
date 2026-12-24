@@ -54,6 +54,7 @@ internal class ResyncingEbmlReader : EbmlReader {
         elementState = ELEMENT_STATE_READ_ID
         masterElementsStack.clear()
         varintReader.reset()
+        (processor as? ZlibBlockInflater)?.reset()
     }
 
     override fun read(input: ExtractorInput): Boolean {
