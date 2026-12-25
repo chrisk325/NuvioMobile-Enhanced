@@ -2,6 +2,8 @@ package com.nuvio.app.features.home.components
 
 import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -128,9 +130,9 @@ private const val HERO_BACKGROUND_PARALLAX = 0.055f
 
 // Ken Burns drift on the still artwork: a slow zoom with a sideways pan. The pan stays under half
 // the extra zoom, so the artwork always covers the hero, also in the card style (scale 1).
-private const val HERO_KEN_BURNS_DURATION_MS = 14_000
-private const val HERO_KEN_BURNS_ZOOM = 0.08f
-private const val HERO_KEN_BURNS_DRIFT = 0.03f
+private const val HERO_KEN_BURNS_DURATION_MS = 9_000
+private const val HERO_KEN_BURNS_ZOOM = 0.18f
+private const val HERO_KEN_BURNS_DRIFT = 0.05f
 private const val HERO_BACKGROUND_SCALE = 1.14f
 private const val HERO_CONTENT_PARALLAX = 0.18f
 private const val HERO_SCROLL_PARALLAX = 0.3f
@@ -140,6 +142,7 @@ private const val HERO_SCROLL_MAX_SCALE = 1.3f
 private const val HERO_SWIPE_THRESHOLD_FRACTION = 0.16f
 private const val HERO_SWIPE_VELOCITY_THRESHOLD = 300f
 private const val HERO_AUTO_SCROLL_INTERVAL_MS = 8_000L
+private const val HERO_AUTO_SCROLL_TRANSITION_MS = 700
 private const val MOBILE_HERO_VIEWPORT_RATIO = 0.82f
 private const val MOBILE_PORTRAIT_HERO_WIDTH_RATIO = 1.78f
 private const val MOBILE_PORTRAIT_HERO_MIN_WIDTH_RATIO = 1.5f
@@ -325,7 +328,10 @@ internal fun HomeHeroSection(
         }
 
         val nextPage = pagerState.currentPage + 1
-        pagerState.animateScrollToPage(nextPage)
+        pagerState.animateScrollToPage(
+            page = nextPage,
+            animationSpec = tween(HERO_AUTO_SCROLL_TRANSITION_MS, easing = FastOutSlowInEasing),
+        )
     }
 
     val isCardStyle = heroStyle == HomeHeroStyle.CARD
@@ -566,7 +572,8 @@ internal fun HomeHeroSection(
                                                 targetValue = target,
                                                 animationSpec = tween(
                                                     durationMillis = (HERO_KEN_BURNS_DURATION_MS * remaining).toInt().coerceAtLeast(1),
-                                                    easing = LinearEasing,
+                                                    // Slows into each turn, so that zooming in and out has no jolt.
+                                                    easing = EaseInOutSine,
                                                 ),
                                             )
                                         }
