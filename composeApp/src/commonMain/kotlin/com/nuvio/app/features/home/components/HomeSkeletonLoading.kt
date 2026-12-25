@@ -200,15 +200,12 @@ internal fun HomeSkeletonHero(
                     )
                 }
                 Spacer(modifier = Modifier.height(if (layout.isTablet) 16.dp else 18.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SkeletonBlock(brush = brush, width = 32.dp, height = 8.dp, cornerRadius = 999.dp)
-                    SkeletonBlock(brush = brush, width = 8.dp, height = 8.dp, cornerRadius = 999.dp)
-                    SkeletonBlock(brush = brush, width = 8.dp, height = 8.dp, cornerRadius = 999.dp)
-                    SkeletonBlock(brush = brush, width = 8.dp, height = 8.dp, cornerRadius = 999.dp)
-                }
+                SkeletonBlock(
+                    brush = brush,
+                    width = HeroProgressLineWidth,
+                    height = HeroProgressLineHeight,
+                    cornerRadius = 999.dp,
+                )
             }
         }
     }
