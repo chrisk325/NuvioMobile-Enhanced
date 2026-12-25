@@ -103,6 +103,9 @@ import kotlin.math.sign
 
 private const val OpenMillis = 540
 private const val CloseMillis = 460
+
+/** For the list to be built and the poster to be found in it, before a card let go of flies back. */
+private const val LetGoGraceMillis = 500
 private val FlightEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
 
 /** Goes on from the speed the card is let go of with. */
@@ -136,6 +139,8 @@ internal fun CinemaDetailsHost(
             .onGloballyPositioned { flight.origin = it.positionInRoot() },
     ) {
         if (constraints.maxWidth <= 0 || constraints.maxHeight <= 0) return@BoxWithConstraints
+        // Back in its poster: nothing is left to show, or to keep touches from the list.
+        if (flight.hasLanded) return@BoxWithConstraints
         val density = LocalDensity.current
         val statusBar = session.statusBar(constraints.maxWidth, WindowInsets.statusBars.getTop(density))
         val metrics = remember(constraints.maxWidth, constraints.maxHeight, statusBar, density) {
@@ -258,7 +263,9 @@ private fun CinemaCards(
         }
     }
     LaunchedEffect(flight.isClosing) {
-        if (flight.isClosing) flight.findPoster(items[pager.currentPage.coerceIn(items.indices)].posterKey)
+        if (!flight.isClosing) return@LaunchedEffect
+        val posterKey = items[pager.currentPage.coerceIn(items.indices)].posterKey
+        if (flight.isLetGo) flight.flyBack(posterKey) else flight.findPoster(posterKey)
     }
 
     // Only a card can be swiped; the full screen page keeps its horizontal gestures to itself.
@@ -561,8 +568,21 @@ private class CinemaFlight(
     private val density: Density,
     poster: PosterLiftSource?,
 ) {
+    /** What the page's transition makes of [open]. */
+    lateinit var transitionOpen: State<Float>
+
     /** 0 at the poster, 1 once the card is open. */
-    lateinit var open: State<Float>
+    val open: State<Float> = object : State<Float> {
+        override val value: Float get() = if (isLetGo) letGoOpen else transitionOpen.value
+    }
+
+    /** Closing after a pull, which [flyBack] moves the card for. */
+    var isLetGo by mutableStateOf(false)
+    private var letGoOpen by mutableFloatStateOf(1f)
+
+    /** True once a card that was let go of is all the way back. */
+    var hasLanded by mutableStateOf(false)
+        private set
 
     /** On its way out, to the poster or under another page. */
     var isLeaving by mutableStateOf(false)
@@ -608,6 +628,31 @@ private class CinemaFlight(
     }
 
     /**
+     * Takes a card that was let go of back to its poster. The list takes a moment to be built when
+     * the finger lifts, and a transition's clock runs on meanwhile: the card would be gone before
+     * its poster is there. So it stays where it is until then, and no slow frame cuts its way short.
+     */
+    suspend fun flyBack(posterKey: String) = coroutineScope {
+        val search = launch { findPoster(posterKey) }
+        var frames = 0
+        do withFrameNanos { } while (poster == null && search.isActive && ++frames < LetGoSearchFrames)
+        var last = withFrameNanos { it }
+        var played = 0f
+        while (played < CloseMillis) {
+            withFrameNanos { now ->
+                played += ((now - last) / 1e6f).coerceIn(0f, LongestFrameMillis)
+                last = now
+                letGoOpen = 1f - LetGoEasing.transform((played / CloseMillis).coerceAtMost(1f))
+            }
+        }
+        // The poster in the list shows again before its picture goes.
+        poster?.land()
+        withFrameNanos { }
+        poster = null
+        hasLanded = true
+    }
+
+    /**
      * Looks for the poster of [posterKey] in the list that is just being shown again. It takes the
      * list a few frames to be there, or more if it has to load first; the search goes on for as
      * long as the card is still whole.
@@ -630,6 +675,11 @@ private class CinemaFlight(
                 PosterLiftRegistry.find(posterKey, viewport, near, closing = card)
             }
             if (found != null) {
+                if (open.value >= 1f) {
+                    // The card has not left yet, so it can go straight there.
+                    poster = found
+                    return
+                }
                 approach = 0f
                 poster = found
                 animate(0f, 1f, animationSpec = tween(PosterApproachMillis, easing = LinearEasing)) { value, _ ->
@@ -642,6 +692,12 @@ private class CinemaFlight(
 
     private companion object {
         const val PosterApproachMillis = 120
+
+        /** How long a card that was let go of waits for its poster before it leaves without one. */
+        const val LetGoSearchFrames = 20
+
+        /** A frame that took longer than this only moves the card as far as this. */
+        const val LongestFrameMillis = 34f
     }
 }
 
@@ -687,7 +743,8 @@ private fun rememberCinemaFlight(
                 targetState != EnterExitState.PostExit -> tween(OpenMillis, easing = FlightEasing)
                 // The finger moves the card itself.
                 role.byGesture -> tween(CloseMillis, easing = GestureEasing)
-                session.isLetGo -> tween(CloseMillis, easing = LetGoEasing)
+                // The card moves by its own clock; this only keeps the page until it is back.
+                session.isLetGo -> tween(CloseMillis + LetGoGraceMillis, easing = LinearEasing)
                 else -> tween(CloseMillis, easing = FlightEasing)
             }
         },
@@ -704,12 +761,13 @@ private fun rememberCinemaFlight(
             session = session,
             density = density,
             poster = session.openingSource?.takeIf { role.arrives && it.canLift },
-        ).also { it.open = open }
+        ).also { it.transitionOpen = open }
     }
     SideEffect {
-        flight.open = open
+        flight.transitionOpen = open
         flight.isLeaving = leaving
         flight.isClosing = leaving && role.closes
+        flight.isLetGo = flight.isClosing && session.isLetGo && !role.byGesture
     }
 
     // The poster in the list disappears while its picture is in the air.
