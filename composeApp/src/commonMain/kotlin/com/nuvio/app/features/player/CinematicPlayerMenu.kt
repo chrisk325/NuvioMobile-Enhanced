@@ -1,7 +1,6 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -46,6 +44,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.menuGrowth
+import com.nuvio.app.core.ui.rememberMenuGrowth
 
 /**
  * Where menus open: [lift] above the bottom of the screen (just over the round buttons), and
@@ -112,13 +112,8 @@ internal fun CinematicPlayerMenu(
     // Long labels (audio tracks) wrap onto more lines instead of being cut off.
     wrapLabels: Boolean = false,
 ) {
-    val grow by animateFloatAsState(
-        targetValue = if (open) 1f else 0f,
-        animationSpec = if (open) CinematicTokens.menuOpen else CinematicTokens.menuClose,
-        label = "cinematicMenu",
-    )
-    val showing by remember { derivedStateOf { grow > 0f } }
-    if (!open && !showing) return
+    val growth = rememberMenuGrowth(open, origin = TransformOrigin(0.9f, 1f))
+    if (!open && !growth.shown) return
 
     PlatformBackHandler(enabled = open) { onBack?.invoke() ?: onDismiss() }
 
@@ -139,23 +134,22 @@ internal fun CinematicPlayerMenu(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = endInset, bottom = lift)
-                .graphicsLayer {
-                    alpha = grow
-                    scaleX = 0.9f + 0.1f * grow
-                    scaleY = scaleX
-                    transformOrigin = TransformOrigin(0.9f, 1f)
-                }
                 .width(menuWidth)
-                .cinematicGlass(
+                .menuGrowth(
+                    growth = growth,
                     shape = CinematicTokens.MenuShape,
-                    tint = CinematicTokens.MenuGlassTint,
-                    fallback = CinematicTokens.MenuFill,
-                    blurRadius = CinematicTokens.MenuBlur,
-                    rim = CinematicTokens.MenuRim,
-                    isControl = false,
+                    surface = Modifier
+                        .cinematicGlass(
+                            shape = CinematicTokens.MenuShape,
+                            tint = CinematicTokens.MenuGlassTint,
+                            fallback = CinematicTokens.MenuFill,
+                            blurRadius = CinematicTokens.MenuBlur,
+                            rim = CinematicTokens.MenuRim,
+                            isControl = false,
+                        )
+                        // Taps inside the menu never reach the scrim behind it.
+                        .pointerInput(Unit) { detectTapGestures { } },
                 )
-                // Taps inside the menu never reach the scrim behind it.
-                .pointerInput(Unit) { detectTapGestures { } }
                 .padding(8.dp),
         ) {
             Row(

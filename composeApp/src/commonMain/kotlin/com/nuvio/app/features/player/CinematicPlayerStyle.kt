@@ -66,8 +66,6 @@ internal object CinematicTokens {
 
     val easeIn = CubicBezierEasing(0.42f, 0f, 1f, 1f)
     val easeOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
-    val menuOpen = tween<Float>(220, easing = easeOut)
-    val menuClose = tween<Float>(200, easing = easeIn)
     val libraryFade = tween<Float>(150, easing = LinearEasing)
     val playerFade = tween<Float>(300, easing = LinearEasing)
     fun press(pressed: Boolean) = tween<Float>(80, easing = if (pressed) easeOut else easeIn)
