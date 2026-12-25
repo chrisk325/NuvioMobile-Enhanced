@@ -219,24 +219,21 @@ fun ProfileSwitcherTab(
 
     // Popup entrance/exit animation
     val popupAlpha = remember { Animatable(0f) }
-    val popupScale = remember { Animatable(0.96f) }
+    val popupScale = remember { Animatable(ProfilePopupClosedScale) }
 
     LaunchedEffect(showPopup) {
         if (showPopup) {
             popupVisible = true
             launch { popupAlpha.animateTo(1f, NuvioMotion.quick()) }
             launch {
-                popupScale.animateTo(
-                    1f,
-                    NuvioMotion.quick(),
-                )
+                popupScale.animateTo(1f, NuvioMotion.menuOpen())
             }
         } else {
             ProfileHoverHapticFeedback.release()
             // Animate out
             launch { popupAlpha.animateTo(0f, NuvioMotion.exit()) }
             launch {
-                popupScale.animateTo(0.96f, NuvioMotion.exit())
+                popupScale.animateTo(ProfilePopupClosedScale, NuvioMotion.exit())
                 // Remove from composition after animation completes
                 popupVisible = false
                 pinProfile = null
@@ -303,6 +300,7 @@ fun ProfileSwitcherTab(
                     ProfilePopupPositionProvider(
                         margin = with(density) { 16.dp.roundToPx() },
                         gap = with(density) { 18.dp.roundToPx() },
+                        room = with(density) { ProfilePopupRoom.roundToPx() },
                         preferBelow = popupBelowAnchor,
                         onPositioned = { below, height ->
                             opensBelow = below
@@ -330,7 +328,7 @@ fun ProfileSwitcherTab(
                             0.5f,
                             if (opensBelow) 0f else 1f,
                         )
-                    },
+                    }.padding(horizontal = ProfilePopupRoom),
                     onBoundsChanged = { index, bounds -> profileBubbleBounds[index] = bounds },
                     onDismissRequest = dismissPopup,
                     onProfileSelected = ::chooseProfile,
@@ -353,6 +351,11 @@ fun ProfileSwitcherTab(
         }
     }
 }
+
+private const val ProfilePopupClosedScale = 0.4f
+
+/** Space in the popup's window on either side of the panel, which it bounces into while opening. */
+private val ProfilePopupRoom = 12.dp
 
 @Composable
 fun NativeProfileSwitcherPopup(

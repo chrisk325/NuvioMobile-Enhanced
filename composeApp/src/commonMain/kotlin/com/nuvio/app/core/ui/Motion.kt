@@ -22,6 +22,9 @@ import androidx.compose.animation.core.tween
  * - [spring]: anything the user drives or interrupts (drag release, reorder, press-and-release
  *   scale, page push/pop). Springs keep their velocity when retargeted, so motion never jumps.
  *
+ * - [menuOpen]: pop-up menus only (long-press menus, dropdowns). The one preset that visibly bounces:
+ *   the panel runs about 5% past its size and settles. See `menuGrowth`.
+ *
  * Exits use [exit]: an accelerating curve, by default at [QuickMillis], so things leave decisively
  * instead of lingering.
  *
@@ -74,6 +77,10 @@ object NuvioMotion {
             stiffness = SpringStiffness,
             visibilityThreshold = visibilityThreshold,
         )
+
+    /** Opening of a pop-up menu: peaks about 5% past its size after 0.3 s, at rest after 0.5 s. */
+    fun menuOpen(): SpringSpec<Float> =
+        springSpec(dampingRatio = 0.7f, stiffness = 240f, visibilityThreshold = 0.001f)
 
     /** The spec for list items that are added, removed or moved (`Modifier.animateItem`). */
     fun <T> listPlacement(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =

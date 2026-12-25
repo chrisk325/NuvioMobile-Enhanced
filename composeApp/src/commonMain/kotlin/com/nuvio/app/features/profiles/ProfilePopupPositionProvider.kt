@@ -9,6 +9,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 internal class ProfilePopupPositionProvider(
     private val margin: Int,
     private val gap: Int,
+    /** Empty space at the left and right of the popup, which may lie in the [margin]. */
+    private val room: Int,
     private val preferBelow: Boolean,
     private val onPositioned: (opensBelow: Boolean, availableHeight: Int) -> Unit,
 ) : PopupPositionProvider {
@@ -32,12 +34,15 @@ internal class ProfilePopupPositionProvider(
             anchorBounds.top - gap - popupContentSize.height
         }
         val x = if (layoutDirection == LayoutDirection.Ltr) {
-            anchorBounds.right - popupContentSize.width
+            anchorBounds.right - popupContentSize.width + room
         } else {
-            anchorBounds.left
+            anchorBounds.left - room
         }
         return IntOffset(
-            x.coerceIn(margin, (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)),
+            x.coerceIn(
+                margin - room,
+                (windowSize.width - popupContentSize.width - margin + room).coerceAtLeast(margin - room),
+            ),
             y.coerceIn(margin, (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin)),
         )
     }

@@ -151,11 +151,6 @@ private val PosterZoomCollapseSpring = spring<Float>(
     stiffness = 460f,
     visibilityThreshold = PosterZoomVisibilityThreshold,
 )
-private val PosterZoomMenuSpring = spring<Float>(
-    dampingRatio = 0.8f,
-    stiffness = 420f,
-    visibilityThreshold = Spring.DefaultDisplacementThreshold,
-)
 
 /**
  * Long-press menu of a card: the pressed card grows where it stands, the app content behind is
@@ -192,7 +187,7 @@ fun NuvioPosterZoomActionOverlay(
 
     val zoom = remember { Animatable(0f) }
     val scrim = remember { Animatable(0f) }
-    val menu = remember { Animatable(0f) }
+    val menu = remember { MenuGrowth() }
     val shadowFade = remember { Animatable(1f) }
     var phase by remember { mutableStateOf(PosterZoomPhase.Open) }
     var destructiveAction by remember { mutableStateOf<PosterZoomOverlayAction?>(null) }
@@ -206,7 +201,6 @@ fun NuvioPosterZoomActionOverlay(
         derivedStateOf { anchor?.boundsInRoot?.let { overlay.rootToLocal(it) } }
     }
     var slotBounds by remember { mutableStateOf<Rect?>(null) }
-    var menuOrigin by remember { mutableStateOf(TransformOrigin.Center) }
 
     DisposableEffect(source) {
         onDispose { source?.land() }
@@ -220,7 +214,7 @@ fun NuvioPosterZoomActionOverlay(
         launch { zoom.animateTo(1f, PosterZoomExpandSpring) }
         launch {
             delay(60)
-            menu.animateTo(1f, PosterZoomMenuSpring)
+            menu.open()
         }
     }
 
@@ -230,7 +224,7 @@ fun NuvioPosterZoomActionOverlay(
         phase = PosterZoomPhase.Closing
         scope.launch {
             coroutineScope {
-                launch { menu.animateTo(0f, NuvioMotion.exit()) }
+                launch { menu.close() }
                 launch {
                     delay(80)
                     scrim.animateTo(0f, NuvioMotion.exit(NuvioMotion.StandardMillis))
@@ -249,7 +243,7 @@ fun NuvioPosterZoomActionOverlay(
             destructiveAction = action
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             scope.launch {
-                launch { menu.animateTo(0f, NuvioMotion.exit()) }
+                launch { menu.close() }
                 launch { shadowFade.animateTo(0f, NuvioMotion.exit(NuvioMotion.StandardMillis)) }
             }
         } else {
@@ -317,30 +311,27 @@ fun NuvioPosterZoomActionOverlay(
 
                 Column(
                     modifier = Modifier
-                        .graphicsLayer {
-                            val progress = menu.value
-                            alpha = progress.coerceIn(0f, 1f)
-                            val scale = 0.62f + 0.38f * progress
-                            scaleX = scale
-                            scaleY = scale
-                            transformOrigin = menuOrigin
-                        }
-                        .clip(PosterMenuShape)
-                        .then(
-                            if (isLiquidGlassAvailable()) {
-                                // The panel blurs the page itself, not the dimmed copy around it, so it
-                                // reads as lighter glass over the same picture.
-                                Modifier
-                                    .liquidGlassBlur(backdrop = backdrop, radius = 36.dp)
-                                    .background(tokens.colors.surfaceElevated.copy(alpha = 0.5f))
-                            } else {
-                                Modifier.background(tokens.colors.surfaceElevated)
-                            },
-                        )
-                        .border(
-                            width = NuvioTokens.Space.hairline,
-                            color = tokens.colors.textPrimary.copy(alpha = 0.14f),
+                        .menuGrowth(
+                            growth = menu,
                             shape = PosterMenuShape,
+                            surface = Modifier
+                                .clip(PosterMenuShape)
+                                .then(
+                                    if (isLiquidGlassAvailable()) {
+                                        // The panel blurs the page itself, not the dimmed copy around it, so
+                                        // it reads as lighter glass over the same picture.
+                                        Modifier
+                                            .liquidGlassBlur(backdrop = backdrop, radius = 36.dp)
+                                            .background(tokens.colors.surfaceElevated.copy(alpha = 0.5f))
+                                    } else {
+                                        Modifier.background(tokens.colors.surfaceElevated)
+                                    },
+                                )
+                                .border(
+                                    width = NuvioTokens.Space.hairline,
+                                    color = tokens.colors.textPrimary.copy(alpha = 0.14f),
+                                    shape = PosterMenuShape,
+                                ),
                         )
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = NuvioTokens.Space.s8),
@@ -359,13 +350,6 @@ fun NuvioPosterZoomActionOverlay(
                             action = action,
                             enabled = phase == PosterZoomPhase.Open,
                             onSelected = { select(action) },
-                            modifier = Modifier.graphicsLayer {
-                                val stagger = index * 0.07f
-                                val progress = ((menu.value.coerceIn(0f, 1f) - stagger) / (1f - stagger))
-                                    .coerceIn(0f, 1f)
-                                alpha = progress
-                                translationY = (1f - progress) * NuvioTokens.Space.s8.toPx()
-                            },
                         )
                     }
                 }
@@ -523,7 +507,7 @@ fun NuvioPosterZoomActionOverlay(
                 menu = Size(menuPlaceable.width.toFloat(), menuPlaceable.height.toFloat()),
                 gap = NuvioTokens.Space.s12.toPx(),
             )
-            menuOrigin = placement.menuOrigin
+            menu.origin = placement.menuOrigin
             val posterConstraints = Constraints.fixed(
                 placement.poster.width.roundToInt().coerceAtLeast(1),
                 placement.poster.height.roundToInt().coerceAtLeast(1),

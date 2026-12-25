@@ -71,6 +71,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
+import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.formatRuntimeFromMinutes
@@ -305,7 +306,17 @@ fun EpisodeDescriptionOverlay(
                         shape = DescriptionCardShape
                         clip = true
                     }
-                    .background(tokens.colors.surfaceElevated.copy(alpha = 0.92f))
+                    // Samples the page itself rather than the dimmed copy around the card, so it reads
+                    // as lighter liquid glass over the same picture.
+                    .liquidGlassSurface(
+                        backdrop = backdrop,
+                        shape = DescriptionCardShape,
+                        tint = tokens.colors.surfaceElevated.copy(alpha = 0.55f),
+                        fallback = tokens.colors.surfaceElevated.copy(alpha = 0.92f),
+                        blurRadius = 28.dp,
+                        refractionHeight = 20.dp,
+                        refractionAmount = 48.dp,
+                    )
                     .border(
                         width = NuvioTokens.Space.hairline,
                         color = tokens.colors.textPrimary.copy(alpha = 0.10f),
