@@ -13,11 +13,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -28,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
@@ -61,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -142,7 +141,9 @@ private const val HERO_SWIPE_THRESHOLD_FRACTION = 0.16f
 private const val HERO_SWIPE_VELOCITY_THRESHOLD = 300f
 private const val HERO_AUTO_SCROLL_INTERVAL_MS = 8_000L
 private const val MOBILE_HERO_VIEWPORT_RATIO = 0.82f
-private const val MOBILE_PORTRAIT_HERO_WIDTH_RATIO = 1.5f
+private const val MOBILE_PORTRAIT_HERO_WIDTH_RATIO = 1.78f
+private const val MOBILE_PORTRAIT_HERO_MIN_WIDTH_RATIO = 1.5f
+private const val MOBILE_PORTRAIT_HERO_MAX_VIEWPORT_FRACTION = 0.8f
 private const val MOBILE_HERO_MIN_HEIGHT_DP = 360f
 private const val MOBILE_HERO_MAX_HEIGHT_DP = 760f
 private const val TABLET_LANDSCAPE_HERO_HEIGHT_MULTIPLIER = 1.5f
@@ -185,6 +186,8 @@ private const val CARD_WIDE_MAX_VIEWPORT_FRACTION = 0.72f
 internal val HERO_CARD_CORNER_RADIUS = 28.dp
 internal val HERO_CARD_HORIZONTAL_PADDING = 12.dp
 internal val HERO_CARD_TOP_PADDING = 8.dp
+internal val HeroProgressLineWidth = 32.dp
+internal val HeroProgressLineHeight = 8.dp
 
 internal fun heroUsesWideArtwork(
     maxWidth: Dp,
@@ -282,8 +285,40 @@ internal fun HomeHeroSection(
         }
     }
 
+    val autoScrollProgress = remember(pagerState, autoScrollPage) { Animatable(0f) }
+    // Without auto-scroll there is no time to show, so the line shows the place in the list instead.
+    val positionProgress = animateFloatAsState(
+        targetValue = (pagerState.currentPage % displayItems.size + 1f) / displayItems.size,
+        animationSpec = NuvioMotion.standard(),
+        label = "home_hero_position_progress",
+    )
+    val indicatorProgress: () -> Float = {
+        when {
+            effectiveTrailerPlaybackEnabled -> positionProgress.value
+            // The next page has settled, but its own progress is not composed yet.
+            pagerState.settledPage != autoScrollPage -> 0f
+            else -> autoScrollProgress.value
+        }
+    }
+    val indicatorFillAlpha: () -> Float = {
+        if (effectiveTrailerPlaybackEnabled) {
+            1f
+        } else {
+            1f - abs(heroPageOffset(pagerState, pagerState.settledPage)).coerceIn(0f, 1f)
+        }
+    }
+
     ScreenActivityEffect(autoScrollPage, displayItems.size, effectiveTrailerPlaybackEnabled) { active ->
         if (!active || displayItems.size <= 1 || effectiveTrailerPlaybackEnabled) return@ScreenActivityEffect
+        autoScrollProgress.snapTo(0f)
+        // The delay, not the animation, decides when to move on: with system animations turned off
+        // the animation ends at once.
+        launch {
+            autoScrollProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(HERO_AUTO_SCROLL_INTERVAL_MS.toInt(), easing = LinearEasing),
+            )
+        }
         delay(HERO_AUTO_SCROLL_INTERVAL_MS)
         while (pagerState.isScrollInProgress) {
             delay(100L)
@@ -725,10 +760,9 @@ internal fun HomeHeroSection(
 
                             if (displayItems.size > 1) {
                                 Spacer(modifier = Modifier.height(if (layout.isTablet) 16.dp else 18.dp))
-                                HeroPageIndicator(
-                                    itemCount = displayItems.size,
-                                    pagerState = pagerState,
-                                    coroutineScope = coroutineScope,
+                                HeroProgressLine(
+                                    progress = indicatorProgress,
+                                    fillAlpha = indicatorFillAlpha,
                                 )
                             }
                         }
@@ -772,10 +806,9 @@ internal fun HomeHeroSection(
 
         if (isCardStyle && displayItems.size > 1) {
             Spacer(modifier = Modifier.height(12.dp))
-            HeroPageIndicator(
-                itemCount = displayItems.size,
-                pagerState = pagerState,
-                coroutineScope = coroutineScope,
+            HeroProgressLine(
+                progress = indicatorProgress,
+                fillAlpha = indicatorFillAlpha,
             )
         }
     }
@@ -826,37 +859,29 @@ private class HeroPinState {
     }
 }
 
+/** A single pill that fills up until the hero moves on. The fill fades out with the page it belongs to. */
 @Composable
-private fun HeroPageIndicator(
-    itemCount: Int,
-    pagerState: PagerState,
-    coroutineScope: CoroutineScope,
+private fun HeroProgressLine(
+    progress: () -> Float,
+    fillAlpha: () -> Float,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(itemCount) { index ->
-            val activeFraction = heroItemVisibility(pagerState, index, itemCount)
-            Box(
-                modifier = Modifier
-                    .clickable {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(
-                                heroPageForItem(pagerState.currentPage, index, itemCount),
-                            )
-                        }
-                    }
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onBackground)
-                    .graphicsLayer {
-                        alpha = 0.35f + (0.57f * activeFraction)
-                    }
-                    .width(8.dp + (24.dp * activeFraction))
-                    .height(8.dp),
-            )
-        }
-    }
+    val color = MaterialTheme.colorScheme.onBackground
+    Box(
+        modifier = Modifier
+            .size(width = HeroProgressLineWidth, height = HeroProgressLineHeight)
+            .clip(CircleShape)
+            .drawBehind {
+                drawRect(color.copy(alpha = 0.35f))
+                // Slides in from the left, so that the leading end stays round at every length.
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(x = size.width * (progress().coerceIn(0f, 1f) - 1f), y = 0f),
+                    size = size,
+                    cornerRadius = CornerRadius(size.height / 2f),
+                    alpha = fillAlpha(),
+                )
+            },
+    )
 }
 
 private data class HeroPageLayer(
@@ -873,19 +898,6 @@ private fun heroPageOffset(
     pagerState: PagerState,
     page: Int,
 ): Float = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-
-private fun heroItemVisibility(pagerState: PagerState, itemIndex: Int, itemCount: Int): Float {
-    val page = heroPageForItem(pagerState.currentPage, itemIndex, itemCount)
-    return (1f - abs(heroPageOffset(pagerState, page))).coerceIn(0f, 1f)
-}
-
-internal fun heroPageForItem(currentPage: Int, itemIndex: Int, itemCount: Int): Int {
-    val page = currentPage.toLong() - currentPage % itemCount + itemIndex
-    return listOf(page - itemCount, page, page + itemCount)
-        .filter { it in 0L until Int.MAX_VALUE.toLong() }
-        .minBy { abs(it - currentPage) }
-        .toInt()
-}
 
 @Composable
 internal fun HomeHeroReservedSpace(
@@ -1129,7 +1141,12 @@ private fun mobileHeroHeight(
     val isPortraitViewport = viewportHeightDp?.let { it >= maxWidthDp } != false
 
     if (isPortraitViewport) {
-        return (maxWidthDp * MOBILE_PORTRAIT_HERO_WIDTH_RATIO).dp
+        // Short screens keep a part of the first row in view below the hero.
+        val tallHeightDp = maxWidthDp * MOBILE_PORTRAIT_HERO_WIDTH_RATIO
+        val viewportCapDp = viewportHeightDp?.let { it * MOBILE_PORTRAIT_HERO_MAX_VIEWPORT_FRACTION } ?: tallHeightDp
+        return minOf(tallHeightDp, viewportCapDp)
+            .coerceAtLeast(maxWidthDp * MOBILE_PORTRAIT_HERO_MIN_WIDTH_RATIO)
+            .dp
     }
 
     val viewportDrivenHeight = viewportHeightDp?.let { (it * MOBILE_HERO_VIEWPORT_RATIO).dp }
@@ -1256,11 +1273,14 @@ private val HeroOverlayFadeAlphas = floatArrayOf(0.02f, 0.12f, 0.34f, 0.78f)
 private val HeroBottomFadeAlphas = floatArrayOf(0f, 1f)
 private const val HeroPageFadeSamples = 24
 
-/** Gone before the hero ends, so that neither its edge nor its rounded corners show. */
-private val HeroMeltMask = heroRamp(from = 0.46f, to = 0.94f, startAlpha = 1f, endAlpha = 0f)
+/** Gone just before the hero ends, so that neither its edge nor its rounded corners show. */
+private val HeroMeltMask = heroRamp(from = 0.48f, to = 0.98f, startAlpha = 1f, endAlpha = 0f)
 
-/** Keeps the title readable over light artwork. It fades out with the artwork it is drawn on. */
-private val HeroMeltScrim = heroRamp(from = 0.34f, to = 0.80f, startAlpha = 0f, endAlpha = 0.55f)
+/**
+ * Keeps the title readable over light artwork. It fades out with the artwork it is drawn on, and is
+ * light enough not to leave a dark band above the brighter page.
+ */
+private val HeroMeltScrim = heroRamp(from = 0.38f, to = 0.84f, startAlpha = 0f, endAlpha = 0.38f)
 
 /** A vertical gradient of black that eases in and out, as a straight one shows a line where it starts and ends. */
 private fun heroRamp(from: Float, to: Float, startAlpha: Float, endAlpha: Float): Brush = Brush.verticalGradient(
