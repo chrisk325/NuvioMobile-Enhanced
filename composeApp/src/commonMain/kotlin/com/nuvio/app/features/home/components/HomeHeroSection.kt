@@ -60,8 +60,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -98,6 +101,7 @@ import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.heroStretchZoom
 import com.nuvio.app.features.details.HeroTrailerAudioState
+import com.nuvio.app.isIos
 import com.nuvio.app.features.details.HeroTrailerSurface
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.components.DetailHeroMetaBadge
@@ -496,11 +500,15 @@ internal fun HomeHeroSection(
                 Box(
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    val overArtworkPage = !isCardStyle && LocalArtworkPage.current?.showsArtwork == true
+                    // A trailer on iOS is a native view behind the canvas, which can be covered but not masked.
+                    val meltsIntoPage = overArtworkPage && !(isIos && effectiveTrailerPlaybackEnabled)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(layout.heroHeight)
-                            .heroStretchZoom(stretchPx),
+                            .heroStretchZoom(stretchPx)
+                            .then(if (meltsIntoPage) Modifier.heroMeltIntoPage() else Modifier),
                     ) {
                         visiblePages.forEach { layer ->
                             val item = displayItems[layer.itemIndex]
@@ -612,15 +620,13 @@ internal fun HomeHeroSection(
                         }
                     }
 
-                    val overArtworkPage = LocalArtworkPage.current?.showsArtwork == true
-                    if (!isCardStyle && overArtworkPage) {
-                        // The page behind shows this artwork blurred, so the hero melts into that.
+                    if (overArtworkPage && !meltsIntoPage) {
                         val bottomFadeStart = 1f - layout.bottomFadeHeight / layout.heroHeight
                         ArtworkPageFade(
                             mask = remember(bottomFadeStart) { heroPageFadeMask(bottomFadeStart) },
                             modifier = Modifier.fillMaxSize(),
                         )
-                    } else if (!isCardStyle) {
+                    } else if (!isCardStyle && !overArtworkPage) {
                         // Fade into the dynamic artwork gradient (sampled at the hero's on-screen
                         // position so it lines up with the background), or the theme background.
                         val heroFadeWash = LocalDynamicArtworkWash.current
@@ -1249,6 +1255,30 @@ private fun resolveHeroTargetPage(
 private val HeroOverlayFadeAlphas = floatArrayOf(0.02f, 0.12f, 0.34f, 0.78f)
 private val HeroBottomFadeAlphas = floatArrayOf(0f, 1f)
 private const val HeroPageFadeSamples = 24
+
+/** Gone before the hero ends, so that neither its edge nor its rounded corners show. */
+private val HeroMeltMask = heroRamp(from = 0.46f, to = 0.94f, startAlpha = 1f, endAlpha = 0f)
+
+/** Keeps the title readable over light artwork. It fades out with the artwork it is drawn on. */
+private val HeroMeltScrim = heroRamp(from = 0.34f, to = 0.80f, startAlpha = 0f, endAlpha = 0.55f)
+
+/** A vertical gradient of black that eases in and out, as a straight one shows a line where it starts and ends. */
+private fun heroRamp(from: Float, to: Float, startAlpha: Float, endAlpha: Float): Brush = Brush.verticalGradient(
+    *Array(HeroPageFadeSamples) { sample ->
+        val t = sample / (HeroPageFadeSamples - 1f)
+        val eased = t * t * t * (t * (t * 6f - 15f) + 10f)
+        (from + (to - from) * t) to Color.Black.copy(alpha = startAlpha + (endAlpha - startAlpha) * eased)
+    },
+)
+
+/** The page behind shows this artwork blurred; fading the sharp one out lets the two become one picture. */
+private fun Modifier.heroMeltIntoPage(): Modifier = graphicsLayer {
+    compositingStrategy = CompositingStrategy.Offscreen
+}.drawWithContent {
+    drawContent()
+    drawRect(HeroMeltScrim)
+    drawRect(HeroMeltMask, blendMode = BlendMode.DstIn)
+}
 
 /** [HeroOverlayFadeAlphas] with [HeroBottomFadeAlphas] on top from [bottomFadeStart] down, as one mask. */
 private fun heroPageFadeMask(bottomFadeStart: Float): Brush {
