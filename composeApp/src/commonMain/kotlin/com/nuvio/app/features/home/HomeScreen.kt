@@ -37,7 +37,10 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
+import com.nuvio.app.core.ui.ArtworkPage
+import com.nuvio.app.core.ui.ArtworkPageMaxTitles
 import com.nuvio.app.core.ui.DynamicArtworkBackground
+import com.nuvio.app.core.ui.rememberDynamicArtworkBackgroundEnabled
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
@@ -1143,7 +1146,21 @@ fun HomeScreen(
         // The avatar floats over the hero; without one the first row title starts below it.
         val clearsProfileAvatar = !showHeroSlot && LocalNuvioProfileAvatarInset.current > 0.dp
 
-        DynamicArtworkBackground(artworkUrl = activeHeroArtworkUrl) {
+        val pageArtworkUrls = remember(showHeroSlot, homeUiState.heroItems.isEmpty(), activeHeroArtworkUrl, sectionsMap, enabledHomeItems) {
+            when {
+                !showHeroSlot -> enabledHomeItems.asSequence()
+                    .mapNotNull { settingsItem -> sectionsMap[settingsItem.key] }
+                    .flatMap { section -> section.items }
+                    .mapNotNull { item -> (item.banner ?: item.poster)?.takeIf(String::isNotBlank) }
+                    .distinct()
+                    .take(ArtworkPageMaxTitles)
+                    .toList()
+                homeUiState.heroItems.isEmpty() -> emptyList()
+                else -> listOfNotNull(activeHeroArtworkUrl)
+            }
+        }
+
+        HomeArtworkBackground(heroArtworkUrl = activeHeroArtworkUrl, pageArtworkUrls = pageArtworkUrls) {
             NuvioScreen(
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
                 horizontalPadding = 0.dp,
@@ -2417,3 +2434,17 @@ private fun List<ManagedAddon>.toHomeAddonSignals(): HomeAddonSignals =
         manifestsLoading = any { it.isRefreshing },
         manifestErrorMessage = firstEnabledManifestError(),
     )
+
+/** The hero's artwork, lightly blurred, behind the whole page; or its colours, if that setting is on. */
+@Composable
+private fun HomeArtworkBackground(
+    heroArtworkUrl: String?,
+    pageArtworkUrls: List<String>,
+    content: @Composable () -> Unit,
+) {
+    if (rememberDynamicArtworkBackgroundEnabled()) {
+        DynamicArtworkBackground(artworkUrl = heroArtworkUrl, content = content)
+    } else {
+        ArtworkPage(artworkUrls = pageArtworkUrls, content = content)
+    }
+}

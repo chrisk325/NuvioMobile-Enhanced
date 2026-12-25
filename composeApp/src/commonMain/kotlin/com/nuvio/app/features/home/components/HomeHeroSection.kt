@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -80,6 +81,8 @@ import coil3.request.ImageRequest
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.core.ui.ArtworkPageFade
+import com.nuvio.app.core.ui.LocalArtworkPage
 import com.nuvio.app.core.ui.LocalDynamicArtworkWash
 import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.drawArtworkWashFade
@@ -609,7 +612,15 @@ internal fun HomeHeroSection(
                         }
                     }
 
-                    if (!isCardStyle) {
+                    val overArtworkPage = LocalArtworkPage.current?.showsArtwork == true
+                    if (!isCardStyle && overArtworkPage) {
+                        // The page behind shows this artwork blurred, so the hero melts into that.
+                        val bottomFadeStart = 1f - layout.bottomFadeHeight / layout.heroHeight
+                        ArtworkPageFade(
+                            mask = remember(bottomFadeStart) { heroPageFadeMask(bottomFadeStart) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else if (!isCardStyle) {
                         // Fade into the dynamic artwork gradient (sampled at the hero's on-screen
                         // position so it lines up with the background), or the theme background.
                         val heroFadeWash = LocalDynamicArtworkWash.current
@@ -1237,3 +1248,20 @@ private fun resolveHeroTargetPage(
 
 private val HeroOverlayFadeAlphas = floatArrayOf(0.02f, 0.12f, 0.34f, 0.78f)
 private val HeroBottomFadeAlphas = floatArrayOf(0f, 1f)
+private const val HeroPageFadeSamples = 24
+
+/** [HeroOverlayFadeAlphas] with [HeroBottomFadeAlphas] on top from [bottomFadeStart] down, as one mask. */
+private fun heroPageFadeMask(bottomFadeStart: Float): Brush {
+    val start = bottomFadeStart.coerceIn(0f, 0.99f)
+    return Brush.verticalGradient(
+        *Array(HeroPageFadeSamples) { sample ->
+            val fraction = sample / (HeroPageFadeSamples - 1f)
+            val position = fraction * (HeroOverlayFadeAlphas.size - 1)
+            val index = position.toInt().coerceAtMost(HeroOverlayFadeAlphas.size - 2)
+            val overlay = HeroOverlayFadeAlphas[index] +
+                (HeroOverlayFadeAlphas[index + 1] - HeroOverlayFadeAlphas[index]) * (position - index)
+            val bottom = ((fraction - start) / (1f - start)).coerceIn(0f, 1f)
+            fraction to Color.Black.copy(alpha = 1f - (1f - overlay) * (1f - bottom))
+        },
+    )
+}

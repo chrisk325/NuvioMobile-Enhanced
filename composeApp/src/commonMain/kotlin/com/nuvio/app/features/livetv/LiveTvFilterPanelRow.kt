@@ -43,15 +43,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.LocalArtworkPage
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.artworkGlass
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -105,6 +106,18 @@ internal fun LiveTvFilterPanelRow(
     }
 }
 
+/** Liquid glass over the Live TV page's artwork; a plain chip where there is none, as in a sheet. */
+@Composable
+private fun Modifier.liveTvChipSurface(selected: Boolean): Modifier {
+    val tokens = MaterialTheme.nuvio
+    val shape = tokens.shapes.chip
+    if (LocalArtworkPage.current != null) {
+        return artworkGlass(shape = shape, fallback = tokens.colors.surface, selected = selected).clip(shape)
+    }
+    val chip = clip(shape).background(if (selected) tokens.colors.overlaySelected else tokens.colors.surface)
+    return if (selected) chip else chip.border(NuvioTokens.Border.thin, tokens.colors.borderSubtle, shape)
+}
+
 @Composable
 internal fun LiveTvPanelFilterChip(
     label: String,
@@ -113,21 +126,10 @@ internal fun LiveTvPanelFilterChip(
     count: Int? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    val onGlass = LocalArtworkPage.current != null
     Row(
         modifier = Modifier
-            .clip(tokens.shapes.chip)
-            .background(if (selected) tokens.colors.overlaySelected else tokens.colors.surface)
-            .then(
-                if (selected) {
-                    Modifier
-                } else {
-                    Modifier.border(
-                        width = NuvioTokens.Border.thin,
-                        color = tokens.colors.borderSubtle,
-                        shape = tokens.shapes.chip,
-                    )
-                },
-            )
+            .liveTvChipSurface(selected)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
@@ -136,7 +138,11 @@ internal fun LiveTvPanelFilterChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
+            color = when {
+                onGlass -> tokens.colors.textPrimary
+                selected -> tokens.colors.accent
+                else -> tokens.colors.textSecondary
+            },
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -145,7 +151,7 @@ internal fun LiveTvPanelFilterChip(
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) tokens.colors.accent.copy(alpha = 0.75f) else tokens.colors.textMuted,
+                color = if (selected && !onGlass) tokens.colors.accent.copy(alpha = 0.75f) else tokens.colors.textMuted,
                 maxLines = 1,
             )
         }
@@ -180,17 +186,11 @@ internal fun LiveTvCategoryPanelChip(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
     val selected = selectedGroup != null
-    val shape = tokens.shapes.chip
+    val onGlass = LocalArtworkPage.current != null
 
     Row(
         modifier = Modifier
-            .clip(shape)
-            .background(if (selected) tokens.colors.overlaySelected else tokens.colors.surface)
-            .border(
-                width = if (selected) 0.dp else NuvioTokens.Border.thin,
-                color = if (selected) Color.Transparent else tokens.colors.borderSubtle,
-                shape = shape,
-            )
+            .liveTvChipSurface(selected)
             .clickable { isSheetVisible = true }
             .padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
@@ -200,7 +200,11 @@ internal fun LiveTvCategoryPanelChip(
             text = label,
             modifier = Modifier.widthIn(max = 200.dp),
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) tokens.colors.accent else tokens.colors.textSecondary,
+            color = when {
+                onGlass -> tokens.colors.textPrimary
+                selected -> tokens.colors.accent
+                else -> tokens.colors.textSecondary
+            },
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -209,7 +213,7 @@ internal fun LiveTvCategoryPanelChip(
             imageVector = Icons.Rounded.KeyboardArrowDown,
             contentDescription = null,
             modifier = Modifier.size(NuvioTokens.Icon.sm + NuvioTokens.Space.s2),
-            tint = if (selected) tokens.colors.accent else tokens.colors.textMuted,
+            tint = if (selected && !onGlass) tokens.colors.accent else tokens.colors.textMuted,
         )
     }
 

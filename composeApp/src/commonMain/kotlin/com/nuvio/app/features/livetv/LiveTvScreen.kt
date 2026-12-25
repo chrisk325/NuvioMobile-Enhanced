@@ -2,7 +2,6 @@ package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.ui.input.pointer.pointerInput
-import com.nuvio.app.core.ui.background.appBackgroundCover
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -49,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -61,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,14 +69,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.nuvio.app.core.ui.LocalDynamicArtworkBackgroundActive
-import com.nuvio.app.core.ui.NuvioIconActionButton
+import com.nuvio.app.core.ui.ArtworkGlassIconButton
+import com.nuvio.app.core.ui.ArtworkGlassPill
+import com.nuvio.app.core.ui.ArtworkPage
+import com.nuvio.app.core.ui.ArtworkPageMaxTitles
+import com.nuvio.app.core.ui.LocalArtworkPage
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.artworkGlass
+import com.nuvio.app.core.ui.artworkPageCover
+import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
+import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -415,11 +422,6 @@ fun LiveTvScreen(
 
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val screenBackground = if (LocalDynamicArtworkBackgroundActive.current) {
-        Color.Transparent
-    } else {
-        tokens.colors.background
-    }
     val listTopPadding = statusBarTop + nuvioPlatformExtraTopPadding
 
     val density = LocalDensity.current
@@ -438,7 +440,25 @@ fun LiveTvScreen(
         !(!uiState.errorMessage.isNullOrBlank() && uiState.channels.isEmpty()) &&
         uiState.channels.isNotEmpty()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    // Channels have no artwork of their own, so their page borrows Home's; logos are the last resort.
+    val homeArtworkUrls by HomeRepository.uiState.collectMappedAsState { home ->
+        home.heroItems.asSequence()
+            .plus(home.sections.asSequence().flatMap { it.items })
+            .map { it.banner ?: it.poster }
+            .liveTvPageArtwork()
+    }
+    val artworkUrls = remember(section, visibleVod, homeArtworkUrls, visibleChannels) {
+        val posters = if (section == LiveTvSection.OnDemand) {
+            visibleVod.asSequence().map { it.posterUrl }.liveTvPageArtwork()
+        } else {
+            emptyList()
+        }
+        posters.ifEmpty { homeArtworkUrls }
+            .ifEmpty { visibleChannels.asSequence().map { it.logoUrl }.liveTvPageArtwork() }
+    }
+
+    ArtworkPage(artworkUrls = artworkUrls, modifier = modifier) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val gridColumns = ((maxWidth - LiveTvScreenHorizontalPadding * 2) / LiveTvGridMinCellWidth)
         .toInt()
         .coerceIn(3, 8)
@@ -462,7 +482,7 @@ fun LiveTvScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .nuvioScreenSideBleed()
-                        .appBackgroundCover(screenBackground)
+                        .artworkPageCover(tokens.colors.background)
                         .liveTvBlockPointerPassThrough()
                         .padding(horizontal = LiveTvScreenHorizontalPadding)
                         .padding(top = listTopPadding),
@@ -470,9 +490,10 @@ fun LiveTvScreen(
                     NuvioScreenHeader(
                         title = stringResource(Res.string.live_tv_title),
                         includeStatusBarPadding = false,
+                        showBackground = false,
                         actions = {
                             if (searchAvailable) {
-                                NuvioIconActionButton(
+                                LiveTvHeaderButton(
                                     icon = if (isSearchVisible) Icons.Rounded.Close else Icons.Rounded.Search,
                                     contentDescription = stringResource(Res.string.live_tv_action_search),
                                     onClick = {
@@ -482,7 +503,7 @@ fun LiveTvScreen(
                                 )
                             }
                             if (showChannelControls && section == LiveTvSection.Channels) {
-                                NuvioIconActionButton(
+                                LiveTvHeaderButton(
                                     icon = if (uiState.isChannelGridEnabled) {
                                         Icons.AutoMirrored.Rounded.ViewList
                                     } else {
@@ -501,7 +522,7 @@ fun LiveTvScreen(
                                 )
                             }
                             if (uiState.hasPlaylist) {
-                                NuvioIconActionButton(
+                                LiveTvHeaderButton(
                                     icon = Icons.Rounded.Refresh,
                                     contentDescription = stringResource(Res.string.action_retry),
                                     onClick = {
@@ -821,14 +842,44 @@ fun LiveTvScreen(
             onDemandState.series.catalog.items.firstOrNull { it.id == id }
         }
         if (seriesSheetItem != null) {
-            LiveTvSeriesSheet(
-                series = seriesSheetItem,
-                onEpisodeClick = { episode ->
-                    onVodClick(LiveTvOnDemandRepository.episodePlayback(seriesSheetItem, episode))
-                },
-                onDismiss = { seriesSheetItemId = null },
-            )
+            // The sheet has its own surface, so its chips are not glass over the page behind it.
+            CompositionLocalProvider(LocalArtworkPage provides null) {
+                LiveTvSeriesSheet(
+                    series = seriesSheetItem,
+                    onEpisodeClick = { episode ->
+                        onVodClick(LiveTvOnDemandRepository.episodePlayback(seriesSheetItem, episode))
+                    },
+                    onDismiss = { seriesSheetItemId = null },
+                )
+            }
         }
+    }
+    }
+}
+
+private fun Sequence<String?>.liveTvPageArtwork(): List<String> =
+    mapNotNull { url -> url?.takeIf(String::isNotBlank) }
+        .distinct()
+        .take(ArtworkPageMaxTitles)
+        .toList()
+
+@Composable
+private fun LiveTvHeaderButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    ArtworkGlassIconButton(
+        onClick = onClick,
+        modifier = Modifier.padding(start = 6.dp),
+        contentDescription = contentDescription,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+            tint = MaterialTheme.nuvio.colors.textPrimary,
+        )
     }
 }
 
@@ -862,6 +913,7 @@ private fun Modifier.liveTvBlockPointerPassThrough(): Modifier =
 private val LiveTvScreenHorizontalPadding = 16.dp
 private val LiveTvGridMinCellWidth = 108.dp
 private val LiveTvGridGap = 10.dp
+private val LiveTvSearchFieldShape = RoundedCornerShape(28.dp)
 
 private fun LazyListScope.liveTvChannelGrid(
     channels: List<LiveTvChannel>,
@@ -973,40 +1025,20 @@ private fun LiveTvSectionTabs(
     selected: LiveTvSection,
     onSelected: (LiveTvSection) -> Unit,
 ) {
-    val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(top = 4.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(top = 4.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LiveTvSection.entries.forEach { item ->
-            val isSelected = item == selected
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSelected(item) }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(item.label),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isSelected) tokens.colors.textPrimary else tokens.colors.textMuted,
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .width(24.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(if (isSelected) tokens.colors.accent else Color.Transparent),
-                )
-            }
+            ArtworkGlassPill(
+                label = stringResource(item.label),
+                selected = item == selected,
+                onClick = { onSelected(item) },
+            )
         }
     }
 }
@@ -1120,6 +1152,12 @@ private fun LiveTvSearchField(
             value = query,
             onValueChange = onQueryChange,
             placeholder = placeholder,
+            modifier = Modifier.artworkGlass(
+                shape = LiveTvSearchFieldShape,
+                fallback = MaterialTheme.nuvio.colors.surfaceCard,
+            ),
+            shape = LiveTvSearchFieldShape,
+            containerColor = Color.Transparent,
             trailingContent = {
                 if (query.isBlank()) {
                     Icon(

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -326,19 +327,20 @@ internal fun LiveTvOnDemandControls(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
+                // Lazy: a provider can have hundreds of categories, and each chip on screen is glass.
+                LazyRow(
+                    modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 ) {
-                    LiveTvPanelFilterChip(
-                        label = allLabel,
-                        selected = selectedCategoryId == null,
-                        onClick = { onCategorySelected(null) },
-                        count = counts[LIVE_TV_VOD_COUNT_ALL],
-                    )
-                    categories.forEach { category ->
+                    item {
+                        LiveTvPanelFilterChip(
+                            label = allLabel,
+                            selected = selectedCategoryId == null,
+                            onClick = { onCategorySelected(null) },
+                            count = counts[LIVE_TV_VOD_COUNT_ALL],
+                        )
+                    }
+                    items(categories) { category ->
                         LiveTvPanelFilterChip(
                             label = category.name,
                             selected = selectedCategoryId == category.id,
