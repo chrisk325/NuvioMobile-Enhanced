@@ -248,17 +248,23 @@ internal fun Modifier.artworkPageCover(fallback: Color): Modifier {
 /** Softens the edge where a list scrolls out beneath the pinned controls above it. */
 @Composable
 internal fun ArtworkPageTopFade(height: Dp, modifier: Modifier = Modifier) {
-    Box(
+    ArtworkPageFade(
+        mask = remember { Brush.verticalGradient(listOf(Color.Black, Color.Transparent)) },
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(height),
+    )
+}
+
+/** Covers what is beneath with the page's own background, as strongly as [mask] is opaque. */
+@Composable
+internal fun ArtworkPageFade(mask: Brush, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                drawRect(
-                    brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent)),
-                    blendMode = BlendMode.DstIn,
-                )
+                drawRect(brush = mask, blendMode = BlendMode.DstIn)
             }
             .artworkPageCover(Color.Transparent),
     )
