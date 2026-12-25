@@ -101,7 +101,8 @@ internal fun ArtworkPage(
 ) {
     val backdrop = rememberNuvioBackdrop()
     val loaded = rememberCyclingArtwork(artworkUrls)
-    var shown by remember { mutableStateOf<TonedArtwork?>(null) }
+    // Artwork that is still cached is there from the first frame, so returning to a page does not flash dark.
+    var shown by remember { mutableStateOf(loaded?.let { image -> TonedArtwork(image, image.pageTone()) }) }
     var previous by remember { mutableStateOf<TonedArtwork?>(null) }
     val fade = remember { Animatable(1f) }
 
@@ -189,7 +190,7 @@ private fun rememberCyclingArtwork(urls: List<String>): ImageBitmap? {
         }
     }
     val image = rememberArtworkBackdrop(imageUrl = urls.getOrNull(index))
-    var held by remember { mutableStateOf<ImageBitmap?>(null) }
+    var held by remember { mutableStateOf(image) }
     LaunchedEffect(image, urls.isEmpty()) {
         if (image != null || urls.isEmpty()) held = image
     }

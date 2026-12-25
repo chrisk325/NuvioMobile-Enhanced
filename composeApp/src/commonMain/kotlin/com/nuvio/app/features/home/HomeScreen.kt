@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -1138,7 +1139,8 @@ fun HomeScreen(
             Modifier
         }
 
-        var activeHeroArtworkUrl by remember { mutableStateOf<String?>(null) }
+        // Saved with the scroll position: coming back to a scrolled Home, the hero is not composed to report it.
+        var activeHeroArtworkUrl by rememberSaveable { mutableStateOf<String?>(null) }
         val onActiveHeroArtworkChange: (String?) -> Unit = remember {
             { url -> activeHeroArtworkUrl = url }
         }
@@ -1146,7 +1148,7 @@ fun HomeScreen(
         // The avatar floats over the hero; without one the first row title starts below it.
         val clearsProfileAvatar = !showHeroSlot && LocalNuvioProfileAvatarInset.current > 0.dp
 
-        val pageArtworkUrls = remember(showHeroSlot, homeUiState.heroItems.isEmpty(), activeHeroArtworkUrl, sectionsMap, enabledHomeItems) {
+        val pageArtworkUrls = remember(showHeroSlot, homeUiState.heroItems.firstOrNull(), activeHeroArtworkUrl, sectionsMap, enabledHomeItems) {
             when {
                 !showHeroSlot -> enabledHomeItems.asSequence()
                     .mapNotNull { settingsItem -> sectionsMap[settingsItem.key] }
@@ -1156,7 +1158,9 @@ fun HomeScreen(
                     .take(ArtworkPageMaxTitles)
                     .toList()
                 homeUiState.heroItems.isEmpty() -> emptyList()
-                else -> listOfNotNull(activeHeroArtworkUrl)
+                else -> listOfNotNull(
+                    activeHeroArtworkUrl ?: homeUiState.heroItems.first().let { item -> item.banner ?: item.poster },
+                )
             }
         }
 
