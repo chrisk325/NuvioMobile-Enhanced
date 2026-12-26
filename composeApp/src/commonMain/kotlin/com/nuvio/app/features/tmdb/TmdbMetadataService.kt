@@ -1106,6 +1106,14 @@ object TmdbMetadataService {
         }
 
         if (episodeMap.isNotEmpty()) {
+            // The addon's own season posters win; TMDB's are for the seasons it has none for. An addon
+            // may give them for the whole title, for each episode or for only some of a season's.
+            val addonSeasonPosters: Map<Int?, String> = buildMap {
+                meta.seasonPosters.forEach { (season, poster) -> if (poster.isNotBlank()) put(season, poster) }
+                meta.videos.asReversed().forEach { video ->
+                    video.seasonPoster?.takeIf(String::isNotBlank)?.let { put(video.season, it) }
+                }
+            }
             updated = updated.copy(
                 videos = meta.videos.map { video ->
                     val key = video.season?.let { season ->
@@ -1133,7 +1141,7 @@ object TmdbMetadataService {
                                 video.thumbnail
                             },
                             seasonPoster = if (settings.useSeasonPosters) {
-                                enrichmentForEpisode.seasonPoster ?: video.seasonPoster
+                                addonSeasonPosters[video.season] ?: enrichmentForEpisode.seasonPoster
                             } else {
                                 video.seasonPoster
                             },

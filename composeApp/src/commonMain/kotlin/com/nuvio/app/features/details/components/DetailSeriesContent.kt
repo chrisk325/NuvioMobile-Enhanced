@@ -339,8 +339,8 @@ fun DetailSeriesContent(
                                     userRating = rememberUserRating(userRatingTarget),
                                     fallbackImage = meta.background ?: meta.poster,
                                     progressEntry = progressByVideoId[episodeVideoId],
-                                    tmdbRating = episode.tmdbRating,
-                                    imdbRating = episode.imdbRating,
+                                    tmdbRating = episode.shownTmdbRating(episodeRatings),
+                                    imdbRating = episode.shownImdbRating(episodeRatings),
                                     isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
                                         WatchingState.isEpisodeWatched(
                                             watchedKeys = watchedKeys,
@@ -444,8 +444,8 @@ internal fun DetailSeriesListEpisode(
             userRating = rememberUserRating(userRatingTarget),
             fallbackImage = meta.background ?: meta.poster,
             progressEntry = progressByVideoId[episodeVideoId],
-            tmdbRating = episode.tmdbRating ?: episode.rating,
-            imdbRating = episode.seasonEpisodeKey()?.let { episodeRatings[it] } ?: episode.imdbRating,
+            tmdbRating = episode.shownTmdbRating(episodeRatings),
+            imdbRating = episode.shownImdbRating(episodeRatings),
             isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
                 WatchingState.isEpisodeWatched(
                     watchedKeys = watchedKeys,
@@ -918,8 +918,8 @@ private fun EpisodeHorizontalRow(
                 userRating = rememberUserRating(userRatingTarget),
                 fallbackImage = fallbackImage,
                 progressEntry = progressByVideoId[episodeVideoId],
-                tmdbRating = episode.tmdbRating,
-                imdbRating = episode.imdbRating,
+                tmdbRating = episode.shownTmdbRating(episodeRatings),
+                imdbRating = episode.shownImdbRating(episodeRatings),
                 isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
                     WatchingState.isEpisodeWatched(
                         watchedKeys = watchedKeys,
@@ -937,6 +937,14 @@ private fun EpisodeHorizontalRow(
         }
     }
 }
+
+/** The fetched rating, or else the one that came with the episode. */
+internal fun MetaVideo.shownImdbRating(episodeRatings: Map<Pair<Int, Int>, Double>): Double? =
+    seasonEpisodeKey()?.let { episodeRatings[it] } ?: imdbRating
+
+/** An addon's own rating, which it doesn't name the source of, only stands in when there is no other. */
+internal fun MetaVideo.shownTmdbRating(episodeRatings: Map<Pair<Int, Int>, Double>): Double? =
+    tmdbRating ?: rating.takeIf { shownImdbRating(episodeRatings) == null }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

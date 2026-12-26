@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.trakt.TraktCommentReview
 import nuvio.composeapp.generated.resources.*
@@ -65,11 +64,12 @@ fun CommentDetailSheet(
         scrollState.scrollTo(0)
     }
 
-    NuvioModalBottomSheet(
+    DetailModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
+        val buttonFill = MaterialTheme.colorScheme.surfaceVariant
+        val disabledButtonFill = buttonFill.copy(alpha = buttonFill.alpha * 0.3f)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -114,8 +114,7 @@ fun CommentDetailSheet(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(
-                                if (canGoBack) MaterialTheme.colorScheme.surfaceVariant
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                if (canGoBack) buttonFill else disabledButtonFill,
                             )
                             .then(if (canGoBack) Modifier.clickable(onClick = onPrevious) else Modifier),
                         contentAlignment = Alignment.Center,
@@ -140,8 +139,7 @@ fun CommentDetailSheet(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(
-                                if (canGoForward) MaterialTheme.colorScheme.surfaceVariant
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                if (canGoForward) buttonFill else disabledButtonFill,
                             )
                             .then(if (canGoForward) Modifier.clickable(onClick = onNext) else Modifier),
                         contentAlignment = Alignment.Center,

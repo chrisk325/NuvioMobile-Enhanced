@@ -989,6 +989,7 @@ internal fun settingsSearchEntries(
         )
     }
     listOf(
+        PlaybackSearchRow("meta-glass-design", stringResource(Res.string.settings_meta_glass_design), stringResource(Res.string.settings_meta_glass_design_description)),
         PlaybackSearchRow("meta-background-mode", stringResource(Res.string.settings_meta_background_mode), stringResource(Res.string.settings_meta_background_mode_description)),
         PlaybackSearchRow("meta-tabs", stringResource(Res.string.settings_meta_tab_layout), stringResource(Res.string.settings_meta_tab_layout_description)),
         PlaybackSearchRow(

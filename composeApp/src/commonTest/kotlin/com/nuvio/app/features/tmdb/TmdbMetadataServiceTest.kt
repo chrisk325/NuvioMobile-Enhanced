@@ -151,6 +151,37 @@ class TmdbMetadataServiceTest {
     }
 
     @Test
+    fun `applyEnrichment prefers the addon's season posters over TMDB's`() {
+        val base = MetaDetails(
+            id = "tt1234567",
+            type = "series",
+            name = "Original",
+            // Season 1 has its poster on one episode only, season 2 on the title, season 3 none.
+            videos = listOf(
+                MetaVideo(id = "1", title = "1", season = 1, episode = 1),
+                MetaVideo(id = "2", title = "2", season = 1, episode = 2, seasonPoster = "addon-1"),
+                MetaVideo(id = "3", title = "3", season = 2, episode = 1),
+                MetaVideo(id = "4", title = "4", season = 3, episode = 1),
+            ),
+            seasonPosters = mapOf(2 to "addon-2"),
+        )
+
+        val result = TmdbMetadataService.applyEnrichment(
+            meta = base,
+            enrichment = null,
+            episodeMap = base.videos.associate { video ->
+                (video.season!! to video.episode!!) to TmdbEpisodeEnrichment(seasonPoster = "tmdb-${video.season}")
+            },
+            settings = TmdbSettings(enabled = true),
+        )
+
+        assertEquals(
+            listOf<String?>("addon-1", "addon-1", "addon-2", "tmdb-3"),
+            result.videos.map { it.seasonPoster },
+        )
+    }
+
+    @Test
     fun `applyEnrichment keeps a lone IMDb episode rating`() {
         val base = MetaDetails(
             id = "tt1234567",

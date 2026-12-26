@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import com.nuvio.app.core.ui.background.appGlassBackdrop
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -46,6 +45,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.opacity
 import com.kyant.backdrop.effects.vibrancy
@@ -53,6 +53,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.shadow.Shadow
+import com.nuvio.app.core.ui.background.appGlassBackdrop
 
 object LiquidGlassSettings {
     var userChoice: Boolean? by mutableStateOf(null)
@@ -262,6 +263,17 @@ data class LiquidGlassStyle(
     }
 }
 
+/**
+ * What frosted glass does to the colours behind it. A [contrast] below 1 brings the dark ones up and
+ * the bright ones down, so that the glass is light over anything and text on it is still readable.
+ */
+@Immutable
+internal data class GlassFrost(
+    val brightness: Float,
+    val contrast: Float,
+    val saturation: Float,
+)
+
 internal val DefaultGlassHighlight: () -> Highlight? = { Highlight.Default }
 
 internal val DefaultGlassShadow: () -> Shadow? = { Shadow.Default }
@@ -279,8 +291,11 @@ internal fun Modifier.liquidGlassSurface(
     withShadow: Boolean = false,
     fallbackBrush: Brush? = null,
     backdropOpacity: Float = 1f,
+    effects: Boolean = isLiquidGlassSupported(),
+    /** Frosts the glass; in place of its vibrancy. */
+    frost: GlassFrost? = null,
 ): Modifier =
-    if (backdrop == null || !isLiquidGlassSupported()) {
+    if (backdrop == null || !effects) {
         val staticGlass = clip(shape).composed { appGlassBackdrop(shape) }
         if (fallbackBrush != null) staticGlass.background(fallbackBrush) else staticGlass.background(fallback)
     } else {
@@ -288,7 +303,11 @@ internal fun Modifier.liquidGlassSurface(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                if (withVibrancy) vibrancy()
+                if (frost != null) {
+                    colorControls(frost.brightness, frost.contrast, frost.saturation)
+                } else if (withVibrancy) {
+                    vibrancy()
+                }
                 if (blurRadius > 0.dp) blur(blurRadius.toPx())
                 if (shape is CornerBasedShape && refractionHeight > 0.dp && refractionAmount > 0.dp) {
                     lens(
@@ -345,6 +364,9 @@ internal fun Modifier.ambientLiquidGlass(
     fallbackBrush: Brush? = null,
     backdropOpacity: Float = 1f,
     staticFromBackdrop: Boolean = false,
+    effects: Boolean = isLiquidGlassSupported(),
+    /** Frosts the glass; in place of its vibrancy. */
+    frost: GlassFrost? = null,
 ): Modifier {
     val backdrop = LocalLiquidGlassBackdrop.current
     val host = backdrop as? LiquidGlassBackdropHost
@@ -355,7 +377,7 @@ internal fun Modifier.ambientLiquidGlass(
         }
     }
     val ready = backdrop != null && (host?.isReady ?: true)
-    if (staticFromBackdrop && ready && backdrop is NuvioBackdrop && !isLiquidGlassSupported()) {
+    if (staticFromBackdrop && ready && backdrop is NuvioBackdrop && !effects) {
         return clip(shape) then StaticBackdropGlassElement(backdrop, tint)
     }
     return liquidGlassSurface(
@@ -371,6 +393,8 @@ internal fun Modifier.ambientLiquidGlass(
         withShadow = withShadow,
         fallbackBrush = fallbackBrush,
         backdropOpacity = backdropOpacity,
+        effects = effects,
+        frost = frost,
     )
 }
 

@@ -70,6 +70,8 @@ data class MetaExternalRating(
     val source: String,
     val value: Double,
     val isCertified: Boolean = false,
+    /** What the ratings service gives for the title's page at [source]: a link, a path or a bare slug. */
+    val link: String? = null,
 )
 
 data class MetaTrailer(

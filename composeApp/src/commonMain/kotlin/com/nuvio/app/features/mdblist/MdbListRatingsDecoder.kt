@@ -69,6 +69,7 @@ private data class MediaRatings(
                     PROVIDER_AUDIENCE -> "certified-hot" in keywordNames
                     else -> false
                 },
+                link = (rating.url as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty),
             )
         }.distinctBy { it.source }
     }
@@ -79,4 +80,5 @@ private data class SourceRating(
     val source: String,
     val value: Double? = null,
     val score: Double? = null,
+    val url: JsonElement? = null,
 )

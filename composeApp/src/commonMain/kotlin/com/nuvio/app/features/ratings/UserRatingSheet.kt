@@ -59,10 +59,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.features.details.components.DetailModalBottomSheet
 import com.nuvio.app.features.tracking.TRACKING_RATING_MAX
 import com.nuvio.app.features.tracking.TRACKING_RATING_MIN
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -122,7 +122,7 @@ fun UserRatingSheet(
     val close: () -> Unit = {
         coroutineScope.launch { dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss) }
     }
-    NuvioModalBottomSheet(onDismissRequest = close, sheetState = sheetState) {
+    DetailModalBottomSheet(onDismissRequest = close, sheetState = sheetState) {
         UserRatingContent(
             target = target,
             title = title,

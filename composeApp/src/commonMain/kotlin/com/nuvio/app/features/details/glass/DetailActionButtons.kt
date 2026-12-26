@@ -1,0 +1,795 @@
+package com.nuvio.app.features.details.glass
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.AppIconResource
+import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.NuvioProgressBar
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.accentBrush
+import com.nuvio.app.core.ui.appIconPainter
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.themePalette
+import com.nuvio.app.features.details.MetaExternalRating
+import com.nuvio.app.features.details.components.DetailIconAction
+import com.nuvio.app.features.details.components.DetailSecondaryAction
+import com.nuvio.app.features.ratings.UserRatingStars
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.details_action_start_from_beginning
+import nuvio.composeapp.generated.resources.details_actions_collapse
+import nuvio.composeapp.generated.resources.details_actions_menu_label
+import nuvio.composeapp.generated.resources.details_download_action
+import nuvio.composeapp.generated.resources.hero_add_to_library
+import nuvio.composeapp.generated.resources.hero_mark_unwatched
+import nuvio.composeapp.generated.resources.hero_mark_watched
+import nuvio.composeapp.generated.resources.hero_remove_from_library
+import nuvio.composeapp.generated.resources.playback_unavailable
+import nuvio.composeapp.generated.resources.random_episode_title
+import nuvio.composeapp.generated.resources.shuffle_stop
+import nuvio.composeapp.generated.resources.sidebar_library
+import nuvio.composeapp.generated.resources.streams_open_external_player
+import nuvio.composeapp.generated.resources.user_rating_value
+import nuvio.composeapp.generated.resources.user_rating_yours
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+/** What the play button is about to play, below its label. */
+data class DetailPlayInfo(
+    /** The episode it plays. */
+    val title: String? = null,
+    val remaining: String? = null,
+    /** How much of it has been watched, null when none has. */
+    val progress: Float? = null,
+)
+
+/**
+ * What can be done with the title, for a phone's page: the play panel, the ratings, the user's own
+ * rating, and a dock with the other actions.
+ */
+@Composable
+fun DetailActions(
+    playLabel: String,
+    playEnabled: Boolean,
+    isSaved: Boolean,
+    isWatched: Boolean,
+    isTablet: Boolean,
+    shuffleEnabled: Boolean,
+    onPlayClick: () -> Unit,
+    onPlayLongClick: (() -> Unit)?,
+    onShuffleClick: (() -> Unit)?,
+    onWatchedClick: () -> Unit,
+    onSaveClick: () -> Unit,
+    onSaveLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    playInfo: DetailPlayInfo = DetailPlayInfo(),
+    ratings: List<MetaExternalRating> = emptyList(),
+    onDownloadClick: (() -> Unit)? = null,
+    onPlayFromStartClick: (() -> Unit)? = null,
+    onPlayExternallyClick: (() -> Unit)? = null,
+    /** The dock can be folded into a small pill. */
+    actionsExpanded: Boolean = true,
+    onToggleActions: () -> Unit = {},
+    userRating: Int? = null,
+    onRateClick: (() -> Unit)? = null,
+) {
+    val actionSet = detailActionSet(
+        isSaved = isSaved,
+        isWatched = isWatched,
+        shuffleEnabled = shuffleEnabled,
+        onShuffleClick = onShuffleClick,
+        onWatchedClick = onWatchedClick,
+        onSaveClick = onSaveClick,
+        onSaveLongClick = onSaveLongClick,
+        onDownloadClick = onDownloadClick,
+        onPlayFromStartClick = onPlayFromStartClick,
+        onPlayExternallyClick = onPlayExternallyClick,
+    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        PlayPanel(
+            playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
+            playEnabled = playEnabled,
+            info = playInfo,
+            onPlayClick = onPlayClick,
+            onPlayLongClick = onPlayLongClick,
+        )
+        DetailRatingsPill(ratings = ratings, topSpacing = DetailActionsGap)
+        onRateClick?.let { rate ->
+            UserRatingPill(
+                rating = userRating,
+                onClick = rate,
+                modifier = Modifier.padding(top = DetailActionsGap),
+            )
+        }
+        ActionDock(
+            actions = actionSet.icons,
+            expanded = actionsExpanded,
+            onToggle = onToggleActions,
+            // An active shuffle stays in reach when the other actions are put away.
+            pinnedAction = actionSet.shuffle?.takeIf { shuffleEnabled },
+            isTablet = isTablet,
+        )
+    }
+}
+
+/** The room between the play panel, the ratings and the dock. */
+internal val DetailActionsGap = 10.dp
+
+/** What plays, how much of it is left, and along the panel's lower edge how much was watched. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlayPanel(
+    playLabel: String,
+    playEnabled: Boolean,
+    info: DetailPlayInfo,
+    onPlayClick: () -> Unit,
+    onPlayLongClick: (() -> Unit)?,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .detailGlassSurface()
+            .combinedClickable(
+                enabled = playEnabled,
+                role = Role.Button,
+                onLongClick = onPlayLongClick,
+                onClick = onPlayClick,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(PlayCircleSize)
+                    .clip(CircleShape)
+                    .then(
+                        if (playEnabled) {
+                            Modifier.background(MaterialTheme.themePalette.accentBrush())
+                        } else {
+                            Modifier.background(colorScheme.onSurface.copy(alpha = 0.10f))
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = appIconPainter(AppIconResource.PlayerPlay),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = if (playEnabled) {
+                        MaterialTheme.nuvio.colors.onAccent
+                    } else {
+                        colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = playLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.sp,
+                    ),
+                    color = colorScheme.onBackground.copy(alpha = if (playEnabled) 1f else 0.5f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                info.title?.takeIf { playEnabled }?.let { title ->
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            info.remaining?.takeIf { playEnabled }?.let { remaining ->
+                Text(
+                    text = remaining,
+                    style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onBackground,
+                    maxLines = 1,
+                )
+            }
+        }
+        info.progress?.takeIf { playEnabled }?.let { progress ->
+            NuvioProgressBar(
+                progress = progress,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    // The panel's corners would cut off the first and last of it.
+                    .padding(horizontal = 14.dp),
+                height = 5.dp,
+                trackColor = Color.White.copy(alpha = 0.45f),
+                fillColor = MaterialTheme.nuvio.colors.accent,
+            )
+        }
+    }
+}
+
+internal val PlayCircleSize = 56.dp
+
+/** The actions as icons on one pane of glass, which its last button folds into a small pill. */
+@Composable
+private fun ActionDock(
+    actions: List<DetailSecondaryAction>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    /** Stays in reach when the others are folded away. */
+    pinnedAction: DetailSecondaryAction?,
+    isTablet: Boolean,
+) {
+    val haptics = LocalHapticFeedback.current
+    val toggle = {
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onToggle()
+    }
+    AnimatedContent(
+        targetState = expanded,
+        modifier = Modifier.padding(top = DetailActionsGap).fillMaxWidth(),
+        transitionSpec = {
+            fadeIn(NuvioMotion.standard()) togetherWith fadeOut(NuvioMotion.exit()) using
+                SizeTransform(clip = false) { _, _ -> NuvioMotion.standard() }
+        },
+        contentAlignment = Alignment.TopCenter,
+        label = "detail_action_dock",
+    ) { open ->
+        if (open) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .detailGlassSurface()
+                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                DetailIconActionRow(
+                    actions = actions,
+                    preferredSize = if (isTablet) 52.dp else DockIconSize,
+                    preferredSpacing = if (isTablet) 20.dp else 12.dp,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .detailGlassControl()
+                        .clickable(role = Role.Button, onClick = toggle),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = stringResource(Res.string.details_actions_collapse),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(CollapsedDockHeight)
+                        .detailGlassSurface(shape = CircleShape)
+                        .clickable(role = Role.Button, onClick = toggle)
+                        .padding(start = 18.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.details_actions_menu_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                pinnedAction?.let { DetailIconAction(action = it, size = CollapsedDockHeight, onGlass = false) }
+            }
+        }
+    }
+}
+
+internal val CollapsedDockHeight = 42.dp
+
+/** The user's own rating: stays on the page when the dock is put away. */
+@Composable
+internal fun UserRatingPill(rating: Int?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(RatingsPillHeight)
+            .detailGlassSurface(shape = CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 20.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.user_rating_yours),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        UserRatingStars(rating = rating, onClick = onClick, starSize = 24.dp)
+        rating?.let {
+            Text(
+                text = stringResource(Res.string.user_rating_value, it),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.nuvio.colors.accent,
+                maxLines = 1,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+        }
+    }
+}
+
+private val DockIconSize = 48.dp
+
+private class DetailActionSet(
+    val shuffle: DetailSecondaryAction?,
+    val watched: DetailSecondaryAction,
+    val save: DetailSecondaryAction,
+    val icons: List<DetailSecondaryAction>,
+)
+
+@Composable
+private fun detailActionSet(
+    isSaved: Boolean,
+    isWatched: Boolean,
+    shuffleEnabled: Boolean,
+    onShuffleClick: (() -> Unit)?,
+    onWatchedClick: () -> Unit,
+    onSaveClick: () -> Unit,
+    onSaveLongClick: (() -> Unit)?,
+    onDownloadClick: (() -> Unit)?,
+    onPlayFromStartClick: (() -> Unit)?,
+    onPlayExternallyClick: (() -> Unit)?,
+): DetailActionSet {
+    val shuffleAction = onShuffleClick?.let { onClick ->
+        DetailSecondaryAction(
+            label = stringResource(if (shuffleEnabled) Res.string.shuffle_stop else Res.string.random_episode_title),
+            icon = Icons.Default.Shuffle,
+            isActive = shuffleEnabled,
+            onClick = onClick,
+        )
+    }
+    val watchedAction = DetailSecondaryAction(
+        label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
+        icon = if (isWatched) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+        isActive = isWatched,
+        onClick = onWatchedClick,
+    )
+    val saveAction = DetailSecondaryAction(
+        label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+        icon = Icons.Default.Add,
+        drawable = Res.drawable.sidebar_library.takeIf { isSaved },
+        isActive = isSaved,
+        onClick = onSaveClick,
+        onLongClick = onSaveLongClick,
+    )
+    val downloadLabel = stringResource(Res.string.details_download_action)
+    val playFromStartLabel = stringResource(Res.string.details_action_start_from_beginning)
+    val externalLabel = stringResource(Res.string.streams_open_external_player)
+    val iconActions = buildList {
+        onDownloadClick?.let { download ->
+            add(DetailSecondaryAction(label = downloadLabel, icon = Icons.Rounded.Download, onClick = download))
+        }
+        onPlayFromStartClick?.let { playFromStart ->
+            add(DetailSecondaryAction(label = playFromStartLabel, icon = Icons.Rounded.Replay, onClick = playFromStart))
+        }
+        shuffleAction?.let(::add)
+        onPlayExternallyClick?.let { playExternally ->
+            add(
+                DetailSecondaryAction(
+                    label = externalLabel,
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    onClick = playExternally,
+                ),
+            )
+        }
+        add(watchedAction)
+        add(saveAction)
+    }
+    return DetailActionSet(shuffleAction, watchedAction, saveAction, iconActions)
+}
+
+@Composable
+fun TabletDetailHeroActions(
+    playLabel: String,
+    playEnabled: Boolean,
+    isSaved: Boolean,
+    isWatched: Boolean,
+    shuffleEnabled: Boolean,
+    landscape: Boolean,
+    onPlayClick: () -> Unit,
+    onPlayLongClick: (() -> Unit)?,
+    onShuffleClick: (() -> Unit)?,
+    onWatchedClick: () -> Unit,
+    onSaveClick: () -> Unit,
+    onSaveLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    ratings: List<MetaExternalRating> = emptyList(),
+    onDownloadClick: (() -> Unit)? = null,
+    onPlayFromStartClick: (() -> Unit)? = null,
+    onPlayExternallyClick: (() -> Unit)? = null,
+    userRating: Int? = null,
+    onRateClick: (() -> Unit)? = null,
+) {
+    val actionSet = detailActionSet(
+        isSaved = isSaved,
+        isWatched = isWatched,
+        shuffleEnabled = shuffleEnabled,
+        onShuffleClick = onShuffleClick,
+        onWatchedClick = onWatchedClick,
+        onSaveClick = onSaveClick,
+        onSaveLongClick = onSaveLongClick,
+        onDownloadClick = onDownloadClick,
+        onPlayFromStartClick = onPlayFromStartClick,
+        onPlayExternallyClick = onPlayExternallyClick,
+    )
+    val playPainter = appIconPainter(AppIconResource.PlayerPlay)
+    val buttonHeight = 56.dp
+    val playShape = RoundedCornerShape(40.dp)
+    val resolvedPlayLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable)
+
+    if (landscape) {
+        Column(modifier = modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TabletHeroActionGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayButton(
+                    playLabel = resolvedPlayLabel,
+                    playEnabled = playEnabled,
+                    playPainter = playPainter,
+                    playShape = playShape,
+                    buttonHeight = buttonHeight,
+                    isTablet = true,
+                    onPlayClick = onPlayClick,
+                    onPlayLongClick = onPlayLongClick,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onRateClick != null) {
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        UserRatingStars(rating = userRating, onClick = onRateClick, starSize = TabletRatingStarSize)
+                    }
+                    DetailIconActionRow(
+                        actions = actionSet.icons,
+                        preferredSize = buttonHeight,
+                        preferredSpacing = 16.dp,
+                        onGlass = false,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    DetailIconActionRow(
+                        actions = actionSet.icons,
+                        preferredSize = buttonHeight,
+                        preferredSpacing = 16.dp,
+                        onGlass = false,
+                        horizontalAlignment = Alignment.Start,
+                        modifier = Modifier.weight(2f),
+                    )
+                }
+            }
+            DetailRatingsPill(
+                ratings = ratings,
+                modifier = Modifier.widthIn(max = TabletRatingsMaxWidth),
+                topSpacing = 16.dp,
+            )
+        }
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            PlayButton(
+                playLabel = resolvedPlayLabel,
+                playEnabled = playEnabled,
+                playPainter = playPainter,
+                playShape = playShape,
+                buttonHeight = buttonHeight,
+                isTablet = true,
+                onPlayClick = onPlayClick,
+                onPlayLongClick = onPlayLongClick,
+                modifier = Modifier
+                    .widthIn(max = TabletPortraitActionsMaxWidth)
+                    .fillMaxWidth(),
+            )
+            if (ratings.isNotEmpty()) {
+                DetailRatingsPill(
+                    ratings = ratings,
+                    modifier = Modifier.widthIn(max = TabletPortraitActionsMaxWidth),
+                )
+            }
+            DetailIconActionRow(
+                actions = actionSet.icons,
+                preferredSize = buttonHeight,
+                preferredSpacing = 20.dp,
+                onGlass = false,
+                modifier = Modifier
+                    .widthIn(max = TabletPortraitActionsMaxWidth)
+                    .fillMaxWidth(),
+            )
+            onRateClick?.let { rate ->
+                UserRatingStars(rating = userRating, onClick = rate, starSize = TabletRatingStarSize)
+            }
+        }
+    }
+}
+
+private val TabletHeroActionGap = 24.dp
+
+private val TabletPortraitActionsMaxWidth = 520.dp
+
+private val TabletRatingsMaxWidth = 640.dp
+
+private val TabletRatingStarSize = 34.dp
+
+@Composable
+private fun DetailIconActionRow(
+    actions: List<DetailSecondaryAction>,
+    preferredSize: Dp,
+    preferredSpacing: Dp,
+    modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    /** Whether the icons lie on a pane of glass already, or each needs a piece of its own. */
+    onGlass: Boolean = true,
+) {
+    if (actions.isEmpty()) {
+        Spacer(modifier = modifier)
+        return
+    }
+    BoxWithConstraints(modifier = modifier) {
+        val layout = fitIconActionRow(
+            count = actions.size,
+            availableWidth = maxWidth,
+            preferredSize = preferredSize,
+            preferredSpacing = preferredSpacing,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (layout.fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+            horizontalArrangement = Arrangement.spacedBy(
+                space = layout.spacing,
+                alignment = horizontalAlignment,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEach { action ->
+                DetailIconAction(action = action, size = layout.size, onGlass = onGlass)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DetailIconAction(
+    action: DetailSecondaryAction,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    onGlass: Boolean = true,
+) {
+    val haptics = LocalHapticFeedback.current
+    val colorScheme = MaterialTheme.colorScheme
+    val fill by animateColorAsState(
+        targetValue = colorScheme.onBackground.copy(alpha = if (action.isActive) 1f else 0f),
+        animationSpec = NuvioMotion.quick(),
+        label = "detail_action_fill",
+    )
+    val content by animateColorAsState(
+        targetValue = if (action.isActive) colorScheme.background else colorScheme.onBackground,
+        animationSpec = NuvioMotion.quick(),
+        label = "detail_action_content",
+    )
+    Box(
+        modifier = modifier
+            .size(size)
+            .then(if (onGlass) Modifier.clip(CircleShape) else Modifier.detailGlassControl())
+            .background(fill)
+            .combinedClickable(
+                role = Role.Button,
+                // An icon that has nothing more to offer tells its name when held.
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    action.onLongClick?.invoke() ?: NuvioToastController.show(action.label)
+                },
+                onClick = action.onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        val iconModifier = Modifier.size(23.dp)
+        if (action.drawable != null) {
+            Icon(
+                painter = painterResource(action.drawable),
+                contentDescription = action.label,
+                modifier = iconModifier,
+                tint = content,
+            )
+        } else {
+            Icon(
+                imageVector = action.icon,
+                contentDescription = action.label,
+                modifier = iconModifier,
+                tint = content,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PlayButton(
+    playLabel: String,
+    playEnabled: Boolean,
+    playPainter: Painter,
+    playShape: Shape,
+    buttonHeight: Dp,
+    isTablet: Boolean,
+    onPlayClick: () -> Unit,
+    onPlayLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+        Surface(
+            modifier = modifier
+                .height(buttonHeight)
+                .then(
+                    if (playEnabled) {
+                        Modifier
+                            .clip(playShape)
+                            .background(MaterialTheme.themePalette.accentBrush())
+                    } else {
+                        Modifier
+                    },
+                ),
+            shape = playShape,
+            color = if (playEnabled) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (playEnabled) {
+                MaterialTheme.nuvio.colors.onAccent
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        enabled = playEnabled,
+                        onClick = {
+                            onPlayClick()
+                        },
+                        onLongClick = onPlayLongClick,
+                        role = Role.Button,
+                    )
+                    .height(buttonHeight),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = playPainter,
+                    contentDescription = null,
+                    modifier = Modifier.size(if (isTablet) 20.dp else 18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = playLabel,
+                    style = if (isTablet) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.titleSmall
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+}
+
+private data class IconActionRowLayout(val size: Dp, val spacing: Dp, val fits: Boolean)
+
+private fun fitIconActionRow(
+    count: Int,
+    availableWidth: Dp,
+    preferredSize: Dp,
+    preferredSpacing: Dp,
+): IconActionRowLayout {
+    if (count <= 1) return IconActionRowLayout(preferredSize, preferredSpacing, true)
+    val gaps = count - 1
+    val minSpacing = 8.dp
+    val minSize = 44.dp
+    if (preferredSize * count + preferredSpacing * gaps <= availableWidth) {
+        return IconActionRowLayout(preferredSize, preferredSpacing, true)
+    }
+    val spacingAtPreferredSize = (availableWidth - preferredSize * count) / gaps
+    if (spacingAtPreferredSize >= minSpacing) {
+        return IconActionRowLayout(preferredSize, spacingAtPreferredSize, true)
+    }
+    val shrunkSize = (availableWidth - minSpacing * gaps) / count
+    return if (shrunkSize >= minSize) {
+        IconActionRowLayout(shrunkSize, minSpacing, true)
+    } else {
+        IconActionRowLayout(minSize, minSpacing, false)
+    }
+}

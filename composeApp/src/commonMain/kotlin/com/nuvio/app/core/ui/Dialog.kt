@@ -69,6 +69,8 @@ fun DialogSurface(
     title: String? = null,
     message: String? = null,
     properties: DialogProperties = DialogProperties(),
+    /** What tints the glass, for a dialog over a page with lighter glass than the app's own. */
+    glassColor: Color = MaterialTheme.nuvio.colors.surfaceDialog,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -81,7 +83,7 @@ fun DialogSurface(
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth)
                 .appGlassBackdrop(tokens.shapes.dialog)
-                .nuvioOverlayGlass(glassBackdrop, tokens.shapes.dialog, tokens.colors.surfaceDialog),
+                .nuvioOverlayGlass(glassBackdrop, tokens.shapes.dialog, glassColor),
             shape = tokens.shapes.dialog,
             color = if (glassBackdrop != null) Color.Transparent else tokens.colors.surfaceDialog,
             contentColor = tokens.colors.textPrimary,
