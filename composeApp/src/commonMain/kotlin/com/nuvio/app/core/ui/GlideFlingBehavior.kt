@@ -42,8 +42,11 @@ private const val GlideDecayRatePerSecond = 2.5f
  */
 private const val RowGlideDecayRatePerSecond = 4.0f
 
-/** The glide ends once it slows below this speed (per second); below it motion is sub-pixel per frame. */
-private val GlideStopVelocity = 12.dp
+/**
+ * The glide ends once it slows below this speed (per second). Below it the list moves by about a
+ * pixel a frame or less, which shows as a creep rather than as motion.
+ */
+private val GlideStopVelocity = 24.dp
 
 /**
  * Fling with an iOS-style exponential glide for vertical page lists: a velocity boost on

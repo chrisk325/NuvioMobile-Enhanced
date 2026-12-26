@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalPageScrolling
+import com.nuvio.app.core.ui.awaitPageRest
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.cloud.CloudLibraryContentType
@@ -163,7 +165,10 @@ fun rememberAddonArtwork(type: String, id: String, enabled: Boolean = true): Add
         initialValue = AddonArtworkRepository.peek(type, id),
     )
     val generation by AddonArtworkRepository.generation.collectAsStateWithLifecycle()
-    LaunchedEffect(key, generation) {
+    val pageScrolling = LocalPageScrolling.current
+    LaunchedEffect(key, generation, pageScrolling) {
+        // Not for every poster passed on the way: only for those still there when the page rests.
+        awaitPageRest(pageScrolling)
         AddonArtworkRepository.request(type, id)
     }
     return artwork

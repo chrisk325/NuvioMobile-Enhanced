@@ -2,6 +2,8 @@ package com.nuvio.app.features.home
 
 import com.nuvio.app.core.ui.nuvioAnimateItem
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.awaitRest
+import com.nuvio.app.core.ui.heldWhileScrolling
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.features.aiometadata.AioMetadataAddon
@@ -174,13 +176,20 @@ fun HomeScreen(
     val addonSignals by AddonRepository.uiState.collectMappedAsState { state ->
         state.addons.enabledAddons().toHomeAddonSignals()
     }
-    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    val homeListState = rememberLookAheadLazyListState()
+    // Rows and pages that load while Home is scrolling go in once it rests, not under the finger.
+    // The first rows, and Home being emptied (another profile), are shown at once.
+    val homeUiState by remember(homeListState) {
+        HomeRepository.uiState.heldWhileScrolling(
+            isScrolling = { homeListState.isScrollInProgress },
+            isUrgent = { shown, next -> shown == null || shown.sections.isEmpty() || next.sections.isEmpty() },
+        )
+    }.collectAsStateWithLifecycle(initialValue = HomeRepository.uiState.value)
     HomeHeroMetaLoadEffect(homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val homeListState = rememberLookAheadLazyListState()
     val continueWatchingListState = rememberLookAheadRowState()
     val upcomingListState = rememberLookAheadRowState()
     val nextUpListState = rememberLookAheadRowState()
@@ -920,6 +929,7 @@ fun HomeScreen(
                             conclusivelyProcessedContentIds = conclusiveContentIds,
                         )
                         withContext(Dispatchers.Main) {
+                            homeListState.awaitRest()
                             nextUpItemsBySeries = progressiveResults
                             processedNextUpContentIds = conclusiveContentIds
                         }
@@ -948,6 +958,7 @@ fun HomeScreen(
                 conclusivelyProcessedContentIds = conclusiveContentIds,
             )
             withContext(Dispatchers.Main) {
+                homeListState.awaitRest()
                 nextUpItemsBySeries = results
                 processedNextUpContentIds = conclusiveContentIds
             }
@@ -975,6 +986,7 @@ fun HomeScreen(
                     conclusivelyProcessedContentIds = deferredConclusiveContentIds,
                 )
                 withContext(Dispatchers.Main) {
+                    homeListState.awaitRest()
                     nextUpItemsBySeries = deferredResults
                     processedNextUpContentIds = deferredConclusiveContentIds
                 }

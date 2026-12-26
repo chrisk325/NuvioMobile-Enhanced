@@ -131,7 +131,11 @@ fun NuvioScreen(
     } else {
         tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
     }
-    CompositionLocalProvider(LocalNuvioScreenMetrics provides metrics) {
+    val pageScrolling = remember(listState) { { listState.isScrollInProgress } }
+    CompositionLocalProvider(
+        LocalNuvioScreenMetrics provides metrics,
+        LocalPageScrolling provides pageScrolling,
+    ) {
         NuvioReorderableLazyColumn(
             state = listState,
             onReorder = onReorder,
