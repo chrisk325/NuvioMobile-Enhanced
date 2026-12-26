@@ -1,6 +1,5 @@
 package com.nuvio.app.features.details.components
 
-import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -54,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -67,8 +67,10 @@ import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.glass.GlassFrost
 import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
@@ -191,7 +193,7 @@ fun EpisodeDescriptionOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = scrim.value.coerceIn(0f, 1f) }
-                .background(Color.Black.copy(alpha = if (glassAvailable) 0.5f else 0.78f)),
+                .background(Color.Black.copy(alpha = if (glassAvailable) 0.34f else 0.78f)),
         )
 
         Column(
@@ -311,15 +313,16 @@ fun EpisodeDescriptionOverlay(
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = DescriptionCardShape,
-                        tint = tokens.colors.surfaceElevated.copy(alpha = 0.55f),
-                        fallback = tokens.colors.surfaceElevated.copy(alpha = 0.92f),
-                        blurRadius = 28.dp,
+                        tint = lerp(tokens.colors.surfaceElevated, Color.White, 0.22f).copy(alpha = 0.26f),
+                        fallback = lerp(tokens.colors.surfaceElevated, Color.White, 0.10f).copy(alpha = 0.92f),
+                        blurRadius = 44.dp,
                         refractionHeight = 20.dp,
                         refractionAmount = 48.dp,
+                        frost = GlassFrost(brightness = -0.06f, contrast = 0.55f, saturation = 1.9f),
                     )
                     .border(
                         width = NuvioTokens.Space.hairline,
-                        color = tokens.colors.textPrimary.copy(alpha = 0.10f),
+                        color = Color.White.copy(alpha = 0.20f),
                         shape = DescriptionCardShape,
                     )
                     .consumeTaps(),

@@ -1422,6 +1422,8 @@
     <string name="settings_meta_cast_description">Principal cast list.</string>
     <string name="settings_meta_cinematic_background">Cinematic Background</string>
     <string name="settings_meta_cinematic_background_description">Blurred backdrop behind content, similar to stream screen.</string>
+    <string name="settings_meta_glass_design">New Details Design</string>
+    <string name="settings_meta_glass_design_description">Show details as liquid glass panels over the title's artwork. Turn off for the classic page. Each design keeps its own section order, background and episode cards.</string>
     <string name="settings_meta_background_mode">Background Mode</string>
     <string name="settings_meta_background_mode_description">Choose how artwork appears behind metadata pages.</string>
     <string name="settings_meta_poster_transition">Poster Transition</string>
@@ -1440,6 +1442,8 @@
     <string name="settings_meta_details_description">Runtime, status, release, language, and related info.</string>
     <string name="settings_meta_icon_action_row">Icon action row</string>
     <string name="settings_meta_icon_action_row_description">Show the actions as icons under the play button instead of behind a menu.</string>
+    <string name="settings_meta_glass_actions">Show Action Buttons</string>
+    <string name="settings_meta_glass_actions_description">On phones, keep download, watched, library and the other buttons open below the play button. When off, they fold into a small “More actions” button.</string>
     <string name="details_action_start_from_beginning">Start from beginning</string>
     <string name="settings_meta_theme_music">Theme Music</string>
     <string name="settings_meta_theme_music_description">Loop a title's theme or soundtrack while its details are open. Trailers with sound wait until it has played once.</string>
@@ -1925,7 +1929,7 @@
     <string name="settings_tmdb_module_production_companies">Productions</string>
     <string name="settings_tmdb_module_production_companies_description">Production companies from TMDB</string>
     <string name="settings_tmdb_module_season_posters">Season posters</string>
-    <string name="settings_tmdb_module_season_posters_description">Use TMDB season posters in the metadata screen season selector for series.</string>
+    <string name="settings_tmdb_module_season_posters_description">Use TMDB season posters in the season selector for seasons the addon has no poster for.</string>
     <string name="settings_tmdb_module_trailers">Trailers</string>
     <string name="settings_tmdb_module_trailers_description">Trailer candidates from TMDB videos for the detail trailer section</string>
     <string name="settings_tmdb_preferred_language">Language</string>
@@ -2201,6 +2205,7 @@
     <string name="catalog_empty_title">No titles found</string>
     <string name="catalog_load_failed_title">Couldn’t load this catalog</string>
     <string name="details_download_action">Download</string>
+    <string name="details_actions_collapse">Fewer actions</string>
     <string name="details_actions_menu_label">More actions</string>
     <string name="details_check_connection">Check your Wi-Fi or mobile data connection and try again.</string>
     <string name="details_director">Director</string>
@@ -2270,6 +2275,7 @@
     <string name="meta_section_overview_title">Overview</string>
     <string name="meta_section_production_description">Studios and networks.</string>
     <string name="meta_section_production_title">Production</string>
+    <string name="meta_section_rating_map_description">Every episode's rating at a glance.</string>
     <string name="meta_section_trailers_description">Trailer rail and playback shortcuts.</string>
     <string name="network_back_online">Back online</string>
     <string name="network_cannot_reach_servers">Cannot reach servers</string>
@@ -3218,6 +3224,7 @@
     <string name="user_rating_rate_season">Rate %1$s</string>
     <string name="user_rating_rate_show">Rate show</string>
     <string name="user_rating_rate_movie">Rate movie</string>
+    <string name="user_rating_yours">Your rating</string>
     <string name="user_rating_value">%1$d/10</string>
     <string name="user_rating_not_rated">Not rated yet</string>
     <string name="user_rating_loading">Loading your rating…</string>
@@ -3374,7 +3381,19 @@
     <string name="settings_tracking_in_app_rating_description">Show your rating on the details page and a rating button in the player. Ratings are saved to your connected trackers.</string>
     <string name="settings_tracking_in_app_rating_requires_tracker">Connect a tracker above to turn this on.</string>
     <string name="layout_rating_map">Rating Map</string>
-    <string name="layout_rating_map_sub">Show a color-coded map of episode ratings at the bottom of show and anime pages.</string>
+    <string name="layout_rating_map_sub">Show a color-coded map of episode ratings on show and anime pages.</string>
+    <string name="details_copied">Copied</string>
+    <string name="details_copy_link">Copy link</string>
+    <string name="details_copy_name">Copy name</string>
+    <string name="details_copy_text">Copy text</string>
+    <string name="details_hold_browse_titles">Browse titles</string>
+    <string name="details_hold_open_youtube">Open on YouTube</string>
+    <string name="details_hold_read_comment">Read comment</string>
+    <string name="details_hold_view_person">View profile</string>
+    <string name="details_open_parents_guide">Open the parents guide</string>
+    <string name="details_open_rating">Open on %1$s</string>
+    <string name="details_reorder_hint">Drag to reorder. Switch off what you don't want to see.</string>
+    <string name="details_reorder_title">Arrange page</string>
     <string name="details_rating_map">Rating Map</string>
     <string name="details_rating_map_summary">Average %1$s · %2$d episodes rated</string>
     <string name="details_rating_map_season_rated">%1$d rated</string>

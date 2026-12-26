@@ -130,6 +130,7 @@ import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailCastSection
 import com.nuvio.app.features.details.components.DetailCommentsSection
 import com.nuvio.app.features.details.components.DetailEpisodeRatingMap
+import com.nuvio.app.features.details.glass.GlassDetailsScreen
 import com.nuvio.app.features.details.components.hasEpisodeRatingMap
 import com.nuvio.app.features.details.components.CinematicHeaderBackdrop
 import com.nuvio.app.features.details.components.EpisodeDescriptionOverlay
@@ -233,7 +234,33 @@ fun MetaDetailsScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
+    /** Holding a poster on the glass page. */
+    onPosterLongClick: ((MetaPreview) -> Unit)? = null,
 ) {
+    // The redesigned page, unless it is turned off in the layout settings; what follows is the classic one.
+    if (rememberGlassDetailsDesign()) {
+        GlassDetailsScreen(
+            type = type,
+            id = id,
+            initialSeasonNumber = initialSeasonNumber,
+            initialEpisodeNumber = initialEpisodeNumber,
+            onBack = onBack,
+            onPlay = onPlay,
+            onPlayManually = onPlayManually,
+            onDownload = onDownload,
+            onPlayExternally = onPlayExternally,
+            onPlayFromStart = onPlayFromStart,
+            onOpenMeta = onOpenMeta,
+            onOpenMoreLikeThis = onOpenMoreLikeThis,
+            onCastClick = onCastClick,
+            onCompanyClick = onCompanyClick,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            modifier = modifier,
+            onPosterLongClick = onPosterLongClick,
+        )
+        return
+    }
     val playbackAvailability = rememberPlaybackAvailability()
     val shuffleProfile by remember {
         EpisodeShuffleRepository.ensureLoaded()
@@ -2762,6 +2789,7 @@ private fun metaSectionHasContent(
         MetaScreenSectionKey.COMMENTS -> shouldShowComments && (isCommentsLoading || comments.isNotEmpty() || !commentsError.isNullOrBlank())
         MetaScreenSectionKey.TRAILERS -> hasTrailersSection
         MetaScreenSectionKey.EPISODES -> hasEpisodes
+        MetaScreenSectionKey.RATING_MAP -> false
         MetaScreenSectionKey.DETAILS -> hasAdditionalInfoSection
         MetaScreenSectionKey.COLLECTION -> !hasEpisodes && hasCollectionSection
         MetaScreenSectionKey.MORE_LIKE_THIS -> hasMoreLikeThisSection
@@ -2836,6 +2864,7 @@ private fun ConfiguredMetaSections(
             MetaScreenSectionKey.COMMENTS -> shouldShowComments && (isCommentsLoading || comments.isNotEmpty() || !commentsError.isNullOrBlank())
             MetaScreenSectionKey.TRAILERS -> hasTrailersSection
             MetaScreenSectionKey.EPISODES -> hasEpisodes
+            MetaScreenSectionKey.RATING_MAP -> false
             MetaScreenSectionKey.DETAILS -> hasAdditionalInfoSection
             MetaScreenSectionKey.COLLECTION -> !hasEpisodes && hasCollectionSection
             MetaScreenSectionKey.MORE_LIKE_THIS -> hasMoreLikeThisSection
@@ -2938,6 +2967,7 @@ private fun ConfiguredMetaSections(
                     )
                 }
             }
+            MetaScreenSectionKey.RATING_MAP -> Unit
             MetaScreenSectionKey.DETAILS -> {
                 if (hasAdditionalInfoSection) {
                     DetailAdditionalInfoSection(meta = meta, showHeader = showHeader)

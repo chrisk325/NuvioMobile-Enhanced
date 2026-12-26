@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings
 
+import nuvio.composeapp.generated.resources.settings_meta_glass_actions_description
+import nuvio.composeapp.generated.resources.settings_meta_glass_actions
+import nuvio.composeapp.generated.resources.settings_meta_glass_design_description
+import nuvio.composeapp.generated.resources.settings_meta_glass_design
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
@@ -68,6 +72,8 @@ import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.details_rating_map
+import nuvio.composeapp.generated.resources.meta_section_rating_map_description
 import nuvio.composeapp.generated.resources.settings_homescreen_hidden
 import nuvio.composeapp.generated.resources.settings_homescreen_visible
 import nuvio.composeapp.generated.resources.settings_meta_actions
@@ -145,6 +151,14 @@ internal fun LazyListScope.metaScreenSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_meta_glass_design),
+                    description = stringResource(Res.string.settings_meta_glass_design_description),
+                    checked = uiState.glassDesign,
+                    isTablet = isTablet,
+                    onCheckedChange = MetaScreenSettingsRepository::setGlassDesign,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsChipRow(
                     title = stringResource(Res.string.settings_meta_background_mode),
                     description = stringResource(Res.string.settings_meta_background_mode_description),
@@ -173,8 +187,16 @@ internal fun LazyListScope.metaScreenSettingsContent(
                 }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_meta_icon_action_row),
-                    description = stringResource(Res.string.settings_meta_icon_action_row_description),
+                    title = stringResource(
+                        if (uiState.glassDesign) Res.string.settings_meta_glass_actions else Res.string.settings_meta_icon_action_row,
+                    ),
+                    description = stringResource(
+                        if (uiState.glassDesign) {
+                            Res.string.settings_meta_glass_actions_description
+                        } else {
+                            Res.string.settings_meta_icon_action_row_description
+                        },
+                    ),
                     checked = uiState.iconActionRow,
                     isTablet = isTablet,
                     onCheckedChange = { MetaScreenSettingsRepository.setIconActionRow(it) },
@@ -610,6 +632,7 @@ private val MetaScreenSectionKey.titleRes: StringResource
         MetaScreenSectionKey.COMMENTS -> Res.string.settings_meta_comments
         MetaScreenSectionKey.TRAILERS -> Res.string.settings_meta_trailers
         MetaScreenSectionKey.EPISODES -> Res.string.settings_meta_episodes
+        MetaScreenSectionKey.RATING_MAP -> Res.string.details_rating_map
         MetaScreenSectionKey.DETAILS -> Res.string.settings_meta_details
         MetaScreenSectionKey.COLLECTION -> Res.string.settings_meta_collection
         MetaScreenSectionKey.MORE_LIKE_THIS -> Res.string.settings_meta_more_like_this
@@ -624,6 +647,7 @@ private val MetaScreenSectionKey.descriptionRes: StringResource
         MetaScreenSectionKey.COMMENTS -> Res.string.settings_meta_comments_description
         MetaScreenSectionKey.TRAILERS -> Res.string.settings_meta_trailers_description
         MetaScreenSectionKey.EPISODES -> Res.string.settings_meta_episodes_description
+        MetaScreenSectionKey.RATING_MAP -> Res.string.meta_section_rating_map_description
         MetaScreenSectionKey.DETAILS -> Res.string.settings_meta_details_description
         MetaScreenSectionKey.COLLECTION -> Res.string.settings_meta_collection_description
         MetaScreenSectionKey.MORE_LIKE_THIS -> Res.string.settings_meta_more_like_this_description

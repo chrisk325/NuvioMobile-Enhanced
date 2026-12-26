@@ -25,7 +25,7 @@ internal interface MdbListRatingsDiskCache {
 }
 
 @Serializable
-private data class StoredRating(val s: String, val v: Double, val c: Boolean = false)
+private data class StoredRating(val s: String, val v: Double, val c: Boolean = false, val u: String? = null)
 
 @Serializable
 private data class StoredEntry(val at: Long, val r: List<StoredRating>)
@@ -48,7 +48,7 @@ internal object MdbListRatingsFileCache : MdbListRatingsDiskCache {
     override fun read(mediaType: String, imdbId: String): Pair<Long, List<MetaExternalRating>>? =
         synchronized(lock) {
             loaded()[key(mediaType, imdbId)]?.let { entry ->
-                entry.at to entry.r.map { MetaExternalRating(it.s, it.v, it.c) }
+                entry.at to entry.r.map { MetaExternalRating(it.s, it.v, it.c, it.u) }
             }
         }
 
@@ -60,7 +60,7 @@ internal object MdbListRatingsFileCache : MdbListRatingsDiskCache {
             entries.forEach { (id, ratings) ->
                 val key = key(id.first, id.second)
                 map.remove(key)
-                map[key] = StoredEntry(now, ratings.map { StoredRating(it.source, it.value, it.isCertified) })
+                map[key] = StoredEntry(now, ratings.map { StoredRating(it.source, it.value, it.isCertified, it.link) })
             }
             while (map.size > MAX_ENTRIES) map.remove(map.keys.first())
             scheduleSave()

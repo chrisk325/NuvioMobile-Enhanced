@@ -50,6 +50,8 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.details.glass.GlassCardPreview
+import com.nuvio.app.features.details.rememberGlassDetailsDesign
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.features.details.components.DetailHero
 import com.nuvio.app.features.details.components.DetailMetaInfo
@@ -72,6 +74,10 @@ import com.nuvio.app.features.ratings.userRatingTarget
  */
 @Composable
 internal fun CinemaCardPreview(preview: MetaPreview, modifier: Modifier = Modifier) {
+    if (rememberGlassDetailsDesign()) {
+        GlassCardPreview(preview = preview, modifier = modifier)
+        return
+    }
     val settings by remember {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState

@@ -1,5 +1,9 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +25,8 @@ enum class MetaScreenSectionKey {
     COMMENTS,
     TRAILERS,
     EPISODES,
+    /** On the glass page only; the classic one has it below everything else. */
+    RATING_MAP,
     DETAILS,
     COLLECTION,
     MORE_LIKE_THIS,
@@ -41,12 +47,15 @@ data class MetaScreenSectionItem(
 )
 
 data class MetaScreenSettingsUiState(
+    /** The glass page, or else the classic one. Sections, background, actions and episode cards are set for each. */
+    val glassDesign: Boolean = true,
     val items: List<MetaScreenSectionItem> = emptyList(),
-    val backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Normal,
-    val cinematicBackground: Boolean = false,
+    val backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Cinematic,
+    val cinematicBackground: Boolean = true,
     val heroTrailerPlayback: Boolean = false,
     val heroTrailerStartDelaySeconds: Int = MetaScreenSettingsRepository.DEFAULT_HERO_TRAILER_START_DELAY_SECONDS,
     val heroTrailerStartUnmuted: Boolean = false,
+    /** Classic: icons instead of a menu. Glass: the dock is open instead of folded away. */
     val iconActionRow: Boolean = true,
     val tabLayout: Boolean = false,
     val episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal,
@@ -154,7 +163,94 @@ private data class StoredMetaScreenSettingsPayload(
     val showRatingMap: Boolean = true,
     @SerialName("theme_music")
     val themeMusic: Boolean = true,
+    @SerialName("glass_design")
+    val glassDesign: Boolean = true,
+    /** What the glass page has of its own; the same settings of the classic page are the ones above. */
+    @SerialName("glass")
+    val glass: StoredGlassDesignSettings? = null,
 )
+
+@Serializable
+private data class StoredGlassDesignSettings(
+    val items: List<StoredMetaScreenSectionPreference> = emptyList(),
+    @SerialName("background_mode")
+    val backgroundMode: String? = null,
+    @SerialName("actions_shown")
+    val actionsShown: Boolean = true,
+    @SerialName("episode_card_style")
+    val episodeCardStyle: String? = null,
+)
+
+/** The order the classic page has its sections in until they are arranged. */
+private val classicSectionOrder = MetaScreenSectionKey.entries - MetaScreenSectionKey.RATING_MAP
+
+/** The order the glass page has its sections in until they are arranged. */
+internal val glassSectionOrder = listOf(
+    MetaScreenSectionKey.ACTIONS,
+    MetaScreenSectionKey.OVERVIEW,
+    MetaScreenSectionKey.EPISODES,
+    MetaScreenSectionKey.RATING_MAP,
+    MetaScreenSectionKey.CAST,
+    MetaScreenSectionKey.COMMENTS,
+    MetaScreenSectionKey.TRAILERS,
+    MetaScreenSectionKey.DETAILS,
+    MetaScreenSectionKey.PRODUCTION,
+    MetaScreenSectionKey.COLLECTION,
+    MetaScreenSectionKey.MORE_LIKE_THIS,
+)
+
+/**
+ * Every section in the order the glass page is to show it, given the [stored] order, which may be the
+ * classic page's. A page that was never arranged gets the default order; otherwise the ratings map
+ * joins below the episodes and any other section the stored order doesn't know yet goes last.
+ */
+internal fun completeSectionOrder(stored: List<MetaScreenSectionKey>): List<MetaScreenSectionKey> {
+    if (stored.isEmpty() || stored == classicSectionOrder) return glassSectionOrder
+    val order = stored.distinct().toMutableList()
+    if (MetaScreenSectionKey.RATING_MAP !in order) {
+        val episodes = order.indexOf(MetaScreenSectionKey.EPISODES)
+        if (episodes >= 0) order.add(episodes + 1, MetaScreenSectionKey.RATING_MAP)
+    }
+    return order + glassSectionOrder.filter { it !in order }
+}
+
+/**
+ * [all] with the sections in [shown] rearranged to that order. The other ones, which a title has
+ * nothing for or which are turned off, keep the places they hold between them.
+ */
+internal fun rearrangedSectionOrder(
+    all: List<MetaScreenSectionKey>,
+    shown: List<MetaScreenSectionKey>,
+): List<MetaScreenSectionKey> {
+    val moved = shown.distinct().filter { it in all }
+    val next = moved.iterator()
+    val movedKeys = moved.toSet()
+    return all.map { key -> if (key in movedKeys) next.next() else key }
+}
+
+/** What is set separately for the classic and the glass page. */
+private class DesignSettings(
+    private val defaultBackgroundMode: MetaScreenBackgroundMode,
+    private val defaultEpisodeCardStyle: MetaEpisodeCardStyle,
+) {
+    var preferences: MutableMap<MetaScreenSectionKey, StoredMetaScreenSectionPreference> = mutableMapOf()
+    var backgroundMode: MetaScreenBackgroundMode = defaultBackgroundMode
+    var iconActionRow: Boolean = true
+    var episodeCardStyle: MetaEpisodeCardStyle = defaultEpisodeCardStyle
+
+    fun reset() {
+        preferences = mutableMapOf()
+        backgroundMode = defaultBackgroundMode
+        iconActionRow = true
+        episodeCardStyle = defaultEpisodeCardStyle
+    }
+}
+
+private fun List<StoredMetaScreenSectionPreference>.byKey(): MutableMap<MetaScreenSectionKey, StoredMetaScreenSectionPreference> =
+    mapNotNull { item ->
+        val key = runCatching { MetaScreenSectionKey.valueOf(item.key) }.getOrNull() ?: return@mapNotNull null
+        key to item
+    }.toMap().toMutableMap()
 
 private data class MetaScreenSectionDefinition(
     val key: MetaScreenSectionKey,
@@ -210,6 +306,11 @@ object MetaScreenSettingsRepository {
             descriptionRes = Res.string.meta_section_episodes_description,
         ),
         MetaScreenSectionDefinition(
+            key = MetaScreenSectionKey.RATING_MAP,
+            titleRes = Res.string.details_rating_map,
+            descriptionRes = Res.string.meta_section_rating_map_description,
+        ),
+        MetaScreenSectionDefinition(
             key = MetaScreenSectionKey.DETAILS,
             titleRes = Res.string.meta_section_details_title,
             descriptionRes = Res.string.meta_section_details_description,
@@ -230,14 +331,14 @@ object MetaScreenSettingsRepository {
     val uiState: StateFlow<MetaScreenSettingsUiState> = _uiState.asStateFlow()
 
     private var hasLoaded = false
-    private var preferences: MutableMap<MetaScreenSectionKey, StoredMetaScreenSectionPreference> = mutableMapOf()
-    private var backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Normal
+    private val classic = DesignSettings(MetaScreenBackgroundMode.Normal, MetaEpisodeCardStyle.Horizontal)
+    private val glass = DesignSettings(MetaScreenBackgroundMode.Cinematic, MetaEpisodeCardStyle.Horizontal)
+    private var glassDesign: Boolean = true
+    private val design: DesignSettings get() = if (glassDesign) glass else classic
     private var heroTrailerPlayback: Boolean = false
     private var heroTrailerStartDelaySeconds: Int = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
     private var heroTrailerStartUnmuted: Boolean = false
-    private var iconActionRow: Boolean = true
     private var tabLayout: Boolean = false
-    private var episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal
     private var blurUnwatchedEpisodes: Boolean = false
     private var showOverallRatings: Boolean = true
     private var episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
@@ -257,7 +358,8 @@ object MetaScreenSettingsRepository {
                 json.decodeFromString<StoredMetaScreenSettingsPayload>(payload)
             }.getOrNull()
             if (parsed != null) {
-                backgroundMode = MetaScreenBackgroundMode.parse(parsed.backgroundMode)
+                glassDesign = parsed.glassDesign
+                classic.backgroundMode = MetaScreenBackgroundMode.parse(parsed.backgroundMode)
                     ?: MetaScreenBackgroundMode.fromLegacyCinematic(parsed.cinematicBackground)
                 heroTrailerPlayback = parsed.heroTrailerPlayback
                 heroTrailerStartDelaySeconds = parsed.heroTrailerStartDelaySeconds.coerceIn(
@@ -265,9 +367,9 @@ object MetaScreenSettingsRepository {
                     MAX_HERO_TRAILER_START_DELAY_SECONDS,
                 )
                 heroTrailerStartUnmuted = parsed.heroTrailerStartUnmuted
-                iconActionRow = parsed.iconActionRow
+                classic.iconActionRow = parsed.iconActionRow
                 tabLayout = parsed.tabLayout
-                episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
+                classic.episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
                     ?: MetaEpisodeCardStyle.Horizontal
                 blurUnwatchedEpisodes = parsed.blurUnwatchedEpisodes
                 posterTransitionEnabled = parsed.posterTransitionEnabled
@@ -276,10 +378,12 @@ object MetaScreenSettingsRepository {
                 episodeRatingsVisibility = EpisodeRatingsVisibility.parse(parsed.episodeRatingsVisibility)
                 showRatingMap = parsed.showRatingMap
                 themeMusic = parsed.themeMusic
-                preferences = parsed.items.mapNotNull { item ->
-                    val key = runCatching { MetaScreenSectionKey.valueOf(item.key) }.getOrNull() ?: return@mapNotNull null
-                    key to item
-                }.toMap().toMutableMap()
+                classic.preferences = parsed.items.byKey()
+                MetaScreenBackgroundMode.parse(parsed.glass?.backgroundMode)?.let { glass.backgroundMode = it }
+                MetaEpisodeCardStyle.parse(parsed.glass?.episodeCardStyle)?.let { glass.episodeCardStyle = it }
+                parsed.glass?.let { glass.iconActionRow = it.actionsShown }
+                // Until it has sections of its own, the glass page has the ones the classic page was set up with.
+                glass.preferences = (parsed.glass?.items?.takeIf { it.isNotEmpty() } ?: parsed.items).byKey()
             }
         }
 
@@ -290,14 +394,13 @@ object MetaScreenSettingsRepository {
 
     fun onProfileChanged() {
         hasLoaded = false
-        preferences.clear()
-        backgroundMode = MetaScreenBackgroundMode.Normal
+        classic.reset()
+        glass.reset()
+        glassDesign = true
         heroTrailerPlayback = false
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
-        iconActionRow = true
         tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         cinemaLayoutEnabled = false
@@ -309,13 +412,22 @@ object MetaScreenSettingsRepository {
         ensureLoaded()
     }
 
+    /** Whether details open as the glass page instead of the classic one. */
+    fun setGlassDesign(enabled: Boolean) {
+        ensureLoaded()
+        if (glassDesign == enabled) return
+        glassDesign = enabled
+        publish()
+        persist()
+    }
+
     fun setCinematicBackground(enabled: Boolean) {
         setBackgroundMode(MetaScreenBackgroundMode.fromLegacyCinematic(enabled))
     }
 
     fun setBackgroundMode(mode: MetaScreenBackgroundMode) {
         ensureLoaded()
-        backgroundMode = mode
+        design.backgroundMode = mode
         publish()
         persist()
     }
@@ -327,12 +439,16 @@ object MetaScreenSettingsRepository {
         persist()
     }
 
-    /** Whether the actions row shows icon buttons instead of the overflow menu. */
+    /**
+     * Whether the classic page's actions row shows icon buttons instead of the overflow menu, or the
+     * glass page's dock is open.
+     */
     fun setIconActionRow(enabled: Boolean) {
         ensureLoaded()
-        if (iconActionRow == enabled) return
-        iconActionRow = enabled
-        publish()
+        if (design.iconActionRow == enabled) return
+        design.iconActionRow = enabled
+        // Changed from the page itself, so without publish() loading every section's name again.
+        _uiState.value = _uiState.value.copy(iconActionRow = enabled)
         persist()
     }
 
@@ -369,7 +485,7 @@ object MetaScreenSettingsRepository {
 
     fun setEpisodeCardStyle(style: MetaEpisodeCardStyle) {
         ensureLoaded()
-        episodeCardStyle = style
+        design.episodeCardStyle = style
         publish()
         persist()
     }
@@ -399,6 +515,9 @@ object MetaScreenSettingsRepository {
         ensureLoaded()
         if (showRatingMap == enabled) return
         showRatingMap = enabled
+        glass.preferences[MetaScreenSectionKey.RATING_MAP]?.let { preference ->
+            glass.preferences[MetaScreenSectionKey.RATING_MAP] = preference.copy(enabled = enabled)
+        }
         publish()
         persist()
     }
@@ -433,7 +552,7 @@ object MetaScreenSettingsRepository {
         if (!key.canBeTabbed) return
         if (groupId != null) {
             // Enforce max 3 sections per group
-            val currentGroupCount = preferences.count { it.value.tabGroup == groupId && it.key != key }
+            val currentGroupCount = design.preferences.count { it.value.tabGroup == groupId && it.key != key }
             if (currentGroupCount >= 3) return
         }
         updatePreference(key) { preference ->
@@ -443,14 +562,13 @@ object MetaScreenSettingsRepository {
 
     fun clearLocalState() {
         hasLoaded = false
-        preferences.clear()
-        backgroundMode = MetaScreenBackgroundMode.Normal
+        classic.reset()
+        glass.reset()
+        glassDesign = true
         heroTrailerPlayback = false
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
-        iconActionRow = true
         tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         cinemaLayoutEnabled = false
@@ -480,16 +598,16 @@ object MetaScreenSettingsRepository {
         cinemaLayoutEnabled: Boolean? = null,
     ) {
         ensureLoaded()
-        this.backgroundMode = backgroundMode ?: MetaScreenBackgroundMode.fromLegacyCinematic(cinematicBackground)
+        design.backgroundMode = backgroundMode ?: MetaScreenBackgroundMode.fromLegacyCinematic(cinematicBackground)
         this.heroTrailerPlayback = heroTrailerPlayback
         this.heroTrailerStartDelaySeconds = heroTrailerStartDelaySeconds.coerceIn(
             MIN_HERO_TRAILER_START_DELAY_SECONDS,
             MAX_HERO_TRAILER_START_DELAY_SECONDS,
         )
         this.heroTrailerStartUnmuted = heroTrailerStartUnmuted
-        this.iconActionRow = iconActionRow
+        design.iconActionRow = iconActionRow
         this.tabLayout = tabLayout
-        this.episodeCardStyle = episodeCardStyle
+        design.episodeCardStyle = episodeCardStyle
         this.blurUnwatchedEpisodes = blurUnwatchedEpisodes
         this.posterTransitionEnabled = posterTransitionEnabled
         cinemaLayoutEnabled?.let { this.cinemaLayoutEnabled = it }
@@ -497,7 +615,7 @@ object MetaScreenSettingsRepository {
         this.episodeRatingsVisibility = episodeRatingsVisibility
         this.showRatingMap = showRatingMap
         this.themeMusic = themeMusic
-        preferences = items.associate { item ->
+        design.preferences = items.associate { item ->
             item.key to StoredMetaScreenSectionPreference(
                 key = item.key.name,
                 enabled = item.enabled,
@@ -511,21 +629,24 @@ object MetaScreenSettingsRepository {
     }
 
     fun setEnabled(key: MetaScreenSectionKey, enabled: Boolean) {
+        if (key == MetaScreenSectionKey.RATING_MAP) {
+            // The ratings settings have a switch for it as well; the two are one setting.
+            setShowRatingMap(enabled)
+            return
+        }
         updatePreference(key) { preference ->
             preference.copy(enabled = enabled)
         }
     }
 
+    /** Resets the page as it looks now; the other design keeps what is set for it alone. */
     fun resetToDefaults() {
         ensureLoaded()
-        preferences.clear()
-        backgroundMode = MetaScreenBackgroundMode.Normal
+        design.reset()
         heroTrailerPlayback = false
         heroTrailerStartDelaySeconds = DEFAULT_HERO_TRAILER_START_DELAY_SECONDS
         heroTrailerStartUnmuted = false
-        iconActionRow = true
         tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true
@@ -539,16 +660,28 @@ object MetaScreenSettingsRepository {
 
     fun moveByIndex(fromIndex: Int, toIndex: Int) {
         ensureLoaded()
-        val orderedKeys = definitions
-            .sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
-            .map { it.key }
-            .toMutableList()
+        val orderedKeys = orderedKeys().toMutableList()
         if (fromIndex !in orderedKeys.indices || toIndex !in orderedKeys.indices) return
         if (fromIndex == toIndex) return
         orderedKeys.add(toIndex, orderedKeys.removeAt(fromIndex))
-        orderedKeys.forEachIndexed { newIndex, sectionKey ->
-            val current = preferences[sectionKey] ?: return@forEachIndexed
-            preferences[sectionKey] = current.copy(order = newIndex)
+        applyOrder(orderedKeys)
+    }
+
+    /** Rearranges the sections a title's page shows, leaving the ones it doesn't where they are. */
+    fun setShownOrder(shown: List<MetaScreenSectionKey>) {
+        ensureLoaded()
+        val current = orderedKeys()
+        val rearranged = rearrangedSectionOrder(all = current, shown = shown)
+        if (rearranged != current) applyOrder(rearranged)
+    }
+
+    private fun orderedKeys(): List<MetaScreenSectionKey> =
+        design.preferences.entries.sortedBy { it.value.order }.map { it.key }
+
+    private fun applyOrder(keys: List<MetaScreenSectionKey>) {
+        keys.forEachIndexed { newIndex, sectionKey ->
+            val current = design.preferences[sectionKey] ?: return@forEachIndexed
+            design.preferences[sectionKey] = current.copy(order = newIndex)
         }
         publish()
         persist()
@@ -559,33 +692,36 @@ object MetaScreenSettingsRepository {
         transform: (StoredMetaScreenSectionPreference) -> StoredMetaScreenSectionPreference,
     ) {
         ensureLoaded()
-        val current = preferences[key] ?: return
-        preferences[key] = transform(current)
+        val current = design.preferences[key] ?: return
+        design.preferences[key] = transform(current)
         publish()
         persist()
     }
 
     private fun normalizePreferences() {
-        val normalized = mutableMapOf<MetaScreenSectionKey, StoredMetaScreenSectionPreference>()
-        definitions.sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
-            .forEachIndexed { index, definition ->
-                val stored = preferences[definition.key]
-                normalized[definition.key] = StoredMetaScreenSectionPreference(
-                    key = definition.key.name,
-                    enabled = stored?.enabled ?: true,
+        fun DesignSettings.normalize(order: List<MetaScreenSectionKey>) {
+            preferences = order.withIndex().associateTo(mutableMapOf()) { (index, key) ->
+                val stored = preferences[key]
+                key to StoredMetaScreenSectionPreference(
+                    key = key.name,
+                    enabled = if (key == MetaScreenSectionKey.RATING_MAP) showRatingMap else stored?.enabled ?: true,
                     order = index,
                     tabGroup = stored?.tabGroup,
                 )
             }
-        preferences = normalized
+        }
+        classic.normalize(classicSectionOrder.sortedBy { key -> classic.preferences[key]?.order ?: Int.MAX_VALUE })
+        glass.normalize(completeSectionOrder(glass.preferences.entries.sortedBy { it.value.order }.map { it.key }))
     }
 
     private fun publish() {
         _uiState.value = MetaScreenSettingsUiState(
+            glassDesign = glassDesign,
             items = definitions
-                .sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
+                .filter { definition -> definition.key in design.preferences }
+                .sortedBy { definition -> design.preferences[definition.key]?.order ?: Int.MAX_VALUE }
                 .map { definition ->
-                    val preference = preferences[definition.key]
+                    val preference = design.preferences[definition.key]
                     MetaScreenSectionItem(
                         key = definition.key,
                         title = localizedString(definition.titleRes),
@@ -595,14 +731,14 @@ object MetaScreenSettingsRepository {
                         tabGroup = preference?.tabGroup,
                     )
                 },
-            backgroundMode = backgroundMode,
-            cinematicBackground = backgroundMode.usesBackdropBackground,
+            backgroundMode = design.backgroundMode,
+            cinematicBackground = design.backgroundMode.usesBackdropBackground,
             heroTrailerPlayback = heroTrailerPlayback,
             heroTrailerStartDelaySeconds = heroTrailerStartDelaySeconds,
             heroTrailerStartUnmuted = heroTrailerStartUnmuted,
-            iconActionRow = iconActionRow,
+            iconActionRow = design.iconActionRow,
             tabLayout = tabLayout,
-            episodeCardStyle = episodeCardStyle,
+            episodeCardStyle = design.episodeCardStyle,
             blurUnwatchedEpisodes = blurUnwatchedEpisodes,
             posterTransitionEnabled = posterTransitionEnabled,
             cinemaLayoutEnabled = cinemaLayoutEnabled,
@@ -617,15 +753,15 @@ object MetaScreenSettingsRepository {
         MetaScreenSettingsStorage.savePayload(
             json.encodeToString(
                 StoredMetaScreenSettingsPayload(
-                    items = preferences.values.sortedBy { it.order },
-                    backgroundMode = MetaScreenBackgroundMode.persist(backgroundMode),
-                    cinematicBackground = backgroundMode.usesBackdropBackground,
+                    items = classic.preferences.values.sortedBy { it.order },
+                    backgroundMode = MetaScreenBackgroundMode.persist(classic.backgroundMode),
+                    cinematicBackground = classic.backgroundMode.usesBackdropBackground,
                     heroTrailerPlayback = heroTrailerPlayback,
                     heroTrailerStartDelaySeconds = heroTrailerStartDelaySeconds,
                     heroTrailerStartUnmuted = heroTrailerStartUnmuted,
-                    iconActionRow = iconActionRow,
+                    iconActionRow = classic.iconActionRow,
                     tabLayout = tabLayout,
-                    episodeCardStyle = MetaEpisodeCardStyle.persist(episodeCardStyle),
+                    episodeCardStyle = MetaEpisodeCardStyle.persist(classic.episodeCardStyle),
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     posterTransitionEnabled = posterTransitionEnabled,
                     cinemaLayoutEnabled = cinemaLayoutEnabled,
@@ -633,8 +769,25 @@ object MetaScreenSettingsRepository {
                     episodeRatingsVisibility = episodeRatingsVisibility.name,
                     showRatingMap = showRatingMap,
                     themeMusic = themeMusic,
+                    glassDesign = glassDesign,
+                    glass = StoredGlassDesignSettings(
+                        items = glass.preferences.values.sortedBy { it.order },
+                        backgroundMode = MetaScreenBackgroundMode.persist(glass.backgroundMode),
+                        actionsShown = glass.iconActionRow,
+                        episodeCardStyle = MetaEpisodeCardStyle.persist(glass.episodeCardStyle),
+                    ),
                 ),
             ),
         )
     }
+}
+
+/** Whether a title's details are shown as the glass page instead of the classic one. */
+@Composable
+internal fun rememberGlassDetailsDesign(): Boolean {
+    val settings by remember {
+        MetaScreenSettingsRepository.ensureLoaded()
+        MetaScreenSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    return settings.glassDesign
 }

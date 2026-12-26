@@ -1953,6 +1953,7 @@ internal fun MainAppContent(
                             onDownload = onDownloadContent,
                             onPlayExternally = onPlayExternally,
                             onPlayFromStart = onPlayFromStart,
+                            onPosterLongClick = { openPosterActions(PosterActionTarget(preview = it)) },
                             sharedTransitionScope = this@SharedTransitionLayout,
                             animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                         )

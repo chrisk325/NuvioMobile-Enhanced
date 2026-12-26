@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingProviderId
@@ -42,6 +43,7 @@ fun TrackingListPickerDialog(
     onSave: () -> Unit,
     onDismiss: () -> Unit,
     preferredProviderId: TrackingProviderId? = null,
+    glassColor: Color = MaterialTheme.nuvio.colors.surfaceDialog,
 ) {
     if (!visible) return
     val tokens = MaterialTheme.nuvio
@@ -51,6 +53,7 @@ fun TrackingListPickerDialog(
     DialogSurface(
         onDismissRequest = onDismiss,
         title = title,
+        glassColor = glassColor,
     ) {
         Text(
             text = stringResource(Res.string.compose_tracking_list_picker_subtitle),

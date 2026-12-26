@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.player.FullscreenPlayerDialog
@@ -109,7 +108,7 @@ fun TrailerPlayerPopup(
         }
     }
 
-    NuvioModalBottomSheet(
+    DetailModalBottomSheet(
         onDismissRequest = dismissSheet,
         sheetState = sheetState,
     ) {

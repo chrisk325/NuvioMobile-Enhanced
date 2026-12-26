@@ -1,7 +1,9 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import nuvio.composeapp.generated.resources.details_show_less
 import nuvio.composeapp.generated.resources.details_show_more
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ExpandableDescription(
     text: String,
@@ -30,6 +33,7 @@ internal fun ExpandableDescription(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: Color = MaterialTheme.colorScheme.onSurface,
+    onLongClick: (() -> Unit)? = null,
 ) {
     var expanded by remember(text) { mutableStateOf(false) }
     var canExpand by remember(text) { mutableStateOf(false) }
@@ -38,7 +42,14 @@ internal fun ExpandableDescription(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize()
-            .clickable(enabled = canExpand) { expanded = !expanded },
+            .combinedClickable(
+                enabled = canExpand || onLongClick != null,
+                // Text that is all there doesn't react to a tap, only to being held.
+                interactionSource = null,
+                indication = LocalIndication.current.takeIf { canExpand },
+                onLongClick = onLongClick,
+                onClick = { if (canExpand) expanded = !expanded },
+            ),
     ) {
         Text(
             text = text,

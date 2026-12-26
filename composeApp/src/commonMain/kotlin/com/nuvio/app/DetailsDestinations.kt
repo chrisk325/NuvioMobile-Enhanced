@@ -81,6 +81,7 @@ internal fun DetailsDestination(
     onDownload: ContentPlayAction,
     onPlayExternally: ContentPlayAction,
     onPlayFromStart: ContentPlayAction,
+    onPosterLongClick: (MetaPreview) -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     /** The title on show, when the page has been swiped from the one it was opened for. */
@@ -93,6 +94,7 @@ internal fun DetailsDestination(
     val writerRole = stringResource(Res.string.person_role_writer)
     val creatorRole = stringResource(Res.string.person_role_creator)
     MetaDetailsScreen(
+        onPosterLongClick = onPosterLongClick,
         type = shownRoute.type,
         id = shownRoute.id,
         initialSeasonNumber = shownRoute.initialSeasonNumber,

@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,7 +75,9 @@ import androidx.compose.ui.unit.min
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
+import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
+import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -317,19 +320,34 @@ fun NuvioPosterZoomActionOverlay(
                             surface = Modifier
                                 .clip(PosterMenuShape)
                                 .then(
-                                    if (isLiquidGlassAvailable()) {
+                                    if (isLiquidGlassSupported()) {
+                                        // Light liquid glass over the page itself, not the dimmed copy around it.
+                                        Modifier.liquidGlassSurface(
+                                            backdrop = backdrop,
+                                            shape = PosterMenuShape,
+                                            tint = lerp(
+                                                tokens.colors.surfaceElevated,
+                                                Color.White,
+                                                0.16f,
+                                            ).copy(alpha = 0.42f),
+                                            fallback = tokens.colors.surfaceElevated,
+                                            blurRadius = 24.dp,
+                                            refractionHeight = 18.dp,
+                                            refractionAmount = 32.dp,
+                                        )
+                                    } else if (isLiquidGlassAvailable()) {
                                         // The panel blurs the page itself, not the dimmed copy around it, so
                                         // it reads as lighter glass over the same picture.
                                         Modifier
                                             .liquidGlassBlur(backdrop = backdrop, radius = 36.dp)
-                                            .background(tokens.colors.surfaceElevated.copy(alpha = 0.5f))
+                                            .background(tokens.colors.surfaceElevated.copy(alpha = 0.42f))
                                     } else {
                                         Modifier.background(tokens.colors.surfaceElevated)
                                     },
                                 )
                                 .border(
                                     width = NuvioTokens.Space.hairline,
-                                    color = tokens.colors.textPrimary.copy(alpha = 0.14f),
+                                    color = tokens.colors.textPrimary.copy(alpha = 0.20f),
                                     shape = PosterMenuShape,
                                 ),
                         )
@@ -343,7 +361,7 @@ fun NuvioPosterZoomActionOverlay(
                                     .fillMaxWidth()
                                     .padding(vertical = NuvioTokens.Space.s4)
                                     .height(NuvioTokens.Space.s8)
-                                    .background(Color.Black.copy(alpha = 0.24f)),
+                                    .background(Color.Black.copy(alpha = 0.16f)),
                             )
                         }
                         PosterZoomMenuRow(
