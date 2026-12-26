@@ -118,6 +118,7 @@ import com.nuvio.app.core.ui.glass.isAmbientLiquidGlassActive
 import com.nuvio.app.core.ui.NuvioTokens
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
@@ -193,6 +194,7 @@ fun StreamsScreen(
     val noDirectStreamLinkText = stringResource(Res.string.streams_no_direct_link)
     var holdMenu by remember(videoId) { mutableStateOf<StreamHoldMenu?>(null) }
     val holdMenuBackdrop = rememberNuvioBackdrop()
+    val pageGlassBackdrop = rememberNuvioBackdrop()
     val openStreamMenu: (StreamItem) -> Unit = remember(videoId) {
         { stream -> holdMenu = StreamHoldMenu.Stream(stream, PosterZoomAnchorHolder.consume()) }
     }
@@ -405,6 +407,7 @@ fun StreamsScreen(
                 onStreamLongPress = openStreamMenu,
                 onRefresh = reloadStreams,
                 backgroundMode = streamDisplaySettings.backgroundMode,
+                streamsPanelBackdrop = pageGlassBackdrop,
             )
         } else {
             MobileStreamsLayout(
@@ -434,6 +437,7 @@ fun StreamsScreen(
                 },
                 onStreamLongPress = openStreamMenu,
                 onRefresh = reloadStreams,
+                streamsGlassBackdrop = pageGlassBackdrop,
             )
         }
         }
@@ -453,7 +457,7 @@ fun StreamsScreen(
                 onClick = onBack,
                 modifier = Modifier
                     .size(40.dp),
-                containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
+                glassBackdrop = pageGlassBackdrop,
                 contentColor = MaterialTheme.colorScheme.onBackground,
             )
         }
@@ -537,10 +541,11 @@ private fun MobileStreamsLayout(
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
     onStreamLongPress: (StreamItem) -> Unit,
     onRefresh: () -> Unit,
+    /** Holds the page's artwork, for the glass on it. */
+    streamsGlassBackdrop: NuvioBackdrop,
     modifier: Modifier = Modifier,
 ) {
     val cinematic = backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null
-    val streamsGlassBackdrop = rememberNuvioBackdrop()
     Box(modifier = modifier.fillMaxSize()) {
         if (cinematic) {
             ArtworkBackdrop(

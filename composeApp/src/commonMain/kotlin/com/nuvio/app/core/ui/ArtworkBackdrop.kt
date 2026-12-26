@@ -62,11 +62,14 @@ internal fun rememberArtworkBackdrop(
     enabled: Boolean = true,
     /** The loader whose cache may hold the image already; the app's default one if null. */
     imageLoader: ImageLoader? = null,
+    /** See [prepareArtworkBackdrop]. */
+    blurDivisor: Int = BackdropBlurDivisor,
 ): ImageBitmap? {
     val context = LocalPlatformContext.current
-    var image by remember(imageUrl) { mutableStateOf(backdropCache[imageUrl]) }
+    val cacheKey = if (blurDivisor == BackdropBlurDivisor) imageUrl.orEmpty() else "$blurDivisor:$imageUrl"
+    var image by remember(cacheKey) { mutableStateOf(backdropCache[cacheKey]) }
 
-    LaunchedEffect(imageUrl, enabled, context) {
+    LaunchedEffect(cacheKey, enabled, context) {
         if (!enabled || imageUrl.isNullOrBlank() || image != null) return@LaunchedEffect
         val request = ImageRequest.Builder(context)
             .data(imageUrl)
@@ -76,9 +79,9 @@ internal fun rememberArtworkBackdrop(
         val result = (imageLoader ?: SingletonImageLoader.get(context)).execute(request) as? SuccessResult
             ?: return@LaunchedEffect
         val blurred = withContext(Dispatchers.Default) {
-            runCatching { prepareArtworkBackdrop(result.image) }.getOrNull()
+            runCatching { prepareArtworkBackdrop(result.image, blurDivisor) }.getOrNull()
         } ?: return@LaunchedEffect
-        backdropCache[imageUrl] = blurred
+        backdropCache[cacheKey] = blurred
         if (backdropCache.size > BackdropCacheSize) backdropCache.remove(backdropCache.keys.first())
         image = blurred
     }

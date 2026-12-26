@@ -12,6 +12,7 @@ import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.FolderDetailRepository
 import com.nuvio.app.features.collection.FolderDetailScreen
 import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.features.settings.SettingsGlassPage
 import com.nuvio.app.features.settings.SettingsScreen
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.CollectionEditorPageRoute
@@ -21,6 +22,7 @@ import com.nuvio.app.navigation.DetailRoute
 import com.nuvio.app.navigation.FolderDetailRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PartyRoute
+import com.nuvio.app.navigation.ProfileEditRoute
 import com.nuvio.app.navigation.SettingsPageRoute
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.party_title
@@ -33,7 +35,12 @@ internal fun SettingsDestination(
     content: @Composable (onBack: () -> Unit) -> Unit,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
-    content(onBack)
+    // The watch party and the profile editor have looks of their own.
+    if (route is PartyRoute || route is ProfileEditRoute) {
+        content(onBack)
+    } else {
+        SettingsGlassPage { content(onBack) }
+    }
 }
 
 @Composable

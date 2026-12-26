@@ -52,7 +52,7 @@ import com.nuvio.app.isIos
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
-import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
@@ -79,11 +79,12 @@ internal fun TabletStreamsLayout(
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
     onStreamLongPress: (StreamItem) -> Unit,
     onRefresh: () -> Unit,
+    /** Holds the page's artwork, for the glass on it. */
+    streamsPanelBackdrop: NuvioBackdrop,
     modifier: Modifier = Modifier,
     backgroundMode: StreamBackgroundMode = StreamBackgroundMode.Cinematic,
 ) {
     val cinematic = backgroundMode == StreamBackgroundMode.Cinematic
-    val streamsPanelBackdrop = rememberNuvioBackdrop()
     val tabletBackdrop = remember(background, poster) {
         background ?: poster
     }

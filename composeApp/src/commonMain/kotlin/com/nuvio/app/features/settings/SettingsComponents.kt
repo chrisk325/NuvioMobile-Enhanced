@@ -1,6 +1,9 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.core.ui.background.appGlassBackdrop
+import com.nuvio.app.core.ui.glass.LightGlassTint
+import com.nuvio.app.core.ui.glassPanel
+import com.nuvio.app.core.ui.isOnLightGlassPage
+import com.nuvio.app.core.ui.panelColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -81,6 +84,8 @@ import nuvio.composeapp.generated.resources.settings_homescreen_visible
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
+private val LightGlassLiftedColor = Color(0xFF5C6470)
+
 @Composable
 private fun SettingsCard(
     isTablet: Boolean,
@@ -89,13 +94,17 @@ private fun SettingsCard(
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
-        modifier = modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),
-        color = tokens.colors.surface,
+        modifier = modifier.fillMaxWidth().glassPanel(tokens.shapes.card),
+        color = panelColor(tokens.colors.surface),
         shape = tokens.shapes.card,
-        border = BorderStroke(
-            tokens.borders.hairline,
-            tokens.colors.borderSubtle,
-        ),
+        border = if (isOnLightGlassPage()) {
+            null
+        } else {
+            BorderStroke(
+                tokens.borders.hairline,
+                tokens.colors.borderSubtle,
+            )
+        },
     ) {
         Column(content = content)
     }
@@ -124,7 +133,13 @@ internal fun Modifier.settingsCardSegment(
     val tokens = MaterialTheme.nuvio
     val gap = LocalNuvioListItemSpacing.current ?: tokens.spacing.listGap
     val radius = NuvioTokens.Radius.card
-    val surfaceColor = tokens.colors.surface
+    val onLightGlass = isOnLightGlassPage()
+    // Lifted off its card, a row lies on the rows below it, which must not show through.
+    val surfaceColor = when {
+        !onLightGlass -> tokens.colors.surface
+        isLifted -> LightGlassLiftedColor
+        else -> LightGlassTint
+    }
     val borderColor = tokens.colors.borderSubtle
     val borderWidth = tokens.borders.hairline
     val roundTop = isFirst || isLifted
@@ -209,7 +224,6 @@ internal fun TabletPageHeader(
                     modifier = Modifier
                         .size(36.dp),
                     shape = tokens.shapes.compactCard,
-                    containerColor = tokens.colors.surface,
                     contentColor = tokens.colors.textPrimary,
                     buttonSize = NuvioTokens.Space.s36,
                     iconSize = tokens.icons.md,
@@ -655,9 +669,9 @@ internal fun HomescreenCatalogRow(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = tokens.colors.borderFocus.copy(alpha = tokens.opacity.strong),
                         unfocusedBorderColor = tokens.colors.borderDefault.copy(alpha = tokens.opacity.medium),
-                        focusedContainerColor = tokens.colors.surface,
-                        unfocusedContainerColor = tokens.colors.surface,
-                        disabledContainerColor = tokens.colors.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surface,
                     ),
                 )
             }

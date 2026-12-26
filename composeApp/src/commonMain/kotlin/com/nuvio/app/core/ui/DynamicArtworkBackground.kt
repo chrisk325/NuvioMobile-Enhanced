@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 
 val LocalDynamicArtworkBackgroundActive = staticCompositionLocalOf { false }
@@ -55,6 +58,9 @@ fun rememberDynamicArtworkBackgroundEnabled(): Boolean {
     val enabled by ThemeSettingsRepository.dynamicArtworkBackgroundEnabled.collectAsState()
     return enabled
 }
+
+/** The wash of a [DynamicArtworkBackground], for the glass of the buttons on it. */
+internal val LocalArtworkWashBackdrop = staticCompositionLocalOf<NuvioBackdrop?> { null }
 
 /**
  * A vertical gradient anchored to the viewport (it does not scroll with content), built from the
@@ -145,6 +151,7 @@ fun DynamicArtworkBackground(
         label = "dynamic_artwork_wash_bottom",
     )
     val wash = remember { DynamicArtworkWash() }
+    val washBackdrop = rememberNuvioBackdrop()
     wash.bind(topColor, middleColor, bottomColor)
 
     Box(
@@ -153,13 +160,19 @@ fun DynamicArtworkBackground(
             .onGloballyPositioned { coordinates ->
                 wash.originY = coordinates.positionInRoot().y
                 wash.height = coordinates.size.height.toFloat()
-            }
-            .drawBehind { drawRect(wash.brush()) },
+            },
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .nuvioBackdropSource(washBackdrop)
+                .drawBehind { drawRect(wash.brush()) },
+        )
         CompositionLocalProvider(
             LocalDynamicArtworkBackgroundActive provides true,
             LocalDynamicArtworkBackgroundColor provides topColor,
             LocalDynamicArtworkWash provides wash,
+            LocalArtworkWashBackdrop provides washBackdrop,
         ) {
             content()
         }

@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
@@ -64,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -329,6 +327,7 @@ fun GlassDetailsScreen(
     var arrangedBlocks by remember(type, id) { mutableStateOf<List<DetailPageBlock>?>(null) }
     val episodeOverlayBackdrop = rememberNuvioBackdrop()
     val frostBackdrop = rememberNuvioBackdrop()
+    val heroGlassBackdrop = rememberNuvioBackdrop()
     var selectedSeasonForActions by remember(type, id) { mutableStateOf<Int?>(null) }
     var selectedSeasonZoomAnchor by remember(type, id) { mutableStateOf<PosterZoomAnchor?>(null) }
     var userRatingSheetRequest by remember(type, id) { mutableStateOf<UserRatingSheetRequest?>(null) }
@@ -1493,43 +1492,47 @@ fun GlassDetailsScreen(
                                     )
                                 }
                                 if (useTabletLayout) {
-                                    TabletDetailBackdrop(
-                                        meta = meta,
-                                        cinematic = cinematicBackground,
-                                        backdropImage = pageArtwork,
-                                        scrollOffsetPx = detailScrollOffsetPx,
-                                        heroHeightPx = { heroHeightPx.intValue },
-                                        heroTrailerSourceUrl = heroTrailerSourceUrl,
-                                        heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
-                                        heroTrailerReady = heroTrailerReady,
-                                        heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
-                                        heroTrailerMuted = heroTrailerMuted,
-                                        heroGradientColor = heroGradientColor,
-                                        onBackdropLoaded = onBackdropLoaded,
-                                        onHeroTrailerReady = onHeroTrailerReady,
-                                        onHeroTrailerFinished = onHeroTrailerFinished,
-                                    )
-                                } else when (backgroundMode) {
-                                    MetaScreenBackgroundMode.Normal -> Unit
-                                    MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
-                                        DetailArtworkBackdrop(image = pageArtwork)
-                                        DetailHeroArtwork(
+                                    Box(modifier = Modifier.fillMaxSize().nuvioBackdropSource(heroGlassBackdrop)) {
+                                        TabletDetailBackdrop(
                                             meta = meta,
-                                            isTablet = isTablet,
-                                            scrollOffsetPx = heroArtworkScrollPx,
-                                            stretchPx = { heroStretchState.stretchPx },
+                                            cinematic = cinematicBackground,
+                                            backdropImage = pageArtwork,
+                                            scrollOffsetPx = detailScrollOffsetPx,
+                                            heroHeightPx = { heroHeightPx.intValue },
                                             heroTrailerSourceUrl = heroTrailerSourceUrl,
                                             heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
                                             heroTrailerReady = heroTrailerReady,
                                             heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
                                             heroTrailerMuted = heroTrailerMuted,
+                                            heroGradientColor = heroGradientColor,
                                             onBackdropLoaded = onBackdropLoaded,
                                             onHeroTrailerReady = onHeroTrailerReady,
-                                            onHeroTrailerEnded = onHeroTrailerFinished,
-                                            onHeroTrailerError = onHeroTrailerFinished,
-                                            // Behind an overlay it rests, as that would have to blur all of the page anew for it.
-                                            visible = { heroArtworkVisible.value && !overlayOpen },
+                                            onHeroTrailerFinished = onHeroTrailerFinished,
                                         )
+                                    }
+                                } else when (backgroundMode) {
+                                    MetaScreenBackgroundMode.Normal -> Unit
+                                    MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
+                                        Box(modifier = Modifier.fillMaxSize().nuvioBackdropSource(heroGlassBackdrop)) {
+                                            DetailArtworkBackdrop(image = pageArtwork)
+                                            DetailHeroArtwork(
+                                                meta = meta,
+                                                isTablet = isTablet,
+                                                scrollOffsetPx = heroArtworkScrollPx,
+                                                stretchPx = { heroStretchState.stretchPx },
+                                                heroTrailerSourceUrl = heroTrailerSourceUrl,
+                                                heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
+                                                heroTrailerReady = heroTrailerReady,
+                                                heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
+                                                heroTrailerMuted = heroTrailerMuted,
+                                                onBackdropLoaded = onBackdropLoaded,
+                                                onHeroTrailerReady = onHeroTrailerReady,
+                                                onHeroTrailerEnded = onHeroTrailerFinished,
+                                                onHeroTrailerError = onHeroTrailerFinished,
+                                                // Behind an overlay it rests, as that would have to blur all of the page anew for it.
+                                                visible = { heroArtworkVisible.value && !overlayOpen },
+                                            )
+                                        }
                                     }
                                     MetaScreenBackgroundMode.DominantColor -> {
                                         Box(
@@ -1793,6 +1796,7 @@ fun GlassDetailsScreen(
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
                             glassBackdrop = frostBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
+                            heroGlassBackdrop = heroGlassBackdrop,
                             cinemaCard = cinemaCard,
                         )
 
@@ -2130,7 +2134,6 @@ fun GlassDetailsScreen(
                     start = 12.dp,
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
                 ),
-                containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onBackground,
             )
         }
@@ -2507,6 +2510,8 @@ private fun DetailHeaderOverlay(
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
     glassBackdrop: NuvioBackdrop? = null,
+    /** Holds the hero's picture, which the back button lies over. */
+    heroGlassBackdrop: NuvioBackdrop? = null,
     cinemaCard: CinemaCard? = null,
 ) {
     val fullScreen = cinemaCard == null || cinemaCard.isFullScreen
@@ -2543,16 +2548,8 @@ private fun DetailHeaderOverlay(
                     start = 12.dp,
                     top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
                 )
-                .zIndex(2f)
-                .clip(CircleShape)
-                .then(
-                    if (glassBackdrop != null) {
-                        Modifier.background(Color.Black.copy(alpha = 0.34f))
-                    } else {
-                        Modifier
-                    },
-                ),
-            containerColor = Color.Transparent,
+                .zIndex(2f),
+            glassBackdrop = heroGlassBackdrop,
             contentColor = MaterialTheme.colorScheme.onBackground,
         )
     }

@@ -2,7 +2,11 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
-import com.nuvio.app.core.ui.background.appGlassBackdrop
+import com.nuvio.app.core.ui.glass.liquidGlassButton
+import com.nuvio.app.core.ui.glassPanel
+import com.nuvio.app.core.ui.isOnLightGlassPage
+import com.nuvio.app.core.ui.pageGlassBackdrop
+import com.nuvio.app.core.ui.panelColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
@@ -431,9 +435,7 @@ private fun ProfileHeaderIconButton(
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            .liquidGlassButton(pageGlassBackdrop())
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -514,8 +516,8 @@ private fun ProfileInsightsHeroBounded(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .appGlassBackdrop(shape)
-                    .background(tokens.colors.surface, shape),
+                    .glassPanel(shape)
+                    .background(panelColor(tokens.colors.surface), shape),
             )
         } else {
             Box(
@@ -528,7 +530,7 @@ private fun ProfileInsightsHeroBounded(
                     ),
             )
         }
-        Box(
+        if (!isOnLightGlassPage()) Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
@@ -655,7 +657,7 @@ private fun ProfileInsightsHeroCinematic(
                             ),
                     )
                 }
-                if (!LocalAppBackgroundActive.current) Box(
+                if (!LocalAppBackgroundActive.current && !isOnLightGlassPage()) Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
@@ -970,10 +972,10 @@ private fun ProfileMetricPill(
 private fun ProfileWatchTimeRow(stats: ProfileInsightsStats) {
     val tokens = MaterialTheme.nuvio
     Surface(
-        modifier = Modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),
-        color = tokens.colors.surface,
+        modifier = Modifier.fillMaxWidth().glassPanel(tokens.shapes.card),
+        color = panelColor(tokens.colors.surface),
         shape = tokens.shapes.card,
-        border = BorderStroke(1.dp, tokens.colors.borderSubtle),
+        border = if (isOnLightGlassPage()) null else BorderStroke(1.dp, tokens.colors.borderSubtle),
     ) {
         Column(
             modifier = Modifier

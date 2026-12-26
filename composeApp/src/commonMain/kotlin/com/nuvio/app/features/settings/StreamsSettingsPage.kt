@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.streams.STREAM_BADGE_IMPORT_LIMIT
 import com.nuvio.app.features.streams.StreamBadgeChip
@@ -486,9 +487,9 @@ private fun BadgeUrlManagerDialog(
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = tokens.colors.borderFocus.copy(alpha = tokens.opacity.strong),
                 unfocusedBorderColor = tokens.colors.borderDefault.copy(alpha = tokens.opacity.medium),
-                focusedContainerColor = tokens.colors.surface,
-                unfocusedContainerColor = tokens.colors.surface,
-                disabledContainerColor = tokens.colors.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                disabledContainerColor = MaterialTheme.colorScheme.surface,
             ),
         )
         Row(
@@ -601,6 +602,8 @@ private fun BadgeUrlRow(
     val tokens = MaterialTheme.nuvio
     val containerColor = if (import.isActive) {
         tokens.colors.overlaySelected
+    } else if (isOnLightGlassPage()) {
+        MaterialTheme.colorScheme.surface
     } else {
         tokens.colors.surfaceCard
     }

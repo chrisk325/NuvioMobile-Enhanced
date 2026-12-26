@@ -2467,8 +2467,16 @@ private fun HomeArtworkBackground(
     content: @Composable () -> Unit,
 ) {
     if (rememberDynamicArtworkBackgroundEnabled()) {
+        LaunchedEffect(heroArtworkUrl) {
+            if (!heroArtworkUrl.isNullOrBlank()) HomeLastArtwork.url = heroArtworkUrl
+        }
         DynamicArtworkBackground(artworkUrl = heroArtworkUrl, content = content)
     } else {
-        ArtworkPage(artworkUrls = pageArtworkUrls, isScrolling = isScrolling, content = content)
+        ArtworkPage(
+            artworkUrls = pageArtworkUrls,
+            isScrolling = isScrolling,
+            onArtworkShown = { url -> HomeLastArtwork.url = url },
+            content = content,
+        )
     }
 }

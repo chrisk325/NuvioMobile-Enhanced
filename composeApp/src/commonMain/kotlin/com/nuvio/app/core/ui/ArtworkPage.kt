@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,9 +53,9 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.backdropSlice
-import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
+import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
-import com.nuvio.app.core.ui.glass.liquidGlassSurface
+import com.nuvio.app.core.ui.glass.liquidGlassButton
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import kotlin.math.max
@@ -66,6 +69,8 @@ import kotlinx.coroutines.withContext
 internal data class ArtworkPageBackdrop(
     val backdrop: NuvioBackdrop,
     val showsArtwork: Boolean,
+    /** Blurred for good, so that nothing on the page has to blur it again. See [SoftArtworkPage]. */
+    val soft: Boolean = false,
 )
 
 internal val LocalArtworkPage = compositionLocalOf<ArtworkPageBackdrop?> { null }
@@ -99,10 +104,12 @@ internal fun ArtworkPage(
     modifier: Modifier = Modifier,
     /** Whether the content is scrolling; the page moves on to its next artwork only when it is not. */
     isScrolling: () -> Boolean = { false },
+    /** Told the artwork the page has come to show. */
+    onArtworkShown: (String) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val backdrop = rememberNuvioBackdrop()
-    val loaded = rememberCyclingArtwork(artworkUrls, isScrolling)
+    val loaded = rememberCyclingArtwork(artworkUrls, isScrolling, onArtworkShown)
     // Artwork that is still cached is there from the first frame, so returning to a page does not flash dark.
     var shown by remember { mutableStateOf(loaded?.let { image -> TonedArtwork(image, image.pageTone()) }) }
     var previous by remember { mutableStateOf<TonedArtwork?>(null) }
@@ -149,26 +156,102 @@ internal fun ArtworkPage(
     }
 }
 
+private const val SoftArtworkBlurDivisor = 9
+private const val SoftArtworkFadeMs = 450
+
+/** Darker than an [ArtworkPage] may be, as this one is there for reading. */
+private const val SoftArtworkMaxLuma = 0.34f
+
+/**
+ * A page over the colours of a single artwork, whose cards and controls are light glass. The artwork is
+ * blurred once when it is loaded, so scrolling the page moves its content and draws nothing anew.
+ */
+@Composable
+internal fun SoftArtworkPage(
+    artworkUrl: String?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val backdrop = rememberNuvioBackdrop()
+    val image = rememberArtworkBackdrop(imageUrl = artworkUrl, blurDivisor = SoftArtworkBlurDivisor)
+    val artwork = remember(image) { image?.let { TonedArtwork(it, it.pageTone(SoftArtworkMaxLuma)) } }
+    // Artwork that is known already is there from the first frame, as every settings page has its own.
+    val fade = remember { Animatable(if (image != null) 1f else 0f) }
+    LaunchedEffect(artwork != null) {
+        if (artwork != null) fade.animateTo(1f, tween(SoftArtworkFadeMs))
+    }
+
+    val page = remember(backdrop, artwork != null) {
+        ArtworkPageBackdrop(backdrop, showsArtwork = artwork != null, soft = true)
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .nuvioBackdropSource(backdrop)
+                .background(MaterialTheme.colorScheme.background)
+                .drawBehind { artwork?.let { drawArtwork(it, fade.value) } },
+        )
+        CompositionLocalProvider(
+            LocalArtworkPage provides page,
+            LocalDynamicArtworkBackgroundActive provides true,
+            // Clear panes have no colour that a colour for their text could be told from.
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        ) {
+            ArtworkReadableTheme(enabled = true, lightSurfaces = true, content = content)
+        }
+    }
+}
+
+/** Whether the surfaces of the page around are panes of light glass, as on a [SoftArtworkPage]. */
+@Composable
+internal fun isOnLightGlassPage(): Boolean = LocalArtworkPage.current?.soft == true
+
+/** What the glass of a button on this page is made of: the page's artwork, if it is over any. */
+@Composable
+internal fun pageGlassBackdrop(): NuvioBackdrop? {
+    val page = LocalArtworkPage.current
+    if (page != null) return page.backdrop.takeIf { page.showsArtwork }
+    return LocalLiquidGlassBackdrop.current as? NuvioBackdrop ?: LocalArtworkWashBackdrop.current
+}
+
 /** Secondary text and icons are greys made for a near-black page; over artwork they are off-white. */
 @Composable
-private fun ArtworkReadableTheme(enabled: Boolean, content: @Composable () -> Unit) {
+private fun ArtworkReadableTheme(
+    enabled: Boolean,
+    /** Whether fields, tracks and lines are made for light glass too, rather than for a near-black page. */
+    lightSurfaces: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val scheme = MaterialTheme.colorScheme
-    val readableTokens = remember(tokens, enabled) {
+    val readableTokens = remember(tokens, enabled, lightSurfaces) {
         if (enabled) {
             tokens.copy(
                 colors = tokens.colors.copy(
                     textSecondary = Color.White.copy(alpha = 0.88f),
                     textMuted = Color.White.copy(alpha = 0.78f),
                     textDisabled = Color.White.copy(alpha = 0.55f),
+                    borderSubtle = if (lightSurfaces) Color.White.copy(alpha = 0.14f) else tokens.colors.borderSubtle,
+                    borderDefault = if (lightSurfaces) Color.White.copy(alpha = 0.24f) else tokens.colors.borderDefault,
                 ),
             )
         } else {
             tokens
         }
     }
-    val readableScheme = remember(scheme, enabled) {
-        if (enabled) scheme.copy(onSurfaceVariant = Color.White.copy(alpha = 0.85f)) else scheme
+    val readableScheme = remember(scheme, enabled, lightSurfaces) {
+        val readable = if (enabled) scheme.copy(onSurfaceVariant = Color.White.copy(alpha = 0.85f)) else scheme
+        if (lightSurfaces) {
+            readable.copy(
+                surface = Color.White.copy(alpha = 0.10f),
+                surfaceVariant = Color(0xFF7C828C),
+                outline = Color.White.copy(alpha = 0.24f),
+                outlineVariant = Color.White.copy(alpha = 0.16f),
+            )
+        } else {
+            readable
+        }
     }
     CompositionLocalProvider(LocalNuvioThemeTokens provides readableTokens) {
         MaterialTheme(
@@ -182,7 +265,11 @@ private fun ArtworkReadableTheme(enabled: Boolean, content: @Composable () -> Un
 
 /** The blurred artwork to show now. The last one stays while the next loads or when one fails. */
 @Composable
-private fun rememberCyclingArtwork(urls: List<String>, isScrolling: () -> Boolean): ImageBitmap? {
+private fun rememberCyclingArtwork(
+    urls: List<String>,
+    isScrolling: () -> Boolean,
+    onShown: (String) -> Unit,
+): ImageBitmap? {
     var index by remember(urls) { mutableIntStateOf(0) }
     ScreenActivityEffect(urls, isScrolling) { screenActive ->
         if (!screenActive || urls.size < 2) return@ScreenActivityEffect
@@ -192,15 +279,18 @@ private fun rememberCyclingArtwork(urls: List<String>, isScrolling: () -> Boolea
             index = (index + 1) % urls.size
         }
     }
-    val image = rememberArtworkBackdrop(imageUrl = urls.getOrNull(index))
+    val url = urls.getOrNull(index)
+    val image = rememberArtworkBackdrop(imageUrl = url)
     var held by remember { mutableStateOf(image) }
-    LaunchedEffect(image, urls.isEmpty()) {
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(image, url, urls.isEmpty()) {
         if (image != null || urls.isEmpty()) held = image
+        if (image != null && url != null) currentOnShown(url)
     }
     return held
 }
 
-private fun ImageBitmap.pageTone(): Color {
+private fun ImageBitmap.pageTone(maxLuma: Float = ArtworkMaxLuma): Color {
     val pixels = IntArray(width * height)
     readPixels(pixels)
     var sum = 0f
@@ -215,7 +305,7 @@ private fun ImageBitmap.pageTone(): Color {
     val luma = if (count == 0) 0f else sum / (count * 255f)
     return when {
         luma < ArtworkMinLuma -> Color.White.copy(alpha = (ArtworkMinLuma - luma) / (1f - luma))
-        luma > ArtworkMaxLuma -> Color.Black.copy(alpha = 1f - ArtworkMaxLuma / luma)
+        luma > maxLuma -> Color.Black.copy(alpha = 1f - maxLuma / luma)
         else -> Color.Transparent
     }
 }
@@ -246,6 +336,7 @@ private fun DrawScope.drawArtwork(artwork: TonedArtwork, alpha: Float) {
 internal fun Modifier.artworkPageCover(fallback: Color): Modifier {
     val page = LocalArtworkPage.current
     if (page == null || !page.showsArtwork || !page.backdrop.isReady) return appBackgroundCover(fallback)
+    if (page.soft) return backdropSlice(page.backdrop)
     return backdropSlice(page.backdrop).liquidGlassBlur(page.backdrop, ArtworkPageBlur)
 }
 
@@ -287,17 +378,16 @@ internal fun Modifier.artworkGlass(
 ): Modifier {
     val page = LocalArtworkPage.current ?: return clip(shape).background(fallback)
     val tint = if (selected) ArtworkGlassSelectedTint else ArtworkGlassTint
-    val backdrop = page.backdrop.takeIf { it.isReady && isLiquidGlassSupported() }
-    val glass = liquidGlassSurface(
-        backdrop = backdrop,
-        shape = shape,
-        tint = tint,
-        fallback = tint,
-        blurRadius = 10.dp,
-        refractionHeight = 12.dp,
-        refractionAmount = 24.dp,
-    )
-    return if (backdrop == null) glass.border(1.dp, ArtworkGlassEdge, shape) else glass
+    if (shape is CornerBasedShape) {
+        return liquidGlassButton(
+            backdrop = page.backdrop,
+            shape = shape,
+            tint = tint,
+            blurRadius = 10.dp,
+            refractionAmount = 24.dp,
+        )
+    }
+    return clip(shape).background(tint).border(1.dp, ArtworkGlassEdge, shape)
 }
 
 /** A round liquid glass button for an icon. */

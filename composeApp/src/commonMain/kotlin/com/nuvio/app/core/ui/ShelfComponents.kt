@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.glass.liquidGlassButton
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.catalog_refresh
 import nuvio.composeapp.generated.resources.home_view_all
@@ -361,7 +362,7 @@ private fun NuvioShelfRefreshButton(
     Box(
         modifier = Modifier
             .size(actionSize)
-            .background(color = tokens.colors.surface, shape = RoundedCornerShape(NuvioTokens.Radius.xl))
+            .liquidGlassButton(pageGlassBackdrop())
             .then(if (isRefreshing) Modifier else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
@@ -369,13 +370,13 @@ private fun NuvioShelfRefreshButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(iconSize),
                 strokeWidth = 2.dp,
-                color = tokens.colors.textMuted,
+                color = tokens.colors.textPrimary,
             )
         } else {
             Icon(
                 imageVector = Icons.Rounded.Refresh,
                 contentDescription = stringResource(Res.string.catalog_refresh),
-                tint = tokens.colors.textMuted,
+                tint = tokens.colors.textPrimary,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -396,17 +397,20 @@ private fun NuvioViewAllPill(
     Box(
         modifier = modifier
             .size(actionSize)
-            .background(
-                color = tokens.colors.surface,
-                shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-            )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            // Without anything to open it only keeps its place, unseen.
+            .then(
+                if (onClick != null) {
+                    Modifier.liquidGlassButton(pageGlassBackdrop()).clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = viewAllText,
-            tint = tokens.colors.textMuted,
+            tint = tokens.colors.textPrimary,
             modifier = Modifier.size(iconSize),
         )
     }
