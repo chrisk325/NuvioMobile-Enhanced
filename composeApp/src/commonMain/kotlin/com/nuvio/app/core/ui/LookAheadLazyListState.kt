@@ -15,7 +15,7 @@ import com.nuvio.app.isIos
 private val LookAheadDistance = 420.dp
 
 /** How far above the screen a page list keeps rows built, so a short scroll back is instant. */
-private val KeepBehindDistance = 200.dp
+internal val KeepBehindDistance = 200.dp
 
 /** How far past the right edge a horizontal row builds cards: about two posters. */
 private val RowLookAheadDistance = 280.dp

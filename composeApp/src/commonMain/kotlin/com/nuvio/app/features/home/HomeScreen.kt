@@ -177,11 +177,12 @@ fun HomeScreen(
         state.addons.enabledAddons().toHomeAddonSignals()
     }
     val homeListState = rememberLookAheadLazyListState()
+    val isHomeScrolling = remember(homeListState) { { homeListState.isScrollInProgress } }
     // Rows and pages that load while Home is scrolling go in once it rests, not under the finger.
     // The first rows, and Home being emptied (another profile), are shown at once.
     val homeUiState by remember(homeListState) {
         HomeRepository.uiState.heldWhileScrolling(
-            isScrolling = { homeListState.isScrollInProgress },
+            isScrolling = isHomeScrolling,
             isUrgent = { shown, next -> shown == null || shown.sections.isEmpty() || next.sections.isEmpty() },
         )
     }.collectAsStateWithLifecycle(initialValue = HomeRepository.uiState.value)
@@ -650,6 +651,7 @@ fun HomeScreen(
         watchedKeys = watchedUiState.watchedKeys,
         dismissedNextUpKeys = continueWatchingPreferences.dismissedNextUpKeys,
         hiddenContentIds = watchProgressUiState.hiddenContentIds,
+        isScrolling = isHomeScrolling,
     )
     val upcomingItems = remember(
         watchedShowUpcomingItems,
@@ -837,6 +839,7 @@ fun HomeScreen(
                     conclusivelyProcessedContentIds = cachedResolvedNextUpItems.keys,
                 )
                 withContext(Dispatchers.Main) {
+                    homeListState.awaitRest()
                     nextUpItemsBySeries = cachedResults
                     processedNextUpContentIds = cachedResolvedNextUpItems.keys
                 }
@@ -1176,7 +1179,11 @@ fun HomeScreen(
             }
         }
 
-        HomeArtworkBackground(heroArtworkUrl = activeHeroArtworkUrl, pageArtworkUrls = pageArtworkUrls) {
+        HomeArtworkBackground(
+            heroArtworkUrl = activeHeroArtworkUrl,
+            pageArtworkUrls = pageArtworkUrls,
+            isScrolling = isHomeScrolling,
+        ) {
             NuvioScreen(
                 modifier = Modifier.fillMaxSize().then(heroStretchModifier),
                 horizontalPadding = 0.dp,
@@ -2456,11 +2463,12 @@ private fun List<ManagedAddon>.toHomeAddonSignals(): HomeAddonSignals =
 private fun HomeArtworkBackground(
     heroArtworkUrl: String?,
     pageArtworkUrls: List<String>,
+    isScrolling: () -> Boolean,
     content: @Composable () -> Unit,
 ) {
     if (rememberDynamicArtworkBackgroundEnabled()) {
         DynamicArtworkBackground(artworkUrl = heroArtworkUrl, content = content)
     } else {
-        ArtworkPage(artworkUrls = pageArtworkUrls, content = content)
+        ArtworkPage(artworkUrls = pageArtworkUrls, isScrolling = isScrolling, content = content)
     }
 }

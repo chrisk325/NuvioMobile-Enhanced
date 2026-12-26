@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalPageScrolling
 import com.nuvio.app.core.ui.awaitPageRest
+import com.nuvio.app.core.ui.heldWhileScrolling
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.cloud.CloudLibraryContentType
@@ -206,14 +207,17 @@ data class AddonArtworkTarget(val type: String, val id: String) {
 /**
  * Addon artwork for several (type, id) pairs at once, keyed by [AddonArtworkTarget.key].
  * One subscription for a whole row, instead of one per card as [rememberAddonArtwork] needs.
+ * Each lookup that comes in redraws the row, so mid-scroll they wait and go in together.
  */
 @Composable
 fun rememberAddonArtworksFor(targets: List<AddonArtworkTarget>): Map<String, AddonArtwork> {
     val keys = remember(targets) { targets.map { it.key } }
-    val flow = remember(keys) {
+    val pageScrolling = LocalPageScrolling.current
+    val flow = remember(keys, pageScrolling) {
         AddonArtworkRepository.artwork
             .map { all -> keys.mapNotNull { key -> all[key]?.let { key to it } }.toMap() }
             .distinctUntilChanged()
+            .heldWhileScrolling(pageScrolling) { shown, _ -> shown == null }
     }
     val artwork by flow.collectAsStateWithLifecycle(
         initialValue = remember(keys) {
@@ -222,7 +226,8 @@ fun rememberAddonArtworksFor(targets: List<AddonArtworkTarget>): Map<String, Add
         },
     )
     val generation by AddonArtworkRepository.generation.collectAsStateWithLifecycle()
-    LaunchedEffect(targets, generation) {
+    LaunchedEffect(targets, generation, pageScrolling) {
+        awaitPageRest(pageScrolling)
         targets.forEach { target -> AddonArtworkRepository.request(target.type, target.id) }
     }
     return artwork
