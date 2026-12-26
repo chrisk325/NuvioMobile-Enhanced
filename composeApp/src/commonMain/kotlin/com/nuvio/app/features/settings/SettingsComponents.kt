@@ -1,6 +1,8 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.core.ui.glass.LightGlassTint
+import com.nuvio.app.core.ui.glass.RaisedGlassTint
+import com.nuvio.app.core.ui.glass.drawRaisedShadow
+import com.nuvio.app.core.ui.glass.raisedGlassTile
 import com.nuvio.app.core.ui.glassPanel
 import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.panelColor
@@ -84,7 +86,7 @@ import nuvio.composeapp.generated.resources.settings_homescreen_visible
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
-private val LightGlassLiftedColor = Color(0xFF5C6470)
+private val LightGlassLiftedColor = Color(0xFF3A3F48)
 
 @Composable
 private fun SettingsCard(
@@ -138,7 +140,7 @@ internal fun Modifier.settingsCardSegment(
     val surfaceColor = when {
         !onLightGlass -> tokens.colors.surface
         isLifted -> LightGlassLiftedColor
-        else -> LightGlassTint
+        else -> RaisedGlassTint
     }
     val borderColor = tokens.colors.borderSubtle
     val borderWidth = tokens.borders.hairline
@@ -169,6 +171,18 @@ internal fun Modifier.settingsCardSegment(
             val top = if (roundTop) 0f else -2 * cornerRadius
             val bottom = if (roundBottom) size.height else size.height + 2 * cornerRadius
             val stroke = borderWidth.toPx()
+            if (onLightGlass && !isLifted) {
+                // Every row draws its own stretch of the shadow around the whole card.
+                val reach = 2 * cornerRadius
+                clipRect(
+                    left = -reach,
+                    top = if (roundTop) -reach else 0f,
+                    right = size.width + reach,
+                    bottom = if (roundBottom) size.height + reach else size.height,
+                ) {
+                    drawRaisedShadow(cornerRadius, top = top, bottom = bottom)
+                }
+            }
             clipRect {
                 drawRoundRect(
                     color = surfaceColor,
@@ -191,11 +205,20 @@ internal fun Modifier.settingsCardSegment(
 @Composable
 internal fun SettingsGroupDivider(isTablet: Boolean) {
     val tokens = MaterialTheme.nuvio
-    HorizontalDivider(
-        modifier = Modifier.padding(start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2),
-        thickness = tokens.borders.hairline,
-        color = tokens.colors.borderSubtle,
-    )
+    val start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2
+    Column(modifier = Modifier.padding(start = start)) {
+        // On glass the line is a groove: a shaded side above the lit one.
+        if (isOnLightGlassPage()) {
+            HorizontalDivider(
+                thickness = tokens.borders.hairline,
+                color = Color.Black.copy(alpha = 0.28f),
+            )
+        }
+        HorizontalDivider(
+            thickness = tokens.borders.hairline,
+            color = tokens.colors.borderSubtle,
+        )
+    }
 }
 
 @Composable
@@ -385,7 +408,15 @@ internal fun SettingsNavigationRow(
         ) {
             if (icon != null || iconPainter != null) {
                 Surface(
-                    modifier = Modifier.size(iconSize),
+                    modifier = Modifier
+                        .size(iconSize)
+                        .then(
+                            if (isOnLightGlassPage()) {
+                                Modifier.raisedGlassTile(RoundedCornerShape(NuvioTokens.Radius.compactCard))
+                            } else {
+                                Modifier
+                            },
+                        ),
                     color = tokens.colors.accent.copy(alpha = tokens.opacity.pressed),
                     shape = tokens.shapes.compactCard,
                 ) {

@@ -221,7 +221,8 @@ private val ReadableTextShadow = Shadow(
 
 private fun TextStyle.shadowed(): TextStyle = copy(shadow = ReadableTextShadow)
 
-private fun Typography.withTextShadow(): Typography = copy(
+/** Lifts text off a picture, whatever is behind it. */
+internal fun Typography.withTextShadow(): Typography = copy(
     displayLarge = displayLarge.shadowed(),
     displayMedium = displayMedium.shadowed(),
     displaySmall = displaySmall.shadowed(),
