@@ -37,7 +37,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -286,6 +288,8 @@ internal fun DetailHeroArtwork(
     panEnabled: Boolean = true,
     /** Whether any of it can be seen; its picture rests while none can. */
     visible: () -> Boolean = { true },
+    /** Told where the picture is, for the glass over it. */
+    frame: HeroArtworkFrame? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val width = maxWidth
@@ -323,6 +327,7 @@ internal fun DetailHeroArtwork(
                 dissolves = true,
                 panEnabled = panEnabled,
                 panRunning = visible,
+                frame = frame,
                 onBackdropLoaded = onBackdropLoaded,
                 onHeroTrailerReady = onHeroTrailerReady,
                 onHeroTrailerEnded = onHeroTrailerEnded,
@@ -356,6 +361,7 @@ private fun HeroArtworkLayers(
     dissolves: Boolean,
     panEnabled: Boolean,
     panRunning: () -> Boolean = { true },
+    frame: HeroArtworkFrame? = null,
     onBackdropLoaded: (Painter, ImageBitmap?) -> Unit,
     onHeroTrailerReady: () -> Unit,
     onHeroTrailerEnded: () -> Unit,
@@ -395,6 +401,15 @@ private fun HeroArtworkLayers(
                         label = "detail_hero_backdrop_dissolve",
                     )
                 }
+                if (frame != null) {
+                    val reveal = remember(backdropFocus, dissolve) {
+                        derivedStateOf { dissolve?.value ?: backdropFocus.revealAlpha }
+                    }
+                    SideEffect {
+                        frame.panBias = panBias
+                        frame.reveal = reveal
+                    }
+                }
                 AsyncImage(
                     model = imageUrl,
                     contentDescription = meta.name,
@@ -408,11 +423,11 @@ private fun HeroArtworkLayers(
                         .heroStretchZoom(stretchPx)
                         .graphicsLayer {
                             alpha = dissolve?.value ?: backdropFocus.revealAlpha
-                            translationY = scrollOffset() * 0.5f
+                            translationY = scrollOffset() * HERO_PARALLAX
                             // bias -1 shows the left edge, 1 the right edge.
                             translationX = if (panBackdrop) -panBias.value * panOverflowPx / 2f else 0f
-                            scaleX = 1.08f
-                            scaleY = 1.08f
+                            scaleX = HERO_PICTURE_SCALE
+                            scaleY = HERO_PICTURE_SCALE
                         },
                     alignment = if (panBackdrop) {
                         Alignment.Center
@@ -456,9 +471,9 @@ private fun HeroArtworkLayers(
                     .heroStretchZoom(stretchPx)
                     .graphicsLayer {
                         alpha = trailerAlpha()
-                        translationY = scrollOffset() * 0.5f
-                        scaleX = 1.08f
-                        scaleY = 1.08f
+                        translationY = scrollOffset() * HERO_PARALLAX
+                        scaleX = HERO_PICTURE_SCALE
+                        scaleY = HERO_PICTURE_SCALE
                     },
                 onReady = onHeroTrailerReady,
                 onEnded = onHeroTrailerEnded,
@@ -532,20 +547,33 @@ private val CinematicHeroShade = Brush.verticalGradient(
     0.00f to Color.Transparent,
     0.38f to Color.Transparent,
     0.58f to Color.Black.copy(alpha = 0.22f),
-    0.78f to Color.Black.copy(alpha = 0.36f),
-    1.00f to Color.Black.copy(alpha = 0.36f),
+    0.78f to Color.Black.copy(alpha = HERO_LOWER_SHADE),
+    1.00f to Color.Black.copy(alpha = HERO_LOWER_SHADE),
 )
+
+internal const val HERO_LOWER_SHADE = 0.36f
+
+/** The picture is a little larger than the hero, for its edges not to show as it moves. */
+internal const val HERO_PICTURE_SCALE = 1.08f
+
+/** The part of the page's scrolling the picture lags behind by. */
+internal const val HERO_PARALLAX = 0.5f
+
+/** The part of its height below which the picture dissolves. */
+internal const val HERO_FADE_START = 0.68f
+
+internal val HeroFadeStops: Array<Pair<Float, Color>> = Array(13) { index ->
+    val t = index / 12f
+    t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t))
+}
 
 /** Lets the picture end in what is below it, only once it is under the panels. */
 internal fun Modifier.dissolveHeroArtwork(): Modifier = graphicsLayer {
     compositingStrategy = CompositingStrategy.Offscreen
 }.drawWithCache {
     val fade = Brush.verticalGradient(
-        colorStops = Array(13) { index ->
-            val t = index / 12f
-            t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t))
-        },
-        startY = size.height * 0.68f,
+        colorStops = HeroFadeStops,
+        startY = size.height * HERO_FADE_START,
         endY = size.height,
     )
     onDrawWithContent {

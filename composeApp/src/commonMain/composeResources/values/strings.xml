@@ -1442,8 +1442,6 @@
     <string name="settings_meta_details_description">Runtime, status, release, language, and related info.</string>
     <string name="settings_meta_icon_action_row">Icon action row</string>
     <string name="settings_meta_icon_action_row_description">Show the actions as icons under the play button instead of behind a menu.</string>
-    <string name="settings_meta_glass_actions">Show Action Buttons</string>
-    <string name="settings_meta_glass_actions_description">On phones, keep download, watched, library and the other buttons open below the play button. When off, they fold into a small “More actions” button.</string>
     <string name="details_action_start_from_beginning">Start from beginning</string>
     <string name="settings_meta_theme_music">Theme Music</string>
     <string name="settings_meta_theme_music_description">Loop a title's theme or soundtrack while its details are open. Trailers with sound wait until it has played once.</string>

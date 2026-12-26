@@ -175,7 +175,7 @@ private fun RatingPillItem(visuals: RatingVisuals, rating: MetaExternalRating) {
 }
 
 /** Fades the pill's ends out where there are more ratings to scroll to. */
-private fun Modifier.ratingsEdgeFade(state: ScrollState): Modifier = this
+internal fun Modifier.ratingsEdgeFade(state: ScrollState): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
