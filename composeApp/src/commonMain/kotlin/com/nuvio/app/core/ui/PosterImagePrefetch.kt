@@ -64,9 +64,15 @@ internal fun PosterRowImagePrefetchEffect(
         SingletonImageLoader.get(platformContext)
     }
 
-    LaunchedEffect(state, platformContext, density, basePosterWidthDp, targets, imageLoader) {
+    val pageScrolling = LocalPageScrolling.current
+
+    LaunchedEffect(state, platformContext, density, basePosterWidthDp, targets, imageLoader, pageScrolling) {
         val enqueued = HashSet<Int>()
-        snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+        // Decoding posters past the edge of every row passed would compete with the scroll, so only
+        // the rows the page comes to rest on load theirs.
+        snapshotFlow {
+            if (pageScrolling()) -1 else state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        }
             .filter { it >= 0 }
             .distinctUntilChanged()
             .collect { lastVisible ->
