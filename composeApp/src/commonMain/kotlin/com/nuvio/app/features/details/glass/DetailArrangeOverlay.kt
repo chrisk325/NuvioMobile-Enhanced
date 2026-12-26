@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -68,7 +69,6 @@ import com.nuvio.app.core.ui.NuvioReorderableItem
 import com.nuvio.app.core.ui.NuvioReorderableLazyColumn
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
-import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.details.MetaScreenSectionKey
@@ -196,7 +196,7 @@ internal fun DetailArrangeOverlay(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .arrangeGlass(backdrop, CircleShape, lifted = 1f)
+                        .arrangeGlass(CircleShape, lifted = 0f)
                         .clickable(role = Role.Button) { close() }
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
@@ -272,7 +272,7 @@ internal fun DetailArrangeOverlay(
                                 .fillMaxWidth()
                                 .heightIn(min = 60.dp)
                                 .clip(ArrangeRowShape)
-                                .arrangeGlass(backdrop, ArrangeRowShape, lifted)
+                                .arrangeGlass(ArrangeRowShape, lifted)
                                 // A tap on a row isn't one outside of them, which would close this.
                                 .pointerInput(Unit) { detectTapGestures { } }
                                 .then(holdDrag)
@@ -393,20 +393,11 @@ private fun ArrangeSectionSwitch(
     }
 }
 
-private fun Modifier.arrangeGlass(
-    backdrop: Backdrop,
-    shape: androidx.compose.foundation.shape.CornerBasedShape,
-    lifted: Float,
-): Modifier = this
-    .liquidGlassSurface(
-        backdrop = backdrop,
-        shape = shape,
-        tint = lerp(DetailGlassTint, Color.White.copy(alpha = 0.24f), lifted),
-        fallback = Color.White.copy(alpha = 0.18f + 0.12f * lifted),
-        blurRadius = DetailGlassBlur,
-        refractionHeight = 14.dp,
-        refractionAmount = 26.dp,
-        effects = detailGlassEffects(),
-    )
+/**
+ * A pane over the page, which is blurred once behind all of them. One that is [lifted] is dense, for the
+ * panes it is dragged over not to show through.
+ */
+private fun Modifier.arrangeGlass(shape: Shape, lifted: Float): Modifier = this
+    .background(lerp(Color.White.copy(alpha = 0.13f), Color(0xFF46505E).copy(alpha = 0.96f), lifted))
     .background(DetailGlassSheen)
     .border(1.dp, DetailGlassEdge, shape)

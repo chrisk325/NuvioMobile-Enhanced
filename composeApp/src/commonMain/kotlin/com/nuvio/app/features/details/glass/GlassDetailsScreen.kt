@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -82,7 +83,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
@@ -101,7 +101,7 @@ import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.TrackingListPickerDialog
-import com.nuvio.app.core.ui.glass.liquidGlassSurface
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
@@ -125,7 +125,6 @@ import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
-import com.nuvio.app.features.details.MetaExternalRating
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.details.MetaScreenSectionItem
@@ -329,8 +328,7 @@ fun GlassDetailsScreen(
     // The page's blocks while they are being arranged.
     var arrangedBlocks by remember(type, id) { mutableStateOf<List<DetailPageBlock>?>(null) }
     val episodeOverlayBackdrop = rememberNuvioBackdrop()
-    val cinematicArtworkBackdrop = rememberNuvioBackdrop()
-    val cinematicContentBackdrop = rememberNuvioBackdrop()
+    val frostBackdrop = rememberNuvioBackdrop()
     var selectedSeasonForActions by remember(type, id) { mutableStateOf<Int?>(null) }
     var selectedSeasonZoomAnchor by remember(type, id) { mutableStateOf<PosterZoomAnchor?>(null) }
     var userRatingSheetRequest by remember(type, id) { mutableStateOf<UserRatingSheetRequest?>(null) }
@@ -1297,6 +1295,8 @@ fun GlassDetailsScreen(
                         .toPx()
                 }
                 val heroHeightPx = remember(meta.id) { mutableIntStateOf(0) }
+                // The play bar is an item of its own between the hero and the sections, on phones.
+                val playBarHeightPx = remember(meta.id) { mutableIntStateOf(0) }
                 // The content of a card only starts to scroll once the card fills the screen.
                 val cardExpandDistance = with(density) { (cinemaCard?.expandDistance ?: 0).toDp() }
                 val detailScrollOffsetPx = remember(listState, heroHeightPx, cinemaCard) {
@@ -1306,7 +1306,8 @@ fun GlassDetailsScreen(
                                 .coerceAtLeast(0)
                                 .toFloat()
                         } else {
-                            heroHeightPx.intValue.toFloat() + listState.firstVisibleItemScrollOffset
+                            val playBarAbove = if (listState.firstVisibleItemIndex > 1) playBarHeightPx.intValue else 0
+                            (heroHeightPx.intValue + playBarAbove + listState.firstVisibleItemScrollOffset).toFloat()
                         }
                     }
                 }
@@ -1314,10 +1315,10 @@ fun GlassDetailsScreen(
                     { detailScrollOffsetPx().toInt() }
                 }
                 val heroArtworkOverlapPx = with(density) { HeroArtworkOverlap.toPx() }
-                // Its picture reaches below the hero, into the item after it, and is gone with that.
+                // Its picture reaches below the hero, into the two items after it, and is gone with those.
                 val heroArtworkScrollPx = remember(detailScrollOffsetPx, heroArtworkOverlapPx) {
                     {
-                        if (listState.firstVisibleItemIndex <= 1) {
+                        if (listState.firstVisibleItemIndex <= 2) {
                             detailScrollOffsetPx()
                         } else {
                             heroHeightPx.intValue + heroArtworkOverlapPx
@@ -1364,6 +1365,11 @@ fun GlassDetailsScreen(
                         imageUrl = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
                     )
+                    // What the panels show: of the same artwork, so the wall stands in until it is there.
+                    val frostedArtwork = rememberFrostedArtwork(
+                        url = backdropUrl.takeIf { cinematicBackground },
+                        enabled = deferredMetaWorkAllowed,
+                    ) ?: cinematicBackdrop
                     val dominantColorEnabled = backgroundMode == MetaScreenBackgroundMode.DominantColor &&
                         !backdropUrl.isNullOrBlank()
                     val extractedDominantColor = rememberArtworkDominantColor(
@@ -1473,8 +1479,7 @@ fun GlassDetailsScreen(
                                             metaScreenSettingsUiState.posterTransitionEnabled && !listedPlaceholderShown,
                                         )
                                     },
-                                )
-                                .then(if (cinematicGlassEnabled) Modifier.nuvioBackdropSource(cinematicContentBackdrop) else Modifier),
+                                ),
                         ) {
                             DetailPageTheme(
                                 artworkUrl = backdropUrl,
@@ -1483,69 +1488,61 @@ fun GlassDetailsScreen(
                                 blursArtwork = cinematicBackground,
                                 onAccentChange = { pageAccent = it },
                                 artwork = cinematicBackdrop,
-                                glassBackdrop = if (cinematicGlassEnabled) cinematicArtworkBackdrop else null,
+                                glassBackdrop = if (cinematicGlassEnabled) frostBackdrop else null,
                                 titleLinks = rememberDetailTitleLinks(meta),
                                 onHoldItem = { heldItem = it },
                                 onHoldPanel = arrangePage,
                             ) {
+                                if (cinematicGlassEnabled) {
+                                    DetailFrostSource(
+                                        backdrop = frostBackdrop,
+                                        frosted = frostedArtwork,
+                                        background = if (dominantColorEnabled) dominantBackdropColor else colorScheme.background,
+                                    )
+                                }
                                 if (useTabletLayout) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .then(if (cinematicGlassEnabled) Modifier.nuvioBackdropSource(cinematicArtworkBackdrop) else Modifier),
-                                    ) {
-                                        TabletDetailBackdrop(
+                                    TabletDetailBackdrop(
+                                        meta = meta,
+                                        cinematic = cinematicBackground,
+                                        backdropImage = cinematicBackdrop,
+                                        scrollOffsetPx = detailScrollOffsetPx,
+                                        heroHeightPx = { heroHeightPx.intValue },
+                                        heroTrailerSourceUrl = heroTrailerSourceUrl,
+                                        heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
+                                        heroTrailerReady = heroTrailerReady,
+                                        heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
+                                        heroTrailerMuted = heroTrailerMuted,
+                                        heroGradientColor = heroGradientColor,
+                                        onBackdropLoaded = onBackdropLoaded,
+                                        onHeroTrailerReady = onHeroTrailerReady,
+                                        onHeroTrailerFinished = onHeroTrailerFinished,
+                                    )
+                                } else when (backgroundMode) {
+                                    MetaScreenBackgroundMode.Normal -> Unit
+                                    MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
+                                        DetailArtworkBackdrop(image = cinematicBackdrop)
+                                        DetailHeroArtwork(
                                             meta = meta,
-                                            cinematic = cinematicBackground,
-                                            backdropImage = cinematicBackdrop,
-                                            scrollOffsetPx = detailScrollOffsetPx,
-                                            heroHeightPx = { heroHeightPx.intValue },
+                                            isTablet = isTablet,
+                                            scrollOffsetPx = heroArtworkScrollPx,
+                                            stretchPx = { heroStretchState.stretchPx },
                                             heroTrailerSourceUrl = heroTrailerSourceUrl,
                                             heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
                                             heroTrailerReady = heroTrailerReady,
                                             heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
                                             heroTrailerMuted = heroTrailerMuted,
-                                            heroGradientColor = heroGradientColor,
                                             onBackdropLoaded = onBackdropLoaded,
                                             onHeroTrailerReady = onHeroTrailerReady,
-                                            onHeroTrailerFinished = onHeroTrailerFinished,
+                                            onHeroTrailerEnded = onHeroTrailerFinished,
+                                            onHeroTrailerError = onHeroTrailerFinished,
+                                            // Behind an overlay it rests, as that would have to blur all of the page anew for it.
+                                            visible = { heroArtworkVisible.value && !overlayOpen },
                                         )
-                                    }
-                                } else when (backgroundMode) {
-                                    MetaScreenBackgroundMode.Normal -> Unit
-                                    MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
-                                        val artworkSource = Modifier.nuvioBackdropSource(cinematicArtworkBackdrop)
-                                        // Without a blur of its own the glass shows what is behind it as it
-                                        // is, so there the picture isn't part of that.
-                                        val blursHero = detailGlassEffects()
-                                        Box(modifier = Modifier.fillMaxSize().then(if (blursHero) artworkSource else Modifier)) {
-                                            DetailArtworkBackdrop(
-                                                image = cinematicBackdrop,
-                                                modifier = if (blursHero) Modifier else artworkSource,
-                                            )
-                                            DetailHeroArtwork(
-                                                meta = meta,
-                                                isTablet = isTablet,
-                                                scrollOffsetPx = heroArtworkScrollPx,
-                                                stretchPx = { heroStretchState.stretchPx },
-                                                heroTrailerSourceUrl = heroTrailerSourceUrl,
-                                                heroTrailerSourceAudioUrl = heroTrailerSourceAudioUrl,
-                                                heroTrailerReady = heroTrailerReady,
-                                                heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
-                                                heroTrailerMuted = heroTrailerMuted,
-                                                onBackdropLoaded = onBackdropLoaded,
-                                                onHeroTrailerReady = onHeroTrailerReady,
-                                                onHeroTrailerEnded = onHeroTrailerFinished,
-                                                onHeroTrailerError = onHeroTrailerFinished,
-                                                visible = { heroArtworkVisible.value },
-                                            )
-                                        }
                                     }
                                     MetaScreenBackgroundMode.DominantColor -> {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .nuvioBackdropSource(cinematicArtworkBackdrop)
                                                 .background(dominantBackdropColor),
                                         )
                                     }
@@ -1633,33 +1630,48 @@ fun GlassDetailsScreen(
                                         }
                                     }
 
+                                    // Always the first thing on the page, whatever order the sections are in.
+                                    if (!useTabletLayout) {
+                                        item(key = "detail-play") {
+                                            Box(modifier = Modifier.onSizeChanged { playBarHeightPx.intValue = it.height }) {
+                                                DetailSectionContainer(
+                                                    horizontalPadding = panelMargin,
+                                                    contentMaxWidth = if (isTablet) contentMaxWidth else Dp.Unspecified,
+                                                    panel = false,
+                                                ) {
+                                                    DetailPlayBar(
+                                                        playLabel = playButtonLabel,
+                                                        playEnabled = isPrimaryPlayEnabled,
+                                                        playInfo = playInfo,
+                                                        ratings = overallRatings,
+                                                        onPlayClick = onPrimaryPlayClick,
+                                                        onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     configuredMetaSectionItems(
                                         settings = pageSettings,
                                         blocks = pageBlocks,
-                                        ratings = overallRatings,
-                                        playInfo = playInfo,
                                         isRatingMapEpisodeWatched = isRatingMapEpisodeWatched,
                                         meta = meta,
                                         isTablet = isTablet,
                                         contentHorizontalPadding = panelMargin,
                                         contentMaxWidth = if (isTablet && !useTabletLayout) contentMaxWidth else Dp.Unspecified,
-                                        playButtonLabel = playButtonLabel,
-                                        isPrimaryPlayEnabled = isPrimaryPlayEnabled,
                                         isSaved = isSaved,
                                         isWatched = isWatched,
-                                        onPrimaryPlayClick = onPrimaryPlayClick,
                                         onDownloadClick = onDownloadClick,
                                         onPlayFromStartClick = onPlayFromStartClick,
                                         onPlayExternallyClick = onPlayExternallyClick,
                                         onShuffleClick = onShuffleClick,
                                         shuffleEnabled = shuffleSettings.enabled,
-                                        onPrimaryPlayLongClick = onPrimaryPlayLongClick,
                                         onSaveClick = toggleSaved,
                                         onSaveLongClick = openLibraryListPicker.takeUnless { usesServerFavorites },
                                         onWatchedClick = toggleWatched,
                                         userRating = titleUserRating,
                                         onRateClick = openTitleRating,
-                                        showManualPlayOption = showManualPlayOption,
                                         preferredEpisodeSeasonNumber = initialSeasonNumber ?: seriesAction?.seasonNumber,
                                         preferredEpisodeNumber = initialEpisodeNumber ?: seriesAction?.episodeNumber,
                                         comments = comments,
@@ -1722,7 +1734,7 @@ fun GlassDetailsScreen(
                                         animatedVisibilityScope = animatedVisibilityScope,
                                         episodeNavigator = episodeNavigator,
                                         listState = listState,
-                                        leadingItemCount = 1,
+                                        leadingItemCount = if (useTabletLayout) 1 else 2,
                                         stickyBackground = heroGradientColor ?: colorScheme.background,
                                     )
 
@@ -1787,7 +1799,7 @@ fun GlassDetailsScreen(
                             headerBackground = null,
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
-                            glassBackdrop = cinematicContentBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
+                            glassBackdrop = frostBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
                             cinemaCard = cinemaCard,
                         )
 
@@ -2501,7 +2513,7 @@ private fun DetailHeaderOverlay(
     headerBackground: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
-    glassBackdrop: Backdrop? = null,
+    glassBackdrop: NuvioBackdrop? = null,
     cinemaCard: CinemaCard? = null,
 ) {
     val fullScreen = cinemaCard == null || cinemaCard.isFullScreen
@@ -2542,15 +2554,7 @@ private fun DetailHeaderOverlay(
                 .clip(CircleShape)
                 .then(
                     if (glassBackdrop != null) {
-                        Modifier.liquidGlassSurface(
-                            backdrop = glassBackdrop,
-                            shape = CircleShape,
-                            tint = Color.Black.copy(alpha = 0.16f),
-                            fallback = Color.Black.copy(alpha = 0.32f),
-                            blurRadius = 18.dp,
-                            refractionHeight = 8.dp,
-                            effects = detailGlassEffects(),
-                        )
+                        Modifier.background(Color.Black.copy(alpha = 0.34f))
                     } else {
                         Modifier
                     },
@@ -2645,30 +2649,23 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
 private fun LazyListScope.configuredMetaSectionItems(
     settings: MetaScreenSettingsUiState,
     blocks: List<DetailPageBlock>,
-    ratings: List<MetaExternalRating>,
-    playInfo: DetailPlayInfo,
     isRatingMapEpisodeWatched: (MetaVideo) -> Boolean,
     meta: MetaDetails,
     isTablet: Boolean,
     contentHorizontalPadding: Dp,
     contentMaxWidth: Dp,
-    playButtonLabel: String,
-    isPrimaryPlayEnabled: Boolean,
     isSaved: Boolean,
     isWatched: Boolean,
-    onPrimaryPlayClick: () -> Unit,
     onDownloadClick: (() -> Unit)?,
     onPlayFromStartClick: (() -> Unit)?,
     onPlayExternallyClick: (() -> Unit)?,
     onShuffleClick: (() -> Unit)?,
     shuffleEnabled: Boolean,
-    onPrimaryPlayLongClick: (() -> Unit)?,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
     onWatchedClick: () -> Unit,
     userRating: Int? = null,
     onRateClick: (() -> Unit)? = null,
-    showManualPlayOption: Boolean,
     preferredEpisodeSeasonNumber: Int?,
     preferredEpisodeNumber: Int?,
     comments: List<TraktCommentReview>,
@@ -2700,7 +2697,6 @@ private fun LazyListScope.configuredMetaSectionItems(
     leadingItemCount: Int = 0,
     stickyBackground: Color = Color.Unspecified,
 ) {
-    val actionsShown = blocks.any { block -> block.sections.any { it.key == MetaScreenSectionKey.ACTIONS } }
     var emittedItemCount = 0
 
     fun addBlockItem(block: DetailPageBlock) {
@@ -2715,30 +2711,22 @@ private fun LazyListScope.configuredMetaSectionItems(
                 DetailBlockContent(
                     settings = settings,
                     sections = block.sections,
-                    ratings = ratings,
-                    showRatingsInOverview = !actionsShown,
-                    playInfo = playInfo,
                     isRatingMapEpisodeWatched = isRatingMapEpisodeWatched,
                     meta = meta,
                     isTablet = isTablet,
                     horizontalScrollPadding = DetailPanelPadding,
-                    playButtonLabel = playButtonLabel,
-                    isPrimaryPlayEnabled = isPrimaryPlayEnabled,
                     isSaved = isSaved,
                     isWatched = isWatched,
-                    onPrimaryPlayClick = onPrimaryPlayClick,
                     onDownloadClick = onDownloadClick,
                     onPlayFromStartClick = onPlayFromStartClick,
                     onPlayExternallyClick = onPlayExternallyClick,
                     onShuffleClick = onShuffleClick,
                     shuffleEnabled = shuffleEnabled,
-                    onPrimaryPlayLongClick = onPrimaryPlayLongClick,
                     onSaveClick = onSaveClick,
                     onSaveLongClick = onSaveLongClick,
                     onWatchedClick = onWatchedClick,
                     userRating = userRating,
                     onRateClick = onRateClick,
-                    showManualPlayOption = showManualPlayOption,
                     preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
                     preferredEpisodeNumber = preferredEpisodeNumber,
                     comments = comments,
@@ -2840,30 +2828,22 @@ private fun DetailSectionContainer(
 private fun DetailBlockContent(
     settings: MetaScreenSettingsUiState,
     sections: List<MetaScreenSectionItem>,
-    ratings: List<MetaExternalRating>,
-    showRatingsInOverview: Boolean,
-    playInfo: DetailPlayInfo,
     isRatingMapEpisodeWatched: (MetaVideo) -> Boolean,
     meta: MetaDetails,
     isTablet: Boolean,
     horizontalScrollPadding: Dp,
-    playButtonLabel: String,
-    isPrimaryPlayEnabled: Boolean,
     isSaved: Boolean,
     isWatched: Boolean,
-    onPrimaryPlayClick: () -> Unit,
     onDownloadClick: (() -> Unit)?,
     onPlayFromStartClick: (() -> Unit)?,
     onPlayExternallyClick: (() -> Unit)?,
     onShuffleClick: (() -> Unit)?,
     shuffleEnabled: Boolean,
-    onPrimaryPlayLongClick: (() -> Unit)?,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
     onWatchedClick: () -> Unit,
     userRating: Int? = null,
     onRateClick: (() -> Unit)? = null,
-    showManualPlayOption: Boolean,
     preferredEpisodeSeasonNumber: Int?,
     preferredEpisodeNumber: Int?,
     comments: List<TraktCommentReview>,
@@ -2896,17 +2876,11 @@ private fun DetailBlockContent(
         when (key) {
             MetaScreenSectionKey.ACTIONS -> {
                 DetailActions(
-                    playLabel = playButtonLabel,
-                    playEnabled = isPrimaryPlayEnabled,
-                    playInfo = playInfo,
-                    ratings = ratings,
                     isSaved = isSaved,
                     isWatched = isWatched,
                     isTablet = isTablet,
                     shuffleEnabled = shuffleEnabled,
-                    onPlayClick = onPrimaryPlayClick,
                     onDownloadClick = onDownloadClick,
-                    onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
                     onShuffleClick = onShuffleClick,
                     onWatchedClick = onWatchedClick,
                     onSaveClick = onSaveClick,
@@ -2920,10 +2894,7 @@ private fun DetailBlockContent(
                 )
             }
             MetaScreenSectionKey.OVERVIEW -> {
-                DetailMetaInfo(
-                    meta = meta,
-                    ratings = if (showRatingsInOverview) ratings else emptyList(),
-                )
+                DetailMetaInfo(meta = meta)
             }
             MetaScreenSectionKey.PRODUCTION -> {
                 DetailProductionSection(meta = meta, showHeader = showHeader, onCompanyClick = onCompanyClick)

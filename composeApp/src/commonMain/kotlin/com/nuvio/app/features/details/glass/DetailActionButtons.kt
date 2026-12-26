@@ -96,27 +96,44 @@ data class DetailPlayInfo(
     val progress: Float? = null,
 )
 
+/** The play panel with the ratings below it, which a phone's page always starts with. */
+@Composable
+internal fun DetailPlayBar(
+    playLabel: String,
+    playEnabled: Boolean,
+    playInfo: DetailPlayInfo,
+    ratings: List<MetaExternalRating>,
+    onPlayClick: () -> Unit,
+    onPlayLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        PlayPanel(
+            playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
+            playEnabled = playEnabled,
+            info = playInfo,
+            onPlayClick = onPlayClick,
+            onPlayLongClick = onPlayLongClick,
+        )
+        DetailRatingsPill(ratings = ratings, topSpacing = DetailActionsGap)
+    }
+}
+
 /**
- * What can be done with the title, for a phone's page: the play panel, the ratings, the user's own
- * rating, and a dock with the other actions.
+ * What else can be done with the title, for a phone's page: the user's own rating, and a dock with the
+ * other actions.
  */
 @Composable
 fun DetailActions(
-    playLabel: String,
-    playEnabled: Boolean,
     isSaved: Boolean,
     isWatched: Boolean,
     isTablet: Boolean,
     shuffleEnabled: Boolean,
-    onPlayClick: () -> Unit,
-    onPlayLongClick: (() -> Unit)?,
     onShuffleClick: (() -> Unit)?,
     onWatchedClick: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    playInfo: DetailPlayInfo = DetailPlayInfo(),
-    ratings: List<MetaExternalRating> = emptyList(),
     onDownloadClick: (() -> Unit)? = null,
     onPlayFromStartClick: (() -> Unit)? = null,
     onPlayExternallyClick: (() -> Unit)? = null,
@@ -138,22 +155,11 @@ fun DetailActions(
         onPlayFromStartClick = onPlayFromStartClick,
         onPlayExternallyClick = onPlayExternallyClick,
     )
-    Column(modifier = modifier.fillMaxWidth()) {
-        PlayPanel(
-            playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
-            playEnabled = playEnabled,
-            info = playInfo,
-            onPlayClick = onPlayClick,
-            onPlayLongClick = onPlayLongClick,
-        )
-        DetailRatingsPill(ratings = ratings, topSpacing = DetailActionsGap)
-        onRateClick?.let { rate ->
-            UserRatingPill(
-                rating = userRating,
-                onClick = rate,
-                modifier = Modifier.padding(top = DetailActionsGap),
-            )
-        }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(DetailActionsGap),
+    ) {
+        onRateClick?.let { rate -> UserRatingPill(rating = userRating, onClick = rate) }
         ActionDock(
             actions = actionSet.icons,
             expanded = actionsExpanded,
@@ -165,7 +171,7 @@ fun DetailActions(
     }
 }
 
-/** The room between the play panel, the ratings and the dock. */
+/** The room between the play panel and the ratings, and between the user's own and the dock. */
 internal val DetailActionsGap = 10.dp
 
 /** What plays, how much of it is left, and along the panel's lower edge how much was watched. */
@@ -288,7 +294,7 @@ private fun ActionDock(
     }
     AnimatedContent(
         targetState = expanded,
-        modifier = Modifier.padding(top = DetailActionsGap).fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         transitionSpec = {
             fadeIn(NuvioMotion.standard()) togetherWith fadeOut(NuvioMotion.exit()) using
                 SizeTransform(clip = false) { _, _ -> NuvioMotion.standard() }

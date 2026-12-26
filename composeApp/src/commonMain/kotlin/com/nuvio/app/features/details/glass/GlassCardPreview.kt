@@ -39,8 +39,6 @@ import com.nuvio.app.core.cache.rememberPosterImageLoader
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.accentBrush
-import com.nuvio.app.core.ui.glass.NuvioBackdrop
-import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
@@ -114,6 +112,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
     )
     val artworkBackdrop = rememberNuvioBackdrop()
     val glassBackdrop = artworkBackdrop.takeIf { cinematic || dominantColorEnabled }
+    val frostedArtwork = rememberFrostedArtwork(backdropUrl.takeIf { cinematic }) ?: cinematicBackdrop
 
     DetailPageTheme(
         artworkUrl = backdropUrl,
@@ -127,6 +126,9 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                 .clipToBounds()
                 .background(pageColor),
         ) {
+            if (glassBackdrop != null) {
+                DetailFrostSource(backdrop = glassBackdrop, frosted = frostedArtwork, background = pageColor)
+            }
             // The same measures as the page takes.
             val screenHeight = maxHeight - overscanBottom
             if (minOf(maxWidth, screenHeight) >= 600.dp) {
@@ -137,7 +139,6 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                     ratings = ratings,
                     cinematic = cinematic,
                     cinematicBackdrop = cinematicBackdrop,
-                    glassBackdrop = glassBackdrop,
                     heroGradientColor = heroGradientColor,
                     viewportHeight = screenHeight,
                     landscape = maxWidth > screenHeight,
@@ -158,14 +159,8 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                     label = "cinema_preview_poster",
                 )
                 if (cinematic) {
-                    val artworkSource = Modifier.nuvioBackdropSource(artworkBackdrop)
-                    val blursHero = detailGlassEffects()
-                    Box(Modifier.fillMaxSize().then(if (blursHero) artworkSource else Modifier)) {
-                        DetailArtworkBackdrop(
-                            image = cinematicBackdrop,
-                            background = backgroundColor,
-                            modifier = if (blursHero) Modifier else artworkSource,
-                        )
+                    Box(Modifier.fillMaxSize()) {
+                        DetailArtworkBackdrop(image = cinematicBackdrop, background = backgroundColor)
                         PosterStandIn(
                             poster = preview.poster,
                             modifier = Modifier
@@ -182,8 +177,6 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                             panEnabled = false,
                         )
                     }
-                } else if (dominantColorEnabled) {
-                    Box(Modifier.fillMaxSize().nuvioBackdropSource(artworkBackdrop).background(pageColor))
                 }
                 if (settings.backgroundMode.usesBackdropBackground && !cinematic) {
                     HeroBlendBand(color = pageColor, heroHeight = heroHeight)
@@ -289,14 +282,12 @@ private fun PreviewSections(
             .map { it.key }
             .takeWhile { it == MetaScreenSectionKey.ACTIONS || it == MetaScreenSectionKey.OVERVIEW }
     }
-    // Wherever the actions are on the page, the ratings are with them.
-    val actionsShown = settings.items.any { it.enabled && it.key == MetaScreenSectionKey.ACTIONS }
     Column(modifier = modifier) {
+        PreviewPlayBar(metaId = meta.id, ratings = ratings)
+        Spacer(Modifier.height(DetailPanelGap))
         sections.forEach { section ->
             if (section == MetaScreenSectionKey.ACTIONS) {
                 PreviewActions(
-                    metaId = meta.id,
-                    ratings = ratings,
                     dockShown = settings.iconActionRow,
                     isTablet = isTablet,
                     canRate = canRate,
@@ -304,10 +295,7 @@ private fun PreviewSections(
             } else {
                 DetailGlassPanel {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        DetailMetaInfo(
-                            meta = meta,
-                            ratings = if (actionsShown) emptyList() else ratings,
-                        )
+                        DetailMetaInfo(meta = meta)
                         if (meta.description.isNullOrBlank()) PreviewTextLines()
                     }
                 }
@@ -317,15 +305,9 @@ private fun PreviewSections(
     }
 }
 
-/** The page's play panel, ratings, own rating and dock, with quiet shapes for what can be played and done. */
+/** The page's play panel and ratings, with a quiet shape for what can be played. */
 @Composable
-private fun PreviewActions(
-    metaId: String,
-    ratings: List<MetaExternalRating>,
-    dockShown: Boolean,
-    isTablet: Boolean,
-    canRate: Boolean,
-) {
+private fun PreviewPlayBar(metaId: String, ratings: List<MetaExternalRating>) {
     val color = MaterialTheme.nuvio.colors.skeleton
     val progress = rememberWatchedFraction(metaId)
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -349,10 +331,20 @@ private fun PreviewActions(
             }
         }
         DetailRatingsPill(ratings = ratings, topSpacing = DetailActionsGap)
+    }
+}
+
+/** The page's own rating and dock, with quiet shapes for what can be done. */
+@Composable
+private fun PreviewActions(dockShown: Boolean, isTablet: Boolean, canRate: Boolean) {
+    val color = MaterialTheme.nuvio.colors.skeleton
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(DetailActionsGap),
+    ) {
         if (canRate) {
             Row(
                 modifier = Modifier
-                    .padding(top = DetailActionsGap)
                     .fillMaxWidth()
                     .height(RatingsPillHeight)
                     .detailGlassSurface(shape = CircleShape)
@@ -368,7 +360,6 @@ private fun PreviewActions(
             val iconSize = if (isTablet) 52.dp else 48.dp
             Column(
                 modifier = Modifier
-                    .padding(top = DetailActionsGap)
                     .fillMaxWidth()
                     .detailGlassSurface()
                     .padding(vertical = 8.dp),
@@ -385,7 +376,6 @@ private fun PreviewActions(
         } else {
             Box(
                 modifier = Modifier
-                    .padding(top = DetailActionsGap)
                     .align(Alignment.CenterHorizontally)
                     .size(width = 140.dp, height = CollapsedDockHeight)
                     .detailGlassSurface(shape = CircleShape),
@@ -430,7 +420,6 @@ private fun TabletCardPreview(
     ratings: List<MetaExternalRating>,
     cinematic: Boolean,
     cinematicBackdrop: ImageBitmap?,
-    glassBackdrop: NuvioBackdrop?,
     heroGradientColor: Color?,
     viewportHeight: Dp,
     landscape: Boolean,
@@ -448,11 +437,7 @@ private fun TabletCardPreview(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (glassBackdrop != null) Modifier.nuvioBackdropSource(glassBackdrop) else Modifier),
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             PosterStandIn(poster = poster, modifier = Modifier.fillMaxSize())
             Box(
                 modifier = Modifier

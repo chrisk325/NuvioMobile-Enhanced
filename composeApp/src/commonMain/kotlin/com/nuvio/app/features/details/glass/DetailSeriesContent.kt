@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import co.touchlab.kermit.Logger
 import coil3.compose.AsyncImage
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.format.formatCompactReleaseDate
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
@@ -74,12 +74,9 @@ import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.ui.NuvioAnimatedWatchedBadge
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioProgressBar
-import com.nuvio.app.core.ui.glass.GlassFrost
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
-import com.nuvio.app.core.ui.glass.ambientLiquidGlass
-import com.nuvio.app.core.ui.glass.liquidGlassSurface
-import com.nuvio.app.core.ui.glass.nuvioBackdropSource
-import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.staticBackdropGlass
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterCardClickable
@@ -685,11 +682,7 @@ private fun SeasonTextChipScrollRow(
                     .clip(RoundedCornerShape(sizing.seasonChipRadius))
                     .then(
                         if (isSelected) {
-                            Modifier.ambientLiquidGlass(
-                                shape = RoundedCornerShape(sizing.seasonChipRadius),
-                                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.26f),
-                                fallback = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.26f),
-                            )
+                            Modifier.background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.26f))
                         } else {
                             Modifier.background(Color.Transparent)
                         },
@@ -1042,10 +1035,7 @@ private fun EpisodeStillCard(
     val radius = maxOf(cornerRadius, EpisodeStillMinRadius)
     val stillShape = RoundedCornerShape(radius)
     val infoShape = RoundedCornerShape(EpisodeInfoRadius)
-    val stillBackdrop = rememberNuvioBackdrop()
-    // The still and, where that ends, the page: blurred as one, there is no edge between them.
-    val pageBackdrop = LocalLiquidGlassBackdrop.current
-    val behindInfo = if (pageBackdrop != null) rememberCombinedBackdrop(pageBackdrop, stillBackdrop) else stillBackdrop
+    val pageBackdrop = LocalLiquidGlassBackdrop.current as? NuvioBackdrop
     val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier.posterCardClickable(
@@ -1059,7 +1049,6 @@ private fun EpisodeStillCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(stillHeight)
-                .nuvioBackdropSource(stillBackdrop)
                 .clip(stillShape)
                 .background(colorScheme.onBackground.copy(alpha = 0.10f)),
         ) {
@@ -1102,32 +1091,23 @@ private fun EpisodeStillCard(
             modifier = Modifier
                 .padding(start = 14.dp, end = 14.dp, top = stillHeight - EpisodeInfoOverlap)
                 .fillMaxWidth()
-                .clip(infoShape)
                 .then(
-                    if (detailGlassEffects()) {
-                        Modifier.liquidGlassSurface(
-                            backdrop = behindInfo,
-                            shape = infoShape,
-                            tint = Color.Transparent,
-                            fallback = colorScheme.background,
-                            blurRadius = EpisodeInfoBlur,
-                            refractionHeight = 14.dp,
-                            refractionAmount = 26.dp,
-                            effects = true,
-                            frost = EpisodeInfoFrost,
-                        )
-                    } else {
-                        // Without a blur the page's own is all there is to show; it also hides the still's
-                        // lower edge, which would end under the text.
-                        Modifier.ambientLiquidGlass(
+                    // Also hides the still's lower edge, which would end under the text.
+                    if (pageBackdrop != null) {
+                        Modifier.staticBackdropGlass(
+                            backdrop = pageBackdrop,
                             shape = infoShape,
                             tint = Color.White.copy(alpha = 0.08f),
-                            fallback = lerp(colorScheme.background, Color.White, 0.14f),
-                            staticFromBackdrop = true,
-                            effects = false,
                         )
+                    } else {
+                        Modifier
+                            .clip(infoShape)
+                            .background(lerp(colorScheme.background, Color.White, 0.14f))
                     },
                 )
+                .episodeFrost(imageUrl)
+                // The text is not drawn anew as the row moves.
+                .graphicsLayer { }
                 .background(DetailGlassSheen)
                 .border(width = 1.dp, brush = DetailGlassEdge, shape = infoShape)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1205,11 +1185,6 @@ private fun EpisodeStillCard(
 private val EpisodeStillMinRadius = 24.dp
 
 private val EpisodeInfoRadius = 22.dp
-
-private val EpisodeInfoBlur = 44.dp
-
-/** Milky, as a still can be of any brightness right behind the text. */
-private val EpisodeInfoFrost = GlassFrost(brightness = -0.08f, contrast = 0.52f, saturation = 2.1f)
 
 /** How far the pane of glass reaches over the still. */
 private val EpisodeInfoOverlap = 54.dp
@@ -1549,12 +1524,7 @@ private fun EpisodeListCard(
             .fillMaxWidth()
             .height(sizing.cardHeight)
             .clip(cardShape)
-            .ambientLiquidGlass(
-                shape = cardShape,
-                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.11f),
-                fallback = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.11f),
-                blurRadius = 18.dp,
-            )
+            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.11f))
             .border(
                 width = 1.dp,
                 color = Color.White.copy(alpha = 0.1f),
