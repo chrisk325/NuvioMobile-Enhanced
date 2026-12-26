@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import com.nuvio.app.core.ui.background.withTextShadow
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
@@ -204,6 +205,20 @@ internal fun SoftArtworkPage(
     }
 }
 
+/** A [SoftArtworkPage], or the plain page where the user has chosen a background image for the app. */
+@Composable
+internal fun GlassArtworkPage(
+    artworkUrl: String?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (LocalAppBackgroundActive.current) {
+        Box(modifier = modifier.fillMaxSize()) { content() }
+    } else {
+        SoftArtworkPage(artworkUrl = artworkUrl, modifier = modifier, content = content)
+    }
+}
+
 /** Whether the surfaces of the page around are panes of light glass, as on a [SoftArtworkPage]. */
 @Composable
 internal fun isOnLightGlassPage(): Boolean = LocalArtworkPage.current?.soft == true
@@ -345,6 +360,14 @@ internal fun Modifier.artworkPageCover(fallback: Color): Modifier {
     if (page.soft) return backdropSlice(page.backdrop)
     return backdropSlice(page.backdrop).liquidGlassBlur(page.backdrop, ArtworkPageBlur)
 }
+
+/**
+ * The page's own background again, for a part of the page that is a backdrop of its own: glass over it
+ * then has the artwork behind the content too. Outside a [SoftArtworkPage] it is plain [color].
+ */
+@Composable
+internal fun Modifier.pageBackground(color: Color): Modifier =
+    if (isOnLightGlassPage()) artworkPageCover(color) else background(color)
 
 /** Softens the edge where a list scrolls out beneath the pinned controls above it. */
 @Composable

@@ -47,6 +47,7 @@ import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioAnimateItem
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.core.ui.pageBackground
 import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.settings.DownloadsSettingsScreen
@@ -156,7 +157,7 @@ fun DownloadsScreen(
                     if (anchor != null) {
                         Modifier
                             .nuvioBackdropSource(actionsBackdrop)
-                            .background(tokens.colors.background)
+                            .pageBackground(tokens.colors.background)
                     } else {
                         Modifier
                     },

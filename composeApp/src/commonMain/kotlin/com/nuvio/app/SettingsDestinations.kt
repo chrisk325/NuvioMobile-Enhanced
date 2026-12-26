@@ -88,22 +88,24 @@ internal fun CollectionsDestination(
     newCollectionTitle: String,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
-    CollectionManagementScreen(
-        onBack = onBack,
-        onNavigateToEditor = { collectionId ->
-            val editorTitle = collectionId
-                ?.let { id ->
-                    CollectionRepository.collections.value.firstOrNull { it.id == id }?.title
-                }
-                .orEmpty()
-            navController.navigate(
-                CollectionEditorRoute(
-                    collectionId = collectionId,
-                    title = editorTitle.ifBlank { newCollectionTitle },
-                ),
-            )
-        },
-    )
+    SettingsGlassPage {
+        CollectionManagementScreen(
+            onBack = onBack,
+            onNavigateToEditor = { collectionId ->
+                val editorTitle = collectionId
+                    ?.let { id ->
+                        CollectionRepository.collections.value.firstOrNull { it.id == id }?.title
+                    }
+                    .orEmpty()
+                navController.navigate(
+                    CollectionEditorRoute(
+                        collectionId = collectionId,
+                        title = editorTitle.ifBlank { newCollectionTitle },
+                    ),
+                )
+            },
+        )
+    }
 }
 
 @Composable
@@ -113,24 +115,26 @@ internal fun CollectionEditorDestination(
     useNativeNavigation: Boolean,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
-    CollectionEditorScreen(
-        collectionId = route.collectionId,
-        onBack = onBack,
-        initialPage = if (useNativeNavigation) CollectionEditorPage.Root else null,
-        onNavigateToPage = if (useNativeNavigation) {
-            { page, title ->
-                navController.navigate(
-                    CollectionEditorPageRoute(
-                        collectionId = route.collectionId,
-                        pageName = page.name,
-                        title = title,
-                    ),
-                )
-            }
-        } else {
-            null
-        },
-    )
+    SettingsGlassPage {
+        CollectionEditorScreen(
+            collectionId = route.collectionId,
+            onBack = onBack,
+            initialPage = if (useNativeNavigation) CollectionEditorPage.Root else null,
+            onNavigateToPage = if (useNativeNavigation) {
+                { page, title ->
+                    navController.navigate(
+                        CollectionEditorPageRoute(
+                            collectionId = route.collectionId,
+                            pageName = page.name,
+                            title = title,
+                        ),
+                    )
+                }
+            } else {
+                null
+            },
+        )
+    }
 }
 
 @Composable
@@ -146,21 +150,23 @@ internal fun CollectionEditorPageDestination(
         LaunchedEffect(route) { onBack() }
         return
     }
-    CollectionEditorScreen(
-        collectionId = route.collectionId,
-        initialPage = page,
-        initializeRepository = false,
-        onBack = onBack,
-        onNavigateToPage = { nextPage, title ->
-            navController.navigate(
-                CollectionEditorPageRoute(
-                    collectionId = route.collectionId,
-                    pageName = nextPage.name,
-                    title = title,
-                ),
-            )
-        },
-    )
+    SettingsGlassPage {
+        CollectionEditorScreen(
+            collectionId = route.collectionId,
+            initialPage = page,
+            initializeRepository = false,
+            onBack = onBack,
+            onNavigateToPage = { nextPage, title ->
+                navController.navigate(
+                    CollectionEditorPageRoute(
+                        collectionId = route.collectionId,
+                        pageName = nextPage.name,
+                        title = title,
+                    ),
+                )
+            },
+        )
+    }
 }
 
 @Composable

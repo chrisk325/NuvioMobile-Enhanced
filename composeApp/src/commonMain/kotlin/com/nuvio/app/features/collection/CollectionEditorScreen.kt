@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -69,6 +70,9 @@ import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.artworkPageCover
+import com.nuvio.app.core.ui.isOnLightGlassPage
+import com.nuvio.app.core.ui.panelColor
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
@@ -460,14 +464,7 @@ fun CollectionEditorScreen(
             }
         }
 
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-            tonalElevation = 6.dp,
-            shadowElevation = 10.dp,
-        ) {
+        EditorActionBar(modifier = Modifier.align(Alignment.BottomCenter)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -490,6 +487,25 @@ fun CollectionEditorScreen(
             }
         }
     }
+}
+
+/** The bar pinned to the bottom of an editor page; on glass it is the page's own blurred artwork. */
+@Composable
+private fun EditorActionBar(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val background = MaterialTheme.colorScheme.background
+    val onGlass = isOnLightGlassPage()
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onGlass) Modifier.artworkPageCover(background) else Modifier),
+        color = if (onGlass) Color.Transparent else background.copy(alpha = 0.96f),
+        tonalElevation = if (onGlass) 0.dp else 6.dp,
+        shadowElevation = if (onGlass) 0.dp else 10.dp,
+        content = content,
+    )
 }
 
 @Composable
@@ -519,9 +535,10 @@ private fun FolderReorderableList(
                 val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
 
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    // On glass the card inside is all there is to see; a shadow would show through it.
+                    color = panelColor(MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.extraLarge,
-                    shadowElevation = elevation,
+                    shadowElevation = if (isOnLightGlassPage()) 0.dp else elevation,
                 ) {
                     FolderListItem(
                         folder = folder,
@@ -918,14 +935,7 @@ private fun FolderEditorPage(
             }
         }
 
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-            tonalElevation = 6.dp,
-            shadowElevation = 10.dp,
-        ) {
+        EditorActionBar(modifier = Modifier.align(Alignment.BottomCenter)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1600,14 +1610,7 @@ private fun TmdbSourcePickerScreen(
         }
 
         if (state.tmdbBuilderMode != TmdbBuilderMode.PRESETS) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-                color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-                tonalElevation = 6.dp,
-                shadowElevation = 10.dp,
-            ) {
+            EditorActionBar(modifier = Modifier.align(Alignment.BottomCenter)) {
                 PickerActionBar(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1791,14 +1794,7 @@ private fun TraktSourcePickerScreen(
             }
         }
 
-        Surface(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-            tonalElevation = 6.dp,
-            shadowElevation = 10.dp,
-        ) {
+        EditorActionBar(modifier = Modifier.align(Alignment.BottomCenter)) {
             PickerActionBar(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2096,7 +2092,6 @@ private fun GenrePickerSheet(
     NuvioModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         LazyColumn(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),

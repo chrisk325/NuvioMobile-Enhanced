@@ -58,6 +58,8 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.isOnLightGlassPage
+import com.nuvio.app.core.ui.panelColor
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -254,9 +256,10 @@ private fun CollectionReorderableList(
                 val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
 
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    // On glass the card inside is all there is to see; a shadow would show through it.
+                    color = panelColor(MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.extraLarge,
-                    shadowElevation = elevation,
+                    shadowElevation = if (isOnLightGlassPage()) 0.dp else elevation,
                 ) {
                     CollectionListItem(
                         collection = collection,

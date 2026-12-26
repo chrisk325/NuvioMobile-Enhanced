@@ -36,6 +36,10 @@ data class MetaPreview(
 
 fun MetaPreview.stableKey(): String = "$type:$id"
 
+/** The picture a page of titles is laid over: the title's own poster rather than one with ratings drawn on it. */
+internal fun MetaPreview.pageArtworkUrl(): String? =
+    listOf(rawPosterUrl, poster, banner).firstOrNull { !it.isNullOrBlank() }
+
 enum class PosterShape {
     Poster,
     Square,

@@ -13,8 +13,10 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 
-import com.nuvio.app.core.ui.background.appBackgroundCover
-import androidx.compose.foundation.background
+import com.nuvio.app.core.ui.GlassArtworkPage
+import com.nuvio.app.core.ui.artworkPageCover
+import com.nuvio.app.core.ui.isOnLightGlassPage
+import com.nuvio.app.core.ui.pageBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +51,7 @@ import com.nuvio.app.core.poster.rememberAddonArtwork
 import com.nuvio.app.core.poster.withAddonArtwork
 import com.nuvio.app.core.poster.artworkLookupId
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -83,7 +86,9 @@ import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.components.PosterGridTile
+import com.nuvio.app.features.home.pageArtworkUrl
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.SmokedGlassTint
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.glass.lightGlassPane
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
@@ -97,6 +102,7 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -156,6 +162,15 @@ fun CatalogScreen(
         )
     }
 
+    // Kept while the page is open, so a refresh or a new order doesn't change what it lies over.
+    var pageArtwork by rememberSaveable(target) { mutableStateOf<String?>(null) }
+    LaunchedEffect(target) {
+        if (pageArtwork != null) return@LaunchedEffect
+        // Loading has begun above, so these are not the titles of the catalog that was open before.
+        val loaded = CatalogRepository.uiState.first { !it.isLoading && it.items.isNotEmpty() }
+        pageArtwork = loaded.items.firstNotNullOfOrNull { it.pageArtworkUrl() }
+    }
+
     LaunchedEffect(gridState, target, homeCatalogSettingsUiState.hideUnreleasedContent) {
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
             .distinctUntilChanged()
@@ -207,11 +222,8 @@ fun CatalogScreen(
         }
     }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
+    GlassArtworkPage(artworkUrl = pageArtwork, modifier = modifier) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val columns = remember(maxWidth, posterCardStyle.catalogLandscapeModeEnabled) {
             landscapeAwareGridColumns(
                 columns = catalogGridColumnsForWidth(maxWidth),
@@ -234,7 +246,15 @@ fun CatalogScreen(
                 state = gridState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (headerGlass) Modifier.nuvioBackdropSource(headerBackdrop) else Modifier),
+                    .then(
+                        if (headerGlass) {
+                            Modifier
+                                .nuvioBackdropSource(headerBackdrop)
+                                .pageBackground(MaterialTheme.colorScheme.background)
+                        } else {
+                            Modifier
+                        },
+                    ),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() } + 12.dp,
@@ -330,6 +350,7 @@ fun CatalogScreen(
             )
         }
     }
+    }
 }
 
 /** Swiping through the cards of a catalog's titles loads its next page, as scrolling the grid does. */
@@ -368,13 +389,17 @@ private fun CatalogHeader(
                     Modifier.liquidGlassSurface(
                         backdrop = glassBackdrop,
                         shape = RectangleShape,
-                        tint = MaterialTheme.colorScheme.background.copy(alpha = 0.6f),
+                        tint = if (isOnLightGlassPage()) {
+                            SmokedGlassTint
+                        } else {
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.6f)
+                        },
                         fallback = MaterialTheme.colorScheme.background,
                         blurRadius = 28.dp,
                         withHighlight = false,
                     )
                 } else {
-                    Modifier.appBackgroundCover(MaterialTheme.colorScheme.background)
+                    Modifier.artworkPageCover(MaterialTheme.colorScheme.background)
                 },
             )
             .padding(horizontal = 16.dp)
