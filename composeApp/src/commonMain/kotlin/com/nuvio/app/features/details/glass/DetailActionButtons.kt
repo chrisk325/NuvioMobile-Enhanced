@@ -206,6 +206,7 @@ private fun PlayPanel(
         modifier = Modifier
             .fillMaxWidth()
             .detailGlassSurface()
+            .then(if (playEnabled) Modifier.accentGlow() else Modifier)
             .combinedClickable(
                 enabled = playEnabled,
                 role = Role.Button,
@@ -224,7 +225,7 @@ private fun PlayPanel(
                     .clip(CircleShape)
                     .then(
                         if (playEnabled) {
-                            Modifier.background(MaterialTheme.themePalette.accentBrush())
+                            Modifier.background(accentFadeBrush())
                         } else {
                             Modifier.background(colorScheme.onSurface.copy(alpha = 0.10f))
                         },
@@ -285,7 +286,7 @@ private fun PlayPanel(
                     .padding(horizontal = 14.dp),
                 height = 5.dp,
                 trackColor = Color.White.copy(alpha = 0.45f),
-                fillColor = MaterialTheme.nuvio.colors.accent,
+                fillBrush = accentProgressBrush(),
             )
         }
     }

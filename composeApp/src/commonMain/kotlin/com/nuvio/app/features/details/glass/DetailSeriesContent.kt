@@ -1069,7 +1069,7 @@ private fun EpisodeStillCard(
                     modifier = Modifier.align(Alignment.TopStart),
                     height = 5.dp,
                     trackColor = Color.White.copy(alpha = 0.55f),
-                    fillColor = MaterialTheme.nuvio.colors.accent,
+                    fillBrush = accentProgressBrush(),
                 )
             }
         }

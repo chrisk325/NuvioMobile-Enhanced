@@ -16,62 +16,53 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.kyant.backdrop.Backdrop
-import com.nuvio.app.core.ui.ArtworkTint
 import com.nuvio.app.core.ui.LocalNuvioThemeTokens
 import com.nuvio.app.core.ui.LocalThemePalette
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.rememberArtworkTint
 import com.nuvio.app.core.ui.themePalette
 import kotlin.math.pow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * What everything on a title's page shares. Its accent is taken from the title's artwork, and the greys that
+ * What everything on a title's page shares. Its accent is taken from the title's poster, and the greys that
  * are made for a near-black page are off-white, to be readable on light glass.
  */
 @Composable
 internal fun DetailPageTheme(
+    posterUrl: String?,
+    /** What the accent is taken from for a title without a poster, or with a grey one. */
     artworkUrl: String?,
     glassBackdrop: Backdrop?,
-    /** Whether the accent may be read from the artwork now, or only taken if it is known already. */
+    /** Whether the accent may be read from the pictures now, or only taken if it is known already. */
     sampleArtwork: Boolean = true,
     /** Null where the title is only previewed, and nothing on its page can be opened or held yet. */
     titleLinks: DetailTitleLinks? = null,
-    /** Whether the page lies over its blurred artwork, which is [artwork] once it is there. */
-    blursArtwork: Boolean = false,
-    /** Told the artwork's accent, null while there is none, for what lies outside of the page. */
+    /** Told the title's accent, null while there is none, for what lies outside of the page. */
     onAccentChange: (Color?) -> Unit = {},
-    artwork: ImageBitmap? = null,
     onHoldItem: ((DetailHoldTarget) -> Unit)? = null,
     onHoldPanel: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val tint = rememberArtworkTint(artworkUrl, enabled = sampleArtwork && !blursArtwork)
-    var prominent by remember(artworkUrl) { mutableStateOf(prominentColors[artworkUrl]) }
-    LaunchedEffect(artworkUrl, artwork) {
-        if (artwork == null || prominent != null) return@LaunchedEffect
-        prominent = withContext(Dispatchers.Default) { runCatching { artwork.prominentColor() }.getOrNull() }
-            ?.also { color -> artworkUrl?.let { keepProminentColor(it, color) } }
-    }
-    val accent = remember(tint, prominent, blursArtwork) {
-        val palette = (tint as? ArtworkTint.Tinted)?.palette
-        when {
-            blursArtwork -> prominent?.let(::artworkAccent)
-            palette != null -> artworkAccent(palette.primary) ?: artworkAccent(palette.secondary)
-            else -> null
-        }
-    }
+    val posterAccent = rememberPictureAccent(posterUrl, enabled = sampleArtwork)
+    // A grey poster has no colour to give, and the title is then told by its other artwork.
+    val posterHasNone = posterUrl.isNullOrBlank() || (posterAccent != null && posterAccent.color == null)
+    val artworkAccent = rememberPictureAccent(artworkUrl.takeIf { posterHasNone }, enabled = sampleArtwork)
+    val accent = if (posterHasNone) artworkAccent?.color else posterAccent?.color
     LaunchedEffect(accent) { onAccentChange(accent) }
     val tokens = MaterialTheme.nuvio
     val scheme = MaterialTheme.colorScheme
@@ -111,7 +102,7 @@ internal fun DetailPageTheme(
             palette.copy(
                 secondary = accent,
                 secondaryVariant = accent,
-                accentGradient = listOf(accent),
+                accentGradient = accentShades(accent),
                 onSecondary = onAccent,
                 onSecondaryVariant = onAccent,
                 focusRing = accent,
@@ -135,12 +126,69 @@ internal fun DetailPageTheme(
     }
 }
 
-/** Known already when a title is opened again or from its card, for its page not to change colour then. */
-private val prominentColors = linkedMapOf<String?, Color>()
+/** The accent a picture gives, null for a grey one. */
+private class PictureAccent(val color: Color?)
 
-private fun keepProminentColor(url: String, color: Color) {
-    prominentColors[url] = color
-    if (prominentColors.size > 200) prominentColors.remove(prominentColors.keys.first())
+/** Known already when a title is opened again or from its card, for its page not to change colour then. */
+private val pictureAccents = linkedMapOf<String, PictureAccent>()
+
+/** The accent made of the colour there is most of in the picture at [url], null until it is known. */
+@Composable
+private fun rememberPictureAccent(url: String?, enabled: Boolean): PictureAccent? {
+    var accent by remember(url) { mutableStateOf(url?.let { pictureAccents[it] }) }
+    val picture = rememberAccentPicture(url.takeIf { accent == null }, enabled)
+    LaunchedEffect(url, picture) {
+        if (url == null || picture == null || accent != null) return@LaunchedEffect
+        val found = withContext(Dispatchers.Default) {
+            PictureAccent(runCatching { picture.prominentColor()?.let(::artworkAccent) }.getOrNull())
+        }
+        pictureAccents[url] = found
+        if (pictureAccents.size > 200) pictureAccents.remove(pictureAccents.keys.first())
+        accent = found
+    }
+    return accent
+}
+
+/** From a light shade of [accent] to a deeper one, all of them light enough for what is written on it. */
+private fun accentShades(accent: Color): List<Color> =
+    listOf(lerp(accent, Color.White, 0.22f), accent, lerp(accent, Color.Black, 0.16f))
+
+/** The accent fading off into the glass it lies on, towards the lower right. */
+@Composable
+internal fun accentFadeBrush(): Brush {
+    val palette = MaterialTheme.themePalette
+    return remember(palette) {
+        val shades = palette.accentGradient.ifEmpty { listOf(palette.secondary) }
+        val solid = if (shades.size == 1) shades + shades else shades
+        Brush.linearGradient(solid + shades.last().copy(alpha = 0.40f))
+    }
+}
+
+/** A progress bar's fill: faint where it starts, and the full accent where it has got to. */
+@Composable
+internal fun accentProgressBrush(): Brush {
+    val accent = MaterialTheme.nuvio.colors.accent
+    return remember(accent) { Brush.horizontalGradient(listOf(accent.copy(alpha = 0.35f), accent)) }
+}
+
+/** The accent's glow on the play panel, which fades off from the play button on. */
+@Composable
+internal fun Modifier.accentGlow(): Modifier {
+    val accent = MaterialTheme.nuvio.colors.accent
+    val towardsStart = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val glow = remember(accent, towardsStart) {
+        val stops = Array(9) { index ->
+            val t = index / 8f
+            val eased = 1f - t * t * (3f - 2f * t)
+            0.72f * t to accent.copy(alpha = 0.30f * eased)
+        }
+        val mirrored = Array(stops.size) { index ->
+            val (position, color) = stops[stops.lastIndex - index]
+            1f - position to color
+        }
+        Brush.horizontalGradient(*(if (towardsStart) mirrored else stops))
+    }
+    return background(glow)
 }
 
 /** The title's blurred artwork behind its page, made as dark as the text over it needs. */
