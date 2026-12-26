@@ -6,7 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Stable
 import com.nuvio.app.core.ui.background.appBackgroundCover
-import com.nuvio.app.core.ui.background.appGlassBackdrop
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.liquidGlassButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -38,6 +39,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -178,8 +182,8 @@ fun NuvioSurfaceCard(
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
-        modifier = modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.card),
-        color = tokens.colors.surface,
+        modifier = modifier.fillMaxWidth().glassPanel(tokens.shapes.card),
+        color = panelColor(tokens.colors.surface),
         shape = tokens.shapes.card,
         tonalElevation = tonalElevation.dp,
         shadowElevation = tokens.elevation.flat,
@@ -237,7 +241,13 @@ fun NuvioScreenHeader(
             Row(
                 modifier = Modifier
                     .matchParentSize()
-                    .appBackgroundCover(tokens.colors.background, coverAbove = coverAbove)
+                    .then(
+                        if (isOnLightGlassPage()) {
+                            Modifier.artworkPageCover(tokens.colors.background)
+                        } else {
+                            Modifier.appBackgroundCover(tokens.colors.background, coverAbove = coverAbove)
+                        },
+                    )
                     .nuvioConsumePointerEvents(),
             ) {}
         }
@@ -259,13 +269,7 @@ fun NuvioScreenHeader(
                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             ) {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(Res.string.action_back),
-                            tint = tokens.colors.textPrimary,
-                        )
-                    }
+                    NuvioBackButton(onClick = onBack, hiddenUnderNativeNavigation = false)
                 }
                 AnimatedContent(
                     targetState = title,
@@ -350,12 +354,14 @@ fun NuvioIconActionButton(
     }
 }
 
+/** A back button of light liquid glass, or with a plain [containerColor] where its surroundings have their own. */
 @Composable
 fun NuvioBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.nuvio.shapes.avatar,
-    containerColor: Color = MaterialTheme.nuvio.colors.surface,
+    containerColor: Color = Color.Unspecified,
+    glassBackdrop: NuvioBackdrop? = pageGlassBackdrop(),
     contentColor: Color = MaterialTheme.nuvio.colors.textPrimary,
     buttonSize: Dp = NuvioTokens.Space.s40,
     iconSize: Dp = NuvioTokens.Icon.md,
@@ -367,8 +373,16 @@ fun NuvioBackButton(
     Box(
         modifier = modifier
             .size(buttonSize)
-            .clip(shape)
-            .background(containerColor)
+            .then(
+                if (containerColor.isSpecified) {
+                    Modifier.clip(shape).background(containerColor)
+                } else {
+                    Modifier.liquidGlassButton(
+                        backdrop = glassBackdrop,
+                        shape = shape as? CornerBasedShape ?: CircleShape,
+                    )
+                },
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

@@ -1,5 +1,8 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -23,12 +26,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -116,9 +115,11 @@ fun TmdbEntityBrowseScreen(
         }
     }
 
+    val pageGlassBackdrop = rememberNuvioBackdrop()
     Box(modifier = modifier.fillMaxSize()) {
         Crossfade(
             targetState = uiState,
+            modifier = Modifier.nuvioBackdropSource(pageGlassBackdrop),
             label = "EntityBrowseCrossfade",
         ) { state ->
             when (state) {
@@ -138,19 +139,15 @@ fun TmdbEntityBrowseScreen(
         }
 
         if (!LocalUseNativeNavigation.current) {
-            IconButton(
+            NuvioBackButton(
                 onClick = onBack,
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(start = 4.dp, top = 4.dp)
+                    .padding(start = 8.dp, top = 8.dp)
                     .align(Alignment.TopStart),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(Res.string.action_back),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+                glassBackdrop = pageGlassBackdrop,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

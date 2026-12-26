@@ -7,7 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.RectangleShape
 import com.nuvio.app.core.ui.nuvioAnimationSlowdown
-import com.nuvio.app.core.ui.background.appGlassBackdrop
+import com.nuvio.app.core.ui.glassPanel
+import com.nuvio.app.core.ui.panelColor
 import com.nuvio.app.features.whatsnew.WhatsNewSettingsScreen
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -175,6 +176,7 @@ fun SettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
+    SettingsGlassPage {
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
     ) {
@@ -538,6 +540,7 @@ fun SettingsScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -1053,8 +1056,8 @@ private fun TabletSettingsScreen(
             modifier = Modifier
                 .width(280.dp)
                 .fillMaxSize()
-                .appGlassBackdrop(RectangleShape),
-            color = MaterialTheme.colorScheme.surface,
+                .glassPanel(RectangleShape),
+            color = panelColor(MaterialTheme.colorScheme.surface),
         ) {
             Column(
                 modifier = Modifier

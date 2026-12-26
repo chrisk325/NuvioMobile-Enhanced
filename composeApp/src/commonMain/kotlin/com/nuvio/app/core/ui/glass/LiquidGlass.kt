@@ -103,6 +103,13 @@ class NuvioBackdrop internal constructor(
         }
     }
 
+    /** Where [target] lies on the source, unspecified while either of them is not on the screen. */
+    internal fun positionOf(target: LayoutCoordinates): Offset {
+        val source = sourceCoordinates ?: return Offset.Unspecified
+        if (!target.isAttached || !source.isAttached) return Offset.Unspecified
+        return offsetBetween(source, target)
+    }
+
     private fun offsetBetween(source: LayoutCoordinates, target: LayoutCoordinates): Offset {
         if (source.findRootCoordinates() === target.findRootCoordinates()) {
             try {

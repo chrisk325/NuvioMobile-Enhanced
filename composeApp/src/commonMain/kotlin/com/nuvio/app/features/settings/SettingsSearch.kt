@@ -48,7 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.glassPanel
+import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.panelColor
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
@@ -1367,7 +1370,15 @@ private fun SettingsSearchField(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isOnLightGlassPage()) {
+                    Modifier.glassPanel(RoundedCornerShape(NuvioTokens.Radius.xl))
+                } else {
+                    Modifier
+                },
+            ),
         singleLine = true,
         shape = RoundedCornerShape(NuvioTokens.Radius.xl),
         leadingIcon = {
@@ -1401,8 +1412,8 @@ private fun SettingsSearchField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = tokens.colors.borderFocus,
             unfocusedBorderColor = tokens.colors.borderDefault,
-            focusedContainerColor = tokens.colors.surfaceCard,
-            unfocusedContainerColor = tokens.colors.surfaceCard,
+            focusedContainerColor = panelColor(tokens.colors.surfaceCard),
+            unfocusedContainerColor = panelColor(tokens.colors.surfaceCard),
             cursorColor = tokens.colors.accent,
         ),
     )
