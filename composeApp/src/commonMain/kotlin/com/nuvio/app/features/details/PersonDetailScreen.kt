@@ -2,7 +2,9 @@ package com.nuvio.app.features.details
 
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.GlassArtworkPage
 import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.core.ui.glassPanel
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedVisibility
@@ -45,8 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -71,6 +71,7 @@ import com.nuvio.app.core.ui.skeleton
 import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.details.components.ExpandableDescription
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.pageArtworkUrl
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.watched.WatchedRepository
@@ -125,13 +126,14 @@ fun PersonDetailScreen(
         }
     }
 
+    val pageArtwork = remember(uiState) {
+        (uiState as? PersonDetailUiState.Success)?.personDetail?.pageArtworkUrl()
+    }
     val pageGlassBackdrop = rememberNuvioBackdrop()
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .nuvioBackdropSource(pageGlassBackdrop)
-                .background(MaterialTheme.colorScheme.background),
+        GlassArtworkPage(
+            artworkUrl = pageArtwork,
+            modifier = Modifier.nuvioBackdropSource(pageGlassBackdrop),
         ) {
             when (val state = uiState) {
                 is PersonDetailUiState.Loading -> PersonDetailSkeleton(
@@ -176,6 +178,13 @@ fun PersonDetailScreen(
     }
 }
 
+/** The artwork of the title the person is known for most, or else the person's photo. */
+private fun PersonDetail.pageArtworkUrl(): String? =
+    (movieCredits + tvCredits)
+        .sortedByDescending { it.popularity ?: 0.0 }
+        .firstNotNullOfOrNull { it.pageArtworkUrl() }
+        ?: profilePhoto?.takeIf { it.isNotBlank() }
+
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun PersonDetailContent(
@@ -200,7 +209,6 @@ private fun PersonDetailContent(
     } else {
         posterCardStyle.heightDp.dp
     }
-    val accentColor = MaterialTheme.colorScheme.primary
 
     val allCredits = remember(person.movieCredits, person.tvCredits) {
         (person.movieCredits + person.tvCredits)
@@ -255,28 +263,8 @@ private fun PersonDetailContent(
         }
     }
 
-    val accentGradient = remember(accentColor) {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0.0f to accentColor.copy(alpha = 0.18f),
-                0.15f to accentColor.copy(alpha = 0.10f),
-                0.30f to accentColor.copy(alpha = 0.04f),
-                0.50f to Color.Transparent,
-            ),
-        )
-    }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(accentGradient),
-        )
-
+    Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useWideLayout = maxWidth >= PERSON_DETAIL_WIDE_LAYOUT_MIN_WIDTH
             AnimatedVisibility(
@@ -360,6 +348,7 @@ private fun PersonDetailContent(
 
 private val PERSON_DETAIL_WIDE_LAYOUT_MIN_WIDTH = 900.dp
 private val PERSON_DETAIL_WIDE_SIDEBAR_WIDTH = 392.dp
+private val PersonPanelShape = RoundedCornerShape(24.dp)
 
 private const val HERO_COLLAPSE_SCROLL_RANGE = 220f
 private const val HAPTIC_TRIGGER_SCROLL_THRESHOLD_PX = 56
@@ -395,13 +384,6 @@ private fun WidePersonDetailContent(
                 .width(PERSON_DETAIL_WIDE_SIDEBAR_WIDTH)
                 .fillMaxHeight(),
         )
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
-        )
-
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -490,8 +472,10 @@ private fun PersonIdentitySidebar(
 
     Column(
         modifier = modifier
+            .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
+            .glassPanel(PersonPanelShape)
             .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
-            .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 42.dp),
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         Box(
@@ -740,7 +724,7 @@ private fun HeroSection(
 
         // Biography
         person.biography?.let { bio ->
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             ExpandableDescription(
                 text = bio,
                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -748,7 +732,10 @@ private fun HeroSection(
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 collapsedMaxLines = 8,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassPanel(PersonPanelShape)
+                    .padding(16.dp),
             )
         }
     }
@@ -778,7 +765,6 @@ private fun PersonDetailSkeleton(
     } else {
         posterCardStyle.heightDp.dp
     }
-    val accentColor = MaterialTheme.colorScheme.primary
     val avatarCacheKey = avatarTransitionKey
     val platformContext = LocalPlatformContext.current
     val avatarRequest = if (!profilePhoto.isNullOrBlank()) {
@@ -793,16 +779,6 @@ private fun PersonDetailSkeleton(
     } else {
         null
     }
-    val accentGradient = remember(accentColor) {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0.0f to accentColor.copy(alpha = 0.18f),
-                0.15f to accentColor.copy(alpha = 0.10f),
-                0.30f to accentColor.copy(alpha = 0.04f),
-                0.50f to Color.Transparent,
-            ),
-        )
-    }
     val avatarSharedElementModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
         with(sharedTransitionScope) {
             Modifier.sharedElement(
@@ -816,17 +792,7 @@ private fun PersonDetailSkeleton(
         Modifier
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(accentGradient),
-        )
-
+    Box(modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             if (maxWidth >= PERSON_DETAIL_WIDE_LAYOUT_MIN_WIDTH) {
                 WidePersonDetailSkeleton(
@@ -970,8 +936,10 @@ private fun WidePersonDetailSkeleton(
             modifier = Modifier
                 .width(PERSON_DETAIL_WIDE_SIDEBAR_WIDTH)
                 .fillMaxHeight()
+                .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
+                .glassPanel(PersonPanelShape)
                 .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
-                .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 42.dp),
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             Box(
@@ -1047,13 +1015,6 @@ private fun WidePersonDetailSkeleton(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
-        )
-
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -1117,9 +1078,7 @@ private fun PersonDetailError(
     onRetry: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

@@ -2,7 +2,6 @@ package com.nuvio.app.features.collection
 
 import com.nuvio.app.core.ui.rememberLookAheadGridState
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,23 +17,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nuvio.app.core.ui.ArtworkGlassPill
+import com.nuvio.app.core.ui.GlassArtworkPage
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,7 +50,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioPosterShape
@@ -69,6 +69,7 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.canOpenCatalog
+import com.nuvio.app.features.home.pageArtworkUrl
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.watched.WatchedRepository
@@ -76,7 +77,9 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_folder_empty_items
 import nuvio.composeapp.generated.resources.collections_folder_not_found
@@ -142,11 +145,22 @@ fun FolderDetailScreen(
         Modifier
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
+    // A folder without pictures of its own lies over its first title's, whichever tab is shown.
+    val folderArtwork = folder?.heroBackdropUrl?.takeIf { it.isNotBlank() } ?: coverImageUrl
+    var titleArtwork by rememberSaveable(folder?.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(folder?.id, folderArtwork) {
+        val folderId = folder?.id ?: return@LaunchedEffect
+        if (folderArtwork != null || titleArtwork != null) return@LaunchedEffect
+        titleArtwork = FolderDetailRepository.uiState
+            .filter { it.folder?.id == folderId }
+            .mapNotNull { state ->
+                state.tabs.firstNotNullOfOrNull { tab -> tab.items.firstNotNullOfOrNull { it.pageArtworkUrl() } }
+            }
+            .first()
+    }
+
+    GlassArtworkPage(artworkUrl = folderArtwork ?: titleArtwork) {
+    Column(modifier = Modifier.fillMaxSize()) {
         if (coverImageUrl != null && heroHeight > 0.dp) {
             FolderCoverImage(
                 imageUrl = coverImageUrl,
@@ -211,6 +225,7 @@ fun FolderDetailScreen(
             )
         }
     }
+    }
 }
 
 private val NativeNavigationBarHeight = 44.dp
@@ -257,32 +272,24 @@ private fun TabbedGridContent(
 
     Column(modifier = modifier.fillMaxSize()) {
         if (uiState.tabs.size > 1) {
-            CompositionLocalProvider(LocalRippleConfiguration provides null) {
-                ScrollableTabRow(
-                    selectedTabIndex = uiState.selectedTabIndex,
-                    modifier = Modifier.fillMaxWidth(),
-                    edgePadding = 16.dp,
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.onBackground,
-                    divider = {},
-                ) {
-                    uiState.tabs.forEachIndexed { index, tab ->
-                        Tab(
-                            selected = index == uiState.selectedTabIndex,
-                            onClick = { onTabSelected(index) },
-                            text = {
-                                Text(
-                                    text = if (tab.isAllTab) {
-                                        stringResource(Res.string.collections_tab_all)
-                                    } else {
-                                        tab.label
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                        )
-                    }
+            val tabsState = rememberLazyListState(
+                initialFirstVisibleItemIndex = uiState.selectedTabIndex.coerceAtLeast(0),
+            )
+            LaunchedEffect(uiState.selectedTabIndex) {
+                tabsState.animateScrollToItem(uiState.selectedTabIndex.coerceAtLeast(0))
+            }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                state = tabsState,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(uiState.tabs) { index, tab ->
+                    ArtworkGlassPill(
+                        label = if (tab.isAllTab) stringResource(Res.string.collections_tab_all) else tab.label,
+                        selected = index == uiState.selectedTabIndex,
+                        onClick = { onTabSelected(index) },
+                    )
                 }
             }
         }

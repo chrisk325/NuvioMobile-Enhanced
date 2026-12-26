@@ -2,7 +2,9 @@ package com.nuvio.app.features.details
 
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.GlassArtworkPage
 import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.core.ui.glassPanel
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -39,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +59,7 @@ import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.core.ui.skeleton
 import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.pageArtworkUrl
 import com.nuvio.app.features.tmdb.TmdbEntityBrowseData
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbEntityMediaType
@@ -75,6 +77,7 @@ private sealed interface EntityBrowseUiState {
 
 private val ENTITY_BROWSE_WIDE_LAYOUT_MIN_WIDTH = 900.dp
 private val ENTITY_BROWSE_WIDE_SIDEBAR_WIDTH = 392.dp
+private val EntityPanelShape = RoundedCornerShape(24.dp)
 
 @Composable
 fun TmdbEntityBrowseScreen(
@@ -115,26 +118,32 @@ fun TmdbEntityBrowseScreen(
         }
     }
 
+    val pageArtwork = remember(uiState, sourceType) {
+        (uiState as? EntityBrowseUiState.Success)?.data?.pageArtworkUrl(sourceType)
+    }
     val pageGlassBackdrop = rememberNuvioBackdrop()
     Box(modifier = modifier.fillMaxSize()) {
-        Crossfade(
-            targetState = uiState,
+        GlassArtworkPage(
+            artworkUrl = pageArtwork,
             modifier = Modifier.nuvioBackdropSource(pageGlassBackdrop),
-            label = "EntityBrowseCrossfade",
-        ) { state ->
-            when (state) {
-                is EntityBrowseUiState.Loading -> EntityBrowseSkeleton()
-                is EntityBrowseUiState.Error -> EntityBrowseError(
-                    message = state.message,
-                    onRetry = { uiState = EntityBrowseUiState.Loading },
-                )
-                is EntityBrowseUiState.Success -> EntityBrowseContent(
-                    data = state.data,
-                    sourceType = sourceType,
-                    watchedKeys = watchedUiState.watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    onOpenMeta = onOpenMeta,
-                )
+        ) {
+            Crossfade(
+                targetState = uiState,
+                label = "EntityBrowseCrossfade",
+            ) { state ->
+                when (state) {
+                    is EntityBrowseUiState.Loading -> EntityBrowseSkeleton()
+                    is EntityBrowseUiState.Error -> EntityBrowseError(
+                        message = state.message,
+                        onRetry = { uiState = EntityBrowseUiState.Loading },
+                    )
+                    is EntityBrowseUiState.Success -> EntityBrowseContent(
+                        data = state.data,
+                        watchedKeys = watchedUiState.watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onOpenMeta = onOpenMeta,
+                    )
+                }
             }
         }
 
@@ -152,97 +161,72 @@ fun TmdbEntityBrowseScreen(
     }
 }
 
+/** The first title's artwork, of the kind of title the page was opened from if there is any. */
+private fun TmdbEntityBrowseData.pageArtworkUrl(sourceType: String): String? {
+    val preferredMediaType = if (sourceType.trim().equals("movie", ignoreCase = true)) {
+        TmdbEntityMediaType.MOVIE
+    } else {
+        TmdbEntityMediaType.TV
+    }
+    return rails.sortedByDescending { it.mediaType == preferredMediaType }
+        .firstNotNullOfOrNull { rail -> rail.items.firstNotNullOfOrNull { it.pageArtworkUrl() } }
+}
+
 @Composable
 private fun EntityBrowseContent(
     data: TmdbEntityBrowseData,
-    sourceType: String,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     onOpenMeta: (MetaPreview) -> Unit,
 ) {
-    val backgroundUrl = remember(data.rails, sourceType) {
-        val preferredMediaType = if (sourceType.trim().equals("movie", ignoreCase = true)) {
-            TmdbEntityMediaType.MOVIE
-        } else {
-            TmdbEntityMediaType.TV
-        }
-        data.rails.firstOrNull { it.mediaType == preferredMediaType }
-            ?.items?.firstOrNull()?.poster
-            ?: data.rails.firstOrNull()?.items?.firstOrNull()?.poster
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (backgroundUrl != null) {
-            AsyncImage(
-                model = backgroundUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.10f,
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useWideLayout = maxWidth >= ENTITY_BROWSE_WIDE_LAYOUT_MIN_WIDTH
+        if (useWideLayout) {
+            WideEntityBrowseContent(
+                data = data,
+                watchedKeys = watchedKeys,
+                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                onOpenMeta = onOpenMeta,
             )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to MaterialTheme.colorScheme.background.copy(alpha = 0.7f),
-                        0.3f to MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
-                        1f to MaterialTheme.colorScheme.background,
-                    ),
-                ),
-        )
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useWideLayout = maxWidth >= ENTITY_BROWSE_WIDE_LAYOUT_MIN_WIDTH
-            if (useWideLayout) {
-                WideEntityBrowseContent(
-                    data = data,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    onOpenMeta = onOpenMeta,
+        } else if (data.rails.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(Res.string.catalog_empty_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (data.rails.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.catalog_empty_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                Column(
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 56.dp),
+            ) {
+                EntityHeroSection(
+                    header = data.header,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(top = 56.dp),
-                ) {
-                    EntityHeroSection(
-                        header = data.header,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                )
+
+                data.rails.forEach { rail ->
+                    DetailPosterRailSection(
+                        title = entityRailTitle(rail),
+                        items = rail.items,
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        headerHorizontalPadding = 20.dp,
+                        onPosterClick = onOpenMeta,
                     )
-
-                    data.rails.forEach { rail ->
-                        DetailPosterRailSection(
-                            title = entityRailTitle(rail),
-                            items = rail.items,
-                            watchedKeys = watchedKeys,
-                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                            headerHorizontalPadding = 20.dp,
-                            onPosterClick = onOpenMeta,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
+
+                Spacer(modifier = Modifier.height(32.dp))
             }
         }
     }
@@ -267,12 +251,6 @@ private fun WideEntityBrowseContent(
             modifier = Modifier
                 .width(ENTITY_BROWSE_WIDE_SIDEBAR_WIDTH)
                 .fillMaxHeight(),
-        )
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
         )
 
         if (data.rails.isEmpty()) {
@@ -322,8 +300,10 @@ private fun EntityIdentitySidebar(
     val accentColor = MaterialTheme.colorScheme.primary
     Column(
         modifier = modifier
+            .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
+            .glassPanel(EntityPanelShape)
             .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
-            .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 42.dp),
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         Text(
@@ -565,9 +545,13 @@ private fun EntityHeroSection(
         }
 
         header.description?.takeIf { it.isNotBlank() }?.let { description ->
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = description,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassPanel(EntityPanelShape)
+                    .padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 4,
@@ -582,7 +566,6 @@ private fun EntityBrowseSkeleton() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(top = 56.dp),
@@ -627,9 +610,7 @@ private fun EntityBrowseError(
     onRetry: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
