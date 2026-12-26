@@ -140,11 +140,10 @@ internal fun DetailMetaInfo(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailFacts(meta: MetaDetails) {
-    val statusBadge = detailStatusBadge(meta)
-    // The status tells that a series goes on, without the open end of "2025 -".
-    val releaseLine = formatMetaReleaseLineForDetails(meta)?.let { if (statusBadge != null) it.removeSuffix(" -") else it }
+    val releaseLine = formatMetaReleaseLineForDetails(meta)
     val runtimeText = formatRuntimeForDisplay(meta.runtime)
     val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
+    val statusBadge = detailStatusBadge(meta)
     val hasMetaRow = releaseLine != null ||
         runtimeText != null ||
         ageBadge != null ||
