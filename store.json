@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.415",
+          "buildVersion": "390",
+          "date": "2026-12-26T08:17:59Z",
+          "localizedDescription": "- [perf fixes (#275)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/275) @chrisk325  \n- [Home: smoother vertical scrolling (#274)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/274) @chrisk325  \n- [Make the home hero taller and show its auto-scroll as a progress line (#273)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/273) @chrisk325  \n- [Restore the import the player menu's press animation needs (#272)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/272) @chrisk325  \n- [Bounce pop-up menus open and put episode descriptions on liquid glass (#271)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/271) @chrisk325  \n- [Try the series theme when a film's own theme cannot be played (#270)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/270) @chrisk325  \n- [Melt Home's hero into the blurred background (#269)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/269) @chrisk325  \n- [Shrink a pulled down title back into its poster (#268)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/268) @chrisk325  \n- [Keep Home's blurred background when returning from a title (#267)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/267) @chrisk325  \n- [Blur the hero's artwork behind Home and give Live TV liquid glass pills (#266)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/266) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.415-beta/nuvio-1.1.415-enhanced-release.ipa",
+          "size": 111655319,
+          "sha256": "489e4bc6f3ec8c54236562481eda54c6ad6de8aa5acc6b65b21376e68529a139",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.405",
           "buildVersion": "380",
           "date": "2026-12-24T21:47:49Z",
