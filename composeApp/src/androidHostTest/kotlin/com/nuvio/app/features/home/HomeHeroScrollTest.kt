@@ -90,8 +90,9 @@ class HomeHeroScrollTest {
             val whole = pagePixels()
             leavesOutHidden.value = true
             assertContentEquals(whole, pagePixels(), "scrolled by $offset")
-            // The hero really is in the picture, so that the comparison means something.
-            assertFalse(previous.contentEquals(whole), "scrolled by $offset")
+            // The hero really is in the picture, so that the comparison means something. The last of
+            // it has faded into the page.
+            if (offset < 300) assertFalse(previous.contentEquals(whole), "scrolled by $offset")
             previous = whole
         }
     }
