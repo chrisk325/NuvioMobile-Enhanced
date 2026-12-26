@@ -37,9 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +73,7 @@ import com.nuvio.app.features.details.components.HeroTrailerPlayerSurface
 import com.nuvio.app.features.details.components.detailHeroHeight
 import com.nuvio.app.features.details.components.loadedBackdropImageBitmap
 import com.nuvio.app.features.player.MiniPlayerController
+import com.nuvio.app.isIos
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -201,12 +200,15 @@ fun DetailHero(
                         },
                         label = "detail_hero_trailer_mute_icon",
                     ) { muted ->
-                        Icon(
-                            imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(muteIconSize),
-                        )
+                        // Without a box of its own the icon would be stretched to the button's size.
+                        Box(modifier = Modifier.size(HeroMuteButtonSize), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(muteIconSize),
+                            )
+                        }
                     }
                 }
 
@@ -266,7 +268,7 @@ fun DetailHero(
 
 /**
  * The hero's picture and trailer for a cinematic page, behind its list. They reach on below the hero,
- * to under the first panels, where they dissolve.
+ * to under the play bar, and melt into the page on the way.
  */
 @Composable
 internal fun DetailHeroArtwork(
@@ -288,8 +290,6 @@ internal fun DetailHeroArtwork(
     panEnabled: Boolean = true,
     /** Whether any of it can be seen; its picture rests while none can. */
     visible: () -> Boolean = { true },
-    /** Told where the picture is, for the glass over it. */
-    frame: HeroArtworkFrame? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val width = maxWidth
@@ -327,7 +327,6 @@ internal fun DetailHeroArtwork(
                 dissolves = true,
                 panEnabled = panEnabled,
                 panRunning = visible,
-                frame = frame,
                 onBackdropLoaded = onBackdropLoaded,
                 onHeroTrailerReady = onHeroTrailerReady,
                 onHeroTrailerEnded = onHeroTrailerEnded,
@@ -361,16 +360,38 @@ private fun HeroArtworkLayers(
     dissolves: Boolean,
     panEnabled: Boolean,
     panRunning: () -> Boolean = { true },
-    frame: HeroArtworkFrame? = null,
     onBackdropLoaded: (Painter, ImageBitmap?) -> Unit,
     onHeroTrailerReady: () -> Unit,
     onHeroTrailerEnded: () -> Unit,
     onHeroTrailerError: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-    ) {
+    // Dissolving with the picture leaves the trailer no edge either; iOS plays it on a surface of its own,
+    // which can't be drawn into a layer.
+    val trailerDissolves = dissolves && !isIos
+    val trailer: @Composable () -> Unit = {
+        if (heroTrailerSourceUrl != null) {
+            HeroTrailerPlayerSurface(
+                sourceUrl = heroTrailerSourceUrl,
+                sourceAudioUrl = heroTrailerSourceAudioUrl,
+                playWhenReady = heroTrailerPlayWhenReady() && !MiniPlayerController.isActive,
+                muted = heroTrailerMuted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(height)
+                    .heroStretchZoom(stretchPx)
+                    .graphicsLayer {
+                        alpha = trailerAlpha()
+                        translationY = scrollOffset() * HERO_PARALLAX
+                        scaleX = HERO_PICTURE_SCALE
+                        scaleY = HERO_PICTURE_SCALE
+                    },
+                onReady = onHeroTrailerReady,
+                onEnded = onHeroTrailerEnded,
+                onError = onHeroTrailerError,
+            )
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
         // Over blurred artwork the picture has no lower edge: it dissolves into it.
         Box(
             modifier = Modifier
@@ -400,15 +421,6 @@ private fun HeroArtworkLayers(
                         animationSpec = NuvioMotion.standard(),
                         label = "detail_hero_backdrop_dissolve",
                     )
-                }
-                if (frame != null) {
-                    val reveal = remember(backdropFocus, dissolve) {
-                        derivedStateOf { dissolve?.value ?: backdropFocus.revealAlpha }
-                    }
-                    SideEffect {
-                        frame.panBias = panBias
-                        frame.reveal = reveal
-                    }
                 }
                 AsyncImage(
                     model = imageUrl,
@@ -455,32 +467,11 @@ private fun HeroArtworkLayers(
                         .background(MaterialTheme.colorScheme.surface),
                 )
             }
+            if (trailerDissolves) trailer()
             if (dissolves) Box(Modifier.fillMaxSize().background(CinematicHeroShade))
         }
-        // Outside the dissolving layer, which a video surface may not be drawn into.
-        if (heroTrailerSourceUrl != null) {
-            HeroTrailerPlayerSurface(
-                sourceUrl = heroTrailerSourceUrl,
-                sourceAudioUrl = heroTrailerSourceAudioUrl,
-                playWhenReady = heroTrailerPlayWhenReady() && !MiniPlayerController.isActive,
-                muted = heroTrailerMuted,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(height)
-                    .heroStretchZoom(stretchPx)
-                    .graphicsLayer {
-                        alpha = trailerAlpha()
-                        translationY = scrollOffset() * HERO_PARALLAX
-                        scaleX = HERO_PICTURE_SCALE
-                        scaleY = HERO_PICTURE_SCALE
-                    },
-                onReady = onHeroTrailerReady,
-                onEnded = onHeroTrailerEnded,
-                onError = onHeroTrailerError,
-            )
-        }
-        Box(
+        if (!trailerDissolves) trailer()
+        if (!trailerDissolves) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(if (isTablet) 360.dp else 320.dp)
@@ -547,34 +538,36 @@ private val CinematicHeroShade = Brush.verticalGradient(
     0.00f to Color.Transparent,
     0.38f to Color.Transparent,
     0.58f to Color.Black.copy(alpha = 0.22f),
-    0.78f to Color.Black.copy(alpha = HERO_LOWER_SHADE),
-    1.00f to Color.Black.copy(alpha = HERO_LOWER_SHADE),
+    0.78f to Color.Black.copy(alpha = 0.36f),
+    1.00f to Color.Black.copy(alpha = 0.36f),
 )
 
-internal const val HERO_LOWER_SHADE = 0.36f
-
 /** The picture is a little larger than the hero, for its edges not to show as it moves. */
-internal const val HERO_PICTURE_SCALE = 1.08f
+private const val HERO_PICTURE_SCALE = 1.08f
 
 /** The part of the page's scrolling the picture lags behind by. */
-internal const val HERO_PARALLAX = 0.5f
+private const val HERO_PARALLAX = 0.5f
 
-/** The part of its height below which the picture dissolves. */
-internal const val HERO_FADE_START = 0.68f
+/** The part of its height below which the picture dissolves: from about the middle of the logo. */
+private const val HERO_FADE_START = 0.44f
 
-internal val HeroFadeStops: Array<Pair<Float, Color>> = Array(13) { index ->
-    val t = index / 12f
-    t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t))
+/** The part of its height at which nothing is left of it: under the play bar, whose glass shows the page. */
+private const val HERO_FADE_END = 0.88f
+
+/** Eased at both ends, as a straight gradient shows a line where it starts and where it ends. */
+private val HeroFadeStops: Array<Pair<Float, Color>> = Array(17) { index ->
+    val t = index / 16f
+    t to Color.Black.copy(alpha = 1f - t * t * t * (t * (t * 6f - 15f) + 10f))
 }
 
-/** Lets the picture end in what is below it, only once it is under the panels. */
+/** Lets the picture melt into the blurred page below it, as the home screen's hero does. */
 internal fun Modifier.dissolveHeroArtwork(): Modifier = graphicsLayer {
     compositingStrategy = CompositingStrategy.Offscreen
 }.drawWithCache {
     val fade = Brush.verticalGradient(
         colorStops = HeroFadeStops,
         startY = size.height * HERO_FADE_START,
-        endY = size.height,
+        endY = size.height * HERO_FADE_END,
     )
     onDrawWithContent {
         drawContent()

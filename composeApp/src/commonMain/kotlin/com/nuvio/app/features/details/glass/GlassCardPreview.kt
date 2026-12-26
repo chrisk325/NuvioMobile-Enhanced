@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,11 +38,9 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.cache.rememberPosterImageLoader
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioProgressBar
-import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
-import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.verticalBarWidth
 import com.nuvio.app.features.cinema.LocalCinemaCard
 import com.nuvio.app.features.cinema.backdropAlpha
@@ -93,7 +90,6 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
     val backdropUrl = (meta.background ?: meta.poster)?.takeIf { it.isNotBlank() }
     val cinematic = settings.backgroundMode == MetaScreenBackgroundMode.Cinematic && backdropUrl != null
     val pageArtwork = rememberPageArtwork(backdropUrl.takeIf { cinematic })
-    val heroArtworkFrame = remember(backdropUrl) { HeroArtworkFrame() }
     val dominantColorEnabled = settings.backgroundMode == MetaScreenBackgroundMode.DominantColor && backdropUrl != null
     val extractedColor = rememberArtworkDominantColor(url = backdropUrl, enabled = dominantColorEnabled)
     val pageColor by animateColorAsState(
@@ -115,9 +111,8 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
     val glassBackdrop = artworkBackdrop.takeIf { cinematic || dominantColorEnabled }
 
     DetailPageTheme(
+        posterUrl = meta.poster,
         artworkUrl = backdropUrl,
-        blursArtwork = cinematic,
-        artwork = pageArtwork,
         glassBackdrop = glassBackdrop,
     ) {
         BoxWithConstraints(
@@ -149,16 +144,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                 val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet)
                 val contentMaxWidth = detailTabletContentMaxWidth(maxWidth, isTablet)
                 if (glassBackdrop != null) {
-                    val heroHeightPx = with(LocalDensity.current) { heroHeight.roundToPx() }
-                    DetailFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = pageColor) {
-                        if (cinematic && !isTablet) {
-                            HeroFrost(
-                                artwork = pageArtwork,
-                                frame = heroArtworkFrame,
-                                heroHeightPx = { heroHeightPx },
-                            )
-                        }
-                    }
+                    DetailFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = pageColor)
                 }
 
                 var heroLoaded by remember(backdropUrl) { mutableStateOf(false) }
@@ -187,7 +173,6 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                             scrollOffsetPx = { 0f },
                             onBackdropLoaded = { _, _ -> heroLoaded = true },
                             panEnabled = false,
-                            frame = heroArtworkFrame,
                         )
                     }
                 }
@@ -311,13 +296,13 @@ private fun PreviewPlayBar(metaId: String, ratings: List<MetaExternalRating>, ac
     val color = MaterialTheme.nuvio.colors.skeleton
     val progress = rememberWatchedFraction(metaId)
     Column(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.fillMaxWidth().detailGlassSurface()) {
+        Box(modifier = Modifier.fillMaxWidth().detailGlassSurface().accentGlow()) {
             Row(
                 modifier = Modifier.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(Modifier.size(PlayCircleSize).background(MaterialTheme.themePalette.accentBrush(), CircleShape))
+                Box(Modifier.size(PlayCircleSize).background(accentFadeBrush(), CircleShape))
                 Box(Modifier.size(width = 120.dp, height = 16.dp).background(color, CircleShape))
                 if (actionsShown) {
                     Spacer(Modifier.weight(1f))
@@ -330,7 +315,7 @@ private fun PreviewPlayBar(metaId: String, ratings: List<MetaExternalRating>, ac
                     modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp),
                     height = 5.dp,
                     trackColor = Color.White.copy(alpha = 0.45f),
-                    fillColor = MaterialTheme.nuvio.colors.accent,
+                    fillBrush = accentProgressBrush(),
                 )
             }
         }

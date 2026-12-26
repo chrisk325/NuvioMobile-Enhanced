@@ -210,6 +210,7 @@ import com.nuvio.app.features.watchprogress.WatchProgressClock
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
+import com.nuvio.app.isIos
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -1364,7 +1365,6 @@ fun GlassDetailsScreen(
                         url = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
                     )
-                    val heroArtworkFrame = remember(backdropUrl) { HeroArtworkFrame() }
                     val dominantColorEnabled = backgroundMode == MetaScreenBackgroundMode.DominantColor &&
                         !backdropUrl.isNullOrBlank()
                     val extractedDominantColor = rememberArtworkDominantColor(
@@ -1475,12 +1475,11 @@ fun GlassDetailsScreen(
                                 ),
                         ) {
                             DetailPageTheme(
+                                posterUrl = meta.poster,
                                 artworkUrl = backdropUrl,
                                 // Not while the page is still being opened, which a new colour would interrupt.
                                 sampleArtwork = deferredMetaWorkAllowed,
-                                blursArtwork = cinematicBackground,
                                 onAccentChange = { pageAccent = it },
-                                artwork = pageArtwork,
                                 glassBackdrop = if (cinematicGlassEnabled) frostBackdrop else null,
                                 titleLinks = rememberDetailTitleLinks(meta),
                                 onHoldItem = { heldItem = it },
@@ -1491,18 +1490,7 @@ fun GlassDetailsScreen(
                                         backdrop = frostBackdrop,
                                         artwork = pageArtwork,
                                         background = if (dominantColorEnabled) dominantBackdropColor else colorScheme.background,
-                                    ) {
-                                        if (cinematicBackground && !isTablet) {
-                                            HeroFrost(
-                                                artwork = pageArtwork,
-                                                frame = heroArtworkFrame,
-                                                heroHeightPx = { heroHeightPx.intValue },
-                                                scrollOffsetPx = heroArtworkScrollPx,
-                                                stretchPx = { heroStretchState.stretchPx },
-                                                trailerShown = heroTrailerReady,
-                                            )
-                                        }
-                                    }
+                                    )
                                 }
                                 if (useTabletLayout) {
                                     TabletDetailBackdrop(
@@ -1541,7 +1529,6 @@ fun GlassDetailsScreen(
                                             onHeroTrailerError = onHeroTrailerFinished,
                                             // Behind an overlay it rests, as that would have to blur all of the page anew for it.
                                             visible = { heroArtworkVisible.value && !overlayOpen },
-                                            frame = heroArtworkFrame,
                                         )
                                     }
                                     MetaScreenBackgroundMode.DominantColor -> {
@@ -1773,10 +1760,10 @@ fun GlassDetailsScreen(
                                             peakFraction = blendFadeInPx / (blendFadeInPx + blendFadeOutPx),
                                         )
                                     }
-                                    // Over blurred artwork the picture dissolves by itself; a trailer, which has
-                                    // a hard edge, still needs the band.
+                                    // Over blurred artwork the hero dissolves by itself, but not a trailer on iOS,
+                                    // whose hard edge still needs the band.
                                     val blendAlpha = animateFloatAsState(
-                                        targetValue = if (cinematicBackground && !heroTrailerReady) 0f else 1f,
+                                        targetValue = if (cinematicBackground && !(isIos && heroTrailerReady)) 0f else 1f,
                                         animationSpec = NuvioMotion.standard(),
                                         label = "detail_hero_blend_alpha",
                                     )
