@@ -32,3 +32,18 @@ internal actual fun prepareArtworkBackdrop(image: Image, blurDivisor: Int): Imag
         check(installPixels(info, bytes, source.width * 4))
     }.asComposeImageBitmap()
 }
+
+internal actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap {
+    val bytes = ByteArray(width * height * 4)
+    pixels.forEachIndexed { index, pixel ->
+        val offset = index * 4
+        bytes[offset] = (pixel ushr 16).toByte()
+        bytes[offset + 1] = (pixel ushr 8).toByte()
+        bytes[offset + 2] = pixel.toByte()
+        bytes[offset + 3] = (pixel ushr 24).toByte()
+    }
+    val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
+    return Bitmap().apply {
+        check(installPixels(info, bytes, width * 4))
+    }.asComposeImageBitmap()
+}

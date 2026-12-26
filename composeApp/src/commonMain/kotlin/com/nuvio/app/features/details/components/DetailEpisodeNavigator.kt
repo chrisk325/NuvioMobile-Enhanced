@@ -318,10 +318,10 @@ internal fun EpisodeNavigatorEmptyState(query: String, onClear: () -> Unit, modi
 }
 
 @Composable
-internal fun Modifier.episodeJumpHighlight(active: Boolean): Modifier {
+internal fun Modifier.episodeJumpHighlight(active: Boolean, radius: Dp = 16.dp): Modifier {
     if (!active) return this
     val accent = MaterialTheme.nuvio.colors.accent
-    return this.border(2.dp, accent, RoundedCornerShape(16.dp))
+    return this.border(2.dp, accent, RoundedCornerShape(radius))
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

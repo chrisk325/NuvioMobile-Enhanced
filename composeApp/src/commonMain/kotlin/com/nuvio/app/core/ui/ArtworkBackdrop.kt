@@ -146,6 +146,9 @@ internal expect fun prepareArtworkBackdrop(
     blurDivisor: Int = BackdropBlurDivisor,
 ): ImageBitmap
 
+/** A picture of opaque ARGB [pixels], row by row. */
+internal expect fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap
+
 internal const val BackdropBlurDivisor = 36
 
 internal fun blurBackdropPixels(
