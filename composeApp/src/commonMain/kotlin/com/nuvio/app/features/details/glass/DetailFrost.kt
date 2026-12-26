@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -72,20 +73,27 @@ private fun rememberFrosted(url: String?, frost: Frost, enabled: Boolean = true)
     var image by remember(url, frost) { mutableStateOf(frost[url]) }
     LaunchedEffect(url, frost, enabled, context) {
         if (!enabled || url.isNullOrBlank() || image != null) return@LaunchedEffect
-        val request = ImageRequest.Builder(context)
-            .data(url)
-            .size(frost.size)
-            .precision(Precision.EXACT)
-            .build()
-        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
-            ?: return@LaunchedEffect
-        val frosted = withContext(Dispatchers.Default) {
-            runCatching { prepareArtworkBackdrop(result.image, frost.blurDivisor) }.getOrNull()
-        } ?: return@LaunchedEffect
+        val frosted = loadFrosted(context, url, frost.size, frost.blurDivisor) ?: return@LaunchedEffect
         frost[url] = frosted
         image = frosted
     }
     return image
+}
+
+/** The artwork at [url] as it is, for its pixels to be read. Null if there is none. */
+internal suspend fun loadSharpArtwork(context: PlatformContext, url: String): ImageBitmap? =
+    loadFrosted(context, url, size = 640, blurDivisor = 0)
+
+private suspend fun loadFrosted(context: PlatformContext, url: String, size: Int, blurDivisor: Int): ImageBitmap? {
+    val request = ImageRequest.Builder(context)
+        .data(url)
+        .size(size)
+        .precision(Precision.EXACT)
+        .build()
+    val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return null
+    return withContext(Dispatchers.Default) {
+        runCatching { prepareArtworkBackdrop(result.image, blurDivisor) }.getOrNull()
+    }
 }
 
 /** What the page's glass shows, laid out as the page's own background but never seen itself. */

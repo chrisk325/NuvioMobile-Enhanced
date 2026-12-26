@@ -297,14 +297,14 @@ internal fun lensPixels(still: IntArray, stillWidth: Int, stillHeight: Int, lens
     return out
 }
 
-private fun packed(red: Float, green: Float, blue: Float): Int =
+internal fun packed(red: Float, green: Float, blue: Float): Int =
     (255 shl 24) or
         (red.roundToInt().coerceIn(0, 255) shl 16) or
         (green.roundToInt().coerceIn(0, 255) shl 8) or
         blue.roundToInt().coerceIn(0, 255)
 
 /** One channel at a place between pixels; past an edge, what is at the edge. */
-private fun IntArray.sample(width: Int, height: Int, x: Float, y: Float, shift: Int): Float {
+internal fun IntArray.sample(width: Int, height: Int, x: Float, y: Float, shift: Int): Float {
     val atX = x.coerceIn(0f, (width - 1).toFloat())
     val atY = y.coerceIn(0f, (height - 1).toFloat())
     val left = atX.toInt()

@@ -171,25 +171,23 @@ internal fun accentProgressBrush(): Brush {
     return remember(accent) { Brush.horizontalGradient(listOf(accent.copy(alpha = 0.35f), accent)) }
 }
 
-/** The accent's glow on the play panel, which fades off from the play button on. */
+/** The play panel's glass: a hint of the accent where it starts, and smoked for its text further on. */
 @Composable
-internal fun Modifier.accentGlow(): Modifier {
+internal fun Modifier.playPanelTint(enabled: Boolean = true): Modifier {
     val accent = MaterialTheme.nuvio.colors.accent
-    val towardsStart = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val glow = remember(accent, towardsStart) {
-        val stops = Array(9) { index ->
-            val t = index / 8f
-            val eased = 1f - t * t * (3f - 2f * t)
-            0.72f * t to accent.copy(alpha = 0.30f * eased)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val tint = remember(accent, rtl, enabled) {
+        val start = if (enabled) accent.copy(alpha = 0.30f) else PlayPanelSmoke
+        if (rtl) {
+            Brush.horizontalGradient(0.3f to PlayPanelSmoke, 1f to start)
+        } else {
+            Brush.horizontalGradient(0f to start, 0.7f to PlayPanelSmoke)
         }
-        val mirrored = Array(stops.size) { index ->
-            val (position, color) = stops[stops.lastIndex - index]
-            1f - position to color
-        }
-        Brush.horizontalGradient(*(if (towardsStart) mirrored else stops))
     }
-    return background(glow)
+    return background(tint)
 }
+
+private val PlayPanelSmoke = Color(0xFF0E0F16).copy(alpha = 0.30f)
 
 /** The title's blurred artwork behind its page, made as dark as the text over it needs. */
 @Composable

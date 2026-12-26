@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +36,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.cache.rememberPosterImageLoader
 import com.nuvio.app.core.ui.NuvioMotion
-import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
@@ -273,7 +271,7 @@ private fun PreviewSections(
     val shown = remember(settings.items) { settings.items.filter { it.enabled }.map { it.key } }
     Column(modifier = modifier) {
         PreviewPlayBar(
-            metaId = meta.id,
+            meta = meta,
             ratings = ratings,
             actionsShown = MetaScreenSectionKey.ACTIONS in shown,
         )
@@ -292,30 +290,44 @@ private fun PreviewSections(
 
 /** The page's play panel and ratings, with a quiet shape for what can be played. */
 @Composable
-private fun PreviewPlayBar(metaId: String, ratings: List<MetaExternalRating>, actionsShown: Boolean) {
+private fun PreviewPlayBar(meta: MetaDetails, ratings: List<MetaExternalRating>, actionsShown: Boolean) {
     val color = MaterialTheme.nuvio.colors.skeleton
-    val progress = rememberWatchedFraction(metaId)
+    val artworkUrl = meta.background ?: meta.poster
+    val labelStart = if (artworkUrl.isNullOrBlank()) PlayLabelStartMin else PlayLabelStartMax
+    // Only what the page made of it before: a row of cards is not the place to prepare any.
+    val art = rememberPlayArt(url = artworkUrl, labelStart = labelStart, enabled = false)
     Column(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.fillMaxWidth().detailGlassSurface().accentGlow()) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(Modifier.size(PlayCircleSize).background(accentFadeBrush(), CircleShape))
-                Box(Modifier.size(width = 120.dp, height = 16.dp).background(color, CircleShape))
-                if (actionsShown) {
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(ActionsToggleSize).detailGlassControl())
-                }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(playPanelHeight())
+                .detailGlassSurface(shape = CircleShape)
+                .playPanelTint(),
+        ) {
+            if (art != null) {
+                PlayArtworkStrip(art = art, shown = { 1f }, modifier = Modifier.align(Alignment.CenterStart))
             }
-            progress?.let {
-                NuvioProgressBar(
-                    progress = it,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp),
-                    height = 5.dp,
-                    trackColor = Color.White.copy(alpha = 0.45f),
-                    fillBrush = accentProgressBrush(),
+            PlayLens(
+                art = art,
+                artShown = { 1f },
+                enabled = true,
+                progress = rememberWatchedFraction(meta.id),
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = PlayLensStart),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = labelStart)
+                    .size(width = 120.dp, height = 16.dp)
+                    .background(color, CircleShape),
+            )
+            if (actionsShown) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = PlayToggleInset)
+                        .size(ActionsToggleSize)
+                        .detailGlassControl(),
                 )
             }
         }
