@@ -101,7 +101,7 @@ fun DetailFloatingHeader(
                         glassBackdrop != null -> Modifier.staticBackdropGlass(
                             backdrop = glassBackdrop,
                             shape = RectangleShape,
-                            tint = Color.White.copy(alpha = 0.08f).compositeOver(surfaceColor.copy(alpha = surfaceColor.alpha * 0.30f)),
+                            tint = Color.White.copy(alpha = 0.08f).compositeOver(surfaceColor.copy(alpha = surfaceColor.alpha * 0.48f)),
                         )
                         else -> Modifier.background(surfaceColor)
                     },

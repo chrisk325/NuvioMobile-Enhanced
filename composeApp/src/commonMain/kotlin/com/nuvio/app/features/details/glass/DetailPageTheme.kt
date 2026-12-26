@@ -149,8 +149,6 @@ internal fun DetailArtworkBackdrop(
     image: ImageBitmap?,
     modifier: Modifier = Modifier,
     background: Color = MaterialTheme.colorScheme.background,
-    /** Blurring greys colours out; this brings them back. */
-    colorFilter: ColorFilter = VividArtwork,
 ) {
     // Read here rather than by the page, which would be recomposed for every step of its animation.
     val scrim = rememberArtworkScrimAlpha(image)
@@ -165,7 +163,7 @@ internal fun DetailArtworkBackdrop(
                     bitmap = bitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    colorFilter = colorFilter,
+                    colorFilter = VividArtwork,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -195,7 +193,8 @@ private fun rememberArtworkScrimAlpha(image: ImageBitmap?): Float {
     return alpha
 }
 
-private val VividArtwork = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.35f) })
+/** Blurring and the shade over it dull the artwork's colours; this brings them back. */
+internal val VividArtwork = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.2f) })
 
 private const val MinArtworkScrim = 0.16f
 

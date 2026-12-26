@@ -107,7 +107,6 @@ import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.core.ui.rememberHeroStretchState
@@ -1361,15 +1360,11 @@ fun GlassDetailsScreen(
                     val backgroundMode = metaScreenSettingsUiState.backgroundMode
                     val cinematicBackground = backgroundMode == MetaScreenBackgroundMode.Cinematic &&
                         !backdropUrl.isNullOrBlank()
-                    val cinematicBackdrop = rememberArtworkBackdrop(
-                        imageUrl = backdropUrl.takeIf { cinematicBackground },
-                        enabled = deferredMetaWorkAllowed,
-                    )
-                    // What the panels show: of the same artwork, so the wall stands in until it is there.
-                    val frostedArtwork = rememberFrostedArtwork(
+                    val pageArtwork = rememberPageArtwork(
                         url = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
-                    ) ?: cinematicBackdrop
+                    )
+                    val heroArtworkFrame = remember(backdropUrl) { HeroArtworkFrame() }
                     val dominantColorEnabled = backgroundMode == MetaScreenBackgroundMode.DominantColor &&
                         !backdropUrl.isNullOrBlank()
                     val extractedDominantColor = rememberArtworkDominantColor(
@@ -1411,13 +1406,11 @@ fun GlassDetailsScreen(
                         metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
                     }
 
-                    val pageSettings = if (useTabletLayout) {
-                        metaScreenSettingsUiState.copy(
-                            items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys },
-                        )
-                    } else {
-                        metaScreenSettingsUiState
-                    }
+                    // What the hero, or the play bar below it, shows already.
+                    val ownPlaceSectionKeys = if (useTabletLayout) tabletHeroSectionKeys else phonePlayBarSectionKeys
+                    val pageSettings = metaScreenSettingsUiState.copy(
+                        items = metaScreenSettingsUiState.items.filterNot { it.key in ownPlaceSectionKeys },
+                    )
                     val sectionHasContent = { key: MetaScreenSectionKey ->
                         when (key) {
                             MetaScreenSectionKey.ACTIONS,
@@ -1487,7 +1480,7 @@ fun GlassDetailsScreen(
                                 sampleArtwork = deferredMetaWorkAllowed,
                                 blursArtwork = cinematicBackground,
                                 onAccentChange = { pageAccent = it },
-                                artwork = cinematicBackdrop,
+                                artwork = pageArtwork,
                                 glassBackdrop = if (cinematicGlassEnabled) frostBackdrop else null,
                                 titleLinks = rememberDetailTitleLinks(meta),
                                 onHoldItem = { heldItem = it },
@@ -1496,15 +1489,26 @@ fun GlassDetailsScreen(
                                 if (cinematicGlassEnabled) {
                                     DetailFrostSource(
                                         backdrop = frostBackdrop,
-                                        frosted = frostedArtwork,
+                                        artwork = pageArtwork,
                                         background = if (dominantColorEnabled) dominantBackdropColor else colorScheme.background,
-                                    )
+                                    ) {
+                                        if (cinematicBackground && !isTablet) {
+                                            HeroFrost(
+                                                artwork = pageArtwork,
+                                                frame = heroArtworkFrame,
+                                                heroHeightPx = { heroHeightPx.intValue },
+                                                scrollOffsetPx = heroArtworkScrollPx,
+                                                stretchPx = { heroStretchState.stretchPx },
+                                                trailerShown = heroTrailerReady,
+                                            )
+                                        }
+                                    }
                                 }
                                 if (useTabletLayout) {
                                     TabletDetailBackdrop(
                                         meta = meta,
                                         cinematic = cinematicBackground,
-                                        backdropImage = cinematicBackdrop,
+                                        backdropImage = pageArtwork,
                                         scrollOffsetPx = detailScrollOffsetPx,
                                         heroHeightPx = { heroHeightPx.intValue },
                                         heroTrailerSourceUrl = heroTrailerSourceUrl,
@@ -1520,7 +1524,7 @@ fun GlassDetailsScreen(
                                 } else when (backgroundMode) {
                                     MetaScreenBackgroundMode.Normal -> Unit
                                     MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
-                                        DetailArtworkBackdrop(image = cinematicBackdrop)
+                                        DetailArtworkBackdrop(image = pageArtwork)
                                         DetailHeroArtwork(
                                             meta = meta,
                                             isTablet = isTablet,
@@ -1537,6 +1541,7 @@ fun GlassDetailsScreen(
                                             onHeroTrailerError = onHeroTrailerFinished,
                                             // Behind an overlay it rests, as that would have to blur all of the page anew for it.
                                             visible = { heroArtworkVisible.value && !overlayOpen },
+                                            frame = heroArtworkFrame,
                                         )
                                     }
                                     MetaScreenBackgroundMode.DominantColor -> {
@@ -1646,6 +1651,19 @@ fun GlassDetailsScreen(
                                                         ratings = overallRatings,
                                                         onPlayClick = onPrimaryPlayClick,
                                                         onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
+                                                        actionsShown = isSectionEnabled(MetaScreenSectionKey.ACTIONS),
+                                                        isSaved = isSaved,
+                                                        isWatched = isWatched,
+                                                        shuffleEnabled = shuffleSettings.enabled,
+                                                        onShuffleClick = onShuffleClick,
+                                                        onWatchedClick = toggleWatched,
+                                                        onSaveClick = toggleSaved,
+                                                        onSaveLongClick = openLibraryListPicker.takeUnless { usesServerFavorites },
+                                                        onDownloadClick = onDownloadClick,
+                                                        onPlayFromStartClick = onPlayFromStartClick,
+                                                        onPlayExternallyClick = onPlayExternallyClick,
+                                                        userRating = titleUserRating,
+                                                        onRateClick = openTitleRating,
                                                     )
                                                 }
                                             }
@@ -1660,18 +1678,6 @@ fun GlassDetailsScreen(
                                         isTablet = isTablet,
                                         contentHorizontalPadding = panelMargin,
                                         contentMaxWidth = if (isTablet && !useTabletLayout) contentMaxWidth else Dp.Unspecified,
-                                        isSaved = isSaved,
-                                        isWatched = isWatched,
-                                        onDownloadClick = onDownloadClick,
-                                        onPlayFromStartClick = onPlayFromStartClick,
-                                        onPlayExternallyClick = onPlayExternallyClick,
-                                        onShuffleClick = onShuffleClick,
-                                        shuffleEnabled = shuffleSettings.enabled,
-                                        onSaveClick = toggleSaved,
-                                        onSaveLongClick = openLibraryListPicker.takeUnless { usesServerFavorites },
-                                        onWatchedClick = toggleWatched,
-                                        userRating = titleUserRating,
-                                        onRateClick = openTitleRating,
                                         preferredEpisodeSeasonNumber = initialSeasonNumber ?: seriesAction?.seasonNumber,
                                         preferredEpisodeNumber = initialEpisodeNumber ?: seriesAction?.episodeNumber,
                                         comments = comments,
@@ -2654,18 +2660,6 @@ private fun LazyListScope.configuredMetaSectionItems(
     isTablet: Boolean,
     contentHorizontalPadding: Dp,
     contentMaxWidth: Dp,
-    isSaved: Boolean,
-    isWatched: Boolean,
-    onDownloadClick: (() -> Unit)?,
-    onPlayFromStartClick: (() -> Unit)?,
-    onPlayExternallyClick: (() -> Unit)?,
-    onShuffleClick: (() -> Unit)?,
-    shuffleEnabled: Boolean,
-    onSaveClick: () -> Unit,
-    onSaveLongClick: (() -> Unit)?,
-    onWatchedClick: () -> Unit,
-    userRating: Int? = null,
-    onRateClick: (() -> Unit)? = null,
     preferredEpisodeSeasonNumber: Int?,
     preferredEpisodeNumber: Int?,
     comments: List<TraktCommentReview>,
@@ -2705,8 +2699,7 @@ private fun LazyListScope.configuredMetaSectionItems(
             DetailSectionContainer(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
-                // The actions are panes of glass of their own.
-                panel = block.sections.none { it.key == MetaScreenSectionKey.ACTIONS },
+                panel = true,
             ) {
                 DetailBlockContent(
                     settings = settings,
@@ -2715,18 +2708,6 @@ private fun LazyListScope.configuredMetaSectionItems(
                     meta = meta,
                     isTablet = isTablet,
                     horizontalScrollPadding = DetailPanelPadding,
-                    isSaved = isSaved,
-                    isWatched = isWatched,
-                    onDownloadClick = onDownloadClick,
-                    onPlayFromStartClick = onPlayFromStartClick,
-                    onPlayExternallyClick = onPlayExternallyClick,
-                    onShuffleClick = onShuffleClick,
-                    shuffleEnabled = shuffleEnabled,
-                    onSaveClick = onSaveClick,
-                    onSaveLongClick = onSaveLongClick,
-                    onWatchedClick = onWatchedClick,
-                    userRating = userRating,
-                    onRateClick = onRateClick,
                     preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
                     preferredEpisodeNumber = preferredEpisodeNumber,
                     comments = comments,
@@ -2832,18 +2813,6 @@ private fun DetailBlockContent(
     meta: MetaDetails,
     isTablet: Boolean,
     horizontalScrollPadding: Dp,
-    isSaved: Boolean,
-    isWatched: Boolean,
-    onDownloadClick: (() -> Unit)?,
-    onPlayFromStartClick: (() -> Unit)?,
-    onPlayExternallyClick: (() -> Unit)?,
-    onShuffleClick: (() -> Unit)?,
-    shuffleEnabled: Boolean,
-    onSaveClick: () -> Unit,
-    onSaveLongClick: (() -> Unit)?,
-    onWatchedClick: () -> Unit,
-    userRating: Int? = null,
-    onRateClick: (() -> Unit)? = null,
     preferredEpisodeSeasonNumber: Int?,
     preferredEpisodeNumber: Int?,
     comments: List<TraktCommentReview>,
@@ -2874,25 +2843,8 @@ private fun DetailBlockContent(
     @Composable
     fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
         when (key) {
-            MetaScreenSectionKey.ACTIONS -> {
-                DetailActions(
-                    isSaved = isSaved,
-                    isWatched = isWatched,
-                    isTablet = isTablet,
-                    shuffleEnabled = shuffleEnabled,
-                    onDownloadClick = onDownloadClick,
-                    onShuffleClick = onShuffleClick,
-                    onWatchedClick = onWatchedClick,
-                    onSaveClick = onSaveClick,
-                    onSaveLongClick = onSaveLongClick,
-                    onPlayFromStartClick = onPlayFromStartClick,
-                    onPlayExternallyClick = onPlayExternallyClick,
-                    actionsExpanded = settings.iconActionRow,
-                    onToggleActions = { MetaScreenSettingsRepository.setIconActionRow(!settings.iconActionRow) },
-                    userRating = userRating,
-                    onRateClick = onRateClick,
-                )
-            }
+            // In the play bar on phones, and in the hero on tablets.
+            MetaScreenSectionKey.ACTIONS -> Unit
             MetaScreenSectionKey.OVERVIEW -> {
                 DetailMetaInfo(meta = meta)
             }
@@ -3132,6 +3084,8 @@ private fun TabbedSectionGroup(
         }
     }
 }
+
+private val phonePlayBarSectionKeys = setOf(MetaScreenSectionKey.ACTIONS)
 
 private val tabletHeroSectionKeys = setOf(
     MetaScreenSectionKey.ACTIONS,

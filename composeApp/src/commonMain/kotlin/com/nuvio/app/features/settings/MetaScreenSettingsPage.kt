@@ -1,7 +1,5 @@
 package com.nuvio.app.features.settings
 
-import nuvio.composeapp.generated.resources.settings_meta_glass_actions_description
-import nuvio.composeapp.generated.resources.settings_meta_glass_actions
 import nuvio.composeapp.generated.resources.settings_meta_glass_design_description
 import nuvio.composeapp.generated.resources.settings_meta_glass_design
 import androidx.compose.animation.AnimatedVisibility
@@ -186,22 +184,17 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(
-                        if (uiState.glassDesign) Res.string.settings_meta_glass_actions else Res.string.settings_meta_icon_action_row,
-                    ),
-                    description = stringResource(
-                        if (uiState.glassDesign) {
-                            Res.string.settings_meta_glass_actions_description
-                        } else {
-                            Res.string.settings_meta_icon_action_row_description
-                        },
-                    ),
-                    checked = uiState.iconActionRow,
-                    isTablet = isTablet,
-                    onCheckedChange = { MetaScreenSettingsRepository.setIconActionRow(it) },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
+                // The glass page has its actions in the play bar.
+                if (!uiState.glassDesign) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_meta_icon_action_row),
+                        description = stringResource(Res.string.settings_meta_icon_action_row_description),
+                        checked = uiState.iconActionRow,
+                        isTablet = isTablet,
+                        onCheckedChange = { MetaScreenSettingsRepository.setIconActionRow(it) },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_meta_theme_music),
                     description = stringResource(Res.string.settings_meta_theme_music_description),

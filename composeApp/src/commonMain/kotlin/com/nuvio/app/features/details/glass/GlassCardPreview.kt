@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,7 +42,6 @@ import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.verticalBarWidth
@@ -92,7 +92,8 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
     val backgroundColor = MaterialTheme.colorScheme.background
     val backdropUrl = (meta.background ?: meta.poster)?.takeIf { it.isNotBlank() }
     val cinematic = settings.backgroundMode == MetaScreenBackgroundMode.Cinematic && backdropUrl != null
-    val cinematicBackdrop = rememberArtworkBackdrop(backdropUrl.takeIf { cinematic })
+    val pageArtwork = rememberPageArtwork(backdropUrl.takeIf { cinematic })
+    val heroArtworkFrame = remember(backdropUrl) { HeroArtworkFrame() }
     val dominantColorEnabled = settings.backgroundMode == MetaScreenBackgroundMode.DominantColor && backdropUrl != null
     val extractedColor = rememberArtworkDominantColor(url = backdropUrl, enabled = dominantColorEnabled)
     val pageColor by animateColorAsState(
@@ -112,12 +113,11 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
     )
     val artworkBackdrop = rememberNuvioBackdrop()
     val glassBackdrop = artworkBackdrop.takeIf { cinematic || dominantColorEnabled }
-    val frostedArtwork = rememberFrostedArtwork(backdropUrl.takeIf { cinematic }) ?: cinematicBackdrop
 
     DetailPageTheme(
         artworkUrl = backdropUrl,
         blursArtwork = cinematic,
-        artwork = cinematicBackdrop,
+        artwork = pageArtwork,
         glassBackdrop = glassBackdrop,
     ) {
         BoxWithConstraints(
@@ -126,19 +126,19 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                 .clipToBounds()
                 .background(pageColor),
         ) {
-            if (glassBackdrop != null) {
-                DetailFrostSource(backdrop = glassBackdrop, frosted = frostedArtwork, background = pageColor)
-            }
             // The same measures as the page takes.
             val screenHeight = maxHeight - overscanBottom
             if (minOf(maxWidth, screenHeight) >= 600.dp) {
+                if (glassBackdrop != null) {
+                    DetailFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = pageColor)
+                }
                 TabletCardPreview(
                     meta = meta,
                     poster = preview.poster,
                     settings = settings,
                     ratings = ratings,
                     cinematic = cinematic,
-                    cinematicBackdrop = cinematicBackdrop,
+                    pageArtwork = pageArtwork,
                     heroGradientColor = heroGradientColor,
                     viewportHeight = screenHeight,
                     landscape = maxWidth > screenHeight,
@@ -148,6 +148,18 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                 val isTablet = maxWidth >= 720.dp
                 val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet)
                 val contentMaxWidth = detailTabletContentMaxWidth(maxWidth, isTablet)
+                if (glassBackdrop != null) {
+                    val heroHeightPx = with(LocalDensity.current) { heroHeight.roundToPx() }
+                    DetailFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = pageColor) {
+                        if (cinematic && !isTablet) {
+                            HeroFrost(
+                                artwork = pageArtwork,
+                                frame = heroArtworkFrame,
+                                heroHeightPx = { heroHeightPx },
+                            )
+                        }
+                    }
+                }
 
                 var heroLoaded by remember(backdropUrl) { mutableStateOf(false) }
                 // Under the hero, whose own backdrop is transparent until it has loaded. Where that dissolves
@@ -160,7 +172,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                 )
                 if (cinematic) {
                     Box(Modifier.fillMaxSize()) {
-                        DetailArtworkBackdrop(image = cinematicBackdrop, background = backgroundColor)
+                        DetailArtworkBackdrop(image = pageArtwork, background = backgroundColor)
                         PosterStandIn(
                             poster = preview.poster,
                             modifier = Modifier
@@ -175,6 +187,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                             scrollOffsetPx = { 0f },
                             onBackdropLoaded = { _, _ -> heroLoaded = true },
                             panEnabled = false,
+                            frame = heroArtworkFrame,
                         )
                     }
                 }
@@ -204,8 +217,6 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                         meta = meta,
                         settings = settings,
                         ratings = ratings,
-                        isTablet = isTablet,
-                        canRate = canRate,
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .padding(horizontal = if (isTablet) 32.dp else 12.dp)
@@ -266,59 +277,52 @@ private fun HeroBlendBand(color: Color, heroHeight: Dp) {
     )
 }
 
-/** The page's opening sections, in the order they are set up in. */
+/** The play bar and, where the page has it next, the overview. */
 @Composable
 private fun PreviewSections(
     meta: MetaDetails,
     settings: MetaScreenSettingsUiState,
     ratings: List<MetaExternalRating>,
-    isTablet: Boolean,
-    canRate: Boolean,
     modifier: Modifier,
 ) {
-    val sections = remember(settings.items) {
-        settings.items
-            .filter { it.enabled }
-            .map { it.key }
-            .takeWhile { it == MetaScreenSectionKey.ACTIONS || it == MetaScreenSectionKey.OVERVIEW }
-    }
+    val shown = remember(settings.items) { settings.items.filter { it.enabled }.map { it.key } }
     Column(modifier = modifier) {
-        PreviewPlayBar(metaId = meta.id, ratings = ratings)
+        PreviewPlayBar(
+            metaId = meta.id,
+            ratings = ratings,
+            actionsShown = MetaScreenSectionKey.ACTIONS in shown,
+        )
         Spacer(Modifier.height(DetailPanelGap))
-        sections.forEach { section ->
-            if (section == MetaScreenSectionKey.ACTIONS) {
-                PreviewActions(
-                    dockShown = settings.iconActionRow,
-                    isTablet = isTablet,
-                    canRate = canRate,
-                )
-            } else {
-                DetailGlassPanel {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        DetailMetaInfo(meta = meta)
-                        if (meta.description.isNullOrBlank()) PreviewTextLines()
-                    }
+        // The actions are in the play bar, wherever they are in the order.
+        if (shown.firstOrNull { it != MetaScreenSectionKey.ACTIONS } == MetaScreenSectionKey.OVERVIEW) {
+            DetailGlassPanel {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    DetailMetaInfo(meta = meta)
+                    if (meta.description.isNullOrBlank()) PreviewTextLines()
                 }
             }
-            Spacer(Modifier.height(DetailPanelGap))
         }
     }
 }
 
 /** The page's play panel and ratings, with a quiet shape for what can be played. */
 @Composable
-private fun PreviewPlayBar(metaId: String, ratings: List<MetaExternalRating>) {
+private fun PreviewPlayBar(metaId: String, ratings: List<MetaExternalRating>, actionsShown: Boolean) {
     val color = MaterialTheme.nuvio.colors.skeleton
     val progress = rememberWatchedFraction(metaId)
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(modifier = Modifier.fillMaxWidth().detailGlassSurface()) {
             Row(
-                modifier = Modifier.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+                modifier = Modifier.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Box(Modifier.size(PlayCircleSize).background(MaterialTheme.themePalette.accentBrush(), CircleShape))
                 Box(Modifier.size(width = 120.dp, height = 16.dp).background(color, CircleShape))
+                if (actionsShown) {
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(ActionsToggleSize).detailGlassControl())
+                }
             }
             progress?.let {
                 NuvioProgressBar(
@@ -331,56 +335,6 @@ private fun PreviewPlayBar(metaId: String, ratings: List<MetaExternalRating>) {
             }
         }
         DetailRatingsPill(ratings = ratings, topSpacing = DetailActionsGap)
-    }
-}
-
-/** The page's own rating and dock, with quiet shapes for what can be done. */
-@Composable
-private fun PreviewActions(dockShown: Boolean, isTablet: Boolean, canRate: Boolean) {
-    val color = MaterialTheme.nuvio.colors.skeleton
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(DetailActionsGap),
-    ) {
-        if (canRate) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(RatingsPillHeight)
-                    .detailGlassSurface(shape = CircleShape)
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Box(Modifier.size(width = 84.dp, height = 12.dp).background(color, CircleShape))
-                Box(Modifier.size(width = 136.dp, height = 12.dp).background(color, CircleShape))
-            }
-        }
-        if (dockShown) {
-            val iconSize = if (isTablet) 52.dp else 48.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .detailGlassSurface()
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(if (isTablet) 20.dp else 12.dp)) {
-                    repeat(5) {
-                        Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(24.dp).background(color, CircleShape))
-                        }
-                    }
-                }
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 140.dp, height = CollapsedDockHeight)
-                    .detailGlassSurface(shape = CircleShape),
-            )
-        }
     }
 }
 
@@ -419,7 +373,7 @@ private fun TabletCardPreview(
     settings: MetaScreenSettingsUiState,
     ratings: List<MetaExternalRating>,
     cinematic: Boolean,
-    cinematicBackdrop: ImageBitmap?,
+    pageArtwork: ImageBitmap?,
     heroGradientColor: Color?,
     viewportHeight: Dp,
     landscape: Boolean,
@@ -448,7 +402,7 @@ private fun TabletCardPreview(
                 TabletDetailBackdrop(
                     meta = meta,
                     cinematic = cinematic,
-                    backdropImage = cinematicBackdrop,
+                    backdropImage = pageArtwork,
                     scrollOffsetPx = { 0f },
                     heroHeightPx = { 0 },
                     heroTrailerSourceUrl = null,

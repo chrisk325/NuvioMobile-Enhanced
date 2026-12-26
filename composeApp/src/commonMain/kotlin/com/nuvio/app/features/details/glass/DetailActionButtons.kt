@@ -1,15 +1,12 @@
 package com.nuvio.app.features.details.glass
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,28 +30,41 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.AppIconResource
@@ -82,8 +93,8 @@ import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.shuffle_stop
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.streams_open_external_player
-import nuvio.composeapp.generated.resources.user_rating_value
-import nuvio.composeapp.generated.resources.user_rating_yours
+import nuvio.composeapp.generated.resources.user_rating_action_rate
+import nuvio.composeapp.generated.resources.user_rating_action_rated
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -96,7 +107,10 @@ data class DetailPlayInfo(
     val progress: Float? = null,
 )
 
-/** The play panel with the ratings below it, which a phone's page always starts with. */
+/**
+ * The play panel with the ratings below it, which a phone's page always starts with. What else can be
+ * done with the title slides in over the play panel's label.
+ */
 @Composable
 internal fun DetailPlayBar(
     playLabel: String,
@@ -105,13 +119,57 @@ internal fun DetailPlayBar(
     ratings: List<MetaExternalRating>,
     onPlayClick: () -> Unit,
     onPlayLongClick: (() -> Unit)?,
+    /** False leaves the other actions out, for a page they are switched off on. */
+    actionsShown: Boolean,
+    isSaved: Boolean,
+    isWatched: Boolean,
+    shuffleEnabled: Boolean,
+    onShuffleClick: (() -> Unit)?,
+    onWatchedClick: () -> Unit,
+    onSaveClick: () -> Unit,
+    onSaveLongClick: (() -> Unit)?,
+    onDownloadClick: (() -> Unit)?,
+    onPlayFromStartClick: (() -> Unit)?,
+    onPlayExternallyClick: (() -> Unit)?,
+    userRating: Int?,
+    onRateClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val actions = if (actionsShown) {
+        val set = detailActionSet(
+            isSaved = isSaved,
+            isWatched = isWatched,
+            shuffleEnabled = shuffleEnabled,
+            onShuffleClick = onShuffleClick,
+            onWatchedClick = onWatchedClick,
+            onSaveClick = onSaveClick,
+            onSaveLongClick = onSaveLongClick,
+            onDownloadClick = onDownloadClick,
+            onPlayFromStartClick = onPlayFromStartClick,
+            onPlayExternallyClick = onPlayExternallyClick,
+        )
+        val rate = onRateClick?.let { onRate ->
+            DetailSecondaryAction(
+                label = userRating?.let { stringResource(Res.string.user_rating_action_rated, it) }
+                    ?: stringResource(Res.string.user_rating_action_rate),
+                icon = if (userRating != null) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                isActive = userRating != null,
+                onClick = onRate,
+            )
+        }
+        // The ones used most come first, as not all of them may fit.
+        listOfNotNull(rate, set.watched, set.save) + set.icons.filter { it !== set.watched && it !== set.save }
+    } else {
+        emptyList()
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         PlayPanel(
             playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
             playEnabled = playEnabled,
             info = playInfo,
+            actions = actions,
+            // An active shuffle can be told while its button is put away.
+            actionsMarked = shuffleEnabled,
             onPlayClick = onPlayClick,
             onPlayLongClick = onPlayLongClick,
         )
@@ -119,59 +177,7 @@ internal fun DetailPlayBar(
     }
 }
 
-/**
- * What else can be done with the title, for a phone's page: the user's own rating, and a dock with the
- * other actions.
- */
-@Composable
-fun DetailActions(
-    isSaved: Boolean,
-    isWatched: Boolean,
-    isTablet: Boolean,
-    shuffleEnabled: Boolean,
-    onShuffleClick: (() -> Unit)?,
-    onWatchedClick: () -> Unit,
-    onSaveClick: () -> Unit,
-    onSaveLongClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    onDownloadClick: (() -> Unit)? = null,
-    onPlayFromStartClick: (() -> Unit)? = null,
-    onPlayExternallyClick: (() -> Unit)? = null,
-    /** The dock can be folded into a small pill. */
-    actionsExpanded: Boolean = true,
-    onToggleActions: () -> Unit = {},
-    userRating: Int? = null,
-    onRateClick: (() -> Unit)? = null,
-) {
-    val actionSet = detailActionSet(
-        isSaved = isSaved,
-        isWatched = isWatched,
-        shuffleEnabled = shuffleEnabled,
-        onShuffleClick = onShuffleClick,
-        onWatchedClick = onWatchedClick,
-        onSaveClick = onSaveClick,
-        onSaveLongClick = onSaveLongClick,
-        onDownloadClick = onDownloadClick,
-        onPlayFromStartClick = onPlayFromStartClick,
-        onPlayExternallyClick = onPlayExternallyClick,
-    )
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(DetailActionsGap),
-    ) {
-        onRateClick?.let { rate -> UserRatingPill(rating = userRating, onClick = rate) }
-        ActionDock(
-            actions = actionSet.icons,
-            expanded = actionsExpanded,
-            onToggle = onToggleActions,
-            // An active shuffle stays in reach when the other actions are put away.
-            pinnedAction = actionSet.shuffle?.takeIf { shuffleEnabled },
-            isTablet = isTablet,
-        )
-    }
-}
-
-/** The room between the play panel and the ratings, and between the user's own and the dock. */
+/** The room between the play panel and the ratings. */
 internal val DetailActionsGap = 10.dp
 
 /** What plays, how much of it is left, and along the panel's lower edge how much was watched. */
@@ -181,10 +187,21 @@ private fun PlayPanel(
     playLabel: String,
     playEnabled: Boolean,
     info: DetailPlayInfo,
+    actions: List<DetailSecondaryAction>,
+    actionsMarked: Boolean,
     onPlayClick: () -> Unit,
     onPlayLongClick: (() -> Unit)?,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val awayFromToggle = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+    var actionsOpen by rememberSaveable { mutableStateOf(false) }
+    // Read only where it is drawn: the panel is neither composed nor laid out anew as the actions slide.
+    val actionsProgress = animateFloatAsState(
+        targetValue = if (actionsOpen) 1f else 0f,
+        animationSpec = NuvioMotion.emphasized(),
+        label = "detail_play_actions",
+    )
+    val actionsPresent by remember { derivedStateOf { actionsOpen || actionsProgress.value > 0f } }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -197,7 +214,7 @@ private fun PlayPanel(
             ),
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -225,38 +242,37 @@ private fun PlayPanel(
                     },
                 )
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+            Box(
+                modifier = Modifier.weight(1f).heightIn(min = PlayCircleSize),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Text(
-                    text = playLabel,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.sp,
-                    ),
-                    color = colorScheme.onBackground.copy(alpha = if (playEnabled) 1f else 0.5f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                PlayPanelLabel(
+                    playLabel = playLabel,
+                    playEnabled = playEnabled,
+                    info = info,
+                    modifier = Modifier.graphicsLayer {
+                        val away = actionsProgress.value
+                        alpha = (1f - away * 2f).coerceAtLeast(0f)
+                        translationX = awayFromToggle * away * 28.dp.toPx()
+                    },
                 )
-                info.title?.takeIf { playEnabled }?.let { title ->
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                if (actionsPresent) {
+                    SlidingActions(
+                        actions = actions,
+                        progress = { actionsProgress.value },
+                        modifier = Modifier
+                            .matchParentSize()
+                            // A tap between two of them is not one on the panel, which would play.
+                            .pointerInput(Unit) { detectTapGestures { } },
                     )
                 }
             }
-            info.remaining?.takeIf { playEnabled }?.let { remaining ->
-                Text(
-                    text = remaining,
-                    style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.sp),
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onBackground,
-                    maxLines = 1,
+            if (actions.isNotEmpty()) {
+                ActionsToggle(
+                    open = actionsOpen,
+                    marked = actionsMarked,
+                    progress = { actionsProgress.value },
+                    onToggle = { actionsOpen = !actionsOpen },
                 )
             }
         }
@@ -275,140 +291,158 @@ private fun PlayPanel(
     }
 }
 
-internal val PlayCircleSize = 56.dp
-
-/** The actions as icons on one pane of glass, which its last button folds into a small pill. */
+/** What the play button does, with what it plays and how much of that is left. */
 @Composable
-private fun ActionDock(
-    actions: List<DetailSecondaryAction>,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    /** Stays in reach when the others are folded away. */
-    pinnedAction: DetailSecondaryAction?,
-    isTablet: Boolean,
+private fun PlayPanelLabel(
+    playLabel: String,
+    playEnabled: Boolean,
+    info: DetailPlayInfo,
+    modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
-    val toggle = {
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        onToggle()
-    }
-    AnimatedContent(
-        targetState = expanded,
-        modifier = Modifier.fillMaxWidth(),
-        transitionSpec = {
-            fadeIn(NuvioMotion.standard()) togetherWith fadeOut(NuvioMotion.exit()) using
-                SizeTransform(clip = false) { _, _ -> NuvioMotion.standard() }
-        },
-        contentAlignment = Alignment.TopCenter,
-        label = "detail_action_dock",
-    ) { open ->
-        if (open) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .detailGlassSurface()
-                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                DetailIconActionRow(
-                    actions = actions,
-                    preferredSize = if (isTablet) 52.dp else DockIconSize,
-                    preferredSpacing = if (isTablet) 20.dp else 12.dp,
-                    modifier = Modifier.weight(1f),
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = playLabel,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.sp,
+                ),
+                color = colorScheme.onBackground.copy(alpha = if (playEnabled) 1f else 0.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            info.title?.takeIf { playEnabled }?.let { title ->
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .detailGlassControl()
-                        .clickable(role = Role.Button, onClick = toggle),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = stringResource(Res.string.details_actions_collapse),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .height(CollapsedDockHeight)
-                        .detailGlassSurface(shape = CircleShape)
-                        .clickable(role = Role.Button, onClick = toggle)
-                        .padding(start = 18.dp, end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.details_actions_menu_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                pinnedAction?.let { DetailIconAction(action = it, size = CollapsedDockHeight, onGlass = false) }
             }
         }
-    }
-}
-
-internal val CollapsedDockHeight = 42.dp
-
-/** The user's own rating: stays on the page when the dock is put away. */
-@Composable
-internal fun UserRatingPill(rating: Int?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(RatingsPillHeight)
-            .detailGlassSurface(shape = CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 20.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.user_rating_yours),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        UserRatingStars(rating = rating, onClick = onClick, starSize = 24.dp)
-        rating?.let {
+        info.remaining?.takeIf { playEnabled }?.let { remaining ->
             Text(
-                text = stringResource(Res.string.user_rating_value, it),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.nuvio.colors.accent,
+                text = remaining,
+                style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onBackground,
                 maxLines = 1,
-                modifier = Modifier.padding(end = 6.dp),
             )
         }
     }
 }
 
-private val DockIconSize = 48.dp
+internal val PlayCircleSize = 56.dp
+
+internal val ActionsToggleSize = 44.dp
+
+/** Brings the actions in and puts them away: its dots turn into a cross. */
+@Composable
+private fun ActionsToggle(open: Boolean, marked: Boolean, progress: () -> Float, onToggle: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val description = stringResource(
+        if (open) Res.string.details_actions_collapse else Res.string.details_actions_menu_label,
+    )
+    Box(
+        modifier = Modifier
+            .size(ActionsToggleSize)
+            .detailGlassControl(selected = marked)
+            .clickable(role = Role.Button) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggle()
+            }
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.MoreHoriz,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    alpha = 1f - progress()
+                    rotationZ = 90f * progress()
+                },
+        )
+        Icon(
+            imageVector = Icons.Rounded.Close,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                    alpha = progress()
+                    rotationZ = -90f * (1f - progress())
+                },
+        )
+    }
+}
+
+/** The actions in a row that ends at their toggle, out of which they slide one after the other. */
+@Composable
+private fun SlidingActions(
+    actions: List<DetailSecondaryAction>,
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    val towardsToggle = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+        val layout = fitIconActionRow(
+            count = actions.size,
+            availableWidth = maxWidth,
+            preferredSize = 46.dp,
+            preferredSpacing = 10.dp,
+        )
+        val scrollState = rememberScrollState()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (layout.fits) {
+                        Modifier
+                    } else {
+                        Modifier.ratingsEdgeFade(scrollState).horizontalScroll(scrollState)
+                    },
+                ),
+            horizontalArrangement = Arrangement.spacedBy(space = layout.spacing, alignment = Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEachIndexed { index, action ->
+                DetailIconAction(
+                    action = action,
+                    size = layout.size,
+                    modifier = Modifier.graphicsLayer {
+                        // The one farthest from the toggle leads.
+                        val delay = ActionsStagger * index / actions.lastIndex.coerceAtLeast(1)
+                        val shown = ((progress() - delay) / (1f - ActionsStagger)).coerceIn(0f, 1f)
+                        translationX = towardsToggle * (1f - shown) * ActionsSlide.toPx()
+                        alpha = shown
+                        scaleX = 0.8f + 0.2f * shown
+                        scaleY = scaleX
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The part of the animation by which the last action starts after the first. */
+private const val ActionsStagger = 0.35f
+
+private val ActionsSlide = 84.dp
 
 private class DetailActionSet(
-    val shuffle: DetailSecondaryAction?,
     val watched: DetailSecondaryAction,
     val save: DetailSecondaryAction,
     val icons: List<DetailSecondaryAction>,
@@ -472,7 +506,7 @@ private fun detailActionSet(
         add(watchedAction)
         add(saveAction)
     }
-    return DetailActionSet(shuffleAction, watchedAction, saveAction, iconActions)
+    return DetailActionSet(watchedAction, saveAction, iconActions)
 }
 
 @Composable

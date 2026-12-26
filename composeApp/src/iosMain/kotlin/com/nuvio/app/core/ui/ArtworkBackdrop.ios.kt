@@ -9,7 +9,7 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 
-internal actual fun prepareArtworkBackdrop(image: Image): ImageBitmap {
+internal actual fun prepareArtworkBackdrop(image: Image, blurDivisor: Int): ImageBitmap {
     val source = image.toBitmap()
     val info = ImageInfo(source.width, source.height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL)
     val bytes = requireNotNull(source.readPixels(info, source.width * 4))
@@ -20,7 +20,7 @@ internal actual fun prepareArtworkBackdrop(image: Image): ImageBitmap {
             ((bytes[offset + 1].toInt() and 255) shl 8) or
             (bytes[offset + 2].toInt() and 255)
     }
-    blurBackdropPixels(pixels, source.width, source.height)
+    blurBackdropPixels(pixels, source.width, source.height, blurDivisor)
     pixels.forEachIndexed { index, pixel ->
         val offset = index * 4
         bytes[offset] = (pixel ushr 16).toByte()
