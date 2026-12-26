@@ -96,7 +96,7 @@ internal fun DetailMetaInfo(
         } else {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 DetailScoreDial(ratings = ordered)
                 Column(
@@ -107,7 +107,7 @@ internal fun DetailMetaInfo(
                 }
             }
             // The only one there is has the dial to itself.
-            if (ordered.size > 1) DetailScorePills(ratings = ordered)
+            if (ordered.size > 1) DetailScoreStrip(ratings = ordered)
         }
 
         if (!meta.description.isNullOrBlank()) {
@@ -140,10 +140,11 @@ internal fun DetailMetaInfo(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailFacts(meta: MetaDetails) {
-    val releaseLine = formatMetaReleaseLineForDetails(meta)
+    val statusBadge = detailStatusBadge(meta)
+    // The status tells that a series goes on, without the open end of "2025 -".
+    val releaseLine = formatMetaReleaseLineForDetails(meta)?.let { if (statusBadge != null) it.removeSuffix(" -") else it }
     val runtimeText = formatRuntimeForDisplay(meta.runtime)
     val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
-    val statusBadge = detailStatusBadge(meta)
     val hasMetaRow = releaseLine != null ||
         runtimeText != null ||
         ageBadge != null ||
@@ -169,17 +170,20 @@ private fun DetailFacts(meta: MetaDetails) {
     }
 
     if (meta.genres.isNotEmpty()) {
-        val genres = remember(meta.genres) { meta.genres.joinToString(" \u2022 ") }
+        val genres = remember(meta.genres) { meta.genres.take(GenresShown).joinToString(", ") }
         Text(
             text = genres,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.holdToCopy(genres),
+            modifier = Modifier.holdToCopy(meta.genres.joinToString(", ")),
         )
     }
 }
 
-private val DetailInfoDivider = Brush.horizontalGradient(
+/** The first genres tell what a title is, and more of them only wrap onto another line. */
+private const val GenresShown = 3
+
+internal val DetailInfoDivider = Brush.horizontalGradient(
     listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f)),
 )
 
