@@ -19,17 +19,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,54 +77,37 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalLayoutApi::class)
+/** What the title is and what is thought of it: with [ratings], their average in a dial beside its facts. */
 @Composable
-fun DetailMetaInfo(
+internal fun DetailMetaInfo(
     meta: MetaDetails,
     modifier: Modifier = Modifier,
+    ratings: List<MetaExternalRating> = emptyList(),
 ) {
+    val ordered = remember(ratings) { orderedRatings(ratings) }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        val releaseLine = formatMetaReleaseLineForDetails(meta)
-        val runtimeText = formatRuntimeForDisplay(meta.runtime)
-        val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
-        val statusBadge = detailStatusBadge(meta)
-        val hasMetaRow = releaseLine != null ||
-            runtimeText != null ||
-            ageBadge != null ||
-            statusBadge != null
-        if (hasMetaRow) {
-            // Wraps onto a second line on narrow phones now that the pill also carries the status.
-            FlowRow(
-                itemVerticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        if (ordered.isEmpty()) {
+            DetailFacts(meta = meta)
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                listOfNotNull(releaseLine, runtimeText).forEach { fact ->
-                    Text(
-                        text = fact,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.holdToCopy(fact),
-                    )
+                DetailScoreDial(ratings = ordered)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    DetailFacts(meta = meta)
                 }
-                DetailRatingStatusBadge(ageRating = ageBadge, status = statusBadge)
             }
-        }
-
-        if (meta.genres.isNotEmpty()) {
-            val genres = remember(meta.genres) { meta.genres.joinToString(" \u2022 ") }
-            Text(
-                text = genres,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.holdToCopy(genres),
-            )
+            // The only one there is has the dial to itself.
+            if (ordered.size > 1) DetailScorePills(ratings = ordered)
         }
 
         if (!meta.description.isNullOrBlank()) {
@@ -128,23 +121,118 @@ fun DetailMetaInfo(
         }
 
         if (meta.director.isNotEmpty() || meta.writer.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(DetailInfoDivider))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (meta.director.isNotEmpty()) {
-                    MetaLabelValueRow(
-                        label = stringResource(Res.string.details_director),
-                        value = meta.director.joinToString(", "),
-                    )
+                    DetailCredit(label = stringResource(Res.string.details_director), names = meta.director)
                 }
                 if (meta.writer.isNotEmpty()) {
-                    MetaLabelValueRow(
-                        label = stringResource(Res.string.details_writer),
-                        value = meta.writer.joinToString(", "),
-                    )
+                    DetailCredit(label = stringResource(Res.string.details_writer), names = meta.writer)
                 }
             }
         }
 
         DetailNextEpisodeLine(meta = meta, fillWidth = true)
+    }
+}
+
+/** When it is from, how long it is, whom it is for and what it is about, for a column to lay out. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetailFacts(meta: MetaDetails) {
+    val releaseLine = formatMetaReleaseLineForDetails(meta)
+    val runtimeText = formatRuntimeForDisplay(meta.runtime)
+    val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
+    val statusBadge = detailStatusBadge(meta)
+    val hasMetaRow = releaseLine != null ||
+        runtimeText != null ||
+        ageBadge != null ||
+        statusBadge != null
+    if (hasMetaRow) {
+        // Wraps onto a second line on narrow phones now that the pill also carries the status.
+        FlowRow(
+            itemVerticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOfNotNull(releaseLine, runtimeText).forEach { fact ->
+                Text(
+                    text = fact,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.holdToCopy(fact),
+                )
+            }
+            DetailRatingStatusBadge(ageRating = ageBadge, status = statusBadge)
+        }
+    }
+
+    if (meta.genres.isNotEmpty()) {
+        val genres = remember(meta.genres) { meta.genres.joinToString(" \u2022 ") }
+        Text(
+            text = genres,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.holdToCopy(genres),
+        )
+    }
+}
+
+private val DetailInfoDivider = Brush.horizontalGradient(
+    listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f)),
+)
+
+/** More names than this are cut to the first two, until they are tapped. */
+private const val CreditNamesShown = 3
+
+/** Who did what. Of many names, the first and how many there are besides; a tap shows them all. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DetailCredit(label: String, names: List<String>) {
+    val all = remember(names) { names.joinToString(", ") }
+    val foldable = names.size > CreditNamesShown
+    var open by rememberSaveable(all) { mutableStateOf(false) }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val text = remember(names, open, quiet) {
+        if (!foldable || open) {
+            AnnotatedString(all)
+        } else {
+            buildAnnotatedString {
+                append(names.take(2).joinToString(", "))
+                withStyle(SpanStyle(color = quiet)) { append("  +${names.size - 2}") }
+            }
+        }
+    }
+    val copy = rememberDetailCopy()
+    Row(
+        modifier = if (foldable) {
+            Modifier.fillMaxWidth().combinedClickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+                onLongClick = { copy(all) },
+                onClick = { open = !open },
+            )
+        } else {
+            Modifier.holdToCopy(all)
+        },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = quiet,
+            fontWeight = FontWeight.SemiBold,
+            // Wide enough for both labels in most languages, for the names to start below each other.
+            modifier = Modifier.widthIn(min = 62.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 
@@ -223,7 +311,7 @@ internal fun MetaLabelValueRow(
     }
 }
 
-private val RatingStatusBadgeShape = RoundedCornerShape(9.dp)
+private val RatingStatusBadgeShape = CircleShape
 
 /**
  * Age rating and status in one glass pill ("TV-14 | ENDED"); either alone when the other is missing.

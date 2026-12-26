@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.cache.rememberPosterImageLoader
+import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.NuvioProgressBar
+import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
@@ -272,7 +276,8 @@ private fun PreviewSections(
     Column(modifier = modifier) {
         PreviewPlayBar(
             meta = meta,
-            ratings = ratings,
+            // Else they are in the overview.
+            ratings = if (MetaScreenSectionKey.OVERVIEW in shown) emptyList() else ratings,
             actionsShown = MetaScreenSectionKey.ACTIONS in shown,
         )
         Spacer(Modifier.height(DetailPanelGap))
@@ -280,7 +285,7 @@ private fun PreviewSections(
         if (shown.firstOrNull { it != MetaScreenSectionKey.ACTIONS } == MetaScreenSectionKey.OVERVIEW) {
             DetailGlassPanel {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    DetailMetaInfo(meta = meta)
+                    DetailMetaInfo(meta = meta, ratings = ratings)
                     if (meta.description.isNullOrBlank()) PreviewTextLines()
                 }
             }
@@ -291,43 +296,51 @@ private fun PreviewSections(
 /** The page's play panel and ratings, with a quiet shape for what can be played. */
 @Composable
 private fun PreviewPlayBar(meta: MetaDetails, ratings: List<MetaExternalRating>, actionsShown: Boolean) {
-    val color = MaterialTheme.nuvio.colors.skeleton
-    val artworkUrl = meta.background ?: meta.poster
-    val labelStart = if (artworkUrl.isNullOrBlank()) PlayLabelStartMin else PlayLabelStartMax
-    // Only what the page made of it before: a row of cards is not the place to prepare any.
-    val art = rememberPlayArt(url = artworkUrl, labelStart = labelStart, enabled = false)
+    // Only what the page made before: a row of cards is not the place to prepare any.
+    val art = rememberShownPlayArt(meta.id)
+    val scale = playPanelScale()
+    val progress = rememberWatchedFraction(meta.id)
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(playPanelHeight())
+                .height(PlayPanelHeight * scale)
                 .detailGlassSurface(shape = CircleShape)
-                .playPanelTint(),
+                .background(PlayPanelSmoke),
         ) {
-            if (art != null) {
-                PlayArtworkStrip(art = art, shown = { 1f }, modifier = Modifier.align(Alignment.CenterStart))
-            }
-            PlayLens(
-                art = art,
-                artShown = { 1f },
-                enabled = true,
-                progress = rememberWatchedFraction(meta.id),
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = PlayLensStart),
-            )
+            PlayArtwork(state = art, shown = { 1f }, modifier = Modifier.matchParentSize())
             Box(
-                Modifier
+                modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .padding(start = labelStart)
-                    .size(width = 120.dp, height = 16.dp)
-                    .background(color, CircleShape),
-            )
+                    .padding(start = PlayPillInset)
+                    .size(width = art.art?.spec?.pillWidth?.dp ?: PlayPillMinWidth, height = PlayPillHeight * scale)
+                    .playGlass(state = art) { it.pill },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Icon(
+                    painter = appIconPainter(AppIconResource.PlayerPlay),
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 15.dp).size(24.dp),
+                    tint = Color.White,
+                )
+                progress?.let {
+                    NuvioProgressBar(
+                        progress = it,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(start = 24.dp, end = 24.dp, bottom = 4.dp),
+                        height = 3.dp,
+                        trackColor = Color.White.copy(alpha = 0.32f),
+                    )
+                }
+            }
             if (actionsShown) {
                 Box(
                     Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = PlayToggleInset)
-                        .size(ActionsToggleSize)
-                        .detailGlassControl(),
+                        .size(PlayToggleSize)
+                        .playGlass(state = art) { it.toggle },
                 )
             }
         }
