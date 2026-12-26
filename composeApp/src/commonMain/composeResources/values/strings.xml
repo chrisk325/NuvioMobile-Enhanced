@@ -3388,6 +3388,7 @@
     <string name="details_hold_open_youtube">Open on YouTube</string>
     <string name="details_hold_read_comment">Read comment</string>
     <string name="details_hold_view_person">View profile</string>
+    <string name="details_average_score">Average score: %1$d out of 100</string>
     <string name="details_open_parents_guide">Open the parents guide</string>
     <string name="details_open_rating">Open on %1$s</string>
     <string name="details_reorder_hint">Drag to reorder. Switch off what you don't want to see.</string>

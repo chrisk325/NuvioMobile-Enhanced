@@ -110,8 +110,8 @@ data class DetailPlayInfo(
 )
 
 /**
- * The play panel with the ratings below it, which a phone's page always starts with. What else can be
- * done with the title slides in over the play panel's label.
+ * The play panel, which a phone's page always starts with, and below it the ratings of a page without an overview.
+ * What else can be done with the title slides in over the play panel's label.
  */
 @Composable
 internal fun DetailPlayBar(

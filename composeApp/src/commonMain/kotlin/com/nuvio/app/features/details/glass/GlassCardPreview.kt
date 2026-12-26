@@ -272,7 +272,8 @@ private fun PreviewSections(
     Column(modifier = modifier) {
         PreviewPlayBar(
             meta = meta,
-            ratings = ratings,
+            // Else they are in the overview.
+            ratings = if (MetaScreenSectionKey.OVERVIEW in shown) emptyList() else ratings,
             actionsShown = MetaScreenSectionKey.ACTIONS in shown,
         )
         Spacer(Modifier.height(DetailPanelGap))
@@ -280,7 +281,7 @@ private fun PreviewSections(
         if (shown.firstOrNull { it != MetaScreenSectionKey.ACTIONS } == MetaScreenSectionKey.OVERVIEW) {
             DetailGlassPanel {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    DetailMetaInfo(meta = meta)
+                    DetailMetaInfo(meta = meta, ratings = ratings)
                     if (meta.description.isNullOrBlank()) PreviewTextLines()
                 }
             }

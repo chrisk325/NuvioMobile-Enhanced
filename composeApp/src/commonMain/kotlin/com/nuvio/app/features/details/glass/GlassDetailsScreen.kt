@@ -122,6 +122,7 @@ import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
+import com.nuvio.app.features.details.MetaExternalRating
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.details.MetaScreenSectionItem
@@ -1640,7 +1641,12 @@ fun GlassDetailsScreen(
                                                         playInfo = playInfo,
                                                         artworkUrl = backdropUrl,
                                                         artworkEnabled = deferredMetaWorkAllowed,
-                                                        ratings = overallRatings,
+                                                        // Else they are in the overview.
+                                                        ratings = if (isSectionEnabled(MetaScreenSectionKey.OVERVIEW)) {
+                                                            emptyList()
+                                                        } else {
+                                                            overallRatings
+                                                        },
                                                         onPlayClick = onPrimaryPlayClick,
                                                         onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
                                                         actionsShown = isSectionEnabled(MetaScreenSectionKey.ACTIONS),
@@ -1667,6 +1673,7 @@ fun GlassDetailsScreen(
                                         blocks = pageBlocks,
                                         isRatingMapEpisodeWatched = isRatingMapEpisodeWatched,
                                         meta = meta,
+                                        ratings = overallRatings,
                                         isTablet = isTablet,
                                         contentHorizontalPadding = panelMargin,
                                         contentMaxWidth = if (isTablet && !useTabletLayout) contentMaxWidth else Dp.Unspecified,
@@ -2643,6 +2650,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     blocks: List<DetailPageBlock>,
     isRatingMapEpisodeWatched: (MetaVideo) -> Boolean,
     meta: MetaDetails,
+    ratings: List<MetaExternalRating>,
     isTablet: Boolean,
     contentHorizontalPadding: Dp,
     contentMaxWidth: Dp,
@@ -2692,6 +2700,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     sections = block.sections,
                     isRatingMapEpisodeWatched = isRatingMapEpisodeWatched,
                     meta = meta,
+                    ratings = ratings,
                     isTablet = isTablet,
                     horizontalScrollPadding = DetailPanelPadding,
                     preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
@@ -2797,6 +2806,7 @@ private fun DetailBlockContent(
     sections: List<MetaScreenSectionItem>,
     isRatingMapEpisodeWatched: (MetaVideo) -> Boolean,
     meta: MetaDetails,
+    ratings: List<MetaExternalRating>,
     isTablet: Boolean,
     horizontalScrollPadding: Dp,
     preferredEpisodeSeasonNumber: Int?,
@@ -2832,7 +2842,7 @@ private fun DetailBlockContent(
             // In the play bar on phones, and in the hero on tablets.
             MetaScreenSectionKey.ACTIONS -> Unit
             MetaScreenSectionKey.OVERVIEW -> {
-                DetailMetaInfo(meta = meta)
+                DetailMetaInfo(meta = meta, ratings = ratings)
             }
             MetaScreenSectionKey.PRODUCTION -> {
                 DetailProductionSection(meta = meta, showHeader = showHeader, onCompanyClick = onCompanyClick)

@@ -119,59 +119,65 @@ internal fun DetailRatingsPill(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RatingPillItem(visuals: RatingVisuals, rating: MetaExternalRating) {
-    val links = LocalDetailTitleLinks.current
-    val copy = rememberDetailCopy()
-    val value = visuals.format(rating.value)
-    val textStyle = MaterialTheme.typography.titleMedium.copy(
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.sp,
-    )
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .then(
-                if (links != null) {
-                    Modifier.combinedClickable(
-                        onClickLabel = stringResource(Res.string.details_open_rating, visuals.displayName),
-                        role = Role.Button,
-                        onLongClick = { copy("${visuals.displayName} $value") },
-                        onClick = { links.openRating(rating) },
-                    )
-                } else {
-                    Modifier
-                },
-            )
+            .ratingActions(visuals, rating)
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (visuals.source == PROVIDER_IMDB && !AppFeaturePolicy.imdbRatingLogoEnabled) {
-            ImdbRatingSourceLabel(storeTextStyle = textStyle)
-        } else {
-            val certified = when (rating.rottenTomatoesStatus) {
-                RottenTomatoesStatus.CERTIFIED_FRESH, RottenTomatoesStatus.VERIFIED_HOT -> true
-                else -> false
-            }
-            val logoHeight = if (certified) 26.dp else 20.dp
-            Image(
-                painter = painterResource(visuals.logoFor(rating)),
-                contentDescription = visuals.displayName,
-                modifier = Modifier
-                    .width(maxOf(visuals.logoWidth * 1.2f, logoHeight))
-                    .height(logoHeight),
-            )
-        }
+        RatingLogo(visuals = visuals, rating = rating, height = 20.dp)
         Text(
-            text = value,
-            style = textStyle,
+            text = visuals.format(rating.value),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.sp,
+            ),
             color = visuals.valueColor,
             maxLines = 1,
             softWrap = false,
         )
     }
+}
+
+/** Opens the title's page at the site a rating is from, or copies the rating when held. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.ratingActions(visuals: RatingVisuals, rating: MetaExternalRating): Modifier {
+    val links = LocalDetailTitleLinks.current ?: return this
+    val copy = rememberDetailCopy()
+    return combinedClickable(
+        onClickLabel = stringResource(Res.string.details_open_rating, visuals.displayName),
+        role = Role.Button,
+        onLongClick = { copy("${visuals.displayName} ${visuals.format(rating.value)}") },
+        onClick = { links.openRating(rating) },
+    )
+}
+
+/** The logo of the site a rating is from, or its name where the logo may not be shown. */
+@Composable
+internal fun RatingLogo(visuals: RatingVisuals, rating: MetaExternalRating, height: Dp) {
+    if (visuals.source == PROVIDER_IMDB && !AppFeaturePolicy.imdbRatingLogoEnabled) {
+        val style = if (height < 20.dp) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium
+        ImdbRatingSourceLabel(storeTextStyle = style.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp))
+        return
+    }
+    val certified = when (rating.rottenTomatoesStatus) {
+        RottenTomatoesStatus.CERTIFIED_FRESH, RottenTomatoesStatus.VERIFIED_HOT -> true
+        else -> false
+    }
+    val logoHeight = if (certified) height * 1.3f else height
+    Image(
+        painter = painterResource(visuals.logoFor(rating)),
+        contentDescription = visuals.displayName,
+        modifier = Modifier
+            // The widths are those of logos 16 dp high, which are shown a little narrower than they could be.
+            .width(maxOf(visuals.logoWidth * (height / 16.dp) * 0.96f, logoHeight))
+            .height(logoHeight),
+    )
 }
 
 /** Fades the pill's ends out where there are more ratings to scroll to. */
