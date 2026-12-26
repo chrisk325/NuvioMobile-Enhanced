@@ -1,6 +1,6 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.core.ui.glass.LightGlassTint
+import com.nuvio.app.core.ui.glass.SmokedGlassTint
 import com.nuvio.app.core.ui.glassPanel
 import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.panelColor
@@ -84,7 +84,7 @@ import nuvio.composeapp.generated.resources.settings_homescreen_visible
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
-private val LightGlassLiftedColor = Color(0xFF5C6470)
+private val LightGlassLiftedColor = Color(0xFF3A3F48)
 
 @Composable
 private fun SettingsCard(
@@ -138,7 +138,7 @@ internal fun Modifier.settingsCardSegment(
     val surfaceColor = when {
         !onLightGlass -> tokens.colors.surface
         isLifted -> LightGlassLiftedColor
-        else -> LightGlassTint
+        else -> SmokedGlassTint
     }
     val borderColor = tokens.colors.borderSubtle
     val borderWidth = tokens.borders.hairline

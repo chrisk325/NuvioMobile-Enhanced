@@ -8,17 +8,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.background.appGlassBackdrop
-import com.nuvio.app.core.ui.glass.lightGlassPane
+import com.nuvio.app.core.ui.glass.smokedGlassPane
 
 /**
- * The surface of a card: light glass on a page made for it, or the app's own glass elsewhere. The page
- * behind light glass is soft already, so a card has nothing to blur and costs nothing as it scrolls.
+ * The surface of a card: smoked glass on a page made for it, or the app's own glass elsewhere. The page
+ * behind smoked glass is soft already, so a card has nothing to blur and costs nothing as it scrolls.
  * Goes with [panelColor] for the card's fill.
  */
 @Composable
 internal fun Modifier.glassPanel(shape: Shape): Modifier =
     if (isOnLightGlassPage()) {
-        lightGlassPane(shape as? CornerBasedShape ?: RoundedCornerShape(0.dp))
+        smokedGlassPane(shape as? CornerBasedShape ?: RoundedCornerShape(0.dp))
     } else {
         appGlassBackdrop(shape)
     }

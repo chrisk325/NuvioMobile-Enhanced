@@ -190,3 +190,12 @@ internal fun Modifier.lightGlassPane(shape: CornerBasedShape, tint: Color = Ligh
         .background(tint)
         .background(LightGlassSheen)
         .border(width = 1.dp, brush = LightGlassEdge, shape = shape)
+
+/** Smoked, so that white text stands out on it whatever the artwork behind it is. */
+internal val SmokedGlassTint = Color(0xFF14171D).copy(alpha = 0.30f)
+
+/** Flat smoked glass with a thin even rim, for cards that are there for reading. */
+internal fun Modifier.smokedGlassPane(shape: CornerBasedShape): Modifier =
+    clip(shape)
+        .background(SmokedGlassTint)
+        .border(width = 1.dp, color = Color.White.copy(alpha = 0.14f), shape = shape)

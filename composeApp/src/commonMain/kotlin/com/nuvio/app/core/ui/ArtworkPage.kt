@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.background.appBackgroundCover
+import com.nuvio.app.core.ui.background.withTextShadow
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.backdropSlice
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
@@ -160,7 +161,7 @@ private const val SoftArtworkBlurDivisor = 9
 private const val SoftArtworkFadeMs = 450
 
 /** Darker than an [ArtworkPage] may be, as this one is there for reading. */
-private const val SoftArtworkMaxLuma = 0.34f
+private const val SoftArtworkMaxLuma = 0.28f
 
 /**
  * A page over the colours of a single artwork, whose cards and controls are light glass. The artwork is
@@ -229,8 +230,8 @@ private fun ArtworkReadableTheme(
         if (enabled) {
             tokens.copy(
                 colors = tokens.colors.copy(
-                    textSecondary = Color.White.copy(alpha = 0.88f),
-                    textMuted = Color.White.copy(alpha = 0.78f),
+                    textSecondary = Color.White.copy(alpha = if (lightSurfaces) 0.92f else 0.88f),
+                    textMuted = Color.White.copy(alpha = if (lightSurfaces) 0.86f else 0.78f),
                     textDisabled = Color.White.copy(alpha = 0.55f),
                     borderSubtle = if (lightSurfaces) Color.White.copy(alpha = 0.14f) else tokens.colors.borderSubtle,
                     borderDefault = if (lightSurfaces) Color.White.copy(alpha = 0.24f) else tokens.colors.borderDefault,
@@ -253,10 +254,15 @@ private fun ArtworkReadableTheme(
             readable
         }
     }
+    val typography = MaterialTheme.typography
+    val readableTypography = remember(typography, lightSurfaces) {
+        // Buttons keep theirs plain: their labels may be dark, on a light fill.
+        if (lightSurfaces) typography.withTextShadow().copy(labelLarge = typography.labelLarge) else typography
+    }
     CompositionLocalProvider(LocalNuvioThemeTokens provides readableTokens) {
         MaterialTheme(
             colorScheme = readableScheme,
-            typography = MaterialTheme.typography,
+            typography = readableTypography,
             shapes = MaterialTheme.shapes,
             content = content,
         )
