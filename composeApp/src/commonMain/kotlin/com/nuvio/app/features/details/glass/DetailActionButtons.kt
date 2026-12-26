@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.glass
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -66,12 +68,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.appIconPainter
@@ -118,7 +122,8 @@ internal fun DetailPlayBar(
     playLabel: String,
     playEnabled: Boolean,
     playInfo: DetailPlayInfo,
-    artworkUrl: String?,
+    titleId: String,
+    artwork: PlayArtSource,
     /** Whether the artwork may be prepared now, or only shown if it is there already. */
     artworkEnabled: Boolean,
     ratings: List<MetaExternalRating>,
@@ -172,7 +177,8 @@ internal fun DetailPlayBar(
             playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
             playEnabled = playEnabled,
             info = playInfo,
-            artworkUrl = artworkUrl,
+            titleId = titleId,
+            artwork = artwork,
             artworkEnabled = artworkEnabled,
             actions = actions,
             // An active shuffle can be told while its button is put away.
@@ -187,21 +193,24 @@ internal fun DetailPlayBar(
 /** The room between the play panel and the ratings. */
 internal val DetailActionsGap = 10.dp
 
-/** What plays and how much of it is left, beside a play button that is a lens on the title's artwork. */
+/**
+ * The artwork of what plays, and on it a pill of liquid glass that says what that is. As the actions come in, the
+ * pill is drawn together to its play mark to make room for them.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlayPanel(
     playLabel: String,
     playEnabled: Boolean,
     info: DetailPlayInfo,
-    artworkUrl: String?,
+    titleId: String,
+    artwork: PlayArtSource,
     artworkEnabled: Boolean,
     actions: List<DetailSecondaryAction>,
     actionsMarked: Boolean,
     onPlayClick: () -> Unit,
     onPlayLongClick: (() -> Unit)?,
 ) {
-    val awayFromToggle = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     var actionsOpen by rememberSaveable { mutableStateOf(false) }
     // Read only where it is drawn: the panel is neither composed nor laid out anew as the actions slide.
     val actionsProgress = animateFloatAsState(
@@ -210,14 +219,14 @@ private fun PlayPanel(
         label = "detail_play_actions",
     )
     val actionsPresent by remember { derivedStateOf { actionsOpen || actionsProgress.value > 0f } }
-    var artworkMissing by remember(artworkUrl) { mutableStateOf(artworkUrl.isNullOrBlank()) }
-    val labelEnd = if (actions.isEmpty()) 22.dp else PlayToggleInset + ActionsToggleSize + 10.dp
+    val hasToggle = actions.isNotEmpty()
+    val endTaken = if (hasToggle) PlayToggleInset + PlayToggleSize + 10.dp else PlayPillInset
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(playPanelHeight())
+            .height(PlayPanelHeight * playPanelScale())
             .detailGlassSurface(shape = CircleShape)
-            .playPanelTint(enabled = playEnabled)
+            .background(PlayPanelSmoke)
             .combinedClickable(
                 enabled = playEnabled,
                 role = Role.Button,
@@ -225,48 +234,44 @@ private fun PlayPanel(
                 onClick = onPlayClick,
             ),
     ) {
-        val labelStart = if (artworkMissing) {
-            PlayLabelStartMin
-        } else {
-            // The artwork gets what the text leaves.
-            (maxWidth - labelEnd - playPanelLabelWidth(playLabel, playEnabled, info))
-                .coerceIn(PlayLabelStartMin, PlayLabelStartMax)
-        }
+        // Only as long as what it says, for the artwork to be seen beside it.
+        val pillWidth = (PlayPillTextStart + playPillTextWidth(playLabel, playEnabled, info) + PlayPillTextEnd)
+            .coerceIn(PlayPillMinWidth, maxOf(PlayPillMinWidth, maxWidth - PlayPillInset - endTaken))
+        val shownPillWidth = animateDpAsState(
+            targetValue = pillWidth,
+            animationSpec = NuvioMotion.emphasized(),
+            label = "detail_play_pill",
+        )
         val art = rememberPlayArt(
-            url = artworkUrl,
-            labelStart = labelStart,
+            titleId = titleId,
+            source = artwork,
+            width = maxWidth,
+            pillWidth = pillWidth,
+            hasToggle = hasToggle,
             enabled = artworkEnabled,
-            onMissing = { artworkMissing = true },
         )
-        val artShown = playArtShown(art)
-        if (art != null) {
-            PlayArtworkStrip(
-                art = art,
-                shown = {
-                    val besideActions = artShown.value * (1f - 0.78f * actionsProgress.value)
-                    if (playEnabled) besideActions else besideActions * 0.5f
-                },
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
-        }
-        PlayLens(
-            art = art,
-            artShown = { artShown.value },
-            enabled = playEnabled,
-            progress = info.progress?.takeIf { playEnabled },
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = PlayLensStart),
+        PlayArtwork(
+            state = art,
+            shown = {
+                val besideActions = 1f - 0.78f * actionsProgress.value
+                if (playEnabled) besideActions else besideActions * 0.5f
+            },
+            modifier = Modifier.matchParentSize(),
         )
-        PlayPanelLabel(
+        PlayPill(
             playLabel = playLabel,
             playEnabled = playEnabled,
             info = info,
+            art = art,
+            closed = { actionsProgress.value },
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = labelStart, end = labelEnd)
-                .graphicsLayer {
-                    val away = actionsProgress.value
-                    alpha = (1f - away * 2f).coerceAtLeast(0f)
-                    translationX = awayFromToggle * away * 28.dp.toPx()
+                .padding(start = PlayPillInset)
+                .layout { measurable, constraints ->
+                    val width = shownPillWidth.value.roundToPx()
+                    val height = (PlayPillHeight * playPanelScale(fontScale)).roundToPx()
+                    val pill = measurable.measure(Constraints.fixed(width, height))
+                    layout(width, height) { pill.place(0, 0) }
                 },
         )
         if (actionsPresent) {
@@ -275,15 +280,16 @@ private fun PlayPanel(
                 progress = { actionsProgress.value },
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = PlayLabelStartMin, end = labelEnd)
+                    .padding(start = PlayPillInset + PlayPillHeight + 14.dp, end = endTaken)
                     // A tap between two of them is not one on the panel, which would play.
                     .pointerInput(Unit) { detectTapGestures { } },
             )
         }
-        if (actions.isNotEmpty()) {
+        if (hasToggle) {
             ActionsToggle(
                 open = actionsOpen,
                 marked = actionsMarked,
+                art = art,
                 progress = { actionsProgress.value },
                 onToggle = { actionsOpen = !actionsOpen },
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = PlayToggleInset),
@@ -292,111 +298,126 @@ private fun PlayPanel(
     }
 }
 
-/** Grows only with text so large that its two lines would not fit. */
-@Composable
-internal fun playPanelHeight(): Dp = PlayPanelHeight * (LocalDensity.current.fontScale / 1.4f).coerceAtLeast(1f)
+/** The panel grows only with text so large that its two lines would not fit. */
+private fun playPanelScale(fontScale: Float): Float = (fontScale / 1.2f).coerceAtLeast(1f)
 
 @Composable
-private fun playPanelLabelStyle(): TextStyle = MaterialTheme.typography.titleMedium.copy(
+internal fun playPanelScale(): Float = playPanelScale(LocalDensity.current.fontScale)
+
+private val PlayPillTextStart = 48.dp
+
+private val PlayPillTextEnd = 20.dp
+
+/** How much of the line below the label is worth a longer pill. */
+private val PlayPillDetailWidth = 130.dp
+
+@Composable
+private fun playPillLabelStyle(): TextStyle = MaterialTheme.typography.titleMedium.copy(
     fontSize = 18.sp,
+    lineHeight = 22.sp,
     fontWeight = FontWeight.Bold,
     letterSpacing = 0.sp,
 )
 
 @Composable
-private fun playPanelRemainingStyle(): TextStyle = MaterialTheme.typography.titleSmall.copy(
-    fontWeight = FontWeight.SemiBold,
+private fun playPillDetailStyle(): TextStyle = MaterialTheme.typography.bodySmall.copy(
+    fontSize = 13.sp,
+    lineHeight = 17.sp,
     letterSpacing = 0.sp,
 )
 
-/** The width the panel's text wants: all of its label, and of a long episode title enough to know it by. */
+/** The line below the label: how much is left, and the episode's title. */
+private fun DetailPlayInfo.detail(): String? =
+    listOfNotNull(remaining, title).takeIf { it.isNotEmpty() }?.joinToString(" • ")
+
+/** The width the pill's text wants: all of its label, and some of a long line below. */
 @Composable
-private fun playPanelLabelWidth(playLabel: String, playEnabled: Boolean, info: DetailPlayInfo): Dp {
+private fun playPillTextWidth(playLabel: String, playEnabled: Boolean, info: DetailPlayInfo): Dp {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val labelStyle = playPanelLabelStyle()
-    val titleStyle = MaterialTheme.typography.bodyMedium
-    val remainingStyle = playPanelRemainingStyle()
-    return remember(measurer, density, labelStyle, titleStyle, remainingStyle, playLabel, playEnabled, info) {
+    val labelStyle = playPillLabelStyle()
+    val detailStyle = playPillDetailStyle()
+    return remember(measurer, density, labelStyle, detailStyle, playLabel, playEnabled, info) {
         fun widthOf(text: String, style: TextStyle): Dp = with(density) {
             measurer.measure(text = text, style = style, softWrap = false, maxLines = 1).size.width.toDp()
         }
-        val title = info.title?.takeIf { playEnabled }
-        val remaining = info.remaining?.takeIf { playEnabled }
-        var label = widthOf(playLabel, labelStyle)
-        // With a title it is on the line below.
-        if (title == null && remaining != null) label += PlayLabelGap + widthOf(remaining, remainingStyle)
-        val below = title?.let { widthOf(playPanelSubline(it, remaining), titleStyle) } ?: 0.dp
+        val detail = info.detail()?.takeIf { playEnabled }?.let { widthOf(it, detailStyle) } ?: 0.dp
         // Rounded up, as the label would lose its end for want of a pixel.
-        maxOf(label, minOf(below, PlayTitleWidth)) + 2.dp
+        maxOf(widthOf(playLabel, labelStyle), minOf(detail, PlayPillDetailWidth)) + 2.dp
     }
 }
 
-private fun playPanelSubline(title: String, remaining: String?): String =
-    if (remaining == null) title else "$remaining • $title"
-
-/** What the play button does, with what it plays and how much of that is left. */
+/** The play mark and what it plays, with how much of that was watched along the lower edge. */
 @Composable
-private fun PlayPanelLabel(
+private fun PlayPill(
     playLabel: String,
     playEnabled: Boolean,
     info: DetailPlayInfo,
+    art: PlayArtState,
+    /** How far the pill is drawn together to its mark, read only where it is drawn. */
+    closed: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val title = info.title?.takeIf { playEnabled }
-    val remaining = info.remaining?.takeIf { playEnabled }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(PlayLabelGap),
-    ) {
+    val progress = info.progress?.takeIf { playEnabled }
+    val detail = info.detail()?.takeIf { playEnabled }
+    val contentAlpha = if (playEnabled) 1f else 0.5f
+    val leaving = Modifier.graphicsLayer { alpha = (1f - closed() * 2f).coerceAtLeast(0f) }
+    Box(modifier = modifier.playGlass(state = art, closed = closed) { it.pill }) {
+        Icon(
+            painter = appIconPainter(AppIconResource.PlayerPlay),
+            contentDescription = null,
+            // In the middle of the circle that is left when the pill is drawn together.
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 15.dp).size(24.dp),
+            tint = Color.White.copy(alpha = contentAlpha),
+        )
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(
+                    start = PlayPillTextStart,
+                    end = PlayPillTextEnd,
+                    bottom = if (progress != null) 5.dp else 0.dp,
+                )
+                .then(leaving),
         ) {
             Text(
                 text = playLabel,
-                style = playPanelLabelStyle(),
-                color = colorScheme.onBackground.copy(alpha = if (playEnabled) 1f else 0.5f),
+                style = playPillLabelStyle(),
+                color = Color.White.copy(alpha = contentAlpha),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (title != null) {
+            if (detail != null) {
                 Text(
-                    text = playPanelSubline(title, remaining),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
+                    text = detail,
+                    style = playPillDetailStyle(),
+                    color = Color.White.copy(alpha = 0.86f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (title == null && remaining != null) {
-            Text(
-                text = remaining,
-                style = playPanelRemainingStyle(),
-                color = colorScheme.onBackground,
-                maxLines = 1,
+        if (progress != null) {
+            NuvioProgressBar(
+                progress = progress,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    // Clear of the pill's round ends.
+                    .padding(start = 24.dp, end = 24.dp, bottom = 4.dp)
+                    .then(leaving),
+                height = 3.dp,
+                trackColor = Color.White.copy(alpha = 0.32f),
             )
         }
     }
 }
-
-private val PlayLabelGap = 10.dp
-
-private val PlayTitleWidth = 176.dp
-
-/** From the panel's edge to the toggle, which lies in its round end. */
-internal val PlayToggleInset = 12.dp
-
-internal val ActionsToggleSize = 44.dp
 
 /** Brings the actions in and puts them away: its dots turn into a cross. */
 @Composable
 private fun ActionsToggle(
     open: Boolean,
     marked: Boolean,
+    art: PlayArtState,
     progress: () -> Float,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
@@ -407,8 +428,9 @@ private fun ActionsToggle(
     )
     Box(
         modifier = modifier
-            .size(ActionsToggleSize)
-            .detailGlassControl(selected = marked)
+            .size(PlayToggleSize)
+            .playGlass(state = art) { it.toggle }
+            .then(if (marked) Modifier.background(Color.White.copy(alpha = 0.22f)) else Modifier)
             .clickable(role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggle()

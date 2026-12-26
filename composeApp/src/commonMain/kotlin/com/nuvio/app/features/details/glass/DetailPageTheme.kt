@@ -25,8 +25,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.LocalNuvioThemeTokens
 import com.nuvio.app.core.ui.LocalThemePalette
@@ -153,41 +151,12 @@ private fun rememberPictureAccent(url: String?, enabled: Boolean): PictureAccent
 private fun accentShades(accent: Color): List<Color> =
     listOf(lerp(accent, Color.White, 0.22f), accent, lerp(accent, Color.Black, 0.16f))
 
-/** The accent fading off into the glass it lies on, towards the lower right. */
-@Composable
-internal fun accentFadeBrush(): Brush {
-    val palette = MaterialTheme.themePalette
-    return remember(palette) {
-        val shades = palette.accentGradient.ifEmpty { listOf(palette.secondary) }
-        val solid = if (shades.size == 1) shades + shades else shades
-        Brush.linearGradient(solid + shades.last().copy(alpha = 0.40f))
-    }
-}
-
 /** A progress bar's fill: faint where it starts, and the full accent where it has got to. */
 @Composable
 internal fun accentProgressBrush(): Brush {
     val accent = MaterialTheme.nuvio.colors.accent
     return remember(accent) { Brush.horizontalGradient(listOf(accent.copy(alpha = 0.35f), accent)) }
 }
-
-/** The play panel's glass: a hint of the accent where it starts, and smoked for its text further on. */
-@Composable
-internal fun Modifier.playPanelTint(enabled: Boolean = true): Modifier {
-    val accent = MaterialTheme.nuvio.colors.accent
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val tint = remember(accent, rtl, enabled) {
-        val start = if (enabled) accent.copy(alpha = 0.30f) else PlayPanelSmoke
-        if (rtl) {
-            Brush.horizontalGradient(0.3f to PlayPanelSmoke, 1f to start)
-        } else {
-            Brush.horizontalGradient(0f to start, 0.7f to PlayPanelSmoke)
-        }
-    }
-    return background(tint)
-}
-
-private val PlayPanelSmoke = Color(0xFF0E0F16).copy(alpha = 0.30f)
 
 /** The title's blurred artwork behind its page, made as dark as the text over it needs. */
 @Composable

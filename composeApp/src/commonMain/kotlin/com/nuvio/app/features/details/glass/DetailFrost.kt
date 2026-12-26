@@ -82,7 +82,7 @@ private fun rememberFrosted(url: String?, frost: Frost, enabled: Boolean = true)
 
 /** The artwork at [url] as it is, for its pixels to be read. Null if there is none. */
 internal suspend fun loadSharpArtwork(context: PlatformContext, url: String): ImageBitmap? =
-    loadFrosted(context, url, size = 640, blurDivisor = 0)
+    loadFrosted(context, url, size = 960, blurDivisor = 0)
 
 private suspend fun loadFrosted(context: PlatformContext, url: String, size: Int, blurDivisor: Int): ImageBitmap? {
     val request = ImageRequest.Builder(context)

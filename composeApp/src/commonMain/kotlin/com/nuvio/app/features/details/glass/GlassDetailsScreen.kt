@@ -1639,7 +1639,14 @@ fun GlassDetailsScreen(
                                                         playLabel = playButtonLabel,
                                                         playEnabled = isPrimaryPlayEnabled,
                                                         playInfo = playInfo,
-                                                        artworkUrl = backdropUrl,
+                                                        titleId = meta.id,
+                                                        artwork = PlayArtSource(
+                                                            still = seriesActionVideo?.thumbnail,
+                                                            backdrop = backdropUrl,
+                                                            stillHidden = metaScreenSettingsUiState.blurUnwatchedEpisodes &&
+                                                                seriesActionVideo != null &&
+                                                                !isRatingMapEpisodeWatched(seriesActionVideo),
+                                                        ),
                                                         artworkEnabled = deferredMetaWorkAllowed,
                                                         // Else they are in the overview.
                                                         ratings = if (isSectionEnabled(MetaScreenSectionKey.OVERVIEW)) {
