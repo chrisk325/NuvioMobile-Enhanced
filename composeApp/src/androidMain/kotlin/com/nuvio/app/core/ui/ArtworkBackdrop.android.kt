@@ -14,3 +14,6 @@ internal actual fun prepareArtworkBackdrop(image: Image, blurDivisor: Int): Imag
     bitmap.setPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
     return bitmap.asImageBitmap()
 }
+
+internal actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap =
+    Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()

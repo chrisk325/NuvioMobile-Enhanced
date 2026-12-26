@@ -107,7 +107,7 @@ private class GlideFlingBehavior(
     }
 }
 
-private object UnscaledMotionDurationScale : MotionDurationScale {
+internal object UnscaledMotionDurationScale : MotionDurationScale {
     override val scaleFactor: Float = 1f
 }
 

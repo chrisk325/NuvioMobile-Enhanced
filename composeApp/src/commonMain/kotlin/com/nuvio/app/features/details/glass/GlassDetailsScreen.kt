@@ -1638,6 +1638,8 @@ fun GlassDetailsScreen(
                                                         playLabel = playButtonLabel,
                                                         playEnabled = isPrimaryPlayEnabled,
                                                         playInfo = playInfo,
+                                                        artworkUrl = backdropUrl,
+                                                        artworkEnabled = deferredMetaWorkAllowed,
                                                         ratings = overallRatings,
                                                         onPlayClick = onPrimaryPlayClick,
                                                         onPlayLongClick = if (showManualPlayOption) onPrimaryPlayLongClick else null,
