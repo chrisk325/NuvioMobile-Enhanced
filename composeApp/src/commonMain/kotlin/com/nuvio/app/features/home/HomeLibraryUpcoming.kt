@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.heldWhileScrolling
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
 import com.nuvio.app.features.details.MetaDetails
@@ -337,12 +338,16 @@ internal fun rememberLibraryUpcomingItems(
     watchedKeys: Set<String>,
     dismissedNextUpKeys: Set<String>,
     hiddenContentIds: Set<String>,
+    isScrolling: () -> Boolean,
 ): List<ContinueWatchingItem> {
     val libraryState by remember {
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
     }.collectAsStateWithLifecycle()
-    val titles by LibraryUpcomingRepository.titles.collectAsStateWithLifecycle()
+    // Titles are looked up in batches, and each batch recomposes Home.
+    val titles by remember(isScrolling) {
+        LibraryUpcomingRepository.titles.heldWhileScrolling(isScrolling) { shown, _ -> shown == null }
+    }.collectAsStateWithLifecycle(initialValue = LibraryUpcomingRepository.titles.value)
     val candidates = remember(enabled, libraryState.items, watchedKeys, hiddenContentIds) {
         if (!enabled) {
             emptyList()

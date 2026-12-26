@@ -97,10 +97,12 @@ private class TonedArtwork(val image: ImageBitmap, val tone: Color)
 internal fun ArtworkPage(
     artworkUrls: List<String>,
     modifier: Modifier = Modifier,
+    /** Whether the content is scrolling; the page moves on to its next artwork only when it is not. */
+    isScrolling: () -> Boolean = { false },
     content: @Composable () -> Unit,
 ) {
     val backdrop = rememberNuvioBackdrop()
-    val loaded = rememberCyclingArtwork(artworkUrls)
+    val loaded = rememberCyclingArtwork(artworkUrls, isScrolling)
     // Artwork that is still cached is there from the first frame, so returning to a page does not flash dark.
     var shown by remember { mutableStateOf(loaded?.let { image -> TonedArtwork(image, image.pageTone()) }) }
     var previous by remember { mutableStateOf<TonedArtwork?>(null) }
@@ -180,12 +182,13 @@ private fun ArtworkReadableTheme(enabled: Boolean, content: @Composable () -> Un
 
 /** The blurred artwork to show now. The last one stays while the next loads or when one fails. */
 @Composable
-private fun rememberCyclingArtwork(urls: List<String>): ImageBitmap? {
+private fun rememberCyclingArtwork(urls: List<String>, isScrolling: () -> Boolean): ImageBitmap? {
     var index by remember(urls) { mutableIntStateOf(0) }
-    ScreenActivityEffect(urls) { screenActive ->
+    ScreenActivityEffect(urls, isScrolling) { screenActive ->
         if (!screenActive || urls.size < 2) return@ScreenActivityEffect
         while (true) {
             delay(ArtworkCycleMs)
+            awaitPageSettled(isScrolling)
             index = (index + 1) % urls.size
         }
     }

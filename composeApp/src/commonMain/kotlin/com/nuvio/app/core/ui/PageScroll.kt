@@ -4,10 +4,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
 
 /**
  * Whether the page around this content is scrolling, so that rows passing by can put off work that
@@ -19,6 +23,21 @@ internal val LocalPageScrolling: ProvidableCompositionLocal<() -> Boolean> = sta
 /** Suspends until the page is at rest; returns at once if it already is. */
 internal suspend fun awaitPageRest(isScrolling: () -> Boolean) {
     snapshotFlow(isScrolling).first { !it }
+}
+
+/** Longer than the pause between two flicks of one scroll. */
+private const val PageSettleMs = 500L
+
+/**
+ * [awaitPageRest] for what would run on into the next flick, such as a long animation: after a
+ * scroll, the page also has to stay at rest for a moment. Returns at once if it already is at rest.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun awaitPageSettled(isScrolling: () -> Boolean) {
+    if (!isScrolling()) return
+    snapshotFlow(isScrolling)
+        .mapLatest { scrolling -> if (scrolling) awaitCancellation() else delay(PageSettleMs) }
+        .first()
 }
 
 /** Suspends until this list is at rest; returns at once if it already is. */

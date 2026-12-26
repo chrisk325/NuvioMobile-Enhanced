@@ -66,11 +66,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +88,8 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.ArtworkPageFade
+import com.nuvio.app.core.ui.KeepBehindDistance
+import com.nuvio.app.core.ui.awaitPageSettled
 import com.nuvio.app.core.ui.LocalArtworkPage
 import com.nuvio.app.core.ui.LocalDynamicArtworkWash
 import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
@@ -119,8 +123,14 @@ import com.nuvio.app.core.ui.withVerticalBar
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -192,6 +202,9 @@ internal val HERO_CARD_TOP_PADDING = 8.dp
 internal val HeroProgressLineWidth = 32.dp
 internal val HeroProgressLineHeight = 8.dp
 
+/** How far past the hero it goes on to its next title: as far as the list keeps any item built. */
+private val HeroNearbyDistance = KeepBehindDistance
+
 internal fun heroUsesWideArtwork(
     maxWidth: Dp,
     viewportHeight: Dp?,
@@ -224,6 +237,7 @@ internal data class HomeHeroLayout(
     val logoWidthFraction: Float,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 internal fun HomeHeroSection(
     items: List<MetaPreview>,
@@ -288,6 +302,24 @@ internal fun HomeHeroSection(
         }
     }
 
+    // Building the hero is the heaviest work on Home, so the list keeps it while it is scrolled past
+    // instead of taking it down and building it again mid-scroll. A trailer's player is let go.
+    if (listState != null && !effectiveTrailerPlaybackEnabled) {
+        val listItem = LocalPinnableContainer.current
+        DisposableEffect(listItem) {
+            val pin = listItem?.pin()
+            onDispose { pin?.release() }
+        }
+    }
+    val nearbyDistancePx = with(LocalDensity.current) { HeroNearbyDistance.roundToPx() }
+    val isHeroNearby by remember(listState, nearbyDistancePx) {
+        derivedStateOf {
+            listState == null ||
+                listState.firstVisibleItemIndex == 0 ||
+                (listState.firstVisibleItemIndex == 1 && listState.firstVisibleItemScrollOffset < nearbyDistancePx)
+        }
+    }
+
     val autoScrollProgress = remember(pagerState, autoScrollPage) { Animatable(0f) }
     // Without auto-scroll there is no time to show, so the line shows the place in the list instead.
     val positionProgress = animateFloatAsState(
@@ -311,21 +343,33 @@ internal fun HomeHeroSection(
         }
     }
 
-    ScreenActivityEffect(autoScrollPage, displayItems.size, effectiveTrailerPlaybackEnabled) { active ->
+    ScreenActivityEffect(autoScrollPage, displayItems.size, effectiveTrailerPlaybackEnabled, listState) { active ->
         if (!active || displayItems.size <= 1 || effectiveTrailerPlaybackEnabled) return@ScreenActivityEffect
-        autoScrollProgress.snapTo(0f)
-        // The delay, not the animation, decides when to move on: with system animations turned off
-        // the animation ends at once.
-        launch {
-            autoScrollProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(HERO_AUTO_SCROLL_INTERVAL_MS.toInt(), easing = LinearEasing),
-            )
-        }
-        delay(HERO_AUTO_SCROLL_INTERVAL_MS)
-        while (pagerState.isScrollInProgress) {
-            delay(100L)
-        }
+        val isPageScrolling = { listState?.isScrollInProgress == true }
+        // Out of sight the hero stays on its title, and starts its time over once it is back.
+        snapshotFlow { isHeroNearby }
+            .mapLatest { nearby ->
+                autoScrollProgress.snapTo(0f)
+                if (!nearby) awaitCancellation()
+                coroutineScope {
+                    // The delay, not the animation, decides when to move on: with system animations
+                    // turned off the animation ends at once.
+                    val fill = launch {
+                        autoScrollProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(HERO_AUTO_SCROLL_INTERVAL_MS.toInt(), easing = LinearEasing),
+                        )
+                    }
+                    delay(HERO_AUTO_SCROLL_INTERVAL_MS)
+                    // The next title also fades the whole page to its artwork, too much to draw mid-scroll.
+                    awaitPageSettled(isPageScrolling)
+                    while (pagerState.isScrollInProgress) {
+                        delay(100L)
+                    }
+                    fill.cancel()
+                }
+            }
+            .first()
 
         val nextPage = pagerState.currentPage + 1
         pagerState.animateScrollToPage(
@@ -402,7 +446,8 @@ internal fun HomeHeroSection(
                     }
                 }
             }
-            val isHeroScrolledAway by remember(listState, heroHeightPx) {
+            // Read in effects where possible: reading it here recomposes the whole hero mid-scroll.
+            val heroScrolledAway = remember(listState, heroHeightPx) {
                 derivedStateOf { scrollOffsetPx >= heroHeightPx * 0.6f }
             }
             val currentPage = pagerState.currentPage
@@ -549,7 +594,7 @@ internal fun HomeHeroSection(
                             .fillMaxWidth()
                             .height(layout.heroHeight)
                             .heroStretchZoom(stretchPx)
-                            .then(if (meltsIntoPage) Modifier.heroMeltIntoPage() else Modifier),
+                            .then(if (meltsIntoPage) Modifier.heroMeltIntoPage { scrollOffsetPx } else Modifier),
                     ) {
                         visiblePages.forEach { layer ->
                             val item = displayItems[layer.itemIndex]
@@ -560,24 +605,26 @@ internal fun HomeHeroSection(
                                 val kenBurns = remember { Animatable(0f) }
                                 var kenBurnsForward by remember { mutableStateOf(true) }
                                 val kenBurnsDirection = remember(item.id) { if ((item.id.hashCode() and 1) == 0) 1f else -1f }
-                                ScreenActivityEffect(isCurrentLayer, isHeroScrolledAway, heroTrailerReady) { active ->
-                                    if (!active || !isCurrentLayer || isHeroScrolledAway || heroTrailerReady) {
+                                ScreenActivityEffect(isCurrentLayer, heroScrolledAway, heroTrailerReady) { active ->
+                                    if (!active || !isCurrentLayer || heroTrailerReady) {
                                         return@ScreenActivityEffect
                                     }
-                                    while (true) {
-                                        val target = if (kenBurnsForward) 1f else 0f
-                                        val remaining = abs(target - kenBurns.value)
-                                        if (remaining > 0f) {
-                                            kenBurns.animateTo(
-                                                targetValue = target,
-                                                animationSpec = tween(
-                                                    durationMillis = (HERO_KEN_BURNS_DURATION_MS * remaining).toInt().coerceAtLeast(1),
-                                                    // Slows into each turn, so that zooming in and out has no jolt.
-                                                    easing = EaseInOutSine,
-                                                ),
-                                            )
+                                    snapshotFlow { heroScrolledAway.value }.collectLatest { scrolledAway ->
+                                        while (!scrolledAway) {
+                                            val target = if (kenBurnsForward) 1f else 0f
+                                            val remaining = abs(target - kenBurns.value)
+                                            if (remaining > 0f) {
+                                                kenBurns.animateTo(
+                                                    targetValue = target,
+                                                    animationSpec = tween(
+                                                        durationMillis = (HERO_KEN_BURNS_DURATION_MS * remaining).toInt().coerceAtLeast(1),
+                                                        // Slows into each turn, so that zooming in and out has no jolt.
+                                                        easing = EaseInOutSine,
+                                                    ),
+                                                )
+                                            }
+                                            kenBurnsForward = !kenBurnsForward
                                         }
-                                        kenBurnsForward = !kenBurnsForward
                                     }
                                 }
                                 AsyncImage(
@@ -626,7 +673,7 @@ internal fun HomeHeroSection(
                             HeroTrailerPlayerSurface(
                                 sourceUrl = heroTrailerSourceUrl,
                                 sourceAudioUrl = heroTrailerPlaybackSource?.audioUrl,
-                                playWhenReady = !heroTrailerFinished && !isHeroScrolledAway,
+                                playWhenReady = !heroTrailerFinished && !heroScrolledAway.value,
                                 muted = heroTrailerMuted,
                                 startPositionMs = remember(heroTrailerItemKey) {
                                     HomeHeroTrailerPlaybackPositionStore.get(heroTrailerItemKey)
@@ -1298,13 +1345,22 @@ private fun heroRamp(from: Float, to: Float, startAlpha: Float, endAlpha: Float)
     },
 )
 
-/** The page behind shows this artwork blurred; fading the sharp one out lets the two become one picture. */
-private fun Modifier.heroMeltIntoPage(): Modifier = graphicsLayer {
+/**
+ * The page behind shows this artwork blurred; fading the sharp one out lets the two become one picture.
+ *
+ * The artwork moves within the hero as the page scrolls, so all of this is blended again on every
+ * frame. The top [hiddenTopPx] are above the screen by then, and are left out.
+ */
+internal fun Modifier.heroMeltIntoPage(hiddenTopPx: () -> Float): Modifier = graphicsLayer {
     compositingStrategy = CompositingStrategy.Offscreen
 }.drawWithContent {
-    drawContent()
-    drawRect(HeroMeltScrim)
-    drawRect(HeroMeltMask, blendMode = BlendMode.DstIn)
+    val hiddenTop = hiddenTopPx().coerceAtLeast(0f)
+    if (hiddenTop >= size.height) return@drawWithContent
+    clipRect(top = hiddenTop) {
+        this@drawWithContent.drawContent()
+        drawRect(HeroMeltScrim)
+        drawRect(HeroMeltMask, blendMode = BlendMode.DstIn)
+    }
 }
 
 /** [HeroOverlayFadeAlphas] with [HeroBottomFadeAlphas] on top from [bottomFadeStart] down, as one mask. */

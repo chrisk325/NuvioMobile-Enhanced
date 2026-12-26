@@ -5,6 +5,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -39,5 +41,37 @@ class PageScrollTest {
         source.value = 0
         runCurrent()
         assertEquals(listOf(1, 3, 0), seen)
+    }
+
+    @Test
+    fun `settling waits out the pause between two flicks`() = runTest {
+        val scrolling = mutableStateOf(true)
+        var settled = false
+        backgroundScope.launch {
+            awaitPageSettled { scrolling.value }
+            settled = true
+        }
+        fun scroll(value: Boolean) {
+            scrolling.value = value
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+        }
+        runCurrent()
+
+        scroll(false)
+        advanceTimeBy(300L)
+        scroll(true)
+        advanceTimeBy(5_000L)
+        assertEquals(false, settled)
+
+        scroll(false)
+        advanceTimeBy(600L)
+        assertEquals(true, settled)
+    }
+
+    @Test
+    fun `a page already at rest is settled at once`() = runTest {
+        awaitPageSettled { false }
+        assertEquals(0L, currentTime)
     }
 }

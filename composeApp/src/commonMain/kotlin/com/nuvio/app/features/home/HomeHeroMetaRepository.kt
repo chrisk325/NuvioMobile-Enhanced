@@ -6,6 +6,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalPageScrolling
+import com.nuvio.app.core.ui.heldWhileScrolling
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaExternalRating
@@ -159,7 +161,11 @@ internal fun rememberHomeHeroState(items: List<MetaPreview>): HomeHeroState {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val metas by HomeHeroMetaRepository.metas.collectAsStateWithLifecycle()
+    val pageScrolling = LocalPageScrolling.current
+    // Every title's details and ratings come in on their own, and each one recomposes the hero.
+    val metas by remember(pageScrolling) {
+        HomeHeroMetaRepository.metas.heldWhileScrolling(pageScrolling) { shown, _ -> shown == null }
+    }.collectAsStateWithLifecycle(initialValue = HomeHeroMetaRepository.metas.value)
     val showMdbListRatings = mdbListSettings.isActive && mdbListSettings.showOnHero
 
     val heroItems = remember(items, metas) {
