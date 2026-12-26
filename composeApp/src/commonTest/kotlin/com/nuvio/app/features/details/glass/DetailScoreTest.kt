@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details.glass
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.details.MetaExternalRating
 import kotlin.test.Test
@@ -23,18 +24,25 @@ class DetailScoreTest {
         assertNull(averageScore(emptyList()))
     }
 
+    private fun cell(count: Int, width: Dp, minWidth: Dp = 48.dp) =
+        scoreStripCellWidth(count = count, width = width, minWidth = minWidth, maxWidth = 120.dp).value
+
     @Test
-    fun pillsFillTheirRows() {
+    fun ratingsThatFitShareTheStrip() {
         // The panel's width inside on phones 360 and 412 wide.
-        for (width in listOf(300.dp, 352.dp)) {
-            assertEquals(4, scorePillColumns(count = 7, width = width, minWidth = 64.dp))
-            assertEquals(4, scorePillColumns(count = 8, width = width, minWidth = 64.dp))
-            assertEquals(4, scorePillColumns(count = 4, width = width, minWidth = 64.dp))
-            assertEquals(3, scorePillColumns(count = 6, width = width, minWidth = 64.dp))
-            assertEquals(3, scorePillColumns(count = 5, width = width, minWidth = 64.dp))
-        }
+        assertEquals(50f, cell(count = 6, width = 300.dp), 0.01f)
+        assertEquals(352f / 7, cell(count = 7, width = 352.dp), 0.01f)
+        assertEquals(100f, cell(count = 3, width = 300.dp), 0.01f)
+        // On a tablet they stay together.
+        assertEquals(120f, cell(count = 3, width = 700.dp), 0.01f)
+    }
+
+    @Test
+    fun ratingsThatDoNotFitLeaveHalfOfOneInSight() {
+        assertEquals(300f / 5.5f, cell(count = 7, width = 300.dp), 0.01f)
+        assertEquals(352f / 6.5f, cell(count = 8, width = 352.dp), 0.01f)
         // Large text leaves room for fewer.
-        assertEquals(3, scorePillColumns(count = 7, width = 300.dp, minWidth = 90.dp))
-        assertEquals(1, scorePillColumns(count = 2, width = 60.dp, minWidth = 90.dp))
+        assertEquals(300f / 3.5f, cell(count = 7, width = 300.dp, minWidth = 72.dp), 0.01f)
+        assertEquals(90f, cell(count = 2, width = 60.dp, minWidth = 90.dp), 0.01f)
     }
 }

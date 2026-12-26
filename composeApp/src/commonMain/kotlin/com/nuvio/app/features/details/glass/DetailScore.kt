@@ -1,7 +1,8 @@
 package com.nuvio.app.features.details.glass
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,9 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,10 +65,7 @@ internal fun MetaExternalRating.outOfHundred(): Double = when (source) {
 internal fun averageScore(ratings: List<MetaExternalRating>): Int? =
     ratings.takeIf { it.isNotEmpty() }?.map { it.outOfHundred() }?.average()?.roundToInt()
 
-private val DialSize = 100.dp
-
-/** From the dial's edge to its ring, for the ring's glow. */
-private val DialRingInset = 7.dp
+private val DialSize = 92.dp
 
 private val DialRingWidth = 6.dp
 
@@ -78,7 +80,7 @@ internal fun scoreColor(score: Int): Color = if (score < 62) {
 }
 
 /**
- * The average of [ratings] in a glowing ring that is as full as the score is high. The only rating of a title is
+ * The average of [ratings] in a ring that is as full as the score is high. The only rating of a title is
  * shown as its site gives it, with the site's logo, and opens the title's page there.
  */
 @Composable
@@ -105,29 +107,18 @@ internal fun DetailScoreDial(ratings: List<Pair<RatingVisuals, MetaExternalRatin
             .size(DialSize)
             .drawWithCache {
                 val color = scoreColor(score)
-                val radius = size.minDimension / 2f
                 val stroke = Stroke(width = DialRingWidth.toPx(), cap = StrokeCap.Round)
-                val inset = DialRingInset.toPx() + stroke.width / 2f
-                val ringRadius = radius - inset
+                val inset = stroke.width / 2f
+                val ringRadius = size.minDimension / 2f - inset
                 val arcTopLeft = Offset(inset, inset)
                 val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-                val glow = Brush.radialGradient(
-                    0f to color.copy(alpha = 0.10f),
-                    0.55f to color.copy(alpha = 0.16f),
-                    0.83f to color.copy(alpha = 0.40f),
-                    1f to color.copy(alpha = 0f),
-                    center = Offset(radius, radius),
-                    radius = radius,
-                )
                 val ring = Brush.linearGradient(
                     colors = listOf(scoreColor(score - 18), lerp(color, Color.White, 0.12f)),
                     start = Offset(0f, size.height),
                     end = Offset(size.width, 0f),
                 )
                 onDrawBehind {
-                    drawCircle(glow)
-                    drawCircle(Color.Black.copy(alpha = 0.26f), radius = ringRadius)
-                    drawCircle(Color.White.copy(alpha = 0.16f), radius = ringRadius, style = stroke)
+                    drawCircle(Color.White.copy(alpha = 0.14f), radius = ringRadius, style = stroke)
                     drawArc(
                         brush = ring,
                         startAngle = -90f,
@@ -147,7 +138,7 @@ internal fun DetailScoreDial(ratings: List<Pair<RatingVisuals, MetaExternalRatin
                 modifier = Modifier
                     .clip(CircleShape)
                     .ratingActions(visuals, rating)
-                    .size(DialSize - (DialRingInset + DialRingWidth) * 2),
+                    .size(DialSize - DialRingWidth * 2),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
@@ -166,55 +157,76 @@ internal fun DetailScoreDial(ratings: List<Pair<RatingVisuals, MetaExternalRatin
     }
 }
 
-private val ScorePillHeight = 30.dp
-private val ScorePillGap = 6.dp
-private val ScorePillMinWidth = 64.dp
-private val ScorePillMaxWidth = 88.dp
+/** The narrowest a rating gets in the strip, which is also as much as a finger needs. */
+private val StripCellMinWidth = 48.dp
 
-/** How many pills of at least [minWidth] go in a row, for no row to be left with a single one of many. */
-internal fun scorePillColumns(count: Int, width: Dp, minWidth: Dp): Int {
-    val fitting = ((width + ScorePillGap) / (minWidth + ScorePillGap)).toInt().coerceIn(1, 4)
-    return if (fitting == 4 && count in 5..6) 3 else fitting
+/** For a few ratings not to drift apart on wide panels. */
+private val StripCellMaxWidth = 120.dp
+
+private val StripLogoHeight = 17.dp
+
+/** As high as the tallest logos, for all of them to be centred on one line. */
+private val StripLogoBoxHeight = 24.dp
+
+private val StripCellShape = RoundedCornerShape(12.dp)
+
+/**
+ * How wide each of [count] ratings is in a strip of [width]. They share it when they all fit in it. Else they are as
+ * wide as leaves the last one in sight cut in half, for it to be seen that there are more.
+ */
+internal fun scoreStripCellWidth(count: Int, width: Dp, minWidth: Dp, maxWidth: Dp): Dp {
+    if (minWidth * count <= width) return minOf(width / count, maxOf(minWidth, maxWidth))
+    val whole = (width / minWidth - 0.5f).toInt().coerceAtLeast(1)
+    return maxOf(width / (whole + 0.5f), minWidth)
 }
 
-/** Each rating in a pill of its own, all of them of one size. */
+/** All the ratings in one line between two rules, each under its site's logo. It scrolls when they don't all fit. */
 @Composable
-internal fun DetailScorePills(ratings: List<Pair<RatingVisuals, MetaExternalRating>>, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val columns = scorePillColumns(ratings.size, maxWidth, ScorePillMinWidth * scale)
-        val pillWidth = minOf((maxWidth - ScorePillGap * (columns - 1)) / columns, ScorePillMaxWidth * scale * (4f / columns))
-        Column(verticalArrangement = Arrangement.spacedBy(ScorePillGap)) {
-            ratings.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(ScorePillGap)) {
-                    row.forEach { (visuals, rating) ->
-                        ScorePill(
-                            visuals = visuals,
-                            rating = rating,
-                            modifier = Modifier.width(pillWidth).height(ScorePillHeight * scale),
-                        )
-                    }
+internal fun DetailScoreStrip(ratings: List<Pair<RatingVisuals, MetaExternalRating>>, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(DetailInfoDivider))
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val minWidth = StripCellMinWidth * scale
+            val cellWidth = scoreStripCellWidth(ratings.size, maxWidth, minWidth, StripCellMaxWidth * scale)
+            val scrollState = rememberScrollState()
+            Row(
+                modifier = if (minWidth * ratings.size > maxWidth) {
+                    Modifier.ratingsEdgeFade(scrollState).horizontalScroll(scrollState)
+                } else {
+                    Modifier
+                },
+            ) {
+                ratings.forEach { (visuals, rating) ->
+                    ScoreStripCell(visuals = visuals, rating = rating, modifier = Modifier.width(cellWidth))
                 }
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(DetailInfoDivider))
     }
 }
 
 @Composable
-private fun ScorePill(visuals: RatingVisuals, rating: MetaExternalRating, modifier: Modifier) {
-    Row(
+private fun ScoreStripCell(visuals: RatingVisuals, rating: MetaExternalRating, modifier: Modifier) {
+    Column(
         modifier = modifier
-            .detailGlassControl()
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .ratingActions(visuals, rating),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            .clip(StripCellShape)
+            .ratingActions(visuals, rating)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        RatingLogo(visuals = visuals, rating = rating, height = 14.dp)
+        Box(modifier = Modifier.heightIn(min = StripLogoBoxHeight), contentAlignment = Alignment.Center) {
+            RatingLogo(visuals = visuals, rating = rating, height = StripLogoHeight)
+        }
         Text(
             text = visuals.format(rating.value),
             style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.sp,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.sp,
             ),
