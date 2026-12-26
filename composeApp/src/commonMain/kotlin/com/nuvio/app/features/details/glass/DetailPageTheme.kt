@@ -58,10 +58,11 @@ internal fun DetailPageTheme(
     content: @Composable () -> Unit,
 ) {
     val tint = rememberArtworkTint(artworkUrl, enabled = sampleArtwork && !blursArtwork)
-    var prominent by remember(artworkUrl) { mutableStateOf<Color?>(null) }
+    var prominent by remember(artworkUrl) { mutableStateOf(prominentColors[artworkUrl]) }
     LaunchedEffect(artworkUrl, artwork) {
-        if (artwork == null) return@LaunchedEffect
+        if (artwork == null || prominent != null) return@LaunchedEffect
         prominent = withContext(Dispatchers.Default) { runCatching { artwork.prominentColor() }.getOrNull() }
+            ?.also { color -> artworkUrl?.let { keepProminentColor(it, color) } }
     }
     val accent = remember(tint, prominent, blursArtwork) {
         val palette = (tint as? ArtworkTint.Tinted)?.palette
@@ -134,12 +135,22 @@ internal fun DetailPageTheme(
     }
 }
 
+/** Known already when a title is opened again or from its card, for its page not to change colour then. */
+private val prominentColors = linkedMapOf<String?, Color>()
+
+private fun keepProminentColor(url: String, color: Color) {
+    prominentColors[url] = color
+    if (prominentColors.size > 200) prominentColors.remove(prominentColors.keys.first())
+}
+
 /** The title's blurred artwork behind its page, made as dark as the text over it needs. */
 @Composable
 internal fun DetailArtworkBackdrop(
     image: ImageBitmap?,
     modifier: Modifier = Modifier,
     background: Color = MaterialTheme.colorScheme.background,
+    /** Blurring greys colours out; this brings them back. */
+    colorFilter: ColorFilter = VividArtwork,
 ) {
     // Read here rather than by the page, which would be recomposed for every step of its animation.
     val scrim = rememberArtworkScrimAlpha(image)
@@ -154,8 +165,7 @@ internal fun DetailArtworkBackdrop(
                     bitmap = bitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    // Blurring greys colours out; this brings them back.
-                    colorFilter = VividArtwork,
+                    colorFilter = colorFilter,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

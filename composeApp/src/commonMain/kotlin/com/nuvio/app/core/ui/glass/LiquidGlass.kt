@@ -127,19 +127,25 @@ fun rememberNuvioBackdrop(): NuvioBackdrop {
 }
 
 fun Modifier.nuvioBackdropSource(backdrop: NuvioBackdrop): Modifier =
-    this then NuvioBackdropSourceElement(backdrop)
+    this then NuvioBackdropSourceElement(backdrop, drawn = true)
+
+/** A [nuvioBackdropSource] that is seen only through the glass over it, never itself. */
+internal fun Modifier.hiddenBackdropSource(backdrop: NuvioBackdrop): Modifier =
+    this then NuvioBackdropSourceElement(backdrop, drawn = false)
 
 private class NuvioBackdropSourceElement(
     val backdrop: NuvioBackdrop,
+    val drawn: Boolean,
 ) : ModifierNodeElement<NuvioBackdropSourceNode>() {
 
-    override fun create(): NuvioBackdropSourceNode = NuvioBackdropSourceNode(backdrop)
+    override fun create(): NuvioBackdropSourceNode = NuvioBackdropSourceNode(backdrop, drawn)
 
     override fun update(node: NuvioBackdropSourceNode) {
         if (node.backdrop != backdrop) {
             node.backdrop.sourceCoordinates = null
             node.backdrop = backdrop
         }
+        node.drawn = drawn
         node.invalidateDraw()
     }
 
@@ -151,18 +157,19 @@ private class NuvioBackdropSourceElement(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is NuvioBackdropSourceElement) return false
-        return backdrop == other.backdrop
+        return backdrop == other.backdrop && drawn == other.drawn
     }
 
-    override fun hashCode(): Int = backdrop.hashCode()
+    override fun hashCode(): Int = 31 * backdrop.hashCode() + drawn.hashCode()
 }
 
 private class NuvioBackdropSourceNode(
     var backdrop: NuvioBackdrop,
+    var drawn: Boolean,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
     override fun ContentDrawScope.draw() {
-        drawContent()
+        if (drawn) drawContent()
         val nodeDensity = requireDensity()
         val contentScope = this
         backdrop.graphicsLayer.record {
@@ -401,6 +408,13 @@ internal fun Modifier.ambientLiquidGlass(
 /** The part of [backdrop] behind this node as it is, drawn without any effect. */
 internal fun Modifier.backdropSlice(backdrop: NuvioBackdrop): Modifier =
     clip(RectangleShape) then StaticBackdropGlassElement(backdrop, Color.Transparent)
+
+/**
+ * The part of [backdrop] behind this node, in its [shape] and under a [tint]. For a backdrop that is
+ * soft already: nothing is blurred for it, so any number of these can move over the backdrop.
+ */
+internal fun Modifier.staticBackdropGlass(backdrop: NuvioBackdrop, shape: Shape, tint: Color): Modifier =
+    clip(shape) then StaticBackdropGlassElement(backdrop, tint)
 
 private class StaticBackdropGlassElement(
     val backdrop: NuvioBackdrop,

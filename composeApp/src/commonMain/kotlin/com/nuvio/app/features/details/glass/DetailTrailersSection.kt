@@ -56,9 +56,6 @@ import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
-import com.nuvio.app.core.ui.glass.liquidGlassSurface
-import com.nuvio.app.core.ui.glass.nuvioBackdropSource
-import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
@@ -253,9 +250,6 @@ private fun TrailerCard(
     val youTubeLabel = stringResource(Res.string.details_hold_open_youtube)
     val copyLinkLabel = stringResource(Res.string.details_copy_link)
     val copyNameLabel = stringResource(Res.string.details_copy_name)
-    // The play button is glass over the thumbnail it lies on.
-    val thumbnailBackdrop = rememberNuvioBackdrop()
-    val glass = isLiquidGlassSupported()
     Column(
         modifier = Modifier.width(cardWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -306,7 +300,7 @@ private fun TrailerCard(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(modifier = if (glass) Modifier.nuvioBackdropSource(thumbnailBackdrop) else Modifier) {
+            Box {
                 AsyncImage(
                     model = thumbnailUrl,
                     contentDescription = title,
@@ -328,15 +322,7 @@ private fun TrailerCard(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .liquidGlassSurface(
-                        backdrop = thumbnailBackdrop.takeIf { glass && it.isReady },
-                        shape = CircleShape,
-                        tint = Color.White.copy(alpha = 0.20f),
-                        fallback = Color.White.copy(alpha = 0.28f),
-                        blurRadius = 6.dp,
-                        refractionHeight = 10.dp,
-                        refractionAmount = 18.dp,
-                    )
+                    .background(Color.Black.copy(alpha = 0.34f))
                     .border(1.dp, Color.White.copy(alpha = 0.32f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {

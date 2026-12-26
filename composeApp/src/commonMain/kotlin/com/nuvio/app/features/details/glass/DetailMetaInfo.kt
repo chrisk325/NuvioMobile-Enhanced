@@ -72,8 +72,6 @@ import org.jetbrains.compose.resources.stringResource
 fun DetailMetaInfo(
     meta: MetaDetails,
     modifier: Modifier = Modifier,
-    /** Only for a page without the actions, which the ratings are shown under otherwise. */
-    ratings: List<MetaExternalRating> = emptyList(),
 ) {
     Column(
         modifier = modifier
@@ -118,8 +116,6 @@ fun DetailMetaInfo(
                 modifier = Modifier.holdToCopy(genres),
             )
         }
-
-        if (ratings.isNotEmpty()) DetailRatingsPill(ratings = ratings)
 
         if (!meta.description.isNullOrBlank()) {
             val copy = rememberDetailCopy()

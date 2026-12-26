@@ -38,9 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import coil3.compose.AsyncImage
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.NuvioBackButton
-import com.nuvio.app.core.ui.glass.liquidGlassSurface
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.staticBackdropGlass
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.isIos
@@ -59,7 +59,8 @@ fun DetailFloatingHeader(
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
     modifier: Modifier = Modifier,
-    glassBackdrop: Backdrop? = null,
+    /** The page's frost, null for a plain header. */
+    glassBackdrop: NuvioBackdrop? = null,
 ) {
     val useNativeNavigation = LocalUseNativeNavigation.current
     val safeAreaTop = if (useNativeNavigation) {
@@ -95,17 +96,14 @@ fun DetailFloatingHeader(
                 .fillMaxWidth()
                 .clipToBounds()
                 .then(
-                    if (background == null) {
-                        Modifier.liquidGlassSurface(
+                    when {
+                        background != null -> Modifier
+                        glassBackdrop != null -> Modifier.staticBackdropGlass(
                             backdrop = glassBackdrop,
                             shape = RectangleShape,
-                            tint = Color.White.copy(alpha = 0.10f).compositeOver(surfaceColor.copy(alpha = surfaceColor.alpha * 0.38f)),
-                            fallback = surfaceColor,
-                            blurRadius = 24.dp,
-                            withHighlight = false,
+                            tint = Color.White.copy(alpha = 0.08f).compositeOver(surfaceColor.copy(alpha = surfaceColor.alpha * 0.30f)),
                         )
-                    } else {
-                        Modifier
+                        else -> Modifier.background(surfaceColor)
                     },
                 ),
         ) {
