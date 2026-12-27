@@ -299,6 +299,17 @@ class CinemaGeometryTest {
     }
 
     @Test
+    fun cardUnderAHeroIsThereBeforeTheHeroIsGone() {
+        assertEquals(0f, cardUnderHeroAlpha(0f))
+        assertEquals(1f, cardUnderHeroAlpha(0.45f), 0.0001f)
+        for (step in 0..100) {
+            val open = step / 100f
+            val covered = 1f - (1f - cardUnderHeroAlpha(open)) * (1f - flyingPosterAlpha(open))
+            assertTrue(covered > 0.9f, "Only $covered covered at $open")
+        }
+    }
+
+    @Test
     fun backdropFadesOverTheWholeFlight() {
         assertEquals(0f, backdropAlpha(-0.1f))
         assertEquals(0f, backdropAlpha(0f))

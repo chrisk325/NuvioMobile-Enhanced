@@ -69,4 +69,14 @@ class HomeHeroSectionTest {
         assertEquals(false, layout.isTablet)
         assertEquals(268f, layout.heroHeight.value, 0.001f)
     }
+
+    @Test
+    fun `hero returns to a title over the fewest pages`() {
+        assertEquals(1_000, heroPageShowing(index = 0, itemCount = 10, currentPage = 1_000))
+        assertEquals(1_003, heroPageShowing(index = 3, itemCount = 10, currentPage = 1_000))
+        assertEquals(998, heroPageShowing(index = 8, itemCount = 10, currentPage = 1_000))
+        assertEquals(1_001, heroPageShowing(index = 1, itemCount = 10, currentPage = 999))
+        assertEquals(8, heroPageShowing(index = 8, itemCount = 10, currentPage = 0))
+        assertEquals(0, heroPageShowing(index = 0, itemCount = 1, currentPage = 0))
+    }
 }

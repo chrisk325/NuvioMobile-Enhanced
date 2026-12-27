@@ -1,5 +1,8 @@
 package com.nuvio.app.features.cinema
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import com.nuvio.app.core.ui.PosterLiftSource
 import kotlin.math.abs
@@ -11,6 +14,12 @@ import kotlin.math.abs
  */
 internal object PosterLiftRegistry {
     private val sources = HashMap<String, MutableList<PosterLiftSource>>()
+
+    /**
+     * True while a hero is on its way to or from a details card. It covers what floats over it in
+     * the page, which can come back in once the hero has landed instead of popping up.
+     */
+    var isHeroInFlight by mutableStateOf(false)
 
     fun add(source: PosterLiftSource) {
         val key = source.posterKey ?: return

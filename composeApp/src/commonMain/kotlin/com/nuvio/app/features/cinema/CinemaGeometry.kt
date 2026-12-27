@@ -119,6 +119,12 @@ internal fun followExpansion(current: Float, target: Float, frameSeconds: Float)
 internal fun flyingPosterAlpha(open: Float): Float = 1f - smoothStep((open - 0.12f) / 0.6f)
 
 /**
+ * The card under a hero in flight. A hero is see-through where it melts into its page, so the card
+ * dissolves in below it instead of being there at once.
+ */
+internal fun cardUnderHeroAlpha(open: Float): Float = smoothStep(open / 0.45f)
+
+/**
  * How far a card has outgrown its poster, 0..1. The poster keeps the width of the card, where the
  * page shows the same artwork; below it the page appears, over which the poster's bottom fades.
  */

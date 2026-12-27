@@ -5,7 +5,9 @@ import com.nuvio.app.core.ui.NativeTabBridge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +69,7 @@ import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
+import com.nuvio.app.features.cinema.PosterLiftRegistry
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
@@ -290,6 +294,13 @@ private fun BoxScope.FloatingProfileAvatar(
     )
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val profileLabel = stringResource(Res.string.compose_nav_profile)
+    // A hero flying back from a details card covers the avatar, which fades in once it has landed.
+    val heroInFlight = PosterLiftRegistry.isHeroInFlight
+    val besideHero = animateFloatAsState(
+        targetValue = if (heroInFlight) 0f else 1f,
+        animationSpec = if (heroInFlight) snap() else tween(AvatarReturnMillis),
+        label = "profile_avatar_beside_hero",
+    )
     AnimatedVisibility(
         visible = !(hidesOnScroll && scrollState.labelVisibility == 0f),
         modifier = Modifier
@@ -310,7 +321,9 @@ private fun BoxScope.FloatingProfileAvatar(
         label = "profile_avatar",
     ) {
         Box(
-            modifier = Modifier.size(ProfileAvatarTouchSize),
+            modifier = Modifier
+                .size(ProfileAvatarTouchSize)
+                .graphicsLayer { alpha = besideHero.value },
             contentAlignment = Alignment.Center,
         ) {
             FloatingNavigationGlass(
@@ -344,6 +357,8 @@ private fun BoxScope.FloatingProfileAvatar(
 private val TopBarMargin = 10.dp
 
 private val ProfileAvatarTouchSize = 48.dp
+
+private const val AvatarReturnMillis = 220
 
 /**
  * Keep the high-frequency glass-effect draft flows subscribed in the navigation-bar leaf.

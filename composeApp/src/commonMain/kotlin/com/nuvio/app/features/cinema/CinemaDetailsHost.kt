@@ -48,6 +48,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -402,6 +403,7 @@ private fun Modifier.cinemaCard(
         radius = flight.cornerRadius()
         alpha = when {
             flight.poster == null -> (open / PosterSearchEnd).coerceIn(0f, 1f)
+            flight.poster?.isHero == true -> cardUnderHeroAlpha(open)
             // Hidden while the poster covers all of it, as its corners would show a dark rim.
             flight.posterAlpha() >= 1f -> flight.posterOutgrown(bounds)
             else -> 1f
@@ -553,8 +555,8 @@ private fun CinemaFlyingPoster(poster: PosterLiftSource, flight: CinemaFlight) {
                 )
                 onDrawBehind {
                     val outgrown = flight.posterOutgrown(flight.bounds())
-                    // A poster without artwork is drawn on nothing.
-                    if (outgrown < 1f) drawRect(surface, alpha = 1f - outgrown)
+                    // A poster without artwork is drawn on nothing. A hero has the page behind it.
+                    if (outgrown < 1f && !poster.isHero) drawRect(surface, alpha = 1f - outgrown)
                     drawLiftedPoster(poster)
                     if (outgrown > 0f) drawRect(fade, alpha = outgrown, blendMode = BlendMode.DstOut)
                 }
@@ -567,14 +569,18 @@ private class CinemaFlight(
     private val session: CinemaSession,
     private val density: Density,
     poster: PosterLiftSource?,
+    arrives: Boolean,
 ) {
     /** What the page's transition makes of [open]. */
     lateinit var transitionOpen: State<Float>
 
     /** 0 at the poster, 1 once the card is open. */
     val open: State<Float> = object : State<Float> {
-        override val value: Float get() = if (isLetGo) letGoOpen else transitionOpen.value
+        override val value: Float get() = if (isLetGo) letGoOpen else minOf(arrived, transitionOpen.value)
     }
+
+    /** How far the card has opened by the clock of [arrive]. The transition takes over from there. */
+    private var arrived by mutableFloatStateOf(if (arrives) 0f else 1f)
 
     /** Closing after a pull, which [flyBack] moves the card for. */
     var isLetGo by mutableStateOf(false)
@@ -625,6 +631,28 @@ private class CinemaFlight(
         val posterCorner = session.anchorCorner
         if (progress >= 1f || poster == null || posterCorner == null) return settled
         return lerp(settled, lerp(with(density) { posterCorner.toPx() }, settled, progress), approach)
+    }
+
+    /**
+     * Opens the card. Building the page can hold up the first frames, over which the transition's
+     * clock runs on and the card would jump; here a slow frame only moves it a little.
+     */
+    suspend fun arrive() {
+        if (arrived >= 1f) return
+        val durationScale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+        if (durationScale <= 0f) {
+            arrived = 1f
+            return
+        }
+        var last = withFrameNanos { it }
+        var played = 0f
+        while (played < OpenMillis) {
+            withFrameNanos { now ->
+                played += ((now - last) / 1e6f).coerceIn(0f, LongestFrameMillis) / durationScale
+                last = now
+                arrived = FlightEasing.transform((played / OpenMillis).coerceAtMost(1f))
+            }
+        }
     }
 
     /**
@@ -761,6 +789,7 @@ private fun rememberCinemaFlight(
             session = session,
             density = density,
             poster = session.openingSource?.takeIf { role.arrives && it.canLift },
+            arrives = role.arrives && transition.currentState != EnterExitState.Visible,
         ).also { it.transitionOpen = open }
     }
     SideEffect {
@@ -769,6 +798,8 @@ private fun rememberCinemaFlight(
         flight.isClosing = leaving && role.closes
         flight.isLetGo = flight.isClosing && session.isLetGo && !role.byGesture
     }
+
+    LaunchedEffect(flight) { flight.arrive() }
 
     // The poster in the list disappears while its picture is in the air.
     val poster = flight.poster
@@ -779,7 +810,12 @@ private fun rememberCinemaFlight(
         if (!poster.lift()) flight.poster = null
     }
     DisposableEffect(poster) {
-        onDispose { poster?.land() }
+        val isHero = poster?.isHero == true
+        if (isHero) PosterLiftRegistry.isHeroInFlight = true
+        onDispose {
+            poster?.land()
+            if (isHero) PosterLiftRegistry.isHeroInFlight = false
+        }
     }
     LaunchedEffect(transition.targetState) {
         if (transition.targetState != EnterExitState.Visible) return@LaunchedEffect
