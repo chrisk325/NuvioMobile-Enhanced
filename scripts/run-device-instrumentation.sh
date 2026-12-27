@@ -46,6 +46,8 @@ app_package="$("${aapt2}" dump packagename "${app_apk}")"
 test_package="$("${aapt2}" dump packagename "${test_apk}")"
 echo "App:  ${app_package} (${app_apk})"
 echo "Test: ${test_package} (${test_apk})"
+# How much of the app its baseline profile covers, as the wildcard rules only expand in the build.
+unzip -l "${app_apk}" 'assets/dexopt/*' || true
 
 adb wait-for-device
 adb install -r -t -g "${app_apk}"

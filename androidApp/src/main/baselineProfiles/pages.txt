@@ -1,0 +1,33 @@
+# Compiled at install, next to the recorded rules of ../baseline-prof.txt: everything the pages are drawn
+# with. The recording only reaches the screens its journeys open, and code outside a profile runs
+# interpreted until it has been used for a while, which shows as stutter the first times a page scrolls.
+# The build expands the wildcards against the app's classes.
+HPLcom/nuvio/app/core/ui/**->**(**)**
+HPLcom/nuvio/app/core/poster/**->**(**)**
+HPLcom/nuvio/app/core/i18n/**->**(**)**
+HPLcom/nuvio/app/core/format/**->**(**)**
+HPLcom/nuvio/app/navigation/**->**(**)**
+HPLcom/nuvio/app/features/addons/**->**(**)**
+HPLcom/nuvio/app/features/catalog/**->**(**)**
+HPLcom/nuvio/app/features/cinema/**->**(**)**
+HPLcom/nuvio/app/features/collection/**->**(**)**
+HPLcom/nuvio/app/features/details/**->**(**)**
+HPLcom/nuvio/app/features/downloads/**->**(**)**
+HPLcom/nuvio/app/features/home/**->**(**)**
+HPLcom/nuvio/app/features/library/**->**(**)**
+HPLcom/nuvio/app/features/livetv/**->**(**)**
+HPLcom/nuvio/app/features/notifications/**->**(**)**
+HPLcom/nuvio/app/features/party/**->**(**)**
+HPLcom/nuvio/app/features/profiles/**->**(**)**
+HPLcom/nuvio/app/features/ratings/**->**(**)**
+HPLcom/nuvio/app/features/search/**->**(**)**
+HPLcom/nuvio/app/features/settings/**->**(**)**
+HPLcom/nuvio/app/features/shorts/**->**(**)**
+HPLcom/nuvio/app/features/shuffle/**->**(**)**
+HPLcom/nuvio/app/features/streams/**->**(**)**
+HPLcom/nuvio/app/features/watching/**->**(**)**
+HPLcom/nuvio/app/features/watchprogress/**->**(**)**
+HPLcom/nuvio/app/features/whatsnew/**->**(**)**
+HPLcom/nuvio/app/*->**(**)**
+HPLcom/kyant/**->**(**)**
+HPLcoil3/compose/**->**(**)**

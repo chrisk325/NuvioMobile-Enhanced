@@ -63,6 +63,12 @@ class ScrollBenchmark(private val modeName: String) {
         }
     }
 
+    /** The Settings page, which is text and rows rather than artwork. */
+    @Test
+    fun settingsScroll() = measure(setup = { launchToHome(); openTab(Journeys.SETTINGS_TAB_LABEL) }) {
+        scrollCurrentPage()
+    }
+
     private fun measure(
         setup: MacrobenchmarkScope.() -> Unit,
         block: MacrobenchmarkScope.() -> Unit,

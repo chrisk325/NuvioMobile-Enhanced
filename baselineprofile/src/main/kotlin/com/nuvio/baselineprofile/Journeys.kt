@@ -32,6 +32,8 @@ internal object Journeys {
     const val PAGE_FLINGS = 2
     const val HOME_TAB_LABEL = "Home"
     const val SEARCH_TAB_LABEL = "Search"
+    /** The avatar beside the bottom bar, which opens Settings. */
+    const val SETTINGS_TAB_LABEL = "Profile"
     const val PROFILE_NAME_PLACEHOLDER = "Profile name"
 
     /** The bottom bar's labels in the default (English) locale; a tab not found is skipped. */
