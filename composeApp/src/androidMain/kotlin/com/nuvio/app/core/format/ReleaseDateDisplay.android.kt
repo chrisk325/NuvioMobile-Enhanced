@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 internal actual fun formatCalendarDate(
     isoDate: String,
@@ -13,13 +12,7 @@ internal actual fun formatCalendarDate(
     abbreviatedMonth: Boolean,
     withWeekday: Boolean,
 ): String {
-    val skeleton = calendarDateSkeleton(includeYear, abbreviatedMonth, withWeekday)
-    val formatter = dateFormatters.getOrPut(localeTag to skeleton) {
-        val locale = Locale.forLanguageTag(localeTag)
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
-    }
-    return formatter.format(LocalDate.parse(isoDate))
+    val locale = Locale.forLanguageTag(localeTag)
+    val pattern = DateFormat.getBestDateTimePattern(locale, calendarDateSkeleton(includeYear, abbreviatedMonth, withWeekday))
+    return DateTimeFormatter.ofPattern(pattern, locale).format(LocalDate.parse(isoDate))
 }
-
-/** By language and date style. Finding the pattern takes far longer than formatting a date with it. */
-private val dateFormatters = ConcurrentHashMap<Pair<String, String>, DateTimeFormatter>()

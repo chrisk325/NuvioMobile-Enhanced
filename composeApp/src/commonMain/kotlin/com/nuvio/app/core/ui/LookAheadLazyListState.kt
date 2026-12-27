@@ -8,10 +8,8 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.isIos
-import kotlin.math.roundToInt
 
 /** How far past the bottom of the screen a page list builds rows before they scroll in. */
 private val LookAheadDistance = 420.dp
@@ -51,27 +49,11 @@ internal fun rememberLookAheadRowState(): LazyListState {
     return rememberLazyListState(cacheWindow = cacheWindow)
 }
 
-/** The least a poster grid builds past the edge of the screen: about two rows of posters. */
+/** How far past the bottom of the screen a poster grid builds rows: about two rows of posters. */
 private val GridLookAheadDistance = 520.dp
-
-/** How many screens past its edge a poster grid builds rows. */
-private const val GridLookAheadScreens = 1.5f
 
 /** How far above the screen a poster grid keeps rows built, so a short scroll back is instant. */
 private val GridKeepBehindDistance = 260.dp
-
-/**
- * Rows are built ahead only in the time a frame has left, and the first, fastest frames of a fling can
- * leave none. The rows that pass in them have to be ready before the fling starts, so the window is
- * measured in screens rather than in rows.
- */
-@OptIn(ExperimentalFoundationApi::class)
-private object GridCacheWindow : LazyLayoutCacheWindow {
-    override fun Density.calculateAheadWindow(viewport: Int): Int =
-        maxOf(GridLookAheadDistance.roundToPx(), (viewport * GridLookAheadScreens).roundToInt())
-
-    override fun Density.calculateBehindWindow(viewport: Int): Int = GridKeepBehindDistance.roundToPx()
-}
 
 /**
  * The grid version of [rememberLookAheadLazyListState], for full-screen poster grids (catalogs,
@@ -91,8 +73,9 @@ internal fun rememberLookAheadGridState(
             initialFirstVisibleItemScrollOffset = initialFirstVisibleItemScrollOffset,
         )
     }
+    val cacheWindow = remember { LazyLayoutCacheWindow(ahead = GridLookAheadDistance, behind = GridKeepBehindDistance) }
     return rememberLazyGridState(
-        cacheWindow = GridCacheWindow,
+        cacheWindow = cacheWindow,
         initialFirstVisibleItemIndex = initialFirstVisibleItemIndex,
         initialFirstVisibleItemScrollOffset = initialFirstVisibleItemScrollOffset,
     )

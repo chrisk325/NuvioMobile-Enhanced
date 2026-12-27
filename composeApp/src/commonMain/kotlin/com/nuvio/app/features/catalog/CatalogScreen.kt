@@ -203,8 +203,7 @@ fun CatalogScreen(
                 val lastVisible = visibleItems.lastOrNull()?.index ?: return@map false
                 // Stay several screens ahead so a fast fling never reaches the end before the next page lands.
                 val aheadThreshold = maxOf(CATALOG_LOAD_MORE_MIN_AHEAD, visibleItems.size * CATALOG_LOAD_MORE_SCREENS_AHEAD)
-                // The last item is the footer's place, which is there whenever more can load.
-                lastVisible >= layoutInfo.totalItemsCount - 2 - aheadThreshold
+                lastVisible >= layoutInfo.totalItemsCount - 1 - aheadThreshold
             }
             .distinctUntilChanged()
             .filter { it && uiState.canLoadMore && !uiState.isLoading }
@@ -291,10 +290,6 @@ fun CatalogScreen(
                 // A refresh clears the grid first; a page loading ahead in the background is not a refresh.
                 isRefreshing = uiState.isLoading && uiState.items.isEmpty(),
             )
-            // Not in the grid's content, which runs again as each page starts and finishes loading.
-            val keyedItems = remember(uiState.items) {
-                uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() }
-            }
             val glide = rememberGlideFlingBehavior()
             LazyVerticalGrid(
                 flingBehavior = glide,
@@ -306,7 +301,7 @@ fun CatalogScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 if (uiState.items.isEmpty() && uiState.isLoading) {
-                    items(columns * 3, contentType = { CatalogGridItem.Skeleton }) {
+                    items(columns * 3) {
                         SkeletonPoster(
                             modifier = Modifier.fillMaxWidth(),
                             aspectRatio = if (posterCardStyle.catalogLandscapeModeEnabled) 1.78f else 0.68f,
@@ -330,9 +325,8 @@ fun CatalogScreen(
                     }
                 } else {
                     items(
-                        items = keyedItems,
+                        items = uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
                         key = { item -> item.lazyKey },
-                        contentType = { CatalogGridItem.Poster },
                     ) { keyedItem ->
                         val item = keyedItem.value
                         val addonArtwork = rememberAddonArtwork(
@@ -366,11 +360,9 @@ fun CatalogScreen(
                             onLongClick = onPosterLongClick?.let { { it(item) } },
                         )
                     }
-                    // Its place is kept between pages: a grid whose number of items changes drops every
-                    // row it had built ahead, and pages load in the middle of a fling.
-                    if (uiState.isLoading || uiState.canLoadMore) {
-                        item(span = { GridItemSpan(maxLineSpan) }, contentType = CatalogGridItem.Footer) {
-                            if (uiState.isLoading) CatalogLoadingFooter()
+                    if (uiState.isLoading) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            CatalogLoadingFooter()
                         }
                     }
                 }
@@ -379,9 +371,6 @@ fun CatalogScreen(
     }
     }
 }
-
-/** What the grid's items are, so that a poster is only built out of a poster that scrolled away. */
-private enum class CatalogGridItem { Poster, Skeleton, Footer }
 
 /** Swiping through the cards of a catalog's titles loads its next page, as scrolling the grid does. */
 private fun catalogDeckFeed(): CinemaDeckFeed = CinemaDeckFeed(
