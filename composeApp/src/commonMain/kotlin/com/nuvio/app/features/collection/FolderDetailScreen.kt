@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioPosterShape
 import com.nuvio.app.core.ui.platformPhysicalTopInset
+import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.features.home.components.rememberPosterGridColumnCount
 import com.nuvio.app.features.home.components.PosterGridTile
 import com.nuvio.app.features.home.components.landscapeAwareGridColumns
@@ -231,6 +232,12 @@ fun FolderDetailScreen(
 
 private val NativeNavigationBarHeight = 44.dp
 
+/** Start fetching the next page while at least this many posters are still below the viewport. */
+private const val FOLDER_LOAD_MORE_MIN_AHEAD = 36
+
+/** ...or while fewer than this many screenfuls of posters are left below, whichever is larger. */
+private const val FOLDER_LOAD_MORE_SCREENS_AHEAD = 3
+
 @Composable
 private fun FolderCoverImage(
     imageUrl: String,
@@ -261,8 +268,11 @@ private fun TabbedGridContent(
     LaunchedEffect(gridState, uiState.selectedTabIndex, uiState.selectedTabCanLoadMore, uiState.selectedTabIsLoadingMore) {
         snapshotFlow { gridState.layoutInfo }
             .map { layoutInfo ->
-                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                lastVisible >= layoutInfo.totalItemsCount - 6
+                val visibleItems = layoutInfo.visibleItemsInfo
+                val lastVisible = visibleItems.lastOrNull()?.index ?: -1
+                // Stay several screens ahead so a fast fling never reaches the end before the next page lands.
+                val aheadThreshold = maxOf(FOLDER_LOAD_MORE_MIN_AHEAD, visibleItems.size * FOLDER_LOAD_MORE_SCREENS_AHEAD)
+                lastVisible >= layoutInfo.totalItemsCount - 1 - aheadThreshold
             }
             .distinctUntilChanged()
             .filter { it && uiState.selectedTabCanLoadMore && !uiState.selectedTabIsLoadingMore }
@@ -410,6 +420,7 @@ private fun RowsContent(
     val glide = rememberGlideFlingBehavior()
     LazyColumn(
         flingBehavior = glide,
+        state = rememberLookAheadLazyListState(),
         modifier = modifier.fillMaxSize().releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(
             bottom = nuvioSafeBottomPadding(18.dp),
