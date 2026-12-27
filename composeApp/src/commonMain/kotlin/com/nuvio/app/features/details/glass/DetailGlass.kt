@@ -21,8 +21,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,12 +36,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
-import com.nuvio.app.core.ui.glass.staticBackdropGlass
+import com.nuvio.app.core.ui.glass.bevelledBackdropGlass
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.details_copied
 import nuvio.composeapp.generated.resources.details_copy_text
@@ -52,25 +56,26 @@ internal val DetailPanelPadding = 18.dp
 /** The room between one panel and the next. */
 internal val DetailPanelGap = 14.dp
 
-/** Light caught by the rim of the glass, most of it at the top. */
-internal val DetailGlassEdge = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = 0.42f),
-    0.12f to Color.White.copy(alpha = 0.22f),
-    1f to Color.White.copy(alpha = 0.14f),
+/** A faint light on the rim of the glass, from the top left and, weaker, the bottom right. */
+internal val DetailGlassEdge = Brush.linearGradient(
+    0f to Color.White.copy(alpha = 0.26f),
+    0.35f to Color.White.copy(alpha = 0.11f),
+    0.7f to Color.White.copy(alpha = 0.07f),
+    1f to Color.White.copy(alpha = 0.16f),
 )
 
-/** Light lying on the glass, over its tint: what makes it a pane rather than a shade. */
+/** Light lying on the upper part of the glass, over its tint. */
 internal val DetailGlassSheen = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = 0.15f),
-    0.45f to Color.White.copy(alpha = 0.07f),
-    1f to Color.White.copy(alpha = 0.05f),
+    0f to Color.White.copy(alpha = 0.06f),
+    0.5f to Color.White.copy(alpha = 0.02f),
+    1f to Color.White.copy(alpha = 0.02f),
 )
 
 /** Smoked just enough for the colours behind to look deep and for white text to stand out. */
 internal val DetailGlassTint = Color(0xFF0E1620).copy(alpha = 0.18f)
 
-/** The tint over the page's frost: its grey brings the darkest and the brightest colours closer. */
-private val DetailPanelTint = DetailGlassTint.compositeOver(Color(0.25f, 0.25f, 0.25f, 0.20f))
+/** The tint over the page's frost, which has the artwork's shapes in it: dark, for text to stand out from them. */
+private val DetailPanelTint = Color(0xFF0C1015).copy(alpha = 0.40f)
 
 /** Set inside a panel, so that a section that brings panels of its own doesn't nest them. */
 private val LocalInDetailPanel = compositionLocalOf { false }
@@ -114,7 +119,7 @@ internal fun Modifier.detailGlassSurface(
     val colorScheme = MaterialTheme.colorScheme
     val backdrop = LocalLiquidGlassBackdrop.current as? NuvioBackdrop
     val glass = if (backdrop != null) {
-        staticBackdropGlass(backdrop = backdrop, shape = shape, tint = DetailPanelTint)
+        bevelledBackdropGlass(backdrop = backdrop, shape = shape, tint = DetailPanelTint)
     } else {
         liquidGlassSurface(
             backdrop = null,
@@ -142,6 +147,27 @@ internal fun Modifier.detailGlassControl(
     selected: Boolean = false,
 ): Modifier = clip(shape)
     .background(MaterialTheme.colorScheme.onBackground.copy(alpha = if (selected) 0.32f else 0.15f))
+
+/** Has a row's content fade out over [width] at both ends, where it scrolls out of its panel. */
+internal fun Modifier.detailRowFade(width: Dp): Modifier =
+    if (width <= 0.dp) {
+        this
+    } else {
+        graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithCache {
+                val part = (width.toPx() / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
+                val fade = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    part to Color.Black,
+                    1f - part to Color.Black,
+                    1f to Color.Transparent,
+                )
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(fade, blendMode = BlendMode.DstIn)
+                }
+            }
+    }
 
 /** Holding an empty spot; anything in the panel that reacts to a touch itself takes precedence. */
 @Composable

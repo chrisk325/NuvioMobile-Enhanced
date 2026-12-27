@@ -92,6 +92,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
     val backdropUrl = (meta.background ?: meta.poster)?.takeIf { it.isNotBlank() }
     val cinematic = settings.backgroundMode == MetaScreenBackgroundMode.Cinematic && backdropUrl != null
     val pageArtwork = rememberPageArtwork(backdropUrl.takeIf { cinematic })
+    val pageScene = rememberPageScene(backdropUrl.takeIf { cinematic })
     val dominantColorEnabled = settings.backgroundMode == MetaScreenBackgroundMode.DominantColor && backdropUrl != null
     val extractedColor = rememberArtworkDominantColor(url = backdropUrl, enabled = dominantColorEnabled)
     val pageColor by animateColorAsState(
@@ -135,7 +136,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                     settings = settings,
                     ratings = ratings,
                     cinematic = cinematic,
-                    pageArtwork = pageArtwork,
+                    pageScene = pageScene,
                     heroGradientColor = heroGradientColor,
                     viewportHeight = screenHeight,
                     landscape = maxWidth > screenHeight,
@@ -160,7 +161,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                 )
                 if (cinematic) {
                     Box(Modifier.fillMaxSize()) {
-                        DetailArtworkBackdrop(image = pageArtwork, background = backgroundColor)
+                        DetailArtworkBackdrop(image = pageScene, background = backgroundColor, measured = pageArtwork)
                         PosterStandIn(
                             poster = preview.poster,
                             modifier = Modifier
@@ -383,7 +384,7 @@ private fun TabletCardPreview(
     settings: MetaScreenSettingsUiState,
     ratings: List<MetaExternalRating>,
     cinematic: Boolean,
-    pageArtwork: ImageBitmap?,
+    pageScene: ImageBitmap?,
     heroGradientColor: Color?,
     viewportHeight: Dp,
     landscape: Boolean,
@@ -412,7 +413,7 @@ private fun TabletCardPreview(
                 TabletDetailBackdrop(
                     meta = meta,
                     cinematic = cinematic,
-                    backdropImage = pageArtwork,
+                    backdropImage = pageScene,
                     scrollOffsetPx = { 0f },
                     heroHeightPx = { 0 },
                     heroTrailerSourceUrl = null,

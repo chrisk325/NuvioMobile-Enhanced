@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,42 +72,20 @@ import nuvio.composeapp.generated.resources.detail_trailers_title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun DetailTrailersSection(
+internal fun DetailTrailersSection(
     trailers: List<MetaTrailer>,
     onTrailerClick: (MetaTrailer) -> Unit,
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
     horizontalScrollPadding: Dp = 0.dp,
     fallbackThumbnail: String? = null,
+    categories: TrailerCategories? = rememberTrailerCategories(trailers),
+    /** Unset where a [TrailerCategorySelector] for [categories] is shown elsewhere. */
+    showSelector: Boolean = true,
 ) {
-    if (trailers.isEmpty()) return
+    if (categories == null) return
 
-    val trailerLabel = stringResource(Res.string.detail_tab_trailer)
-    val grouped = remember(trailers) {
-        // Where YouTube trailers only open externally, list the ones that play in the app first.
-        val orderedTrailers = if (AppFeaturePolicy.youTubeTrailerPlaybackEnabled) {
-            trailers
-        } else {
-            trailers.sortedByDescending { it.isDirect }
-        }
-        linkedMapOf<String, MutableList<MetaTrailer>>().apply {
-            orderedTrailers.forEach { trailer ->
-                val category = trailer.type.ifBlank { trailerLabel }
-                getOrPut(category) { mutableListOf() }.add(trailer)
-            }
-        }
-    }
-
-    if (grouped.isEmpty()) return
-
-    val initialCategory = remember(grouped) {
-        grouped.keys.firstOrNull { it.equals(trailerLabel, ignoreCase = true) }
-            ?: grouped.keys.first()
-    }
-    var selectedCategory by remember(grouped) { mutableStateOf(initialCategory) }
-    var menuExpanded by remember { mutableStateOf(false) }
-
-    val selectedTrailers = grouped[selectedCategory].orEmpty()
+    val selectedTrailers = categories.selectedTrailers
     val posterCardStyle = rememberPosterCardStyleUiState()
     val userCornerRadius = posterCardStyle.cornerRadiusDp.dp
 
@@ -114,72 +93,24 @@ fun DetailTrailersSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val sizing = trailerSectionSizing(maxWidth.value, userCornerRadius)
+        if (showHeader || showSelector) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val sizing = trailerSectionSizing(maxWidth.value, userCornerRadius)
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showHeader) {
-                    DetailSectionTitle(
-                        title = stringResource(Res.string.detail_trailers_title),
-                        fullWidth = false,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .detailGlassControl(shape = RoundedCornerShape(sizing.selectorRadius))
-                            .clickable { menuExpanded = true },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = sizing.selectorHorizontalPadding,
-                                vertical = sizing.selectorVerticalPadding,
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = selectedCategory,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Icon(
-                                imageVector = Icons.Filled.ExpandMore,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(sizing.selectorIconSize),
-                            )
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showHeader) {
+                        DetailSectionTitle(
+                            title = stringResource(Res.string.detail_trailers_title),
+                            fullWidth = false,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
 
-                    Menu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        containerColor = trailerMenuColor(),
-                        liquid = true,
-                    ) {
-                        grouped.keys.forEach { category ->
-                            val count = grouped[category]?.size ?: 0
-                            MenuItem(
-                                text = stringResource(Res.string.detail_trailer_category_count, category, count),
-                                selected = category == selectedCategory,
-                                onClick = {
-                                    selectedCategory = category
-                                    menuExpanded = false
-                                },
-                            )
-                        }
-                    }
+                    if (showSelector) TrailerCategorySelector(categories, sizing)
                 }
             }
         }
@@ -191,6 +122,7 @@ fun DetailTrailersSection(
                 state = rememberLookAheadRowState(),
                 modifier = Modifier
                     .nuvioHorizontalScrollBleed(horizontalScrollPadding)
+                    .detailRowFade(horizontalScrollPadding)
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                 horizontalArrangement = Arrangement.spacedBy(sizing.cardSpacing),
@@ -209,6 +141,96 @@ fun DetailTrailersSection(
                         onClick = { onTrailerClick(trailer) },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** A title's trailers by their kind, and the kind that is shown. */
+@Stable
+internal class TrailerCategories(val grouped: Map<String, List<MetaTrailer>>, initial: String) {
+    var selected by mutableStateOf(initial)
+
+    val selectedTrailers: List<MetaTrailer>
+        get() = grouped[selected].orEmpty()
+}
+
+/** Null for a title without trailers. */
+@Composable
+internal fun rememberTrailerCategories(trailers: List<MetaTrailer>): TrailerCategories? {
+    val trailerLabel = stringResource(Res.string.detail_tab_trailer)
+    return remember(trailers, trailerLabel) {
+        // Where YouTube trailers only open externally, list the ones that play in the app first.
+        val orderedTrailers = if (AppFeaturePolicy.youTubeTrailerPlaybackEnabled) {
+            trailers
+        } else {
+            trailers.sortedByDescending { it.isDirect }
+        }
+        val grouped = orderedTrailers.groupBy { it.type.ifBlank { trailerLabel } }
+        val initial = grouped.keys.firstOrNull { it.equals(trailerLabel, ignoreCase = true) } ?: grouped.keys.firstOrNull()
+        initial?.let { TrailerCategories(grouped, it) }
+    }
+}
+
+/** Opens the menu of a title's kinds of trailers. */
+@Composable
+internal fun TrailerCategorySelector(categories: TrailerCategories) {
+    val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
+    TrailerCategorySelector(categories, trailerSectionSizing(0f, cornerRadius))
+}
+
+@Composable
+private fun TrailerCategorySelector(categories: TrailerCategories, sizing: TrailerSectionSizing) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Box {
+        Box(
+            modifier = Modifier
+                .detailGlassControl(shape = RoundedCornerShape(sizing.selectorRadius))
+                .clickable { menuExpanded = true },
+        ) {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = sizing.selectorHorizontalPadding,
+                    vertical = sizing.selectorVerticalPadding,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = categories.selected,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Icon(
+                    imageVector = Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(sizing.selectorIconSize),
+                )
+            }
+        }
+
+        Menu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = trailerMenuColor(),
+            liquid = true,
+        ) {
+            categories.grouped.keys.forEach { category ->
+                val count = categories.grouped[category]?.size ?: 0
+                MenuItem(
+                    text = stringResource(Res.string.detail_trailer_category_count, category, count),
+                    selected = category == categories.selected,
+                    onClick = {
+                        categories.selected = category
+                        menuExpanded = false
+                    },
+                )
             }
         }
     }

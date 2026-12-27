@@ -164,9 +164,11 @@ internal fun DetailArtworkBackdrop(
     image: ImageBitmap?,
     modifier: Modifier = Modifier,
     background: Color = MaterialTheme.colorScheme.background,
+    /** What tells how dark to make it: for a background and the glass over it, the same picture. */
+    measured: ImageBitmap? = image,
 ) {
     // Read here rather than by the page, which would be recomposed for every step of its animation.
-    val scrim = rememberArtworkScrimAlpha(image)
+    val scrim = rememberArtworkScrimAlpha(measured)
     Box(modifier.fillMaxSize().background(background)) {
         Crossfade(
             targetState = image,

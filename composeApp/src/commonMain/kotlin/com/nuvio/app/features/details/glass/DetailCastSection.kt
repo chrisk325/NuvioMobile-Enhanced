@@ -128,6 +128,7 @@ private fun PeopleRow(
             state = rememberLookAheadRowState(),
             modifier = Modifier
                 .nuvioHorizontalScrollBleed(horizontalScrollPadding)
+                .detailRowFade(horizontalScrollPadding)
                 .fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
             horizontalArrangement = Arrangement.spacedBy(sizing.avatarGap),

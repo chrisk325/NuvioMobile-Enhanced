@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
@@ -63,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1365,6 +1367,10 @@ fun GlassDetailsScreen(
                         url = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
                     )
+                    val pageScene = rememberPageScene(
+                        url = backdropUrl.takeIf { cinematicBackground },
+                        enabled = deferredMetaWorkAllowed,
+                    )
                     val dominantColorEnabled = backgroundMode == MetaScreenBackgroundMode.DominantColor &&
                         !backdropUrl.isNullOrBlank()
                     val extractedDominantColor = rememberArtworkDominantColor(
@@ -1497,7 +1503,7 @@ fun GlassDetailsScreen(
                                         TabletDetailBackdrop(
                                             meta = meta,
                                             cinematic = cinematicBackground,
-                                            backdropImage = pageArtwork,
+                                            backdropImage = pageScene,
                                             scrollOffsetPx = detailScrollOffsetPx,
                                             heroHeightPx = { heroHeightPx.intValue },
                                             heroTrailerSourceUrl = heroTrailerSourceUrl,
@@ -1515,7 +1521,7 @@ fun GlassDetailsScreen(
                                     MetaScreenBackgroundMode.Normal -> Unit
                                     MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
                                         Box(modifier = Modifier.fillMaxSize().nuvioBackdropSource(heroGlassBackdrop)) {
-                                            DetailArtworkBackdrop(image = pageArtwork)
+                                            DetailArtworkBackdrop(image = pageScene, measured = pageArtwork)
                                             DetailHeroArtwork(
                                                 meta = meta,
                                                 isTablet = isTablet,
@@ -2696,7 +2702,8 @@ private fun LazyListScope.configuredMetaSectionItems(
 
     fun addBlockItem(block: DetailPageBlock) {
         emittedItemCount += 1
-        item(key = block.itemKey) {
+        // Sections have little in common: one is only made from what is left of another of its kind.
+        item(key = block.itemKey, contentType = block.itemKey) {
             DetailSectionContainer(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
@@ -2843,8 +2850,10 @@ private fun DetailBlockContent(
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
 ) {
+    val trailerCategories = rememberTrailerCategories(meta.trailers)
+
     @Composable
-    fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
+    fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true, selectorBesideTabs: Boolean = false) {
         when (key) {
             // In the play bar on phones, and in the hero on tablets.
             MetaScreenSectionKey.ACTIONS -> Unit
@@ -2886,6 +2895,8 @@ private fun DetailBlockContent(
                     showHeader = showHeader,
                     horizontalScrollPadding = horizontalScrollPadding,
                     fallbackThumbnail = meta.background,
+                    categories = trailerCategories,
+                    showSelector = !selectorBesideTabs,
                 )
             }
             MetaScreenSectionKey.EPISODES -> {
@@ -2961,8 +2972,21 @@ private fun DetailBlockContent(
     }
 
     if (sections.size > 1) {
-        TabbedSectionGroup(tabs = sections.map { it.key to it.title }) { activeKey ->
-            RenderSection(activeKey, showHeader = false)
+        // Beside two tabs there is room for what the trailers are filtered by.
+        val besideTabs = sections.size == 2 && trailerCategories != null
+        TabbedSectionGroup(
+            tabs = sections.map { it.key to it.title },
+            trailing = if (besideTabs) {
+                { activeKey ->
+                    if (activeKey == MetaScreenSectionKey.TRAILERS && trailerCategories != null) {
+                        TrailerCategorySelector(trailerCategories)
+                    }
+                }
+            } else {
+                null
+            },
+        ) { activeKey ->
+            RenderSection(activeKey, showHeader = false, selectorBesideTabs = besideTabs)
         }
     } else {
         sections.forEach { section -> RenderSection(section.key) }
@@ -3039,6 +3063,8 @@ private fun DetailArrangeButton(onClick: () -> Unit) {
 @Composable
 private fun TabbedSectionGroup(
     tabs: List<Pair<MetaScreenSectionKey, String>>,
+    /** At the end of the tabs' row. Null where they may need all of it. */
+    trailing: (@Composable (MetaScreenSectionKey) -> Unit)? = null,
     content: @Composable (MetaScreenSectionKey) -> Unit,
 ) {
     if (tabs.isEmpty()) return
@@ -3051,31 +3077,30 @@ private fun TabbedSectionGroup(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .nuvioHorizontalScrollBleed(DetailPanelPadding)
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = DetailPanelPadding),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            tabs.forEachIndexed { index, (key, title) ->
-                val selected = index == selectedIndex
+        if (trailing == null) {
+            Box(
+                modifier = Modifier
+                    .nuvioHorizontalScrollBleed(DetailPanelPadding)
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = DetailPanelPadding),
+            ) {
+                SectionTabs(tabs, selectedIndex) { selectedTab = it.name }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     modifier = Modifier
-                        .detailGlassControl(selected = selected)
-                        .clickable(role = Role.Tab) { selectedTab = key.name }
-                        .semantics { this.selected = selected }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
                 ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (selected) 1f else 0.72f),
-                        maxLines = 1,
-                    )
+                    SectionTabs(tabs, selectedIndex) { selectedTab = it.name }
                 }
+                trailing(tabs[selectedIndex].first)
             }
         }
 
@@ -3085,6 +3110,42 @@ private fun TabbedSectionGroup(
             label = "tabbedSectionCrossfade",
         ) { activeKey ->
             content(activeKey)
+        }
+    }
+}
+
+/** The tabs side by side in one shallow track, the selected one raised from it. */
+@Composable
+private fun SectionTabs(
+    tabs: List<Pair<MetaScreenSectionKey, String>>,
+    selectedIndex: Int,
+    onSelect: (MetaScreenSectionKey) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.20f))
+            .padding(4.dp),
+    ) {
+        tabs.forEachIndexed { index, (key, title) ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = if (selected) 0.22f else 0f))
+                    .clickable(role = Role.Tab) { onSelect(key) }
+                    .semantics { this.selected = selected }
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    // The same for all, or the tabs would change width when one is selected.
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (selected) 1f else 0.72f),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

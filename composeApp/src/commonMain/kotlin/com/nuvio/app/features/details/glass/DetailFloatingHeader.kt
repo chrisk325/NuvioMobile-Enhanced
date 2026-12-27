@@ -28,13 +28,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import coil3.compose.AsyncImage
@@ -79,13 +84,16 @@ fun DetailFloatingHeader(
         mutableStateOf(false)
     }
 
+    // Its lower edge melts into the page, where it is glass.
+    val melting = background == null && glassBackdrop != null
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = progress
                 translationY = lerp((-20).dp, 0.dp, progress).toPx()
-                shadowElevation = 4.dp.toPx()
+                shadowElevation = if (melting) 0f else 4.dp.toPx()
                 shape = RectangleShape
             },
     ) {
@@ -97,23 +105,34 @@ fun DetailFloatingHeader(
                 .clipToBounds()
                 .then(
                     when {
-                        background != null -> Modifier
-                        glassBackdrop != null -> Modifier.staticBackdropGlass(
-                            backdrop = glassBackdrop,
-                            shape = RectangleShape,
-                            tint = Color.White.copy(alpha = 0.08f).compositeOver(surfaceColor.copy(alpha = surfaceColor.alpha * 0.48f)),
-                        )
+                        background != null || glassBackdrop != null -> Modifier
                         else -> Modifier.background(surfaceColor)
                     },
                 ),
         ) {
             if (background != null) {
                 Box(modifier = Modifier.matchParentSize()) { background() }
+            } else if (glassBackdrop != null) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .meltLowerEdge(HeaderMeltHeight)
+                        .staticBackdropGlass(
+                            backdrop = glassBackdrop,
+                            shape = RectangleShape,
+                            tint = Color.White.copy(alpha = 0.04f).compositeOver(surfaceColor.copy(alpha = surfaceColor.alpha * 0.48f)),
+                        ),
+                )
             }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = headerTopPadding, start = 16.dp, end = 16.dp)
+                    .padding(
+                        top = headerTopPadding,
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = if (melting) HeaderMeltHeight else 0.dp,
+                    )
                     .height(56.dp)
                     .graphicsLayer { alpha = progress },
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -168,7 +187,7 @@ fun DetailFloatingHeader(
                 )
             }
 
-            if (isIos) {
+            if (isIos && !melting) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -180,6 +199,24 @@ fun DetailFloatingHeader(
         }
     }
 }
+
+/** How far below its content the glass of the header reaches while it fades out. */
+private val HeaderMeltHeight = 14.dp
+
+private fun Modifier.meltLowerEdge(height: Dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithCache {
+            val fade = Brush.verticalGradient(
+                0f to Color.Black,
+                1f to Color.Transparent,
+                startY = size.height - height.toPx(),
+                endY = size.height,
+            )
+            onDrawWithContent {
+                drawContent()
+                drawRect(fade, blendMode = BlendMode.DstIn)
+            }
+        }
 
 @Composable
 private fun DetailFloatingHeaderAction(
