@@ -1,7 +1,6 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,26 +49,14 @@ fun NuvioAnimatedWatchedBadge(
     isVisible: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Most posters are never marked while on screen. Until one is, it goes without the animation, which
-    // would otherwise be set up for every poster that scrolls in.
-    val visibility = remember { WatchedBadgeVisibility(isVisible) }
-    if (isVisible) visibility.isNeeded = true
-    if (!visibility.isNeeded) return
-    visibility.state.targetState = isVisible
     AnimatedVisibility(
-        visibleState = visibility.state,
+        visible = isVisible,
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = modifier,
     ) {
         NuvioWatchedBadge()
     }
-}
-
-/** Starts out as the badge was first shown, so only a change made while it is on screen fades. */
-private class WatchedBadgeVisibility(isVisible: Boolean) {
-    val state = MutableTransitionState(isVisible)
-    var isNeeded = isVisible
 }
 
 @Composable

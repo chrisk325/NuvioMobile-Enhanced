@@ -45,8 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -58,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioMotion
-import com.nuvio.app.core.ui.fadeOutBelow
 import com.nuvio.app.core.ui.focusedAlignment
 import com.nuvio.app.core.ui.heroStretchHeight
 import com.nuvio.app.core.ui.heroStretchZoom
@@ -559,13 +561,16 @@ private val HeroFadeStops: Array<Pair<Float, Color>> = Array(17) { index ->
 }
 
 /** Lets the picture melt into the blurred page below it, as the home screen's hero does. */
-internal fun Modifier.dissolveHeroArtwork(): Modifier = fadeOutBelow(
-    fadeFrom = HERO_FADE_START,
-    fadeTo = HERO_FADE_END,
-) {
-    Brush.verticalGradient(
+internal fun Modifier.dissolveHeroArtwork(): Modifier = graphicsLayer {
+    compositingStrategy = CompositingStrategy.Offscreen
+}.drawWithCache {
+    val fade = Brush.verticalGradient(
         colorStops = HeroFadeStops,
         startY = size.height * HERO_FADE_START,
         endY = size.height * HERO_FADE_END,
     )
+    onDrawWithContent {
+        drawContent()
+        drawRect(fade, blendMode = BlendMode.DstIn)
+    }
 }
