@@ -67,6 +67,8 @@ internal class PosterLiftSource(
     val posterKey: String? = null,
     /** The details card whose page the poster is on, if any. */
     val owner: CinemaCard? = null,
+    /** The hero of a page rather than a poster: it melts into the page, so what is behind it shows through. */
+    val isHero: Boolean = false,
 ) : RememberObserver {
     val layer = graphicsContext.createGraphicsLayer()
 

@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +78,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -110,6 +112,7 @@ import com.nuvio.app.core.ui.heroStretchHeight
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.heroStretchZoom
+import com.nuvio.app.features.cinema.CinemaReturnTarget
 import com.nuvio.app.features.details.HeroTrailerAudioState
 import com.nuvio.app.isIos
 import com.nuvio.app.features.details.HeroTrailerSurface
@@ -118,6 +121,7 @@ import com.nuvio.app.features.details.components.DetailHeroMetaBadge
 import com.nuvio.app.features.details.components.HeroTrailerPlayerSurface
 import com.nuvio.app.features.details.selectHeroTrailer
 import com.nuvio.app.features.details.resolvePlaybackSource
+import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.home.HomeHeroArtworkSource
 import com.nuvio.app.features.home.HomeHeroStyle
 import com.nuvio.app.features.home.MetaPreview
@@ -125,6 +129,12 @@ import com.nuvio.app.features.player.MiniPlayerController
 import com.nuvio.app.features.trailer.TrailerPlaybackSource
 import com.nuvio.app.core.ui.centeredVerticalBarPadding
 import com.nuvio.app.core.ui.withVerticalBar
+import com.nuvio.app.core.ui.LocalPosterClickAnchor
+import com.nuvio.app.core.ui.PosterLiftSource
+import com.nuvio.app.core.ui.PosterPlacement
+import com.nuvio.app.core.ui.PosterZoomAnchor
+import com.nuvio.app.core.ui.collectMappedAsState
+import com.nuvio.app.core.ui.heldCard
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import kotlinx.coroutines.CoroutineScope
@@ -166,6 +176,9 @@ private const val MOBILE_PORTRAIT_HERO_MAX_VIEWPORT_FRACTION = 0.8f
 private const val MOBILE_HERO_MIN_HEIGHT_DP = 360f
 private const val MOBILE_HERO_MAX_HEIGHT_DP = 760f
 private const val TABLET_LANDSCAPE_HERO_HEIGHT_MULTIPLIER = 1.5f
+
+/** Names the hero's titles as the list a details card was opened from. */
+internal const val HomeHeroCinemaSource = "home-hero"
 
 internal object HomeHeroTrailerPlaybackController {
     private var stopCallback: (() -> Unit)? = null
@@ -273,6 +286,19 @@ internal fun HomeHeroSection(
             },
             pageCount = { if (items.size > 1) Int.MAX_VALUE else 1 },
         )
+    }
+    // The card of a title swiped to from the hero closes into that title, not the one it was opened on.
+    remember(pagerState) {
+        val index = CinemaReturnTarget.posterKeyFor(HomeHeroCinemaSource)
+            ?.let { posterKey -> items.indexOfFirst { it.stableKey() == posterKey } }
+            ?: -1
+        if (index >= 0) {
+            Snapshot.withoutReadObservation {
+                val page = heroPageShowing(index, items.size, pagerState.currentPage)
+                if (page != pagerState.currentPage) pagerState.requestScrollToPage(page)
+            }
+        }
+        index
     }
     val pinState = remember { HeroPinState() }
     // Reading the pages here recomposes on every settle, which is what releases a pinned title.
@@ -411,6 +437,39 @@ internal fun HomeHeroSection(
         RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     }
 
+    // With the cinema layout the details card grows out of the hero and shrinks back into it, as it
+    // does with a poster. The hero is recorded with everything on it, and moves as one picture.
+    val cinemaLayoutEnabled by remember { MetaScreenSettingsRepository.uiState }
+        .collectMappedAsState { it.cinemaLayoutEnabled }
+    val onHeroClickAnchor = LocalPosterClickAnchor.current.takeIf { cinemaLayoutEnabled }
+    val heroPlacement = remember { PosterPlacement() }
+    val heroKey = displayItems[pagerState.currentPage % displayItems.size].stableKey()
+    val heroSource = if (onHeroClickAnchor != null) {
+        val graphicsContext = LocalGraphicsContext.current
+        remember(graphicsContext, heroKey) {
+            PosterLiftSource(graphicsContext, heroPlacement, posterKey = heroKey, isHero = true)
+        }
+    } else {
+        null
+    }
+    val heroCornerRadius = if (isCardStyle) HERO_CARD_CORNER_RADIUS else 0.dp
+    val openItem: ((MetaPreview) -> Unit)? = remember(onItemClick, onHeroClickAnchor, heroSource, heroCornerRadius) {
+        onItemClick?.let { open ->
+            { item: MetaPreview ->
+                // While the pages change, the title pressed may not be the one the hero counts as.
+                heroSource?.takeIf { it.posterKey == item.stableKey() }?.let { source ->
+                    source.bounds?.let { bounds ->
+                        onHeroClickAnchor?.invoke(
+                            PosterZoomAnchor(bounds, imageUrl = null, cornerRadius = heroCornerRadius)
+                                .also { it.source = source },
+                        )
+                    }
+                }
+                open(item)
+            }
+        }
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -419,6 +478,7 @@ internal fun HomeHeroSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(cardInsetModifier)
+                .then(if (heroSource != null) Modifier.heldCard(heroSource) else Modifier)
                 .homeHeroPagerGesture(
                     pagerState = pagerState,
                     itemCount = displayItems.size,
@@ -928,16 +988,16 @@ internal fun HomeHeroSection(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clickable(enabled = onItemClick != null) {
-                                    onItemClick?.invoke(currentItem)
+                                .clickable(enabled = openItem != null) {
+                                    openItem?.invoke(currentItem)
                                 },
                         )
                     } else if (isFocus || isUpNext) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clickable(enabled = onItemClick != null) {
-                                    onItemClick?.invoke(currentItem)
+                                .clickable(enabled = openItem != null) {
+                                    openItem?.invoke(currentItem)
                                 },
                         )
                         val textModifier = Modifier
@@ -1032,8 +1092,8 @@ internal fun HomeHeroSection(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clickable(enabled = onItemClick != null) {
-                                    onItemClick?.invoke(currentItem)
+                                .clickable(enabled = openItem != null) {
+                                    openItem?.invoke(currentItem)
                                 },
                         )
                         Column(
@@ -1066,7 +1126,7 @@ internal fun HomeHeroSection(
                                             layout = layout,
                                             showImdbRating = showImdbRating,
                                             showMdbListRatings = showMdbListRatings,
-                                            onItemClick = onItemClick,
+                                            onItemClick = openItem,
                                         )
                                     }
                                     }
@@ -1127,6 +1187,13 @@ internal fun HomeHeroSection(
             )
         }
     }
+}
+
+/** The page nearest to [currentPage] that shows the title at [index], as the pages repeat the titles. */
+internal fun heroPageShowing(index: Int, itemCount: Int, currentPage: Int): Int {
+    if (itemCount <= 1) return 0
+    val ahead = (index - currentPage % itemCount).mod(itemCount)
+    return if (ahead <= itemCount / 2 || currentPage + ahead < itemCount) currentPage + ahead else currentPage + ahead - itemCount
 }
 
 /**

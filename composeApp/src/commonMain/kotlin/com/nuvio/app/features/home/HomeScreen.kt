@@ -77,6 +77,7 @@ import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
+import com.nuvio.app.features.home.components.HomeHeroCinemaSource
 import com.nuvio.app.features.home.components.HomeHeroReservedSpace
 import com.nuvio.app.features.home.components.HomeHeroSection
 import com.nuvio.app.features.home.components.HomeSkeletonHero
@@ -1234,7 +1235,7 @@ fun HomeScreen(
                                     showMdbListRatings = homeHeroState.showMdbListRatings,
                                     onItemClick = onPosterClick?.let { openTitle ->
                                         { item ->
-                                            offerCinemaDeck(source = null, opened = item) { homeHeroState.items }
+                                            offerCinemaDeck(source = HomeHeroCinemaSource, opened = item) { homeHeroState.items }
                                             openTitle(item)
                                         }
                                     },
