@@ -1,8 +1,9 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.GlideLazyRow
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvioAnimateItem
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -75,7 +75,7 @@ internal fun LibrarySavedControls(
     ) {
         if (layoutMode == LibraryLayoutMode.VERTICAL && verticalProjection.availableSections.isNotEmpty()) {
             val sections = verticalProjection.availableSections
-            LazyRow(
+            GlideLazyRow(
                 state = rememberLazyListState(
                     initialFirstVisibleItemIndex = sections
                         .indexOfFirst { it.type == verticalProjection.selectedSectionKey }
@@ -96,7 +96,7 @@ internal fun LibrarySavedControls(
 
         Row(
             modifier = Modifier
-                .horizontalScroll(rememberScrollState())
+                .horizontalGlideScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

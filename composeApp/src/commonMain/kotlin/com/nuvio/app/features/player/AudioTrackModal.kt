@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -34,7 +32,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.verticalGlideScroll
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_audio_amplification
 import nuvio.composeapp.generated.resources.compose_player_audio_amplification_keep
@@ -119,7 +119,7 @@ fun AudioTrackModal(
                     if (audioTracks.isEmpty()) {
                         NoAudioTracksText()
                     } else {
-                        LazyColumn(
+                        GlideLazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f, fill = false)
@@ -163,7 +163,7 @@ fun AudioTrackModal(
                         modifier = Modifier
                             .width(columnWidth)
                             .heightIn(max = panelMaxHeight)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalGlideScroll(rememberScrollState()),
                     ) {
                         adjustments()
                     }
@@ -175,7 +175,7 @@ fun AudioTrackModal(
                         .width(railWidth)
                         .heightIn(max = panelMaxHeight)
                         .align(Alignment.BottomStart)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalGlideScroll(rememberScrollState()),
                 ) {
                     AudioTracksHeader()
                     if (audioTracks.isEmpty()) {

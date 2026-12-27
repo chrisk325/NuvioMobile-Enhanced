@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.rounded.Close
@@ -75,6 +74,7 @@ import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.formatRuntimeFromMinutes
 import kotlinx.coroutines.coroutineScope
@@ -365,7 +365,7 @@ fun EpisodeDescriptionOverlay(
                     color = if (overview != null) tokens.colors.textPrimary else tokens.colors.textMuted,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .verticalGlideScroll(rememberScrollState())
                         .padding(
                             start = NuvioTokens.Space.s18,
                             end = NuvioTokens.Space.s18,

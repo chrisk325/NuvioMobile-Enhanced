@@ -1,7 +1,6 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.gestures.FlingBehavior
-import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -130,7 +129,7 @@ fun NuvioReorderableLazyColumn(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     scrollThresholdPadding: PaddingValues = PaddingValues(),
-    flingBehavior: FlingBehavior = ScrollableDefaults.flingBehavior(),
+    flingBehavior: FlingBehavior = rememberGlideFlingBehavior(),
     content: LazyListScope.() -> Unit,
 ) {
     ProvideNuvioReorderableList(
@@ -141,7 +140,7 @@ fun NuvioReorderableLazyColumn(
     ) {
         LazyColumn(
             state = state,
-            modifier = modifier,
+            modifier = modifier.releaseGlideOnTouch(flingBehavior),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
             flingBehavior = flingBehavior,

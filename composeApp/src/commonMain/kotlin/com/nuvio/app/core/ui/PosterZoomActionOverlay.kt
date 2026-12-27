@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -351,7 +350,7 @@ fun NuvioPosterZoomActionOverlay(
                                     shape = PosterMenuShape,
                                 ),
                         )
-                        .verticalScroll(rememberScrollState())
+                        .verticalGlideScroll(rememberScrollState())
                         .padding(vertical = NuvioTokens.Space.s8),
                 ) {
                     frozenActions.forEachIndexed { index, action ->

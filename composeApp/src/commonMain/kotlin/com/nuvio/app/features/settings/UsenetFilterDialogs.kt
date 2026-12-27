@@ -2,7 +2,6 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,6 +21,7 @@ import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.features.usenet.USENET_LANGUAGES
 import com.nuvio.app.features.usenet.UsenetCriterion
 import com.nuvio.app.features.usenet.UsenetFilterRules
@@ -174,7 +174,7 @@ internal fun UsenetFiltersDialog(
         return
     }
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.usenet_filters)) {
-        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlideLazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(UsenetCriterion.entries.filter { it.categorical }) { item ->
                 val rules = config.rules(item)
                 val count = listOf(rules.required, rules.excluded, rules.included, rules.preferred).count { it.isNotEmpty() }
@@ -231,7 +231,7 @@ private fun FilterCategoryDialog(
             onDismiss = { ordering = false },
         )
         else -> DialogSurface(onDismissRequest = onDismiss, title = stringResource(key.titleRes)) {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlideLazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(FilterField.entries) { entry ->
                     val values = entry.values(rules)
                     DialogOption(
@@ -268,7 +268,7 @@ private fun <T> MultiChoiceDialog(
 ) {
     var chosen by remember { mutableStateOf(selected) }
     DialogSurface(onDismissRequest = onDismiss, title = title, message = hint) {
-        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlideLazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(options) { option ->
                 val key = value(option)
                 val index = chosen.indexOf(key)
@@ -353,7 +353,7 @@ internal fun UsenetSortPriorityDialog(
             }
         }
         else -> DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.usenet_sort_priority)) {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlideLazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     DialogRow(stringResource(Res.string.usenet_sort_criteria), stringResource(Res.string.usenet_sort_criteria_hint)) {
                         choosing = true

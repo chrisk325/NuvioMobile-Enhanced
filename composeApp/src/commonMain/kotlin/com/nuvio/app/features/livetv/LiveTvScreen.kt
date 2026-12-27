@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.core.ui.horizontalGlideScroll
+import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedVisibility
@@ -8,7 +10,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -168,6 +169,8 @@ fun LiveTvScreen(
     var guideChannelId by rememberSaveable { mutableStateOf<String?>(null) }
     val epgNowMillis = rememberLiveTvEpgNowMillis()
     val guideScrollState = rememberScrollState()
+    // One for the whole guide: its rows scroll as one, so a touch on any of them ends the glide.
+    val guideGlide = rememberRowGlideFlingBehavior()
     val guideDensity = LocalDensity.current
     val guideWindowStart = remember(epgNowMillis / LIVE_TV_GUIDE_SLOT_MILLIS) { liveTvGuideWindowStart(epgNowMillis) }
     var sportsFilter by rememberSaveable { mutableStateOf(LIVE_TV_SPORTS_FILTER_ALL) }
@@ -586,6 +589,7 @@ fun LiveTvScreen(
                     if (section == LiveTvSection.Guide && guideChannels.isNotEmpty()) {
                         LiveTvGuideTimeRuler(
                             scrollState = guideScrollState,
+                            glide = guideGlide,
                             windowStart = guideWindowStart,
                             nowMillis = epgNowMillis,
                         )
@@ -638,6 +642,7 @@ fun LiveTvScreen(
                         channels = guideChannels,
                         epgPrograms = uiState.epgPrograms,
                         scrollState = guideScrollState,
+                        glide = guideGlide,
                         windowStart = guideWindowStart,
                         nowMillis = epgNowMillis,
                         onChannelClick = playChannel,
@@ -1028,7 +1033,7 @@ private fun LiveTvSectionTabs(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalGlideScroll(rememberScrollState())
             .padding(top = 4.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
@@ -1082,7 +1087,7 @@ private fun LiveTvChannelControls(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalGlideScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1194,7 +1199,7 @@ private fun LiveTvFilterRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .horizontalGlideScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {

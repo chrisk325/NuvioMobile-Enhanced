@@ -4,6 +4,9 @@ import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import com.nuvio.app.core.ui.glass.liquidGlassButton
 import com.nuvio.app.core.ui.glassPanel
+import com.nuvio.app.core.ui.horizontalGlideScroll
+import com.nuvio.app.core.ui.releaseGlideOnTouch
+import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.pageGlassBackdrop
 import com.nuvio.app.core.ui.panelColor
@@ -23,7 +26,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -887,7 +889,7 @@ private fun ProfileMetricPillRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .profileHorizontalEdgeFade(edgeInset)
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalGlideScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(ProfileMetricPillGap),
             ) {
                 Spacer(modifier = Modifier.width((edgeInset - ProfileMetricPillGap).coerceAtLeast(0.dp)))
@@ -1047,11 +1049,14 @@ private fun ProfileInsightCollectionSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            val glide = rememberGlideFlingBehavior()
             LazyVerticalGrid(
+                flingBehavior = glide,
                 columns = GridCells.Adaptive(if (isTablet) 132.dp else 104.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false),
+                    .weight(1f, fill = false)
+                    .releaseGlideOnTouch(glide),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {

@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,18 +19,19 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.nuvio.app.core.ui.GlideLazyColumn
+import com.nuvio.app.core.ui.horizontalGlideScroll
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.autosync.AutoSyncStatusIndicator
 import com.nuvio.app.features.autosync.AutoSyncedChip
 import androidx.compose.runtime.Composable
@@ -189,7 +189,7 @@ fun SubtitleModal(
                 )
 
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.horizontalGlideScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
@@ -197,7 +197,7 @@ fun SubtitleModal(
                         title = stringResource(Res.string.compose_player_languages),
                         width = 200.dp,
                     ) {
-                        LazyColumn(
+                        GlideLazyColumn(
                             state = languageListState,
                             modifier = Modifier.heightIn(max = railMaxHeight),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -258,7 +258,7 @@ fun SubtitleModal(
                             }
 
                             else -> {
-                                LazyColumn(
+                                GlideLazyColumn(
                                     state = optionsListState,
                                     modifier = Modifier.heightIn(max = railMaxHeight),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -300,7 +300,7 @@ fun SubtitleModal(
                             Column(
                                 modifier = Modifier
                                     .heightIn(max = railMaxHeight)
-                                    .verticalScroll(rememberScrollState()),
+                                    .verticalGlideScroll(rememberScrollState()),
                             ) {
                                 SubtitleStylePanel(
                                     style = subtitleStyle,

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.menuGrowth
 import com.nuvio.app.core.ui.rememberMenuGrowth
@@ -186,7 +186,7 @@ internal fun CinematicPlayerMenu(
                     ).firstOrNull { it >= 0 } ?: 0
                 }
                 val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 3).coerceAtLeast(0))
-                LazyColumn(
+                GlideLazyColumn(
                     state = listState,
                     modifier = Modifier
                         .heightIn(max = maxListHeight)

@@ -1,6 +1,8 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.rememberNuvioDialogMotion
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
@@ -36,7 +38,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,7 +58,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -1202,7 +1202,7 @@ private fun LibrarySourceSwitch(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .horizontalScroll(rememberScrollState()),
+                .horizontalGlideScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
         // A lone chip has nothing to switch to, so it is left out.
@@ -1282,7 +1282,7 @@ private fun CloudLibraryToolbar(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalGlideScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 NuvioDropdownChip(
@@ -1864,7 +1864,7 @@ private fun LibraryReleaseCalendarPanel(
                                     .fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
-                                LazyColumn(modifier = Modifier.weight(1f)) {
+                                GlideLazyColumn(modifier = Modifier.weight(1f)) {
                                     item {
                                         AnimatedContent(
                                             targetState = visibleMonth,
@@ -1912,7 +1912,7 @@ private fun LibraryReleaseCalendarPanel(
                                         }
                                     }
                                 }
-                                LazyColumn(modifier = Modifier.weight(1f)) {
+                                GlideLazyColumn(modifier = Modifier.weight(1f)) {
                                     libraryCalendarAgendaContent(
                                         selectedDate = selectedDate,
                                         selectedEvents = selectedEvents,
@@ -1924,7 +1924,7 @@ private fun LibraryReleaseCalendarPanel(
                             }
                         }
                         else -> {
-                            LazyColumn(
+                            GlideLazyColumn(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),

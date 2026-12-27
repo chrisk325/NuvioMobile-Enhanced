@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -42,6 +41,7 @@ import com.nuvio.app.TabletFloatingTopBar
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.shorts.ShortsTabIcon
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -111,7 +111,7 @@ internal fun NavigationBarPreview(
                 Modifier.matchParentSize()
                     .nuvioBackdropSource(previewBackdrop)
                     .then(if (!topPill && style == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(barScrollState.nestedScrollConnection) else Modifier)
-                    .verticalScroll(rememberScrollState())
+                    .verticalGlideScroll(rememberScrollState())
                     .background(tokens.colors.surfaceCard)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

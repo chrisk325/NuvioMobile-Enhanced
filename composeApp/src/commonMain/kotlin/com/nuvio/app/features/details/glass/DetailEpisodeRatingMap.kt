@@ -71,6 +71,7 @@ import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.rememberLookAheadRowState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaDetails
@@ -265,12 +266,14 @@ private fun RatingMapSeasonRow(
     horizontalScrollPadding: Dp,
     onSelect: (Int) -> Unit,
 ) {
+    val glide = rememberRowGlideFlingBehavior()
     LazyRow(
-        flingBehavior = rememberRowGlideFlingBehavior(),
+        flingBehavior = glide,
         state = rememberLookAheadRowState(),
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -370,13 +373,15 @@ private fun RatingMapTileRow(
     val minWidth = if (large) 76.dp else 64.dp
     val fittingWidth = (rowWidth - RatingMapTileGap * (cells.size - 1)) / cells.size
     val tileWidth = fittingWidth.coerceIn(minWidth, if (large) 104.dp else 84.dp)
+    val glide = rememberRowGlideFlingBehavior()
     LazyRow(
-        flingBehavior = rememberRowGlideFlingBehavior(),
+        flingBehavior = glide,
         state = rememberLookAheadRowState(),
         userScrollEnabled = fittingWidth < minWidth,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(RatingMapTileGap),
     ) {

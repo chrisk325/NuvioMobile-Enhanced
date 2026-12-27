@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.GlideLazyColumn
+import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.closeThen
 import com.nuvio.app.core.ui.LocalNuvioDialogMotion
 import androidx.compose.foundation.BorderStroke
@@ -10,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -209,7 +209,7 @@ internal fun StreamAutoPlayProviderSelectionDialog(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            LazyColumn(
+            GlideLazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 340.dp),
@@ -283,7 +283,7 @@ internal fun StreamAutoPlayRegexDialog(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlideLazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(
                 count = presets.size,
                 key = { presets[it].first },

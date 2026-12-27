@@ -2,6 +2,7 @@
 
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.rememberOverlayGlassBackdrop
 import com.nuvio.app.core.ui.nuvioOverlayGlass
 import com.nuvio.app.core.ui.rememberNuvioDialogMotion
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -505,7 +505,7 @@ private fun AddonPickerDialog(
                         }
                     }
                 }
-                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                GlideLazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                     items(shown, key = { it.id }) { preset ->
                         val disabled = preset.disabledReason != null
                         Column(

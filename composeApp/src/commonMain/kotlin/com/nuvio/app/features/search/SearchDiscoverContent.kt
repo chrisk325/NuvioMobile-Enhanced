@@ -1,8 +1,8 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.features.aiometadata.AioMetadataAddon
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -122,7 +122,7 @@ internal fun DiscoverFilterRow(
 ) {
     Row(
         modifier = modifier
-            .horizontalScroll(rememberScrollState())
+            .horizontalGlideScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

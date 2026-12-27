@@ -101,7 +101,9 @@ fun <T> NuvioShelfSection(
             )
         }
         LazyRow(
-            modifier = rowModifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
+            modifier = rowModifier
+                .nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current)
+                .releaseGlideOnTouch(flingBehavior),
             state = state,
             contentPadding = rowContentPadding.withVerticalBar(),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),

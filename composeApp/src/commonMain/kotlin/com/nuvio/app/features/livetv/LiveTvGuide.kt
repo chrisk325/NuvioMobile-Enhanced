@@ -3,7 +3,7 @@ package com.nuvio.app.features.livetv
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvio
 
 internal const val LIVE_TV_GUIDE_SLOT_MILLIS = 30L * 60L * 1000L
@@ -59,6 +60,7 @@ internal fun liveTvGuideHasPrograms(programs: List<LiveTvEpgProgram>?, windowSta
 @Composable
 internal fun LiveTvGuideTimeRuler(
     scrollState: ScrollState,
+    glide: FlingBehavior,
     windowStart: Long,
     nowMillis: Long,
 ) {
@@ -73,7 +75,7 @@ internal fun LiveTvGuideTimeRuler(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .horizontalScroll(scrollState),
+                .horizontalGlideScroll(scrollState, glide),
         ) {
             Box(
                 modifier = Modifier
@@ -115,6 +117,7 @@ internal fun LazyListScope.liveTvGuideRows(
     channels: List<LiveTvChannel>,
     epgPrograms: Map<String, List<LiveTvEpgProgram>>,
     scrollState: ScrollState,
+    glide: FlingBehavior,
     windowStart: Long,
     nowMillis: Long,
     onChannelClick: (LiveTvChannel) -> Unit,
@@ -125,6 +128,7 @@ internal fun LazyListScope.liveTvGuideRows(
             channel = channel,
             programs = epgPrograms[channel.id].orEmpty(),
             scrollState = scrollState,
+            glide = glide,
             windowStart = windowStart,
             nowMillis = nowMillis,
             onChannelClick = { onChannelClick(channel) },
@@ -138,6 +142,7 @@ private fun LiveTvGuideRow(
     channel: LiveTvChannel,
     programs: List<LiveTvEpgProgram>,
     scrollState: ScrollState,
+    glide: FlingBehavior,
     windowStart: Long,
     nowMillis: Long,
     onChannelClick: () -> Unit,
@@ -199,7 +204,7 @@ private fun LiveTvGuideRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .horizontalScroll(scrollState),
+                .horizontalGlideScroll(scrollState, glide),
         ) {
             Box(
                 modifier = Modifier

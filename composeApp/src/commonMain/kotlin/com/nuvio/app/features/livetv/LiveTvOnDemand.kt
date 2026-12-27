@@ -2,7 +2,6 @@ package com.nuvio.app.features.livetv
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,9 +49,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.ui.GlideLazyColumn
+import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -328,7 +328,7 @@ internal fun LiveTvOnDemandControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Lazy: a provider can have hundreds of categories, and each chip on screen is glass.
-                LazyRow(
+                GlideLazyRow(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 ) {
@@ -499,7 +499,7 @@ internal fun LiveTvSeriesSheet(
         onDismissRequest = dismiss,
         sheetState = sheetState,
     ) {
-        LazyColumn(
+        GlideLazyColumn(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -556,7 +556,7 @@ internal fun LiveTvSeriesSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
+                            .horizontalGlideScroll(rememberScrollState())
                             .padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                     ) {

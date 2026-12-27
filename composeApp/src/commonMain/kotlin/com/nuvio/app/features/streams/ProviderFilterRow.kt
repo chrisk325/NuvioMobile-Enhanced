@@ -9,7 +9,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.heldCard
 import com.nuvio.app.core.ui.hold
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.rememberHeldCard
 import kotlinx.coroutines.delay
 import com.nuvio.app.core.ui.backdropControlColor
@@ -99,7 +99,7 @@ internal fun ProviderFilterRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .horizontalGlideScroll(rememberScrollState())
             .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {

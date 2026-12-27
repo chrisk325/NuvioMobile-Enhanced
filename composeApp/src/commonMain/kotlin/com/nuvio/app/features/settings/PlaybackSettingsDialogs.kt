@@ -3,7 +3,6 @@ package com.nuvio.app.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.nuvio.app.core.ui.DialogButton
@@ -14,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.GlideLazyColumn
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -36,7 +36,7 @@ internal fun LanguageSelectionDialog(
         onDismissRequest = onDismiss,
         title = title,
     ) {
-        LazyColumn(
+        GlideLazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
@@ -83,7 +83,7 @@ internal fun <T> SettingsChoiceDialog(
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = (options.indexOf(selected) - 2).coerceAtLeast(0),
         )
-        LazyColumn(
+        GlideLazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()

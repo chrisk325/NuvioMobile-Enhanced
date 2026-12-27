@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.AnimatedVisibility
@@ -938,10 +939,11 @@ internal fun StreamList(
         LocalStreamSizeLabelFormat provides formatStreamSize,
         LocalStreamQualityEdge provides streamBadgeSettings.showQualityEdge,
     ) {
+    val glide = rememberGlideFlingBehavior()
     LazyColumn(
-        flingBehavior = rememberGlideFlingBehavior(),
+        flingBehavior = glide,
         state = listState,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(
             horizontal = 12.dp,
             vertical = 12.dp,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -219,7 +219,7 @@ private fun InsightTray(
         TrayText(stringResource(Res.string.player_tray_no_cast))
         return
     }
-    LazyRow(
+    GlideLazyRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(top = 6.dp),
     ) {
@@ -247,7 +247,7 @@ private fun HistoryTray(content: CinematicTrayContent) {
         TrayText(stringResource(Res.string.player_tray_empty))
         return
     }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    GlideLazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(content.continueWatching, key = { it.videoId }) { entry ->
             Column(
                 Modifier

@@ -2,6 +2,7 @@ package com.nuvio.app.features.details.components
 
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -646,12 +647,14 @@ private fun SeasonTextChipScrollRow(
         }
     }
 
+    val glide = rememberRowGlideFlingBehavior()
     LazyRow(
-        flingBehavior = rememberRowGlideFlingBehavior(),
+        flingBehavior = glide,
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(sizing.seasonChipGap),
     ) {
@@ -726,12 +729,14 @@ private fun SeasonPosterScrollRow(
         }
     }
 
+    val glide = rememberRowGlideFlingBehavior()
     LazyRow(
-        flingBehavior = rememberRowGlideFlingBehavior(),
+        flingBehavior = glide,
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(sizing.seasonChipGap),
     ) {
@@ -889,12 +894,14 @@ private fun EpisodeHorizontalRow(
         }
     }
 
+    val glide = rememberRowGlideFlingBehavior()
     LazyRow(
-        flingBehavior = rememberRowGlideFlingBehavior(),
+        flingBehavior = glide,
         state = listState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(
             horizontal = horizontalScrollPadding + rowMetrics.rowHorizontalPadding,
             vertical = rowMetrics.rowVerticalPadding,

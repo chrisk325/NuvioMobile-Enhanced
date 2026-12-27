@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +28,7 @@ import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.updater.UpdateChannel
 import com.nuvio.app.features.updater.UpdatePreferences
 import nuvio.composeapp.generated.resources.*
@@ -60,7 +60,7 @@ internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
             title = stringResource(Res.string.updates_channel_title),
         ) {
             Column(
-                modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState()),
+                modifier = Modifier.selectableGroup().verticalGlideScroll(rememberScrollState()),
             ) {
                 UpdateChannel.entries.forEach { option ->
                     Row(

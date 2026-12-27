@@ -2,7 +2,6 @@ package com.nuvio.app.features.details.glass
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.features.details.MetaExternalRating
 import com.nuvio.app.features.mdblist.MdbListMetadataService.PROVIDER_IMDB
 import com.nuvio.app.features.mdblist.MdbListMetadataService.PROVIDER_LETTERBOXD
@@ -195,7 +195,7 @@ internal fun DetailScoreStrip(ratings: List<Pair<RatingVisuals, MetaExternalRati
             val scrollState = rememberScrollState()
             Row(
                 modifier = if (minWidth * ratings.size > maxWidth) {
-                    Modifier.ratingsEdgeFade(scrollState).horizontalScroll(scrollState)
+                    Modifier.ratingsEdgeFade(scrollState).horizontalGlideScroll(scrollState)
                 } else {
                     Modifier
                 },

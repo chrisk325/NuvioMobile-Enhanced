@@ -9,9 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.features.ratings.UserRatingStars
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -616,7 +616,7 @@ private fun DetailIconActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (layout.fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+                .then(if (layout.fits) Modifier else Modifier.horizontalGlideScroll(rememberScrollState())),
             horizontalArrangement = Arrangement.spacedBy(
                 space = layout.spacing,
                 alignment = horizontalAlignment,

@@ -5,7 +5,7 @@ import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.GlassArtworkPage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.glassPanel
-import com.nuvio.app.core.ui.rememberGlideFlingBehavior
+import com.nuvio.app.core.ui.verticalGlideScroll
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -203,7 +202,7 @@ private fun EntityBrowseContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
+                    .verticalGlideScroll(rememberScrollState())
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(top = 56.dp),
             ) {
@@ -272,7 +271,7 @@ private fun WideEntityBrowseContent(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
+                    .verticalGlideScroll(rememberScrollState())
                     .padding(start = 40.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(34.dp),
             ) {
@@ -302,7 +301,7 @@ private fun EntityIdentitySidebar(
         modifier = modifier
             .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
             .glassPanel(EntityPanelShape)
-            .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
+            .verticalGlideScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
@@ -566,7 +565,7 @@ private fun EntityBrowseSkeleton() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState(), flingBehavior = rememberGlideFlingBehavior())
+            .verticalGlideScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(top = 56.dp),
     ) {

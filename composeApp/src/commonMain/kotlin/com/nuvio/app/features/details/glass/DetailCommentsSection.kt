@@ -38,6 +38,7 @@ import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.rememberLookAheadRowState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.trakt.TraktCommentReview
@@ -82,11 +83,13 @@ fun DetailCommentsSection(
 
         when {
             isLoading -> {
+                val glide = rememberRowGlideFlingBehavior()
                 LazyRow(
-                    flingBehavior = rememberRowGlideFlingBehavior(),
+                    flingBehavior = glide,
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .releaseGlideOnTouch(glide),
                     contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -127,11 +130,13 @@ fun DetailCommentsSection(
             }
 
             else -> {
+                val glide = rememberRowGlideFlingBehavior()
                 LazyRow(
-                    flingBehavior = rememberRowGlideFlingBehavior(),
+                    flingBehavior = glide,
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .releaseGlideOnTouch(glide),
                     state = listState,
                     contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

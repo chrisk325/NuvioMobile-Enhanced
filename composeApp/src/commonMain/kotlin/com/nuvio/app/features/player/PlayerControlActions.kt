@@ -1,7 +1,6 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.appIconPainter
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvioTypeScale
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -344,7 +344,7 @@ internal fun PlayerControlActions(
                                 refractionHeight = 8.dp,
                                 refractionAmount = 12.dp,
                             )
-                            .horizontalScroll(scrollState),
+                            .horizontalGlideScroll(scrollState),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         (if (expanded && hasOverflow) primaryActions + overflowActions else primaryActions).forEach { action ->
