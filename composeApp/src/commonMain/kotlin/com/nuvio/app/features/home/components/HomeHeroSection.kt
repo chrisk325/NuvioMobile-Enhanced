@@ -273,7 +273,7 @@ internal fun HomeHeroSection(
     showMdbListRatings: Boolean = false,
     onItemClick: ((MetaPreview) -> Unit)? = null,
     onActiveArtworkChange: ((String?) -> Unit)? = null,
-    onReachedLastItem: ((batchKeys: List<String>) -> Unit)? = null,
+    onTitleShown: ((itemKeys: List<String>, index: Int) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -307,13 +307,14 @@ internal fun HomeHeroSection(
         currentPage = pagerState.currentPage,
         settledPage = pagerState.settledPage,
     )
-    val latestOnReachedLastItem by rememberUpdatedState(onReachedLastItem)
+    val latestOnTitleShown by rememberUpdatedState(onTitleShown)
+    // The titles change while the pager stays, so the effect must not hold on to the ones it started with.
+    val latestItems by rememberUpdatedState(items)
     LaunchedEffect(pagerState, items.size) {
         if (items.size <= 1) return@LaunchedEffect
         snapshotFlow { pagerState.settledPage }.collect { page ->
-            if (page % items.size == items.size - 1) {
-                latestOnReachedLastItem?.invoke(items.map { item -> item.stableKey() })
-            }
+            val shownItems = latestItems
+            latestOnTitleShown?.invoke(shownItems.map { item -> item.stableKey() }, page % shownItems.size)
         }
     }
     val coroutineScope = rememberCoroutineScope()

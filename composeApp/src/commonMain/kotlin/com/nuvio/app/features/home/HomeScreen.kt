@@ -1240,7 +1240,7 @@ fun HomeScreen(
                                         }
                                     },
                                     onActiveArtworkChange = onActiveHeroArtworkChange,
-                                    onReachedLastItem = HomeRepository::loadNextHeroBatch,
+                                    onTitleShown = HomeRepository::onHeroTitleShown,
                                 )
 
                                 else -> HomeHeroReservedSpace(

@@ -701,7 +701,6 @@
     <string name="settings_homescreen_hero_source">Hero ماخذ</string>
     <string name="settings_homescreen_hidden">چھپا ہوا</string>
     <string name="settings_homescreen_keep_home_focused">Home کو فوکس میں رکھیں</string>
-    <string name="settings_homescreen_limit_reached">%1$s • حد پوری ہو گئی (زیادہ سے زیادہ %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">کوئی Hero ماخذ منتخب نہیں</string>
     <string name="settings_homescreen_not_in_hero">Hero میں شامل نہیں</string>
     <string name="settings_homescreen_pin_to_move_toast">منتقل کرنے کے لیے کلیکشن کا Pin to top ہٹائیں</string>

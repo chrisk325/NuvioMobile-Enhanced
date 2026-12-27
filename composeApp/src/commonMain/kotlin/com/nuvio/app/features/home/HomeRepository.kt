@@ -69,12 +69,16 @@ object HomeRepository {
     private var lastRefreshAddonSignature: List<String>? = null
     private var collectionHeroResolving: Boolean = false
 
-    /** Seeds the hero shuffle. Picked fresh on every app start, and again for every new hero batch. */
+    /** Seeds the hero shuffle. Picked fresh on every app start, and again whenever titles are replaced. */
     private var heroSeed: Int = Random.nextInt()
     /** The catalog titles (by [stableKey]) the hero shows right now, kept so it does not reshuffle on every publish. */
     private var heroKeys: List<String> = emptyList()
-    /** Titles the hero has already shown since its pool was last renewed, so a new batch brings different ones. */
+    /** Titles the hero has already shown since its pool was last renewed, so new picks are different ones. */
     private val shownHeroKeys = mutableSetOf<String>()
+    /** The titles of [heroKeys] the hero has settled on, as opposed to those still to come. */
+    private var seenHeroKeys: Set<String> = emptySet()
+    /** How many titles the hero has settled on since it last asked for new ones. */
+    private var heroTitlesSinceRenewal = 0
     /** Titles fetched past a hero source row's first page, by row cache key, to renew the hero pool. */
     private var heroExtraItems: Map<String, List<MetaPreview>> = emptyMap()
     /** Where the next extra hero page of each row starts; absent when the row has no more pages. */
@@ -383,6 +387,11 @@ object HomeRepository {
     }
 
     fun applyCurrentSettings(heroSourcesChanged: Boolean = false) {
+        if (heroSourcesChanged) {
+            // Pick again from all sources, or a source just added would only show up later.
+            heroKeys = emptyList()
+            shownHeroKeys.clear()
+        }
         publishCurrentState(
             isLoading = _uiState.value.isLoading,
             requestKey = currentRequestKey,
@@ -471,6 +480,8 @@ object HomeRepository {
         requestKey: String?,
         keepVisibleHeroWhilePending: Boolean = true,
         heroSourcesResolved: Boolean = !isLoading,
+        staleHeroKeys: List<String> = emptyList(),
+        currentHeroKey: String? = null,
     ) {
         if (currentDefinitions.isEmpty() && cachedSections.isNotEmpty()) return
         val snapshot = HomeCatalogSettingsRepository.snapshot()
@@ -514,14 +525,21 @@ object HomeRepository {
             return
         }
 
-        val catalogHeroItems = if (snapshot.heroEnabled) {
-            selectCatalogHeroItems(
-                heroPool(snapshot) { section -> section.withPosterOverlay().withReleaseFilter() },
+        val catalogHeroPool = if (snapshot.heroEnabled) {
+            heroPool(snapshot) { section -> section.withPosterOverlay().withReleaseFilter() }
+        } else {
+            emptyList()
+        }
+        lastPublishedCatalogHeroEmpty = snapshot.heroEnabled && catalogHeroPool.isEmpty()
+        val selectedHeroItems = if (snapshot.heroEnabled) {
+            selectHeroItems(
+                pool = catalogHeroPool.ifEmpty { cachedCollectionHeroItems },
+                staleKeys = staleHeroKeys,
+                currentKey = currentHeroKey,
             )
         } else {
             emptyList()
         }
-        lastPublishedCatalogHeroEmpty = snapshot.heroEnabled && catalogHeroItems.isEmpty()
         val visibleHeroItems = _uiState.value.heroItems
         val heroItems = if (snapshot.heroEnabled) {
             if (
@@ -531,7 +549,7 @@ object HomeRepository {
             ) {
                 visibleHeroItems
             } else {
-                catalogHeroItems.ifEmpty { cachedCollectionHeroItems }
+                selectedHeroItems
             }
         } else {
             emptyList()
@@ -568,28 +586,37 @@ object HomeRepository {
     }
 
     /**
-     * Keeps the hero's current titles while they are all still in [pool]; otherwise picks a new
-     * batch, preferring titles the hero has not shown yet.
+     * Keeps the hero's current titles, each in its place, and puts titles it has not shown yet where
+     * one is no longer in [pool] or is in [staleKeys]. Picks a whole new set when it has none.
      */
-    private fun selectCatalogHeroItems(pool: List<MetaPreview>): List<MetaPreview> {
+    private fun selectHeroItems(
+        pool: List<MetaPreview>,
+        staleKeys: List<String> = emptyList(),
+        currentKey: String? = null,
+    ): List<MetaPreview> {
         if (pool.isEmpty()) {
             heroKeys = emptyList()
             return emptyList()
         }
         val poolByKey = pool.associateBy { item -> item.stableKey() }
-        val kept = heroKeys.mapNotNull(poolByKey::get)
-        if (kept.isNotEmpty() && kept.size == heroKeys.size) return kept
-
-        var candidates = pool.filter { item -> item.stableKey() !in shownHeroKeys }
-        if (candidates.isEmpty()) {
-            // Everything was shown already: start over, but not with the batch just shown.
-            shownHeroKeys.clear()
-            candidates = pool.filter { item -> item.stableKey() !in heroKeys }.ifEmpty { pool }
+        if (heroKeys.isEmpty() || staleKeys.isNotEmpty() || !poolByKey.keys.containsAll(heroKeys)) {
+            var freshKeys = poolByKey.keys.filter { key -> key !in shownHeroKeys }
+            if (freshKeys.isEmpty()) {
+                // Everything was shown already: start over, but not with the titles just shown.
+                shownHeroKeys.clear()
+                shownHeroKeys += heroKeys
+                freshKeys = poolByKey.keys.filter { key -> key !in shownHeroKeys }
+            }
+            heroKeys = renewedHeroKeys(
+                keys = heroKeys,
+                poolKeys = poolByKey.keys,
+                staleKeys = staleKeys,
+                freshKeys = freshKeys.shuffled(Random(heroSeed)),
+                currentKey = currentKey,
+            )
+            shownHeroKeys += heroKeys
         }
-        val picked = candidates.shuffled(Random(heroSeed)).take(HOME_HERO_ITEM_LIMIT)
-        heroKeys = picked.map { item -> item.stableKey() }
-        shownHeroKeys += heroKeys
-        return picked
+        return heroKeys.mapNotNull(poolByKey::get)
     }
 
     private fun resetHeroRotation() {
@@ -598,47 +625,51 @@ object HomeRepository {
         heroSeed = Random.nextInt()
         heroKeys = emptyList()
         shownHeroKeys.clear()
+        seenHeroKeys = emptySet()
+        heroTitlesSinceRenewal = 0
         heroExtraItems = emptyMap()
         heroExtraNextSkip.clear()
     }
 
     /**
-     * Called when the hero has gone through its whole batch [visibleKeys]: shows a new batch of
-     * titles it has not shown yet. When too few are left, fetches more from the hero source rows
-     * (their next pages, or their first pages again once every page was seen).
+     * Called when the hero settles on the title at [index] of [visibleKeys]. Once half of the titles
+     * were seen and passed, others take their place, so the hero never comes round to the same ones.
      */
-    fun loadNextHeroBatch(visibleKeys: List<String>) {
-        if (heroAdvanceJob?.isActive == true) return
-        if (visibleKeys.isEmpty() || _uiState.value.heroItems.map { it.stableKey() } != visibleKeys) return
+    fun onHeroTitleShown(visibleKeys: List<String>, index: Int) {
+        val currentKey = visibleKeys.getOrNull(index) ?: return
+        if (heroKeys != visibleKeys) return
+        seenHeroKeys = seenHeroKeys.intersect(visibleKeys.toSet()) + currentKey
+        heroTitlesSinceRenewal++
+        // Counted as well, so that a pool with nothing new is not asked again on every title.
+        if (heroAdvanceJob?.isActive == true || heroTitlesSinceRenewal * 2 < visibleKeys.size) return
+        val staleKeys = staleHeroKeys(visibleKeys, seenHeroKeys, index)
+        if (staleKeys.isEmpty() || staleKeys.size * 2 < visibleKeys.size) return
         val snapshot = HomeCatalogSettingsRepository.snapshot()
         if (!snapshot.heroEnabled) return
+        heroTitlesSinceRenewal = 0
         heroAdvanceJob = scope.launch {
-            if (heroKeys.isEmpty()) {
-                // The hero comes from the collections fallback: fetch those again.
-                if (cachedCollectionHeroItems.isEmpty()) return@launch
-                heroSeed = Random.nextInt()
-                lastPublishedCatalogHeroEmpty = true
-                ensureCollectionHeroFallback(
-                    addons = AddonRepository.uiState.value.addons.enabledAddons(),
-                    forceRefresh = true,
-                    refreshSources = true,
-                    requestKey = currentRequestKey,
-                )
-                return@launch
-            }
-            val unshown = heroPool(snapshot) { it }.count { item -> item.stableKey() !in shownHeroKeys }
-            if (unshown < HOME_HERO_ITEM_LIMIT) fetchMoreHeroTitles(snapshot)
+            val pool = heroPool(snapshot) { it }.ifEmpty { cachedCollectionHeroItems }
+            val unshown = pool.count { item -> item.stableKey() !in shownHeroKeys }
+            if (unshown < staleKeys.size) fetchMoreHeroTitles(snapshot, restartWhenExhausted = unshown == 0)
             heroSeed = Random.nextInt()
-            heroKeys = emptyList()
             publishCurrentState(
                 isLoading = _uiState.value.isLoading,
                 requestKey = currentRequestKey,
                 keepVisibleHeroWhilePending = false,
+                staleHeroKeys = staleKeys,
+                currentHeroKey = currentKey,
             )
         }
     }
 
-    private suspend fun fetchMoreHeroTitles(snapshot: HomeCatalogSettingsSnapshot): Unit = coroutineScope {
+    /**
+     * Fetches the next page of every hero source row. When none has anything new and
+     * [restartWhenExhausted] is set, fetches the rows' first pages again.
+     */
+    private suspend fun fetchMoreHeroTitles(
+        snapshot: HomeCatalogSettingsSnapshot,
+        restartWhenExhausted: Boolean,
+    ): Unit = coroutineScope {
         val definitions = heroSourceDefinitions(snapshot)
             .filter { definition -> cachedSections[definition.cacheKey] != null }
         if (definitions.isEmpty()) return@coroutineScope
@@ -670,17 +701,19 @@ object HomeRepository {
             heroExtraNextSkip[cacheKey] = page.nextSkip?.takeIf { it > skip && newItems.isNotEmpty() }
         }
         heroExtraItems = extras
-        if (fetchedNew) return@coroutineScope
+        if (fetchedNew || !restartWhenExhausted) return@coroutineScope
 
         // No row had anything new left: fetch the hero rows again from the start, past every cache.
-        val keepOut = heroKeys
-        heroExtraItems = emptyMap()
+        // The titles in the hero stay in the pool, or they would be replaced while in view.
+        val visibleKeys = heroKeys.toSet()
+        shownHeroKeys.clear()
+        shownHeroKeys += visibleKeys
+        heroExtraItems = heroExtraItems
+            .mapValues { (_, items) -> items.filter { item -> item.stableKey() in visibleKeys } }
         heroExtraNextSkip.clear()
         definitions.map { definition ->
             async { permits.withPermit { refreshDefinition(definition, forceRefresh = true) } }
         }.awaitAll()
-        shownHeroKeys.clear()
-        shownHeroKeys += keepOut
     }
 
     private fun isHeroResolutionPending(isLoading: Boolean): Boolean {
@@ -808,11 +841,8 @@ object HomeRepository {
                     }.getOrDefault(emptyList())
                 }
             }.awaitAll()
-            val random = Random(nextRequestKey.hashCode() xor heroSeed)
             cachedCollectionHeroItems = roundRobinCollectionHeroItems(sourceResults)
                 .distinctBy { item -> item.stableKey() }
-                .shuffled(random)
-                .take(HOME_HERO_ITEM_LIMIT)
             collectionHeroResolving = false
             publishCurrentState(
                 isLoading = _uiState.value.isLoading,
@@ -926,9 +956,13 @@ object HomeRepository {
         source.catalogRouteKey()
 }
 
-private const val HOME_HERO_ITEM_LIMIT = 8
-private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
-private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
+private const val HOME_HERO_ITEM_LIMIT = 20
+/** A hero with fewer titles than this grows once there are more; a larger one keeps its size. */
+private const val HOME_HERO_MIN_ITEMS = 8
+/** How many titles behind the current one stay, so that swiping back finds them. */
+private const val HOME_HERO_KEEP_BEHIND = 2
+private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 12
+private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 18
 private const val HOME_CATALOG_MAX_CONCURRENT_FETCHES = 6
 private const val HOME_CATALOG_FETCH_TIMEOUT_MS = 30_000L
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
@@ -936,6 +970,42 @@ private const val HOME_CATALOG_PUBLISH_THROTTLE_MS = 200L
 private const val HOME_SNAPSHOT_SAVE_DELAY_MS = 1_500L
 /** How often the built-in AIOMetadata rows are checked against their refresh interval. */
 private const val HOME_BUILT_IN_REFRESH_CHECK_MS = 10L * 60L * 1000L
+
+/**
+ * The titles of [keys] the hero can let go of on the title at [currentIndex]: those in [seenKeys]
+ * except the current one and the ones just before it. The ones it would come round to first lead.
+ */
+internal fun staleHeroKeys(keys: List<String>, seenKeys: Set<String>, currentIndex: Int): List<String> {
+    val keepBehind = if (keys.size < HOME_HERO_MIN_ITEMS) 0 else HOME_HERO_KEEP_BEHIND
+    return (1 until keys.size - keepBehind)
+        .map { ahead -> keys[(currentIndex + ahead) % keys.size] }
+        .filter(seenKeys::contains)
+}
+
+/**
+ * The hero's titles after replacing those of [keys] that left [poolKeys], then the [staleKeys], with
+ * [freshKeys] for as long as there are any. Every other title keeps its place, so that the pages
+ * around the current one do not change. A hero of only a few titles starts over from [currentKey]
+ * with more of them instead.
+ */
+internal fun renewedHeroKeys(
+    keys: List<String>,
+    poolKeys: Set<String>,
+    staleKeys: List<String>,
+    freshKeys: List<String>,
+    currentKey: String?,
+): List<String> {
+    if (keys.isEmpty()) return freshKeys.take(HOME_HERO_ITEM_LIMIT)
+    if (keys.size < HOME_HERO_MIN_ITEMS && staleKeys.isNotEmpty() && freshKeys.isNotEmpty()) {
+        val start = keys.indexOfFirst { key -> key == currentKey }.coerceAtLeast(0)
+        val upcoming = (keys.drop(start) + keys.take(start)).filter { key -> key in poolKeys }
+        return (upcoming - staleKeys.toSet() + freshKeys + staleKeys.filter(poolKeys::contains))
+            .distinct()
+            .take(HOME_HERO_ITEM_LIMIT)
+    }
+    val replacements = (keys.filter { key -> key !in poolKeys } + staleKeys).distinct().zip(freshKeys).toMap()
+    return keys.mapNotNull { key -> replacements[key] ?: key.takeIf(poolKeys::contains) }
+}
 
 private fun prioritizeDefinitions(
     definitions: List<HomeCatalogDefinition>,

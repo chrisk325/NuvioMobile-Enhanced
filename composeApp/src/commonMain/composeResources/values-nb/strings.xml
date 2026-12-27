@@ -1556,7 +1556,6 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_homescreen_hero_source">Hero-kilde</string>
     <string name="settings_homescreen_hidden">Skjult</string>
     <string name="settings_homescreen_keep_home_focused">Behold Hjem fokusert</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Grense nådd (maks %2$d)</string>
     <string name="settings_homescreen_load_failed_title">Kunne ikke laste hjemmekataloger</string>
     <string name="settings_homescreen_no_sources_selected">Ingen hero-kilder valgt</string>
     <string name="settings_homescreen_not_in_hero">Ikke i hero</string>

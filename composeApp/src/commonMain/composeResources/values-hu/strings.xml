@@ -505,7 +505,6 @@
     <string name="settings_homescreen_hero_source">Kiemelt tartalom forrása</string>
     <string name="settings_homescreen_hidden">Rejtett</string>
     <string name="settings_homescreen_keep_home_focused">Kezdőlap fókuszban tartása</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Elérted a korlátot (max %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Nincs kiválasztva kiemelt forrás</string>
     <string name="settings_homescreen_not_in_hero">Nincs a kiemeltek között</string>
     <string name="settings_homescreen_pin_to_move_toast">A mozgatáshoz távolítsd el a felülre rögzítést a gyűjteményből</string>

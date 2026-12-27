@@ -739,7 +739,6 @@
     <string name="settings_homescreen_hero_source">Основен източник</string>
     <string name="settings_homescreen_hidden">Скрит</string>
     <string name="settings_homescreen_keep_home_focused">Запази фокуса върху началото</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Достигнат лимит (макс. %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Не са избрани основни източници</string>
     <string name="settings_homescreen_not_in_hero">Не в основната секция</string>
     <string name="settings_homescreen_pin_to_move_toast">Премахни закачването в горната част от колекцията, за да я преместите</string>
