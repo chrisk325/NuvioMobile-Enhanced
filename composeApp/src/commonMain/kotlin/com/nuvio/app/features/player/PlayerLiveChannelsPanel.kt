@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -10,7 +11,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -62,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvEpgProgram
 import com.nuvio.app.features.livetv.LiveTvEpgProgressBar
@@ -269,7 +269,7 @@ fun PlayerLiveChannelsPanel(
                         )
 
                         Box(modifier = Modifier.weight(1f)) {
-                            LazyColumn(
+                            GlideLazyColumn(
                                 state = listState,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -366,7 +366,7 @@ private fun PlayerLiveChannelFilterRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .horizontalGlideScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

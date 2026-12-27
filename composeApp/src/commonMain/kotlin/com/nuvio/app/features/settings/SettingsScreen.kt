@@ -4,11 +4,11 @@ import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.RectangleShape
 import com.nuvio.app.core.ui.nuvioAnimationSlowdown
 import com.nuvio.app.core.ui.glassPanel
 import com.nuvio.app.core.ui.panelColor
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.whatsnew.WhatsNewSettingsScreen
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -1062,7 +1062,7 @@ private fun TabletSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalGlideScroll(rememberScrollState())
                     .padding(top = sidebarTopOffset)
                     .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp),
             ) {

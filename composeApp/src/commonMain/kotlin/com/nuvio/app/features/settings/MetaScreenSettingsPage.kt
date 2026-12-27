@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.GlideLazyColumn
 import nuvio.composeapp.generated.resources.settings_meta_glass_design_description
 import nuvio.composeapp.generated.resources.settings_meta_glass_design
 import androidx.compose.animation.AnimatedVisibility
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -326,7 +326,7 @@ private fun MetaSectionReorderableList(
         emptyMap()
     }
 
-    LazyColumn(
+    GlideLazyColumn(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(max = if (isTablet) 820.dp else 640.dp),

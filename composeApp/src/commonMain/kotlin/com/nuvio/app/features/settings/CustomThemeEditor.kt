@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -47,6 +46,7 @@ import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.formatHexColor
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.parseHexColor
+import com.nuvio.app.core.ui.verticalGlideScroll
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
@@ -110,7 +110,7 @@ internal fun CustomThemeEditor(
                 color = tokens.colors.textPrimary,
             )
             Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f).verticalGlideScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s16),
             ) {
                 if (allowGradient) {

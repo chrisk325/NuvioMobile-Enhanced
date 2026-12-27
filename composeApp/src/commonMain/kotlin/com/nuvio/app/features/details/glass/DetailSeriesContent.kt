@@ -91,6 +91,7 @@ import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaDetails
@@ -683,12 +684,14 @@ private fun SeasonTextChipScrollRow(
         }
     }
 
+    val glide = rememberRowGlideFlingBehavior()
     LazyRow(
-        flingBehavior = rememberRowGlideFlingBehavior(),
+        flingBehavior = glide,
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(sizing.seasonChipGap),
     ) {
@@ -759,12 +762,14 @@ private fun SeasonPosterScrollRow(
         }
     }
 
+    val glide = rememberRowGlideFlingBehavior()
     LazyRow(
-        flingBehavior = rememberRowGlideFlingBehavior(),
+        flingBehavior = glide,
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(sizing.seasonChipGap),
     ) {

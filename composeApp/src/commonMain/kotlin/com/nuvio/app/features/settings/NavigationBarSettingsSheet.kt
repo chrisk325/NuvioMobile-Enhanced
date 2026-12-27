@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.glass.LiquidGlassMaterial
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -122,7 +122,7 @@ internal fun NavigationBarSettingsSheet(
     var defaultIconColorExpanded by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     NuvioModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState) {
-        LazyColumn(
+        GlideLazyColumn(
             modifier = Modifier.fillMaxWidth(),
             state = listState,
         ) {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -126,7 +125,7 @@ private fun NuvioDropdownPickerMenu(
         } else {
             // Genre, year and studio lists run long, so they are lazy. The menu measures its
             // content's intrinsic size, which a lazy list has none of: both sides must be fixed.
-            LazyColumn(
+            GlideLazyColumn(
                 state = rememberLazyListState(
                     initialFirstVisibleItemIndex = options.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0),
                 ),

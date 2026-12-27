@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.BasicAlertDialog
@@ -57,6 +56,7 @@ import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.SurfaceEdge
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.membership.MemberAccessRepository
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -198,7 +198,7 @@ private fun AppIconPickerContent(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(max = 720.dp)
-            .verticalScroll(rememberScrollState())
+            .verticalGlideScroll(rememberScrollState())
             .padding(start = horizontalPadding, top = 10.dp, end = horizontalPadding, bottom = 20.dp),
     ) {
         Text(

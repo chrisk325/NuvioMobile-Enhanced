@@ -24,11 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
@@ -66,6 +64,8 @@ import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioToastHost
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.horizontalGlideScroll
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.membership.CosmeticEntitlement
 import com.nuvio.app.features.settings.AppBrandWordmark
 import com.nuvio.app.features.settings.SupporterBadgeIfPresent
@@ -204,7 +204,7 @@ fun ProfileSelectionScreen(
                         if (isTabletLayout) {
                             Modifier
                         } else {
-                            Modifier.verticalScroll(rememberScrollState())
+                            Modifier.verticalGlideScroll(rememberScrollState())
                         },
                     )
                     .padding(horizontal = 24.dp),
@@ -268,7 +268,7 @@ fun ProfileSelectionScreen(
                     ) {
                         Row(
                             modifier = Modifier
-                                .horizontalScroll(rememberScrollState())
+                                .horizontalGlideScroll(rememberScrollState())
                                 .padding(horizontal = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
                         ) {

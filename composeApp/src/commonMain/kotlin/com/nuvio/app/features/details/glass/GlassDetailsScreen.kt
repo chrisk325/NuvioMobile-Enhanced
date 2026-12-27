@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -104,10 +103,12 @@ import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
@@ -1549,8 +1550,9 @@ fun GlassDetailsScreen(
                                         )
                                     }
                                 }
+                                val glide = rememberGlideFlingBehavior()
                                 LazyColumn(
-                                    flingBehavior = rememberGlideFlingBehavior(),
+                                    flingBehavior = glide,
                                     state = listState,
                                     modifier = Modifier
                                         .then(if (cinemaCard != null) Modifier.cinemaCardList(cinemaCard, listState) else Modifier)
@@ -1563,7 +1565,11 @@ fun GlassDetailsScreen(
                                                 Modifier
                                             },
                                         )
-                                        .zIndex(1f),
+                                        .zIndex(1f)
+                                        .releaseGlideOnTouch(glide) {
+                                            // Half open, a held card must not settle on its own under the finger.
+                                            cinemaCard == null || cinemaCard.isFullScreen
+                                        },
                                 ) {
                                     item(key = "detail-hero") {
                                         // Scrolled through while the card grows, above the hero in the same item.
@@ -3082,7 +3088,7 @@ private fun TabbedSectionGroup(
                 modifier = Modifier
                     .nuvioHorizontalScrollBleed(DetailPanelPadding)
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalGlideScroll(rememberScrollState())
                     .padding(horizontal = DetailPanelPadding),
             ) {
                 SectionTabs(tabs, selectedIndex) { selectedTab = it.name }
@@ -3096,7 +3102,7 @@ private fun TabbedSectionGroup(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
+                        .horizontalGlideScroll(rememberScrollState()),
                 ) {
                     SectionTabs(tabs, selectedIndex) { selectedTab = it.name }
                 }

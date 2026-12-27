@@ -2,6 +2,7 @@ package com.nuvio.app.features.details
 
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
@@ -1448,8 +1449,9 @@ fun MetaDetailsScreen(
                                         )
                                     }
                                 }
+                                val glide = rememberGlideFlingBehavior()
                                 LazyColumn(
-                                    flingBehavior = rememberGlideFlingBehavior(),
+                                    flingBehavior = glide,
                                     state = listState,
                                     modifier = Modifier
                                         .then(if (cinemaCard != null) Modifier.cinemaCardList(cinemaCard, listState) else Modifier)
@@ -1462,7 +1464,11 @@ fun MetaDetailsScreen(
                                                 Modifier
                                             },
                                         )
-                                        .zIndex(1f),
+                                        .zIndex(1f)
+                                        .releaseGlideOnTouch(glide) {
+                                            // Half open, a held card must not settle on its own under the finger.
+                                            cinemaCard == null || cinemaCard.isFullScreen
+                                        },
                                 ) {
                                     item(key = "detail-hero") {
                                         // Scrolled through while the card grows, above the hero in the same item.

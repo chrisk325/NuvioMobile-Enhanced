@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -31,6 +30,7 @@ import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.player.LegacyBottomButton
 import com.nuvio.app.features.player.LegacyTopButton
 import com.nuvio.app.features.player.PlayerButtonLayout
@@ -86,7 +86,7 @@ internal fun <B : Enum<B>> LegacyPlayerButtonsSettingsDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 460.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalGlideScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             LegacyPlayerButtonsEditorContent(

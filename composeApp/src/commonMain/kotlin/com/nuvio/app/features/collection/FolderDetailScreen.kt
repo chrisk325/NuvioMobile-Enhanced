@@ -1,6 +1,8 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.rememberLookAheadGridState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -278,7 +279,7 @@ private fun TabbedGridContent(
             LaunchedEffect(uiState.selectedTabIndex) {
                 tabsState.animateScrollToItem(uiState.selectedTabIndex.coerceAtLeast(0))
             }
-            LazyRow(
+            GlideLazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 state = tabsState,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -313,11 +314,12 @@ private fun TabbedGridContent(
                         selectedTab.items.indexOfFirst { it.stableKey() == posterKey }
                     }
                     val currentItems by rememberUpdatedState(selectedTab.items)
+                    val glide = rememberGlideFlingBehavior()
                     LazyVerticalGrid(
-                        flingBehavior = rememberGlideFlingBehavior(),
+                        flingBehavior = glide,
                         columns = GridCells.Fixed(columns),
                         state = gridState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().releaseGlideOnTouch(glide),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
@@ -405,9 +407,10 @@ private fun RowsContent(
         return
     }
 
+    val glide = rememberGlideFlingBehavior()
     LazyColumn(
-        flingBehavior = rememberGlideFlingBehavior(),
-        modifier = modifier.fillMaxSize(),
+        flingBehavior = glide,
+        modifier = modifier.fillMaxSize().releaseGlideOnTouch(glide),
         contentPadding = PaddingValues(
             bottom = nuvioSafeBottomPadding(18.dp),
         ),

@@ -2,7 +2,6 @@ package com.nuvio.app.features.p2p
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +12,7 @@ import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.verticalGlideScroll
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.p2p_consent_body
 import nuvio.composeapp.generated.resources.p2p_consent_cancel
@@ -35,7 +35,7 @@ fun P2pConsentDialog(
             color = MaterialTheme.nuvio.colors.textSecondary,
             modifier = Modifier
                 .heightIn(max = 360.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalGlideScroll(rememberScrollState()),
         )
         DialogButtons {
             DialogButton(

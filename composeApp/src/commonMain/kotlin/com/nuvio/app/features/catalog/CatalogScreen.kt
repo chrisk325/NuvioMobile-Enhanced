@@ -1,6 +1,7 @@
 package com.nuvio.app.features.catalog
 
 import com.nuvio.app.core.ui.rememberLookAheadGridState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.features.aiometadata.takesAioArtwork
@@ -289,11 +290,12 @@ fun CatalogScreen(
                 // A refresh clears the grid first; a page loading ahead in the background is not a refresh.
                 isRefreshing = uiState.isLoading && uiState.items.isEmpty(),
             )
+            val glide = rememberGlideFlingBehavior()
             LazyVerticalGrid(
-                flingBehavior = rememberGlideFlingBehavior(),
+                flingBehavior = glide,
                 columns = GridCells.Fixed(columns),
                 state = gridState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().releaseGlideOnTouch(glide),
                 contentPadding = gridPadding,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),

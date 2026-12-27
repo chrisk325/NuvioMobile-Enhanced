@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -79,6 +78,7 @@ import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.appIconPainter
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.features.details.MetaExternalRating
@@ -486,7 +486,7 @@ private fun SlidingActions(
                     if (layout.fits) {
                         Modifier
                     } else {
-                        Modifier.ratingsEdgeFade(scrollState).horizontalScroll(scrollState)
+                        Modifier.ratingsEdgeFade(scrollState).horizontalGlideScroll(scrollState)
                     },
                 ),
             horizontalArrangement = Arrangement.spacedBy(space = layout.spacing, alignment = Alignment.End),
@@ -744,7 +744,7 @@ private fun DetailIconActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (layout.fits) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+                .then(if (layout.fits) Modifier else Modifier.horizontalGlideScroll(rememberScrollState())),
             horizontalArrangement = Arrangement.spacedBy(
                 space = layout.spacing,
                 alignment = horizontalAlignment,

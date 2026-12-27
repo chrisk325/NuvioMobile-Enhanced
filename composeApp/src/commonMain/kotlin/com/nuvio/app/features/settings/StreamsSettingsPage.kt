@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.nuvio
@@ -545,7 +545,7 @@ private fun BadgeUrlManagerDialog(
                 color = tokens.colors.textMuted,
             )
         } else {
-            LazyColumn(
+            GlideLazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 300.dp),
@@ -719,7 +719,7 @@ private fun BadgePreviewDialog(
                 color = tokens.colors.textMuted,
             )
         } else {
-            LazyColumn(
+            GlideLazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 460.dp),

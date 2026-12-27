@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.isIos
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -76,6 +77,10 @@ class HeroStretchState internal constructor(
                 val resistance = HERO_STRETCH_DRAG_RESISTANCE *
                     (1f - stretch / maxStretchPx).coerceIn(0f, 1f)
                 snapTo(stretch + available.y * resistance)
+            } else if (!isIos) {
+                // Left unclaimed, so that the fling ends here instead of running on unseen, during
+                // which the page would count as scrolling. onPostFling gets its speed to bounce with.
+                return Offset.Zero
             } else if (!flingAbsorbed) {
                 flingAbsorbed = true
                 if (settleJob?.isActive != true) {
@@ -95,10 +100,15 @@ class HeroStretchState internal constructor(
 
         override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
             flingAbsorbed = false
-            if (stretchAnim.value > 0.5f && settleJob?.isActive != true) {
-                settle(0f, HeroStretchReleaseSpring)
+            val landedAtTop = available.y > 0f && isAtTop()
+            if (settleJob?.isActive != true) {
+                if (stretchAnim.value > 0.5f) {
+                    settle(0f, HeroStretchReleaseSpring)
+                } else if (landedAtTop && !isIos) {
+                    settle(available.y * HERO_STRETCH_RELEASE_ABSORB, HeroStretchBounceSpring)
+                }
             }
-            return if (available.y > 0f && isAtTop()) {
+            return if (landedAtTop) {
                 Velocity(0f, available.y)
             } else {
                 Velocity.Zero

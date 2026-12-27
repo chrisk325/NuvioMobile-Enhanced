@@ -3,7 +3,6 @@ package com.nuvio.app.features.livetv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,12 +46,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.LocalArtworkPage
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.artworkGlass
+import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -75,7 +76,7 @@ internal fun LiveTvFilterPanelRow(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier.horizontalGlideScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -310,7 +311,7 @@ private fun LiveTvCategoryOptionsSheet(
         // Everything also lives in one LazyColumn now. The header used to sit in a Column above
         // a list capped at a fixed 420dp, which overflowed any short viewport — landscape phones
         // and tablets clipped the bottom of the panel with no way to scroll to it.
-        LazyColumn(
+        GlideLazyColumn(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))

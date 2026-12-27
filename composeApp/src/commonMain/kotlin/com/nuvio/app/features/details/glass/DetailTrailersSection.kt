@@ -62,6 +62,7 @@ import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.features.details.MetaTrailer
 import com.nuvio.app.features.details.components.DetailSectionTitle
@@ -117,13 +118,15 @@ internal fun DetailTrailersSection(
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val sizing = trailerSectionSizing(maxWidth.value, userCornerRadius)
+            val glide = rememberRowGlideFlingBehavior()
             LazyRow(
-                flingBehavior = rememberRowGlideFlingBehavior(),
+                flingBehavior = glide,
                 state = rememberLookAheadRowState(),
                 modifier = Modifier
                     .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                     .detailRowFade(horizontalScrollPadding)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .releaseGlideOnTouch(glide),
                 contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                 horizontalArrangement = Arrangement.spacedBy(sizing.cardSpacing),
             ) {

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import com.nuvio.app.core.ui.rememberLookAheadRowState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,11 +80,13 @@ fun DetailCommentsSection(
 
         when {
             isLoading -> {
+                val glide = rememberRowGlideFlingBehavior()
                 LazyRow(
-                    flingBehavior = rememberRowGlideFlingBehavior(),
+                    flingBehavior = glide,
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .releaseGlideOnTouch(glide),
                     contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -121,11 +124,13 @@ fun DetailCommentsSection(
             }
 
             else -> {
+                val glide = rememberRowGlideFlingBehavior()
                 LazyRow(
-                    flingBehavior = rememberRowGlideFlingBehavior(),
+                    flingBehavior = glide,
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .releaseGlideOnTouch(glide),
                     state = listState,
                     contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

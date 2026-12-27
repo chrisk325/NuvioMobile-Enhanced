@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import com.nuvio.app.core.ui.rememberLookAheadRowState
+import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -114,12 +115,14 @@ private fun PeopleRow(
     BoxWithConstraints {
         val sizing = castSectionSizing(maxWidth.value)
 
+        val glide = rememberRowGlideFlingBehavior()
         LazyRow(
-            flingBehavior = rememberRowGlideFlingBehavior(),
+            flingBehavior = glide,
             state = rememberLookAheadRowState(),
             modifier = Modifier
                 .nuvioHorizontalScrollBleed(horizontalScrollPadding)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .releaseGlideOnTouch(glide),
             contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
             horizontalArrangement = Arrangement.spacedBy(sizing.avatarGap),
             verticalAlignment = Alignment.Top,
