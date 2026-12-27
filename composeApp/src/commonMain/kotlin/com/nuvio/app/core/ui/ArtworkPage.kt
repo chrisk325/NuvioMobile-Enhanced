@@ -56,6 +56,8 @@ import com.nuvio.app.core.ui.background.withTextShadow
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.backdropSlice
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
+import com.nuvio.app.core.ui.glass.hiddenBackdropSource
+import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.glass.liquidGlassButton
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
@@ -136,7 +138,14 @@ internal fun ArtworkPage(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .nuvioBackdropSource(backdrop)
+                .then(
+                    // The blurred artwork covers all of it, so then it is only there for the blur and the glass.
+                    if (showsArtwork && isLiquidGlassAvailable()) {
+                        Modifier.hiddenBackdropSource(backdrop)
+                    } else {
+                        Modifier.nuvioBackdropSource(backdrop)
+                    },
+                )
                 .background(MaterialTheme.colorScheme.background)
                 .drawBehind {
                     val progress = fade.value

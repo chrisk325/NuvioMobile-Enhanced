@@ -243,7 +243,7 @@ object CatalogRepository {
     private fun catalogRequest(target: CatalogTarget): CatalogRequest =
         CatalogRequest(
             target = target,
-            hideUnreleasedContent = HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent,
+            hideUnreleasedContent = HomeCatalogSettingsRepository.hidesUnreleasedContent(),
         )
 }
 

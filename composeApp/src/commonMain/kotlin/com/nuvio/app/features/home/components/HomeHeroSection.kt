@@ -59,14 +59,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -94,6 +91,7 @@ import com.nuvio.app.core.ui.LocalArtworkPage
 import com.nuvio.app.core.ui.LocalDynamicArtworkWash
 import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.drawArtworkWashFade
+import com.nuvio.app.core.ui.fadeOutBelow
 import com.nuvio.app.core.ui.rememberArtworkWashFadeAnchor
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.core.ui.rememberDynamicArtworkBackgroundEnabled
@@ -578,7 +576,11 @@ internal fun HomeHeroSection(
                     userScrollEnabled = false,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = 0.01f },
+                        .graphicsLayer {
+                            alpha = 0.01f
+                            // Its pages are empty, so there is nothing to blend in a layer first.
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        },
                 ) {
                     Box(modifier = Modifier.fillMaxSize())
                 }
@@ -641,6 +643,8 @@ internal fun HomeHeroSection(
                                                 visibility > 0f -> 1f
                                                 else -> 0f
                                             }
+                                            // A single picture fades by itself, without a layer of the hero's size.
+                                            compositingStrategy = CompositingStrategy.ModulateAlpha
                                             val kenBurnsProgress = kenBurns.value
                                             val kenBurnsScale = 1f + HERO_KEN_BURNS_ZOOM * kenBurnsProgress
                                             translationX = -offset * heroWidthPx * artworkParallax +
@@ -1327,14 +1331,19 @@ private val HeroOverlayFadeAlphas = floatArrayOf(0.02f, 0.12f, 0.34f, 0.78f)
 private val HeroBottomFadeAlphas = floatArrayOf(0f, 1f)
 private const val HeroPageFadeSamples = 24
 
+private const val HERO_MELT_START = 0.48f
+
 /** Gone just before the hero ends, so that neither its edge nor its rounded corners show. */
-private val HeroMeltMask = heroRamp(from = 0.48f, to = 0.98f, startAlpha = 1f, endAlpha = 0f)
+private const val HERO_MELT_END = 0.98f
+private const val HERO_MELT_SCRIM_START = 0.38f
+
+private val HeroMeltMask = heroRamp(from = HERO_MELT_START, to = HERO_MELT_END, startAlpha = 1f, endAlpha = 0f)
 
 /**
  * Keeps the title readable over light artwork. It fades out with the artwork it is drawn on, and is
  * light enough not to leave a dark band above the brighter page.
  */
-private val HeroMeltScrim = heroRamp(from = 0.38f, to = 0.84f, startAlpha = 0f, endAlpha = 0.38f)
+private val HeroMeltScrim = heroRamp(from = HERO_MELT_SCRIM_START, to = 0.84f, startAlpha = 0f, endAlpha = 0.38f)
 
 /** A vertical gradient of black that eases in and out, as a straight one shows a line where it starts and ends. */
 private fun heroRamp(from: Float, to: Float, startAlpha: Float, endAlpha: Float): Brush = Brush.verticalGradient(
@@ -1351,17 +1360,13 @@ private fun heroRamp(from: Float, to: Float, startAlpha: Float, endAlpha: Float)
  * The artwork moves within the hero as the page scrolls, so all of this is blended again on every
  * frame. The top [hiddenTopPx] are above the screen by then, and are left out.
  */
-internal fun Modifier.heroMeltIntoPage(hiddenTopPx: () -> Float): Modifier = graphicsLayer {
-    compositingStrategy = CompositingStrategy.Offscreen
-}.drawWithContent {
-    val hiddenTop = hiddenTopPx().coerceAtLeast(0f)
-    if (hiddenTop >= size.height) return@drawWithContent
-    clipRect(top = hiddenTop) {
-        this@drawWithContent.drawContent()
-        drawRect(HeroMeltScrim)
-        drawRect(HeroMeltMask, blendMode = BlendMode.DstIn)
-    }
-}
+internal fun Modifier.heroMeltIntoPage(hiddenTopPx: () -> Float): Modifier = fadeOutBelow(
+    fadeFrom = HERO_MELT_START,
+    fadeTo = HERO_MELT_END,
+    shade = HeroMeltScrim,
+    shadeFrom = HERO_MELT_SCRIM_START,
+    hiddenTopPx = hiddenTopPx,
+) { HeroMeltMask }
 
 /** [HeroOverlayFadeAlphas] with [HeroBottomFadeAlphas] on top from [bottomFadeStart] down, as one mask. */
 private fun heroPageFadeMask(bottomFadeStart: Float): Brush {

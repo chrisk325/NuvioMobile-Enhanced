@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -121,6 +122,8 @@ internal fun LiquidGlassFrostedBar(
     settings: LiquidGlassEffectSettings = LiquidGlassEffectDefaults.floatingBar,
     style: LiquidGlassStyle = LiquidGlassStyle.Default,
     includeRefraction: Boolean = true,
+    /** The only part of the bar that is going to be seen, for the rest not to be blurred. Null for all of it. */
+    visiblePart: (DrawScope.() -> Rect)? = null,
     liquidShape: () -> LiquidBarShape? = { null },
 ) {
     val safeSettings = settings.sanitized(
@@ -132,6 +135,12 @@ internal fun LiquidGlassFrostedBar(
     val containerColor = MaterialTheme.nuvio.colors.surface.copy(alpha = safeSettings.tintOpacity)
     val cornerRadiusPercent = effectiveLiquidGlassCornerRadiusPercent(safeSettings.cornerRadiusPercent)
     val cornerShape = RoundedCornerShape(cornerRadiusPercent)
+    // Comes first in the glass's own layer, so the clip holds for everything that follows in it.
+    val clipToVisiblePart: (DrawScope.() -> Unit)? = if (visiblePart == null) {
+        null
+    } else {
+        { drawContext.canvas.clipRect(visiblePart(this)) }
+    }
 
     Box(
         modifier
@@ -174,6 +183,7 @@ internal fun LiquidGlassFrostedBar(
                     null
                 },
                 shadow = if (style.shadow) DefaultGlassShadow else null,
+                onDrawBehind = clipToVisiblePart,
                 onDrawSurface = {
                     // The optional layerBackdrop captures this rendered child separately, so
                     // draw the tint with capsule geometry instead of relying on an outer clip.
@@ -253,15 +263,18 @@ internal fun LiquidGlassSelectionSurface(
                     }
                 },
                 layerBlock = layerBlock,
+                // At rest none of these can be seen, and each would still take a layer.
                 highlight = {
-                    Highlight.Default.copy(alpha = pressProgress().coerceIn(0f, 1f))
+                    val progress = pressProgress().coerceIn(0f, 1f)
+                    if (progress > 0f) Highlight.Default.copy(alpha = progress) else null
                 },
                 shadow = {
-                    Shadow(alpha = pressProgress().coerceIn(0f, 1f))
+                    val progress = pressProgress().coerceIn(0f, 1f)
+                    if (progress > 0f) Shadow(alpha = progress) else null
                 },
                 innerShadow = {
                     val progress = pressProgress().coerceIn(0f, 1f)
-                    InnerShadow(radius = 8f.dp * progress, alpha = progress)
+                    if (progress > 0f) InnerShadow(radius = 8f.dp * progress, alpha = progress) else null
                 },
                 onDrawSurface = {
                     val progress = pressProgress().coerceIn(0f, 1f)
