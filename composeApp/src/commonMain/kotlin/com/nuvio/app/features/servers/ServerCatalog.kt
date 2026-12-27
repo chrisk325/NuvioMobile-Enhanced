@@ -171,7 +171,7 @@ internal object ServerCatalog {
         target: CatalogTarget.Server,
         skip: Int,
         limit: Int = SERVER_CATALOG_PAGE_SIZE,
-        genreId: String? = null,
+        genreId: String? = target.genreId,
     ): CatalogPage {
         val connection = ServerRepository.connection(target.connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
         target.collectionId?.let { collectionId ->

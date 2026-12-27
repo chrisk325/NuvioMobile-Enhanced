@@ -68,11 +68,19 @@ private class PosterWallTitles(
 
 private val MetaPreview.wallId: String get() = "${type}:$id"
 
+private fun posterWallTitles(selection: String, items: List<MetaPreview>, useAioArtwork: Boolean): PosterWallTitles? =
+    if (items.isEmpty()) {
+        null
+    } else {
+        PosterWallTitles(selection, items.distinctBy { it.wallId }.take(PosterWallMaxPosters), useAioArtwork)
+    }
+
 /**
  * The posters the wall shows for a Discover selection. Its titles are taken once per [selection]
  * and kept, so loading more pages does not reshuffle the wall, and the old wall stays up until
  * the next selection has titles of its own.
- * With [useAioArtwork] they show AIOMetadata's artwork, as the grid below does.
+ * With [useAioArtwork] they show AIOMetadata's artwork, as the grid below does, unless the user has
+ * custom posters for [screen].
  */
 @Composable
 internal fun rememberPosterWallPosters(
@@ -80,21 +88,22 @@ internal fun rememberPosterWallPosters(
     items: List<MetaPreview>,
     isLoading: Boolean,
     useAioArtwork: Boolean,
+    screen: CustomPosterScreen = CustomPosterScreen.SEARCH,
 ): List<PosterWallPoster> {
-    var held by remember { mutableStateOf<PosterWallTitles?>(null) }
+    // Titles that are loaded already are up from the first frame, so returning to a page does not flash.
+    var held by remember { mutableStateOf(posterWallTitles(selection, items, useAioArtwork)) }
     LaunchedEffect(selection, items, useAioArtwork) {
         val settled = held?.let {
             it.selection == selection && it.useAioArtwork == useAioArtwork && it.items.size >= PosterWallMinPosters
         } == true
-        if (settled || items.isEmpty()) return@LaunchedEffect
-        held = PosterWallTitles(selection, items.distinctBy { it.wallId }.take(PosterWallMaxPosters), useAioArtwork)
+        if (!settled) held = posterWallTitles(selection, items, useAioArtwork) ?: held
     }
     val titles = held?.items.orEmpty()
     val aioArtwork = held?.useAioArtwork == true
     val artworks = rememberAddonArtworks(titles, enabled = aioArtwork)
-    val current = remember(titles, artworks, aioArtwork) {
+    val current = remember(titles, artworks, aioArtwork, screen) {
         val preserveCustomPoster = aioArtwork &&
-            CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.SEARCH).isNotBlank()
+            CustomPosterUrlRepository.patternForScreen(screen).isNotBlank()
         titles.map { it.withAddonArtwork(artworks[it.addonArtworkKey()], preserveCustomPoster) }
     }
     val posters = remember(current) {
