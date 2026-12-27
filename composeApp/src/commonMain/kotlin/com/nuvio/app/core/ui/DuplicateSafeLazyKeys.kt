@@ -6,11 +6,12 @@ internal data class DuplicateSafeLazyEntry<T>(
 )
 
 internal fun <T> List<T>.withDuplicateSafeLazyKeys(key: (T) -> Any): List<DuplicateSafeLazyEntry<T>> {
-    val keyCounts = groupingBy(key).eachCount()
+    val baseKeys = map(key)
+    val keyCounts = baseKeys.groupingBy { it }.eachCount()
     val occurrences = mutableMapOf<Any, Int>()
 
-    return map { entry ->
-        val baseKey = key(entry)
+    return mapIndexed { index, entry ->
+        val baseKey = baseKeys[index]
         val lazyKey = if (keyCounts[baseKey] == 1) {
             baseKey
         } else {

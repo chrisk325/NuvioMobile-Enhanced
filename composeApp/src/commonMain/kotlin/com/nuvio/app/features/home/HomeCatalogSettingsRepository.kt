@@ -251,6 +251,15 @@ object HomeCatalogSettingsRepository {
         HomeRepository.applyCurrentSettings()
     }
 
+    /**
+     * [HomeCatalogSettingsSnapshot.hideUnreleasedContent] on its own. A [snapshot] orders and copies
+     * the preferences of every catalog, which is too much for something asked while scrolling.
+     */
+    internal fun hidesUnreleasedContent(): Boolean {
+        ensureLoaded()
+        return hideUnreleasedContent
+    }
+
     internal fun snapshot(): HomeCatalogSettingsSnapshot {
         ensureLoaded()
         val effectiveOrder = effectiveOrderIndex()

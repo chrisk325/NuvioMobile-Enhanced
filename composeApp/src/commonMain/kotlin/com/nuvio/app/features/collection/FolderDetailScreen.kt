@@ -262,7 +262,8 @@ private fun TabbedGridContent(
         snapshotFlow { gridState.layoutInfo }
             .map { layoutInfo ->
                 val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                lastVisible >= layoutInfo.totalItemsCount - 6
+                // One of them is the footer's place, which is there whenever more can load.
+                lastVisible >= layoutInfo.totalItemsCount - 7
             }
             .distinctUntilChanged()
             .filter { it && uiState.selectedTabCanLoadMore && !uiState.selectedTabIsLoadingMore }
@@ -314,6 +315,9 @@ private fun TabbedGridContent(
                         selectedTab.items.indexOfFirst { it.stableKey() == posterKey }
                     }
                     val currentItems by rememberUpdatedState(selectedTab.items)
+                    val keyedItems = remember(selectedTab.items) {
+                        selectedTab.items.withDuplicateSafeLazyKeys { item -> item.stableKey() }
+                    }
                     val glide = rememberGlideFlingBehavior()
                     LazyVerticalGrid(
                         flingBehavior = glide,
@@ -329,8 +333,9 @@ private fun TabbedGridContent(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(
-                            items = selectedTab.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
+                            items = keyedItems,
                             key = { item -> item.lazyKey },
+                            contentType = { FolderGridItem.Poster },
                         ) { keyedItem ->
                             val item = keyedItem.value
                             val posterCardStyle = rememberPosterCardStyleUiState()
@@ -355,9 +360,11 @@ private fun TabbedGridContent(
                             )
                         }
 
-                        if (uiState.selectedTabIsLoadingMore) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                PaginationLoadingFooter()
+                        // Its place is kept between pages: a grid whose number of items changes drops
+                        // every row it had built ahead, and pages load in the middle of a fling.
+                        if (uiState.selectedTabIsLoadingMore || uiState.selectedTabCanLoadMore) {
+                            item(span = { GridItemSpan(maxLineSpan) }, contentType = FolderGridItem.Footer) {
+                                if (uiState.selectedTabIsLoadingMore) PaginationLoadingFooter()
                             }
                         }
                     }
@@ -366,6 +373,9 @@ private fun TabbedGridContent(
         }
     }
 }
+
+/** What the grid's items are, so that a poster is only built out of a poster that scrolled away. */
+private enum class FolderGridItem { Poster, Footer }
 
 /** Swiping through the cards of a tab's titles loads its next page, as scrolling the grid does. */
 private fun folderDeckFeed(): CinemaDeckFeed = CinemaDeckFeed(
