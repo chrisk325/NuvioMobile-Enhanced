@@ -2,10 +2,12 @@ package com.nuvio.app.core.ui.glass
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.geometry.CornerRadius
@@ -14,10 +16,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
@@ -28,7 +34,11 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.emptyBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -174,41 +184,123 @@ internal fun LiquidGlassFrostedBar(
                     null
                 },
                 shadow = if (style.shadow) DefaultGlassShadow else null,
-                onDrawSurface = {
-                    // The optional layerBackdrop captures this rendered child separately, so
-                    // draw the tint with capsule geometry instead of relying on an outer clip.
-                    val liquid = liquidShape()
-                    if (liquid != null) {
-                        drawPath(liquid.silhouette(size, this).path, containerColor)
-                    } else {
-                        val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
-                        drawRoundRect(
-                            color = containerColor,
-                            cornerRadius = CornerRadius(cornerRadius),
-                        )
-                    }
-                },
-                onDrawFront = {
-                    // Keep the rim in this rendered child so the optional layerBackdrop source
-                    // captures the complete visible floating-bar glass surface.
-                    val width = 0.75.dp.toPx()
-                    val liquid = liquidShape()
-                    if (liquid != null) {
-                        drawLiquidRim(liquid.silhouette(size, this).path, LiquidGlassBarEdgeBrush, width, glowStrength)
-                    } else {
-                        val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
-                        drawRoundRect(
-                            brush = LiquidGlassBarEdgeBrush,
-                            topLeft = Offset(width / 2, width / 2),
-                            size = Size(size.width - width, size.height - width),
-                            cornerRadius = CornerRadius((cornerRadius - width / 2).coerceAtLeast(0f)),
-                            style = Stroke(width),
-                            alpha = glowStrength,
-                        )
-                    }
-                },
+                // The optional layerBackdrop captures this rendered child separately, so tint and
+                // rim are drawn with capsule geometry instead of relying on an outer clip.
+                onDrawSurface = { drawBarTint(liquidShape(), cornerRadiusPercent, containerColor) },
+                onDrawFront = { drawBarRim(liquidShape(), cornerRadiusPercent, glowStrength) },
             ),
     )
+}
+
+private fun DrawScope.drawBarTint(liquid: LiquidBarShape?, cornerRadiusPercent: Int, color: Color) {
+    if (liquid != null) {
+        drawPath(liquid.silhouette(size, this).path, color)
+    } else {
+        val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
+        drawRoundRect(color = color, cornerRadius = CornerRadius(cornerRadius))
+    }
+}
+
+private fun DrawScope.drawBarRim(liquid: LiquidBarShape?, cornerRadiusPercent: Int, glowStrength: Float) {
+    val width = 0.75.dp.toPx()
+    if (liquid != null) {
+        drawLiquidRim(liquid.silhouette(size, this).path, LiquidGlassBarEdgeBrush, width, glowStrength)
+    } else {
+        val cornerRadius = size.minDimension * (cornerRadiusPercent / 100f)
+        drawRoundRect(
+            brush = LiquidGlassBarEdgeBrush,
+            topLeft = Offset(width / 2, width / 2),
+            size = Size(size.width - width, size.height - width),
+            cornerRadius = CornerRadius((cornerRadius - width / 2).coerceAtLeast(0f)),
+            style = Stroke(width),
+            alpha = glowStrength,
+        )
+    }
+}
+
+/**
+ * [LiquidGlassFrostedBar] together with the copy of it, without its lens, that the lens of the selected tab
+ * samples through [capture].
+ *
+ * Both show the same blurred surroundings. They are blurred here once and handed to both, as the blur is
+ * most of what the bar costs in a frame of scrolling, and each of two bars would do its own.
+ */
+@Composable
+internal fun BoxScope.CapturedLiquidGlassBar(
+    backdrop: Backdrop,
+    capture: LayerBackdrop,
+    glowStrength: Float,
+    settings: LiquidGlassEffectSettings,
+    style: LiquidGlassStyle,
+    liquidShape: () -> LiquidBarShape?,
+) {
+    val safeSettings = settings.sanitized(
+        LiquidGlassEffectDefaults.floatingBar,
+        LiquidGlassEffectDefaults.floatingBarLimits,
+    )
+    val containerColor = MaterialTheme.nuvio.colors.surface.copy(alpha = safeSettings.tintOpacity)
+    val cornerRadiusPercent = effectiveLiquidGlassCornerRadiusPercent(safeSettings.cornerRadiusPercent)
+    val cornerShape = RoundedCornerShape(cornerRadiusPercent)
+    val blurred = rememberNuvioBackdrop()
+
+    Box(Modifier.matchParentSize().hiddenBackdropSource(blurred)) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .drawPlainBackdrop(
+                    backdrop = backdrop,
+                    shape = { RectangleShape },
+                    effects = {
+                        if (style.vibrancy) vibrancy()
+                        if (safeSettings.blurRadiusDp > 0f) blur(safeSettings.blurRadiusDp.dp.toPx())
+                    },
+                ),
+        )
+    }
+    LiquidGlassFrostedBar(
+        backdrop = blurred,
+        modifier = Modifier.matchParentSize(),
+        glowStrength = glowStrength,
+        settings = safeSettings.copy(blurRadiusDp = 0f),
+        style = style.copy(vibrancy = false),
+        liquidShape = liquidShape,
+    )
+    Box(
+        Modifier
+            .matchParentSize()
+            .graphicsLayer { alpha = 0f }
+            .layerBackdrop(capture),
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    if (!blurred.isReady) return@drawBehind
+                    val liquid = liquidShape()
+                    val outline = (liquid ?: cornerShape).createOutline(size, layoutDirection, this)
+                    clipPath(Path().apply { addOutline(outline) }) {
+                        drawLayer(blurred.graphicsLayer)
+                        drawBarTint(liquid, cornerRadiusPercent, containerColor)
+                        drawBarRim(liquid, cornerRadiusPercent, glowStrength)
+                    }
+                },
+        )
+        if (style.edgeHighlight) {
+            // The highlight alone, on glass with nothing behind it. It keeps its picture while the page scrolls.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .remeasureOnKeyChange(cornerRadiusPercent)
+                    .drawBackdrop(
+                        backdrop = emptyBackdrop(),
+                        shape = { liquidShape() ?: cornerShape },
+                        effects = {},
+                        highlight = { liquidShape()?.let(::liquidBarHighlight) ?: Highlight.Default },
+                        shadow = null,
+                    ),
+            )
+        }
+    }
 }
 
 /**

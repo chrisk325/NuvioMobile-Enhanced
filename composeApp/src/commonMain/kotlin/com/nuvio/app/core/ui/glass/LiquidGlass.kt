@@ -62,6 +62,7 @@ import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.shadow.Shadow
 import com.nuvio.app.core.ui.background.appGlassBackdrop
+import com.nuvio.app.isIos
 
 object LiquidGlassSettings {
     var userChoice: Boolean? by mutableStateOf(null)
@@ -148,6 +149,12 @@ fun Modifier.nuvioBackdropSource(backdrop: NuvioBackdrop): Modifier =
 internal fun Modifier.hiddenBackdropSource(backdrop: NuvioBackdrop): Modifier =
     this then NuvioBackdropSourceElement(backdrop, drawn = false)
 
+/**
+ * Whether a visible source shows the layer it was recorded into, rather than drawing its content once
+ * for the screen and once more for the glass. Android with render nodes only; elsewhere it stays as it was.
+ */
+private val DrawsSourceFromItsLayer: Boolean = !isIos && isLiquidGlassAvailable()
+
 private class NuvioBackdropSourceElement(
     val backdrop: NuvioBackdrop,
     val drawn: Boolean,
@@ -184,7 +191,7 @@ private class NuvioBackdropSourceNode(
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
     override fun ContentDrawScope.draw() {
-        if (drawn) drawContent()
+        if (drawn && !DrawsSourceFromItsLayer) drawContent()
         val nodeDensity = requireDensity()
         val contentScope = this
         backdrop.graphicsLayer.record {
@@ -196,6 +203,8 @@ private class NuvioBackdropSourceNode(
                 drawContext.density = previousDensity
             }
         }
+        // The layer has no effect of its own, so it looks like the content drawn a second time.
+        if (drawn && DrawsSourceFromItsLayer) drawLayer(backdrop.graphicsLayer)
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {

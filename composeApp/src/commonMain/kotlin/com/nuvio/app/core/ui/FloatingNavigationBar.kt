@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.min
+import com.nuvio.app.core.ui.glass.CapturedLiquidGlassBar
 import com.nuvio.app.core.ui.glass.LiquidBarShape
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
 import com.nuvio.app.core.ui.glass.SolidGlassBar
@@ -86,6 +87,7 @@ import com.nuvio.app.core.ui.jelly.drawJellyGlow
 import com.nuvio.app.core.ui.jelly.drawJellyPill
 import com.nuvio.app.core.ui.jelly.jellyDetachedCrossing
 import com.nuvio.app.core.ui.jelly.jellyPillPath
+import com.nuvio.app.isIos
 import kotlin.math.abs
 import kotlin.math.max
 import org.jetbrains.compose.resources.DrawableResource
@@ -414,7 +416,16 @@ internal fun FloatingNavigationBar(
                                             }
                                         },
                                 ) {
-                                    if (glassMode.bar) {
+                                    if (glassMode.bar && liquidGlassBarBackdrop != null && !isIos) {
+                                        CapturedLiquidGlassBar(
+                                            backdrop = backdrop!!,
+                                            capture = liquidGlassBarBackdrop,
+                                            glowStrength = glowStrength,
+                                            settings = floatingBarEffects,
+                                            style = glassStyle,
+                                            liquidShape = { liquidBarShape.value },
+                                        )
+                                    } else if (glassMode.bar) {
                                         LiquidGlassFrostedBar(
                                             backdrop = backdrop!!,
                                             modifier = Modifier.matchParentSize(),
