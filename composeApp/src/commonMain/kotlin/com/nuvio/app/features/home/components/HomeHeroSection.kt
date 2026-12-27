@@ -1632,7 +1632,7 @@ private val HeroBottomFadeAlphas = floatArrayOf(0f, 1f)
 private const val HeroPageFadeSamples = 24
 
 /** Gone just before the hero ends, so that neither its edge nor its rounded corners show. */
-private const val HeroMeltFrom = 0.48f
+private const val HeroMeltFrom = 0.58f
 private const val HeroMeltTo = 0.98f
 private val HeroMeltMask = heroRamp(from = HeroMeltFrom, to = HeroMeltTo, startAlpha = 1f, endAlpha = 0f)
 

@@ -44,9 +44,9 @@ internal const val HERO_STYLED_TRANSITION_MS = 1_150
 private const val HeroSoftBlurDivisor = 40
 private const val HeroDeepBlurDivisor = 14
 
-/** Where the sharp artwork gives way to its soft copy, above where the hero melts into the page. */
-private const val HeroSharpFadeFrom = 0.42f
-private const val HeroSharpFadeTo = 0.7f
+/** Where the sharp artwork gives way to its soft copy: from about the title down, not over the picture above. */
+private const val HeroSharpFadeFrom = 0.56f
+private const val HeroSharpFadeTo = 0.86f
 private val HeroSharpMask = heroRamp(from = HeroSharpFadeFrom, to = HeroSharpFadeTo, startAlpha = 1f, endAlpha = 0f)
 
 internal val HeroGalleryCardShape = RoundedCornerShape(26.dp)
