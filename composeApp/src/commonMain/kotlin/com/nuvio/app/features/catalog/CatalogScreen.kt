@@ -13,10 +13,27 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.zIndex
+import com.nuvio.app.core.ui.NuvioDropdownChip
+import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.core.ui.glass.liquidGlassButton
+import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.pageGlassBackdrop
+import com.nuvio.app.features.search.PosterWallHeaderBackdrop
+import com.nuvio.app.features.search.PosterWallHeaderFade
+import com.nuvio.app.features.search.PosterWallMinPosters
+import com.nuvio.app.features.search.rememberPosterWallPosters
 import com.nuvio.app.core.ui.GlassArtworkPage
-import com.nuvio.app.core.ui.artworkPageCover
-import com.nuvio.app.core.ui.isOnLightGlassPage
-import com.nuvio.app.core.ui.pageBackground
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,12 +53,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.core.ui.NuvioBackButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -56,8 +73,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,16 +82,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
-import com.nuvio.app.core.ui.NuvioCardDepthSurface
-import coil3.compose.AsyncImage
-import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
-import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
 import com.nuvio.app.core.ui.SkeletonPoster
-import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.cinema.CinemaDeckFeed
@@ -87,13 +96,6 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.components.PosterGridTile
 import com.nuvio.app.features.home.pageArtworkUrl
-import com.nuvio.app.core.ui.glass.NuvioBackdrop
-import com.nuvio.app.core.ui.glass.SmokedGlassTint
-import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
-import com.nuvio.app.core.ui.glass.lightGlassPane
-import com.nuvio.app.core.ui.glass.liquidGlassSurface
-import com.nuvio.app.core.ui.glass.nuvioBackdropSource
-import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.features.home.components.landscapeAwareGridColumns
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.stableKey
@@ -117,8 +119,18 @@ fun CatalogScreen(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by CatalogRepository.uiState.collectAsStateWithLifecycle()
     val homeCatalogSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
+    val genres = rememberCatalogGenres(target)
+    var genreKey by rememberSaveable(target) { mutableStateOf(target.genreKey) }
+    // The catalog that was opened, filtered by the genre picked on this page.
+    val shownTarget = remember(target, genreKey) { target.withGenre(genreKey) }
+    // With the catalog it is of: the last genre's titles stay until the next one starts loading.
+    val loadedState = remember(shownTarget, homeCatalogSettingsUiState.hideUnreleasedContent) {
+        CatalogRepository.stateOf(shownTarget).map { state -> shownTarget to state }
+    }.collectAsStateWithLifecycle(
+        initialValue = remember { shownTarget to CatalogRepository.currentState(shownTarget) },
+    )
+    val uiState by remember(loadedState) { derivedStateOf { loadedState.value.second } }
     val posterCardStyle = rememberPosterCardStyleUiState()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     val watchedUiState by remember {
@@ -127,11 +139,11 @@ fun CatalogScreen(
     }.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val initialScrollPosition = remember(
-        target,
+        shownTarget,
         homeCatalogSettingsUiState.hideUnreleasedContent,
     ) {
         CatalogRepository.scrollPosition(
-            target = target,
+            target = shownTarget,
         )
     }
     val gridState = rememberLookAheadGridState(
@@ -143,12 +155,12 @@ fun CatalogScreen(
     // Library lists and recommendations come from trackers/TMDB; show the user's addon posters on them.
     // With AIOMetadata used everywhere, every other addon's catalog takes its artwork too.
     val aioEverywhere = rememberAioMetadataEverywhere()
-    val addonArtworkScreen = remember(target, aioEverywhere) {
+    val addonArtworkScreen = remember(shownTarget, aioEverywhere) {
         when {
-            target is CatalogTarget.Library -> CustomPosterScreen.LIBRARY
-            target is CatalogTarget.MoreLikeThis -> CustomPosterScreen.HOME
-            aioEverywhere && target is CatalogTarget.CollectionSource -> CustomPosterScreen.COLLECTIONS
-            aioEverywhere && target.takesAioArtwork() -> CustomPosterScreen.HOME
+            shownTarget is CatalogTarget.Library -> CustomPosterScreen.LIBRARY
+            shownTarget is CatalogTarget.MoreLikeThis -> CustomPosterScreen.HOME
+            aioEverywhere && shownTarget is CatalogTarget.CollectionSource -> CustomPosterScreen.COLLECTIONS
+            aioEverywhere && shownTarget.takesAioArtwork() -> CustomPosterScreen.HOME
             else -> null
         }
     }
@@ -156,13 +168,13 @@ fun CatalogScreen(
         addonArtworkScreen != null && CustomPosterUrlRepository.patternForScreen(addonArtworkScreen).isNotBlank()
     }
 
-    LaunchedEffect(target, homeCatalogSettingsUiState.hideUnreleasedContent) {
+    LaunchedEffect(shownTarget, homeCatalogSettingsUiState.hideUnreleasedContent) {
         CatalogRepository.load(
-            target = target,
+            target = shownTarget,
         )
     }
 
-    // Kept while the page is open, so a refresh or a new order doesn't change what it lies over.
+    // Kept while the page is open, so a refresh, a new order or another genre doesn't change what it lies over.
     var pageArtwork by rememberSaveable(target) { mutableStateOf<String?>(null) }
     LaunchedEffect(target) {
         if (pageArtwork != null) return@LaunchedEffect
@@ -171,12 +183,12 @@ fun CatalogScreen(
         pageArtwork = loaded.items.firstNotNullOfOrNull { it.pageArtworkUrl() }
     }
 
-    LaunchedEffect(gridState, target, homeCatalogSettingsUiState.hideUnreleasedContent) {
+    LaunchedEffect(gridState, shownTarget, homeCatalogSettingsUiState.hideUnreleasedContent) {
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
             .distinctUntilChanged()
             .collect { (index, offset) ->
                 CatalogRepository.saveScrollPosition(
-                    target = target,
+                    target = shownTarget,
                     firstVisibleItemIndex = index,
                     firstVisibleItemScrollOffset = offset,
                 )
@@ -199,7 +211,7 @@ fun CatalogScreen(
             }
     }
 
-    LaunchedEffect(networkStatusUiState.condition, target) {
+    LaunchedEffect(networkStatusUiState.condition, shownTarget) {
         when (networkStatusUiState.condition) {
             NetworkCondition.NoInternet,
             NetworkCondition.ServersUnreachable,
@@ -211,7 +223,7 @@ fun CatalogScreen(
                 if (!observedOfflineState) return@LaunchedEffect
                 observedOfflineState = false
                 CatalogRepository.load(
-                    target = target,
+                    target = shownTarget,
                     force = true,
                 )
             }
@@ -231,36 +243,58 @@ fun CatalogScreen(
             )
         }
 
-        val deckSource = remember(target) { "catalog:$target" }
+        val deckSource = remember(shownTarget) { "catalog:$shownTarget" }
         CinemaReturnScrollEffect(source = deckSource, state = gridState, columns = columns) { posterKey ->
             uiState.items.indexOfFirst { it.stableKey() == posterKey }
         }
 
-        // The header floats over the grid as frosted glass of the posters scrolling under it.
-        val headerBackdrop = rememberNuvioBackdrop()
-        val headerGlass = isLiquidGlassSupported()
+        val density = LocalDensity.current
+        val bottomPadding = nuvioSafeBottomPadding(28.dp)
+        val gridPadding = remember(density, bottomPadding) {
+            CatalogGridPadding(
+                top = { with(density) { headerHeightPx.toDp() } - PosterWallHeaderFade / 4 },
+                bottom = bottomPadding,
+            )
+        }
+        val pageHeight = maxHeight
         Box(modifier = Modifier.fillMaxSize()) {
+            val isBuiltInAio = (shownTarget as? CatalogTarget.Addon)?.let { AioMetadataAddon.isBuiltInUrl(it.manifestUrl) } == true
+            // Ahead of the grid, which is measured with the header's height, but drawn over it.
+            CatalogHeader(
+                title = title,
+                subtitle = subtitle,
+                uiState = uiState,
+                wallSelection = loadedState.value.first.toString(),
+                artworkScreen = addonArtworkScreen,
+                pageHeight = pageHeight,
+                pageScrolling = remember(gridState) { { gridState.isScrollInProgress } },
+                genres = genres,
+                genreKey = genreKey,
+                onGenreSelected = { key ->
+                    if (key != genreKey) {
+                        genreKey = key
+                        gridState.requestScrollToItem(0)
+                    }
+                },
+                modifier = Modifier
+                    .zIndex(1f)
+                    .onSizeChanged { headerHeightPx = it.height },
+                onBack = onBack,
+                // The built-in AIOMetadata catalogs can be fetched again past every cache.
+                onRefresh = if (isBuiltInAio) {
+                    { CatalogRepository.load(target = shownTarget, force = true) }
+                } else {
+                    null
+                },
+                // A refresh clears the grid first; a page loading ahead in the background is not a refresh.
+                isRefreshing = uiState.isLoading && uiState.items.isEmpty(),
+            )
             LazyVerticalGrid(
                 flingBehavior = rememberGlideFlingBehavior(),
                 columns = GridCells.Fixed(columns),
                 state = gridState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (headerGlass) {
-                            Modifier
-                                .nuvioBackdropSource(headerBackdrop)
-                                .pageBackground(MaterialTheme.colorScheme.background)
-                        } else {
-                            Modifier
-                        },
-                    ),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() } + 12.dp,
-                    end = 16.dp,
-                    bottom = nuvioSafeBottomPadding(28.dp),
-                ),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = gridPadding,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
@@ -281,7 +315,7 @@ fun CatalogScreen(
                             onRetry = {
                                 NetworkStatusRepository.requestRefresh(force = true)
                                 CatalogRepository.load(
-                                    target = target,
+                                    target = shownTarget,
                                     force = true,
                                 )
                             },
@@ -331,23 +365,6 @@ fun CatalogScreen(
                     }
                 }
             }
-
-            val isBuiltInAio = (target as? CatalogTarget.Addon)?.let { AioMetadataAddon.isBuiltInUrl(it.manifestUrl) } == true
-            CatalogHeader(
-                title = title,
-                subtitle = subtitle,
-                glassBackdrop = if (headerGlass) headerBackdrop else null,
-                modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
-                onBack = onBack,
-                // The built-in AIOMetadata catalogs can be fetched again past every cache.
-                onRefresh = if (isBuiltInAio) {
-                    { CatalogRepository.load(target = target, force = true) }
-                } else {
-                    null
-                },
-                // A refresh clears the grid first; a page loading ahead in the background is not a refresh.
-                isRefreshing = uiState.isLoading && uiState.items.isEmpty(),
-            )
         }
     }
     }
@@ -361,108 +378,211 @@ private fun catalogDeckFeed(): CinemaDeckFeed = CinemaDeckFeed(
     loadMore = CatalogRepository::loadMore,
 )
 
+/** The grid's padding. Its top follows the header, and is read as the grid is measured rather than composed. */
+private class CatalogGridPadding(private val top: () -> Dp, private val bottom: Dp) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 16.dp
+    override fun calculateTopPadding(): Dp = top().coerceAtLeast(0.dp)
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 16.dp
+    override fun calculateBottomPadding(): Dp = bottom
+}
+
+/** The pinned header: a drifting wall of the catalog's posters that melts into the title and the grid below. */
 @Composable
 private fun CatalogHeader(
     title: String,
     subtitle: String,
+    uiState: CatalogUiState,
+    /** Changes with the titles the wall is made of. */
+    wallSelection: String,
+    /** The screen whose addon artwork the grid shows, null if it shows the catalog's own. */
+    artworkScreen: CustomPosterScreen?,
+    pageHeight: Dp,
+    pageScrolling: () -> Boolean,
+    genres: CatalogGenres,
+    genreKey: String?,
+    onGenreSelected: (String?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    glassBackdrop: NuvioBackdrop? = null,
     onRefresh: (() -> Unit)? = null,
     isRefreshing: Boolean = false,
 ) {
-    if (LocalUseNativeNavigation.current) {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(44.dp),
-        )
-        return
+    val wallPosters = rememberPosterWallPosters(
+        selection = wallSelection,
+        items = uiState.items,
+        isLoading = uiState.isLoading,
+        useAioArtwork = artworkScreen != null,
+        screen = artworkScreen ?: CustomPosterScreen.HOME,
+    )
+    // Known as soon as the titles are, a frame before the wall itself, so that its room doesn't twitch.
+    val fillsWall = remember(uiState.items) {
+        uiState.items.asSequence()
+            .filter { !it.poster.isNullOrBlank() }
+            .distinctBy { it.stableKey() }
+            .take(PosterWallMinPosters)
+            .count() == PosterWallMinPosters
     }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (glassBackdrop != null) {
-                    Modifier.liquidGlassSurface(
-                        backdrop = glassBackdrop,
-                        shape = RectangleShape,
-                        tint = if (isOnLightGlassPage()) {
-                            SmokedGlassTint
-                        } else {
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.6f)
-                        },
-                        fallback = MaterialTheme.colorScheme.background,
-                        blurRadius = 28.dp,
-                        withHighlight = false,
-                    )
-                } else {
-                    Modifier.artworkPageCover(MaterialTheme.colorScheme.background)
-                },
-            )
-            .padding(horizontal = 16.dp)
-            .padding(top = 52.dp, bottom = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    val isOpening = uiState.isLoading && uiState.items.isEmpty()
+    val wallRoom = animateDpAsState(
+        targetValue = if (pageHeight >= 480.dp && (isOpening || fillsWall || wallPosters.isNotEmpty())) {
+            (pageHeight * 0.08f).coerceAtMost(72.dp)
+        } else {
+            0.dp
+        },
+        label = "catalogWallRoom",
+    )
+    Box(modifier = modifier.fillMaxWidth()) {
+        PosterWallHeaderBackdrop(
+            posters = wallPosters,
+            showWall = true,
+            pageScrolling = pageScrolling,
+            modifier = Modifier.matchParentSize(),
+        )
+        // Touches on the header stay there; its faded edge leaves them to the posters.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(bottom = PosterWallHeaderFade)
+                .nuvioConsumePointerEvents(),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = PosterWallHeaderFade),
         ) {
-            NuvioBackButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(40.dp),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                iconSize = 24.dp,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            if (onRefresh != null) {
-                Box(
+            if (LocalUseNativeNavigation.current) {
+                // The system's own bar has the title and the buttons.
+                Spacer(
                     modifier = Modifier
-                        .size(40.dp)
-                        // On the header's glass, which has blurred what is behind it already.
-                        .lightGlassPane(CircleShape)
-                        .then(if (isRefreshing) Modifier else Modifier.clickable(onClick = onRefresh)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(Res.string.catalog_refresh),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp),
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .height(44.dp),
+                )
+                CatalogWallRoom { wallRoom.value }
+            } else {
+                CatalogHeaderButtons(
+                    onBack = onBack,
+                    onRefresh = onRefresh,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 52.dp),
+                )
+                CatalogWallRoom { wallRoom.value }
+                Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (subtitle.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            AnimatedVisibility(
+                visible = genres.options.isNotEmpty(),
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                CatalogGenrePill(
+                    genres = genres,
+                    genreKey = genreKey,
+                    onSelected = onGenreSelected,
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
+                )
+            }
         }
     }
+}
+
+/** Room for the poster wall. Its height is read as it is laid out, so animating it recomposes nothing. */
+@Composable
+private fun CatalogWallRoom(height: () -> Dp) {
+    Spacer(
+        modifier = Modifier.layout { _, constraints ->
+            layout(constraints.minWidth, height().roundToPx().coerceAtLeast(0)) {}
+        },
+    )
+}
+
+@Composable
+private fun CatalogHeaderButtons(
+    onBack: () -> Unit,
+    onRefresh: (() -> Unit)?,
+    isRefreshing: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NuvioBackButton(
+            onClick = onBack,
+            modifier = Modifier.size(40.dp),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            iconSize = 24.dp,
+        )
+        if (onRefresh != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .liquidGlassButton(backdrop = pageGlassBackdrop(), shape = CircleShape)
+                    .clip(CircleShape)
+                    .clickable(enabled = !isRefreshing, onClick = onRefresh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = stringResource(Res.string.catalog_refresh),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The same glass pill Discover picks its genre with. */
+@Composable
+private fun CatalogGenrePill(
+    genres: CatalogGenres,
+    genreKey: String?,
+    onSelected: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val allGenres = stringResource(Res.string.discover_all_genres)
+    val options = remember(genres, allGenres) {
+        buildList {
+            if (!genres.required) add(NuvioDropdownOption(key = "", label = allGenres))
+            genres.options.mapTo(this) { NuvioDropdownOption(key = it.key, label = it.name) }
+        }
+    }
+    NuvioDropdownChip(
+        title = stringResource(Res.string.discover_select_genre),
+        label = genreKey?.let { key -> genres.options.firstOrNull { it.key == key }?.name ?: key } ?: allGenres,
+        selectedKey = genreKey.orEmpty(),
+        options = options,
+        onSelected = { option -> onSelected(option.key.ifBlank { null }) },
+        modifier = modifier,
+    )
 }
 
 @Composable

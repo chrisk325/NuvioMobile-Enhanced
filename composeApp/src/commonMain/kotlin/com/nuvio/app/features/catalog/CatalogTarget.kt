@@ -38,6 +38,7 @@ sealed interface CatalogTarget {
         val libraryId: String?,
         override val contentType: String,
         val collectionId: String? = null,
+        val genreId: String? = null,
     ) : CatalogTarget {
         override val supportsPagination: Boolean = true
     }

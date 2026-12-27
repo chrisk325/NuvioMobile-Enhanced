@@ -1,10 +1,6 @@
 package com.nuvio.app.features.search
 
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.animateDpAsState
@@ -14,7 +10,6 @@ import androidx.compose.foundation.layout.statusBars
 import com.nuvio.app.features.aiometadata.AioMetadataAddon
 import com.nuvio.app.features.aiometadata.rememberAioMetadataEverywhere
 import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
-import com.nuvio.app.core.ui.LocalScreenActive
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +69,6 @@ import com.nuvio.app.core.ui.ArtworkGlassIconButton
 import com.nuvio.app.core.ui.ArtworkPage
 import com.nuvio.app.core.ui.ArtworkPageMaxTitles
 import com.nuvio.app.core.ui.artworkGlass
-import com.nuvio.app.core.ui.artworkPageCover
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
@@ -361,7 +355,7 @@ fun SearchScreen(
         )
         var headerHeightPx by remember { mutableIntStateOf(0) }
         val listTopPadding = with(LocalDensity.current) {
-            (headerHeightPx.toDp() - DiscoverHeaderFade / 4).coerceAtLeast(0.dp)
+            (headerHeightPx.toDp() - PosterWallHeaderFade / 4).coerceAtLeast(0.dp)
         }
         val searchAction: @Composable () -> Unit = {
             ArtworkGlassIconButton(
@@ -537,7 +531,7 @@ fun SearchScreen(
                     .fillMaxWidth()
                     .onSizeChanged { headerHeightPx = it.height },
             ) {
-                DiscoverHeaderBackdrop(
+                PosterWallHeaderBackdrop(
                     posters = wallPosters,
                     showWall = !searchShown,
                     pageScrolling = remember(listState) { { listState.isScrollInProgress } },
@@ -547,13 +541,13 @@ fun SearchScreen(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .padding(bottom = DiscoverHeaderFade)
+                        .padding(bottom = PosterWallHeaderFade)
                         .nuvioConsumePointerEvents(),
                 )
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = DiscoverHeaderFade),
+                        .padding(bottom = PosterWallHeaderFade),
                 ) {
                     Spacer(modifier = Modifier.height(wallRoom))
                     if (searchShown) {
@@ -644,51 +638,6 @@ private val SearchFieldShape = RoundedCornerShape(28.dp)
 
 private fun MetaPreview.artworkUrl(): String? =
     listOf(rawPosterUrl, poster, banner).firstOrNull { !it.isNullOrBlank() }
-
-/** How far the pinned header's lower edge fades into the posters scrolling beneath it. */
-private val DiscoverHeaderFade = 40.dp
-
-/** The pinned header's backdrop: the page's own background with the poster wall over it. */
-@Composable
-private fun DiscoverHeaderBackdrop(
-    posters: List<PosterWallPoster>,
-    showWall: Boolean,
-    pageScrolling: () -> Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val screenActive = LocalScreenActive.current
-    Box(
-        modifier = modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithCache {
-                val solid = 1f - (DiscoverHeaderFade.toPx() / size.height).coerceIn(0f, 1f)
-                val fade = posterWallFade(start = solid, end = 1f)
-                onDrawWithContent {
-                    drawContent()
-                    drawRect(fade, blendMode = BlendMode.DstIn)
-                }
-            },
-    ) {
-        Box(Modifier.fillMaxSize().artworkPageCover(MaterialTheme.colorScheme.background))
-        AnimatedVisibility(visible = showWall, enter = fadeIn(), exit = fadeOut()) {
-            PosterWall(
-                posters = posters,
-                moving = screenActive && showWall,
-                pageScrolling = pageScrolling,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithCache {
-                        val fade = posterWallFade(start = 0.2f, end = 0.85f, strength = 0.8f)
-                        onDrawWithContent {
-                            drawContent()
-                            drawRect(fade, blendMode = BlendMode.DstIn)
-                        }
-                    },
-            )
-        }
-    }
-}
 
 @Composable
 private fun SearchEmptyStateCard(

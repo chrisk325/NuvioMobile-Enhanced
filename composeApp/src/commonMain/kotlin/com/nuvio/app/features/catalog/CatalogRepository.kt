@@ -24,9 +24,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -48,7 +50,13 @@ object CatalogRepository {
         if (!force && activeRequest == request && (_uiState.value.items.isNotEmpty() || _uiState.value.isLoading)) {
             return
         }
+        val isOtherCatalog = activeRequest != request
         activeRequest = request
+        if (isOtherCatalog) {
+            // Nothing of the catalog that was open before may show up as part of this one.
+            activeJob?.cancel()
+            _uiState.value = CatalogUiState(isLoading = true)
+        }
         if (target is CatalogTarget.Library) {
             observeInternalLibrary(request)
             return
@@ -59,6 +67,19 @@ object CatalogRepository {
             forceRefresh = force,
         )
     }
+
+    /**
+     * What the page of [target] shows: only this catalog's own states. A page that is closing keeps its
+     * last one, whatever is opened or cleared meanwhile. Start it with [currentState].
+     */
+    fun stateOf(target: CatalogTarget): Flow<CatalogUiState> {
+        val request = catalogRequest(target)
+        return uiState.filter { activeRequest == request }
+    }
+
+    /** The state of [target] now, which is loading until [load] has been called for it. */
+    fun currentState(target: CatalogTarget): CatalogUiState =
+        if (activeRequest == catalogRequest(target)) _uiState.value else CatalogUiState(isLoading = true)
 
     fun loadMore() {
         val request = activeRequest ?: return
