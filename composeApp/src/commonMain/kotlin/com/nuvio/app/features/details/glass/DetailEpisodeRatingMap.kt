@@ -1,10 +1,22 @@
 package com.nuvio.app.features.details.glass
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,40 +26,39 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,23 +66,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
-import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
-import com.nuvio.app.core.ui.dismissNuvioBottomSheet
-import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.rememberLookAheadRowState
+import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.SPECIALS_SEASON_NUMBER
-import com.nuvio.app.features.details.components.DetailModalBottomSheet
 import com.nuvio.app.features.details.components.DetailSectionTitle
 import com.nuvio.app.features.details.groupedEpisodesForDisplay
 import kotlin.math.absoluteValue
-import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private enum class RatingMapSource(val label: String) {
@@ -102,17 +112,16 @@ private data class RatingMapSeason(
 
 private data class RatingMapTier(
     val minRating: Double,
-    val label: String,
     val fill: Color,
     val content: Color,
 )
 
 private val ratingMapTiers = listOf(
-    RatingMapTier(9.0, "9+", Color(0xFF1B7F45), Color.White),
-    RatingMapTier(8.0, "8–9", Color(0xFF3DB46D), Color(0xFF06331A)),
-    RatingMapTier(7.0, "7–8", Color(0xFFF2C94C), Color(0xFF4A3703)),
-    RatingMapTier(6.0, "6–7", Color(0xFFF2994A), Color(0xFF4A2200)),
-    RatingMapTier(0.0, "<6", Color(0xFFE5534B), Color.White),
+    RatingMapTier(9.0, Color(0xFF16864C), Color.White),
+    RatingMapTier(8.0, Color(0xFF27AE6B), Color.White),
+    RatingMapTier(7.5, Color(0xFFE9D04B), Color(0xFF453A05)),
+    RatingMapTier(6.0, Color(0xFFFBA834), Color(0xFF452600)),
+    RatingMapTier(0.0, Color(0xFFDC4A42), Color.White),
 )
 
 private fun tierFor(rating: Double): RatingMapTier =
@@ -132,7 +141,6 @@ private fun formatRatingMapScore(rating: Double): String {
     return "$whole.$tenth"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailEpisodeRatingMap(
     meta: MetaDetails,
@@ -142,6 +150,7 @@ fun DetailEpisodeRatingMap(
     onEpisodeLongPress: (MetaVideo) -> Unit,
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
+    horizontalScrollPadding: Dp = 0.dp,
 ) {
     if (!episodeRatingsVisibility.showRatings) return
 
@@ -177,277 +186,229 @@ fun DetailEpisodeRatingMap(
     var selectedSeasonNumber by rememberSaveable(meta.id) { mutableStateOf(seasons.first().number) }
     val season = seasons.firstOrNull { it.number == selectedSeasonNumber } ?: seasons.first()
     var selectedKey by rememberSaveable(meta.id, season.number) { mutableStateOf<String?>(null) }
-    var showSeasonSheet by remember { mutableStateOf(false) }
-
-    val bestCell = remember(season) { season.visibleRated.maxByOrNull { it.visibleRating ?: 0.0 } }
-    val lowestCell = remember(season, bestCell) {
-        season.visibleRated.minByOrNull { it.visibleRating ?: 0.0 }?.takeIf { it.key != bestCell?.key }
-    }
     val selectedCell = season.cells.firstOrNull { it.key == selectedKey }
-    val colorScheme = MaterialTheme.colorScheme
-    val canPickSeason = seasons.size > 1
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (showHeader) {
-                    DetailSectionTitle(
-                        title = stringResource(Res.string.details_rating_map),
-                        fullWidth = false,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .detailGlassControl()
-                        .then(
-                            if (canPickSeason) {
-                                Modifier.clickable { showSeasonSheet = true }
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(start = 14.dp, end = if (canPickSeason) 8.dp else 14.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.episodes_season, season.number),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                    )
-                    if (canPickSeason) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(Res.string.details_seasons),
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (showHeader) {
+                DetailSectionTitle(title = stringResource(Res.string.settings_tracking_ratings_section))
             }
-            season.average?.let { average ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Star,
-                        contentDescription = null,
-                        tint = Color(0xFFF5C518),
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = stringResource(
-                            Res.string.details_rating_map_summary,
-                            formatRatingMapScore(average),
-                            season.visibleRated.size,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            if (seasons.size > 1) {
+                RatingMapSeasonRow(
+                    seasons = seasons,
+                    selectedNumber = season.number,
+                    horizontalScrollPadding = horizontalScrollPadding,
+                    onSelect = { selectedSeasonNumber = it },
+                )
             }
+            RatingMapCaption(season)
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val gap = ratingMapGap(season.cells.size)
-                val columns = ratingMapColumns(season.cells.size, maxWidth, gap)
-                val cellSize: Dp = (maxWidth - gap * (columns - 1)) / columns
-
-                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                    season.cells.chunked(columns).forEach { rowCells ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            rowCells.forEach { cell ->
-                                RatingMapCellView(
-                                    cell = cell,
-                                    size = cellSize,
-                                    selected = cell.key == selectedKey,
-                                    onClick = {
-                                        selectedKey = if (selectedKey == cell.key) null else cell.key
-                                    },
-                                    onLongClick = { onEpisodeLongPress(cell.video) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ratingMapTiers.forEach { tier ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(tier.fill),
-                        )
-                        Text(
-                            text = tier.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            if (selectedCell != null) {
-                RatingMapSelectionPanel(
-                    cell = selectedCell,
-                    shape = RoundedCornerShape(22.dp),
-                    onPlay = { onEpisodeClick(selectedCell.video) },
-                )
-            } else {
-                Text(
-                    text = stringResource(Res.string.details_rating_map_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                )
-            }
-
-            if (bestCell != null || lowestCell != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    bestCell?.let { cell ->
-                        RatingMapHighlightChip(
-                            label = stringResource(
-                                Res.string.details_rating_map_best,
-                                localizedSeasonEpisodeCode(cell.season, cell.episode).orEmpty(),
-                            ),
-                            tier = tierFor(cell.visibleRating ?: 0.0),
-                            onClick = { selectedKey = cell.key },
-                        )
-                    }
-                    lowestCell?.let { cell ->
-                        RatingMapHighlightChip(
-                            label = stringResource(
-                                Res.string.details_rating_map_lowest,
-                                localizedSeasonEpisodeCode(cell.season, cell.episode).orEmpty(),
-                            ),
-                            tier = tierFor(cell.visibleRating ?: 0.0),
-                            onClick = { selectedKey = cell.key },
-                        )
-                    }
+                val rowWidth = maxWidth
+                AnimatedContent(
+                    targetState = season.number,
+                    transitionSpec = {
+                        val direction = if (targetState >= initialState) 1 else -1
+                        (fadeIn(NuvioMotion.standard()) +
+                            slideInHorizontally(NuvioMotion.standard()) { direction * it / 5 })
+                            .togetherWith(
+                                fadeOut(NuvioMotion.exit()) +
+                                    slideOutHorizontally(NuvioMotion.exit()) { -direction * it / 5 },
+                            )
+                            // The tiles scroll through the panel's padding, which is outside of this.
+                            .using(SizeTransform(clip = false))
+                    },
+                    label = "rating_map_season",
+                ) { number ->
+                    val shown = seasons.firstOrNull { it.number == number } ?: return@AnimatedContent
+                    RatingMapTileRow(
+                        cells = shown.cells,
+                        rowWidth = rowWidth,
+                        selectedKey = selectedKey,
+                        horizontalScrollPadding = horizontalScrollPadding,
+                        onSelect = { cell -> selectedKey = cell.key.takeIf { it != selectedKey } },
+                        onLongPress = { cell -> onEpisodeLongPress(cell.video) },
+                    )
                 }
             }
         }
-    }
 
-    if (showSeasonSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val scope = rememberCoroutineScope()
-        DetailModalBottomSheet(
-            onDismissRequest = { showSeasonSheet = false },
-            sheetState = sheetState,
-        ) {
-            val colorScheme = MaterialTheme.colorScheme
-            Text(
-                text = stringResource(Res.string.details_seasons),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-            )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 520.dp),
-                contentPadding = PaddingValues(bottom = nuvioSafeBottomPadding(16.dp)),
-            ) {
-                items(seasons, key = { it.number }) { item ->
-                    NuvioBottomSheetActionRow(
-                        title = stringResource(Res.string.episodes_season, item.number),
-                        selected = item.number == season.number,
-                        onClick = {
-                            scope.launch {
-                                dismissNuvioBottomSheet(sheetState) {
-                                    selectedSeasonNumber = item.number
-                                    showSeasonSheet = false
-                                }
-                            }
-                        },
-                        trailingContent = {
-                            Text(
-                                text = stringResource(Res.string.details_rating_map_season_rated, item.visibleRated.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
-                            RatingMapAverageBadge(average = item.average)
-                        },
+        AnimatedContent(
+            targetState = selectedCell,
+            contentKey = { it?.key },
+            transitionSpec = {
+                fadeIn(NuvioMotion.standard())
+                    .togetherWith(fadeOut(NuvioMotion.exit()))
+                    .using(SizeTransform { _, _ -> NuvioMotion.standard() })
+            },
+            label = "rating_map_selection",
+        ) { cell ->
+            // Always as wide as the panel, for only its height to change.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (cell != null) {
+                    RatingMapSelectionPanel(
+                        cell = cell,
+                        shape = RoundedCornerShape(22.dp),
+                        onPlay = { onEpisodeClick(cell.video) },
+                        modifier = Modifier.padding(top = 14.dp),
                     )
                 }
             }
         }
     }
-}
-
-private fun ratingMapGap(count: Int): Dp = if (count <= 12) 12.dp else if (count <= 30) 8.dp else 4.dp
-
-/** Few episodes get large circles, a long season as many small ones as fit. */
-private fun ratingMapColumns(count: Int, width: Dp, gap: Dp): Int {
-    val target = when {
-        count <= 12 -> 66.dp
-        count <= 30 -> 46.dp
-        else -> 36.dp
-    }
-    return floor(((width + gap) / (target + gap)).toDouble()).toInt().coerceIn(4, 25)
 }
 
 @Composable
-private fun RatingMapAverageBadge(average: Double?) {
-    val colorScheme = MaterialTheme.colorScheme
-    val tier = average?.let(::tierFor)
+private fun RatingMapSeasonRow(
+    seasons: List<RatingMapSeason>,
+    selectedNumber: Int,
+    horizontalScrollPadding: Dp,
+    onSelect: (Int) -> Unit,
+) {
+    LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
+        state = rememberLookAheadRowState(),
+        modifier = Modifier
+            .nuvioHorizontalScrollBleed(horizontalScrollPadding)
+            .fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(seasons, key = { it.number }) { season ->
+            RatingMapSeasonChip(
+                number = season.number,
+                selected = season.number == selectedNumber,
+                onClick = { onSelect(season.number) },
+            )
+        }
+    }
+}
+
+/** Looks like a glass control of the page, but glides from one state to the other. */
+@Composable
+private fun RatingMapSeasonChip(number: Int, selected: Boolean, onClick: () -> Unit) {
+    val onBackground = MaterialTheme.colorScheme.onBackground
+    val description = stringResource(Res.string.episodes_season, number)
+    val fill = animateFloatAsState(
+        targetValue = if (selected) 0.32f else 0.15f,
+        animationSpec = NuvioMotion.quick(),
+        label = "rating_map_season_chip",
+    )
     Box(
         modifier = Modifier
-            .width(44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(tier?.fill ?: colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .padding(vertical = 6.dp),
+            .clip(CircleShape)
+            .drawBehind { drawRect(onBackground.copy(alpha = fill.value)) }
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics {
+                this.selected = selected
+                contentDescription = description
+            }
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = average?.let(::formatRatingMapScore) ?: "–",
-            color = tier?.content ?: colorScheme.onSurfaceVariant,
-            fontSize = 13.sp,
+            text = "S$number",
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
+            color = onBackground.copy(alpha = if (selected) 1f else 0.78f),
             maxLines = 1,
         )
     }
 }
 
-/** From this size on a cell also has room for the episode's number. */
-private val RatingMapLabelledCell = 46.dp
+/** Which season it is and how many episodes it has, and at the end what they are rated on average. */
+@Composable
+private fun RatingMapCaption(season: RatingMapSeason) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.episodes_season, season.number) + " - " +
+                pluralStringResource(Res.plurals.downloads_episodes, season.cells.size, season.cells.size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        season.average?.let { average ->
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = null,
+                tint = Color(0xFFF5C518),
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = formatRatingMapScore(average),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+private val RatingMapTileGap = 8.dp
+
+private val RatingMapTileShape = RoundedCornerShape(16.dp)
+
+/** A season's tiles side by side: as wide as they all fit into the row, or else scrolling through it. */
+@Composable
+private fun RatingMapTileRow(
+    cells: List<RatingMapCell>,
+    rowWidth: Dp,
+    selectedKey: String?,
+    horizontalScrollPadding: Dp,
+    onSelect: (RatingMapCell) -> Unit,
+    onLongPress: (RatingMapCell) -> Unit,
+) {
+    val large = rowWidth >= 600.dp
+    val minWidth = if (large) 76.dp else 64.dp
+    val fittingWidth = (rowWidth - RatingMapTileGap * (cells.size - 1)) / cells.size
+    val tileWidth = fittingWidth.coerceIn(minWidth, if (large) 104.dp else 84.dp)
+    LazyRow(
+        flingBehavior = rememberRowGlideFlingBehavior(),
+        state = rememberLookAheadRowState(),
+        userScrollEnabled = fittingWidth < minWidth,
+        modifier = Modifier
+            .nuvioHorizontalScrollBleed(horizontalScrollPadding)
+            .fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
+        horizontalArrangement = Arrangement.spacedBy(RatingMapTileGap),
+    ) {
+        items(cells, key = { it.key }) { cell ->
+            RatingMapTile(
+                cell = cell,
+                width = tileWidth,
+                large = large,
+                selected = cell.key == selectedKey,
+                onClick = { onSelect(cell) },
+                onLongClick = { onLongPress(cell) },
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RatingMapCellView(
+private fun RatingMapTile(
     cell: RatingMapCell,
-    size: Dp,
+    width: Dp,
+    large: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val shape = CircleShape
     val rating = cell.visibleRating
     val tier = rating?.let(::tierFor)
-    val fill = tier?.fill?.copy(alpha = 0.88f) ?: colorScheme.onBackground.copy(alpha = 0.12f)
-    val content = tier?.content ?: colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+    // Without a rating it is a patch of the panel's own glass.
+    val fill = tier?.fill ?: colorScheme.onBackground.copy(alpha = 0.15f)
+    val content = tier?.content ?: colorScheme.onSurfaceVariant
     val label = when {
         rating != null -> formatRatingMapScore(rating)
         cell.isHidden -> "?"
@@ -455,22 +416,36 @@ private fun RatingMapCellView(
     }
     val description = localizedSeasonEpisodeCode(cell.season, cell.episode).orEmpty() +
         (rating?.let { " · ${formatRatingMapScore(it)}" } ?: "")
-    // A plain array: being placed must not recompose the cell.
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale = animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = NuvioMotion.spring(),
+        label = "rating_map_tile_press",
+    )
+    val rim by animateColorAsState(
+        targetValue = Color.White.copy(alpha = if (selected) 1f else 0.20f),
+        animationSpec = NuvioMotion.quick(),
+        label = "rating_map_tile_rim",
+    )
+    // A plain array: being placed must not recompose the tile.
     val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    Box(
+    Column(
         modifier = Modifier
-            .size(size)
+            .width(width)
             .onPlaced { placement[0] = it }
-            .clip(shape)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .clip(RatingMapTileShape)
             .background(fill)
             // Light from above, as on the glass it lies on.
-            .background(RatingMapCellGloss)
-            .border(
-                width = if (selected) 2.5.dp else 1.dp,
-                color = Color.White.copy(alpha = if (selected) 1f else 0.22f),
-                shape = shape,
-            )
+            .background(RatingMapTileGloss)
+            .border(width = if (selected) 2.dp else 1.dp, color = rim, shape = RatingMapTileShape)
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = onClick,
                 onLongClick = {
                     placement[0]?.takeIf { it.isAttached }?.let { placed ->
@@ -484,7 +459,7 @@ private fun RatingMapCellView(
                                     ),
                                 ),
                                 imageUrl = null,
-                                cornerRadius = size / 2,
+                                cornerRadius = 16.dp,
                                 previewAspectRatio = 16f / 9f,
                             ),
                         )
@@ -492,44 +467,35 @@ private fun RatingMapCellView(
                     onLongClick()
                 },
             )
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (size >= RatingMapLabelledCell) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val large = size >= 60.dp
-                Text(
-                    text = label,
-                    color = content,
-                    fontSize = if (large) 18.sp else 14.sp,
-                    lineHeight = if (large) 20.sp else 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-                Text(
-                    text = "E${cell.episode}",
-                    color = content.copy(alpha = 0.78f),
-                    fontSize = if (large) 11.sp else 9.sp,
-                    lineHeight = if (large) 13.sp else 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
+            .semantics {
+                contentDescription = description
+                this.selected = selected
             }
-        } else {
-            Text(
-                text = label,
-                color = content,
-                fontSize = if (size >= 40.dp) 12.sp else 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
+            .padding(vertical = if (large) 9.dp else 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "E${cell.episode}",
+            color = content.copy(alpha = 0.82f),
+            fontSize = if (large) 13.sp else 12.sp,
+            lineHeight = if (large) 16.sp else 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            color = content,
+            fontSize = if (large) 19.sp else 17.sp,
+            lineHeight = if (large) 23.sp else 21.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
     }
 }
 
-private val RatingMapCellGloss = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = 0.26f),
-    0.55f to Color.Transparent,
+private val RatingMapTileGloss = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.16f),
+    0.6f to Color.Transparent,
 )
 
 @Composable
@@ -537,6 +503,7 @@ private fun RatingMapSelectionPanel(
     cell: RatingMapCell,
     shape: RoundedCornerShape,
     onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val code = localizedSeasonEpisodeCode(cell.season, cell.episode).orEmpty()
@@ -550,7 +517,7 @@ private fun RatingMapSelectionPanel(
         else -> stringResource(Res.string.details_rating_map_unrated)
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .detailGlassControl(shape = shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -607,35 +574,5 @@ private fun RatingMapSelectionPanel(
                 modifier = Modifier.size(22.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun RatingMapHighlightChip(
-    label: String,
-    tier: RatingMapTier,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(tier.fill.copy(alpha = 0.24f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(tier.fill),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-        )
     }
 }
