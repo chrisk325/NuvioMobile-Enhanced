@@ -29,8 +29,11 @@ import kotlinx.coroutines.withContext
  * can do for a page full of them, so the artwork is blurred once, and every pane shows its part of that.
  */
 
-/** Blurred until its details are gone and its shapes are soft, for the hero to melt into. */
-private val pageFrost = Frost(size = 480, blurDivisor = 45, cached = 12)
+/** What the page's glass shows: lightly blurred, with the artwork's shapes and colours still in it. */
+private val pageFrost = Frost(size = 480, blurDivisor = 90, cached = 12)
+
+/** The page's own background: sharper than what its glass shows, or the glass would have nothing to blur. */
+private val pageScene = Frost(size = 960, blurDivisor = 180, cached = 6)
 
 /** Without anything left to make out: for colours, and for stills that are not to be seen yet. */
 private val stillFrost = Frost(size = 160, blurDivisor = 22, cached = 80)
@@ -50,7 +53,12 @@ private class Frost(val size: Int, val blurDivisor: Int, private val cached: Int
     }
 }
 
-/** The artwork a page and its glass are laid over, blurred. Null until it is there. */
+/** The artwork a page is laid over. Null until it is there. */
+@Composable
+internal fun rememberPageScene(url: String?, enabled: Boolean = true): ImageBitmap? =
+    rememberFrosted(url, pageScene, enabled)
+
+/** The artwork that the glass of a page shows, blurred. Null until it is there. */
 @Composable
 internal fun rememberPageArtwork(url: String?, enabled: Boolean = true): ImageBitmap? =
     rememberFrosted(url, pageFrost, enabled)

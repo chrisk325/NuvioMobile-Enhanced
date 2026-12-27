@@ -4,8 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,7 +33,6 @@ import com.nuvio.app.features.details.components.DetailSection
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailProductionSection(
     meta: MetaDetails,
@@ -85,20 +85,34 @@ fun DetailProductionSection(
                 else -> 22.dp
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                displayItems.forEach { item ->
-                    ProductionChip(
-                        item = item,
-                        chipHeight = chipHeight,
-                        logoWidth = logoWidth,
-                        logoHeight = logoHeight,
-                        onClick = if (onCompanyClick != null && item.tmdbId != null) {
-                            { onCompanyClick(item, entityKind) }
-                        } else null,
-                    )
+            // Rows as wide as the panel, but a few chips aren't stretched over all of it.
+            val perRow = when {
+                maxWidth >= 720.dp -> 6
+                displayItems.size == 4 -> 2
+                else -> 3
+            }
+            val stretched = displayItems.size >= 3 && maxWidth < 720.dp
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                displayItems.chunked(perRow).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { item ->
+                            ProductionChip(
+                                item = item,
+                                chipHeight = chipHeight,
+                                logoWidth = logoWidth,
+                                logoHeight = logoHeight,
+                                modifier = Modifier.weight(1f),
+                                onClick = if (onCompanyClick != null && item.tmdbId != null) {
+                                    { onCompanyClick(item, entityKind) }
+                                } else null,
+                            )
+                        }
+                        if (!stretched && row.size < perRow) {
+                            Spacer(
+                                modifier = Modifier.weight((perRow - row.size).toFloat()),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -111,11 +125,12 @@ private fun ProductionChip(
     chipHeight: androidx.compose.ui.unit.Dp,
     logoWidth: androidx.compose.ui.unit.Dp,
     logoHeight: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     val copy = rememberDetailCopy()
     Box(
-        modifier = Modifier
+        modifier = modifier
             .detailHoldable(
                 title = item.name,
                 cornerRadius = ProductionChipRadius,

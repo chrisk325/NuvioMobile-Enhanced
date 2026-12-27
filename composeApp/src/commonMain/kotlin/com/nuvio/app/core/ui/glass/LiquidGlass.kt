@@ -14,15 +14,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -423,16 +431,37 @@ internal fun Modifier.backdropSlice(backdrop: NuvioBackdrop): Modifier =
 internal fun Modifier.staticBackdropGlass(backdrop: NuvioBackdrop, shape: Shape, tint: Color): Modifier =
     clip(shape) then StaticBackdropGlassElement(backdrop, tint)
 
+/**
+ * [staticBackdropGlass] whose rim bends what is behind it a little, like the ground edge of a pane. The rim is
+ * the same picture drawn slightly larger, so it needs neither a shader nor a layer of its own.
+ */
+internal fun Modifier.bevelledBackdropGlass(backdrop: NuvioBackdrop, shape: Shape, tint: Color): Modifier =
+    clip(shape) then StaticBackdropGlassElement(backdrop, tint, bevel = shape)
+
+/** One step of a bevelled rim: how far inside the edge it starts, and how far it moves what is behind it. */
+private class BevelStep(val inset: Dp, val bend: Dp)
+
+/** From the edge inwards. The last one is the flat middle of the pane. */
+private val BevelSteps = listOf(
+    BevelStep(inset = 0.dp, bend = 6.dp),
+    BevelStep(inset = 2.dp, bend = 3.dp),
+    BevelStep(inset = 4.5.dp, bend = 1.dp),
+    BevelStep(inset = 7.dp, bend = 0.dp),
+)
+
 private class StaticBackdropGlassElement(
     val backdrop: NuvioBackdrop,
     val tint: Color,
+    /** The shape whose rim is bevelled, null for flat glass. */
+    val bevel: Shape? = null,
 ) : ModifierNodeElement<StaticBackdropGlassNode>() {
 
-    override fun create(): StaticBackdropGlassNode = StaticBackdropGlassNode(backdrop, tint)
+    override fun create(): StaticBackdropGlassNode = StaticBackdropGlassNode(backdrop, tint, bevel)
 
     override fun update(node: StaticBackdropGlassNode) {
         node.backdrop = backdrop
         node.tint = tint
+        node.changeBevel(bevel)
         node.invalidateDraw()
     }
 
@@ -445,18 +474,30 @@ private class StaticBackdropGlassElement(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is StaticBackdropGlassElement) return false
-        return backdrop == other.backdrop && tint == other.tint
+        return backdrop == other.backdrop && tint == other.tint && bevel == other.bevel
     }
 
-    override fun hashCode(): Int = 31 * backdrop.hashCode() + tint.hashCode()
+    override fun hashCode(): Int = 31 * (31 * backdrop.hashCode() + tint.hashCode()) + bevel.hashCode()
 }
 
 private class StaticBackdropGlassNode(
     var backdrop: NuvioBackdrop,
     var tint: Color,
+    private var bevel: Shape?,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
     private var coordinates: LayoutCoordinates? = null
+
+    /** The outlines of all steps of the bevel but the outermost, which the pane is clipped to already. */
+    private var bevelPaths: List<Path> = emptyList()
+    private var bevelSize = Size.Unspecified
+    private var bevelDensity = 0f
+
+    fun changeBevel(next: Shape?) {
+        if (next == bevel) return
+        bevel = next
+        bevelSize = Size.Unspecified
+    }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
@@ -466,9 +507,73 @@ private class StaticBackdropGlassNode(
     override fun ContentDrawScope.draw() {
         val target = coordinates
         if (target != null) {
-            with(backdrop) { drawBackdrop(requireDensity(), target, null) }
+            val shape = bevel
+            // Too small for a rim, a pane is all middle.
+            if (shape == null || size.minDimension < MinBevelledSize.toPx()) {
+                drawSlice(target)
+            } else {
+                drawBevelled(shape, target)
+            }
         }
         if (tint.alpha > 0f) drawRect(tint)
         drawContent()
     }
+
+    private fun DrawScope.drawSlice(target: LayoutCoordinates) {
+        with(backdrop) { drawBackdrop(requireDensity(), target, null) }
+    }
+
+    /** Each step is drawn over the one around it. */
+    private fun DrawScope.drawBevelled(shape: Shape, target: LayoutCoordinates) {
+        if (bevelSize != size || bevelDensity != density) {
+            bevelPaths = BevelSteps.drop(1).map { insetPath(shape, it.inset.toPx()) }
+            bevelSize = size
+            bevelDensity = density
+        }
+        drawStep(BevelSteps.first(), target)
+        bevelPaths.forEachIndexed { index, path ->
+            clipPath(path) { drawStep(BevelSteps[index + 1], target) }
+        }
+    }
+
+    /** Stretched so that every edge shows what lies the step's bend further in. */
+    private fun DrawScope.drawStep(step: BevelStep, target: LayoutCoordinates) {
+        val bend = step.bend.toPx()
+        if (bend <= 0f) {
+            drawSlice(target)
+        } else {
+            scale(
+                scaleX = size.width / (size.width - 2f * bend),
+                scaleY = size.height / (size.height - 2f * bend),
+            ) {
+                drawSlice(target)
+            }
+        }
+    }
+
+    private fun DrawScope.insetPath(shape: Shape, inset: Float): Path {
+        val inner = Rect(0f, 0f, size.width, size.height).deflate(inset)
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val round = (outline as? Outline.Rounded)?.roundRect
+        fun corner(radius: CornerRadius?): CornerRadius =
+            if (radius == null) {
+                CornerRadius.Zero
+            } else {
+                CornerRadius((radius.x - inset).coerceAtLeast(0f), (radius.y - inset).coerceAtLeast(0f))
+            }
+        return Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = inner,
+                    topLeft = corner(round?.topLeftCornerRadius),
+                    topRight = corner(round?.topRightCornerRadius),
+                    bottomRight = corner(round?.bottomRightCornerRadius),
+                    bottomLeft = corner(round?.bottomLeftCornerRadius),
+                ),
+            )
+        }
+    }
 }
+
+/** The shorter side a pane needs for its rim not to take up most of it. */
+private val MinBevelledSize = 64.dp
