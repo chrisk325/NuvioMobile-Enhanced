@@ -1,6 +1,5 @@
 package com.nuvio.app.core.ui
 
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -33,12 +32,5 @@ class GlideCurveTest {
         assertEquals(forwards.durationSeconds, backwards.durationSeconds)
         assertEquals(forwards.distanceAt(0.3f), -backwards.distanceAt(0.3f))
         assertEquals(forwards.velocityAt(0.3f), -backwards.velocityAt(0.3f))
-    }
-
-    @Test
-    fun `only fast flicks are sped up`() {
-        assertEquals(1f, glideBoost(100f))
-        assertTrue(abs(glideBoost(5000f) - 1.35f) < 0.001f)
-        assertTrue(glideBoost(650f) in 1.1f..1.25f)
     }
 }

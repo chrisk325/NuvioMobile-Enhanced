@@ -37,37 +37,32 @@ import kotlin.math.sign
  */
 internal expect val nuvioPlatformUsesGlideFling: Boolean
 
-/** Multiplier applied to the release velocity of a fast flick, so that it carries further. */
-private const val GlideVelocityBoost = 1.35f
-
 /**
- * The release speeds, in dp per second, between which the boost fades in. A slow release goes on at
- * exactly the finger's speed: there, a boost shows as a jolt the moment the finger lifts.
+ * How quickly the glide of a vertical page slows down, in 1/s. Lower values glide longer. The glide
+ * always starts at exactly the finger's speed: any more shows as a jolt the moment the finger lifts,
+ * and carries the list past where the flick was meant to take it.
  */
-private const val GlideBoostFromSpeed = 100f
-private const val GlideBoostFullSpeed = 1200f
-
-/** How quickly the glide of a vertical page slows down, in 1/s. Lower values glide longer. */
-private const val GlideDecayRatePerSecond = 2.2f
+private const val GlideDecayRatePerSecond = 2.0f
 
 /**
  * The same for horizontal title rows. Rows are only a few screens wide, so they brake harder than
  * pages; otherwise a normal flick runs straight into the end of the row.
  */
-private const val RowGlideDecayRatePerSecond = 3.6f
+private const val RowGlideDecayRatePerSecond = 3.0f
 
 /**
  * The speed, in dp per second, the glide decays towards below zero (see [GlideCurve]). Higher values
  * shorten the slow end of the glide, where the list moves by less than a pixel a frame.
  */
-private const val GlideBrakeSpeed = 70f
+private const val GlideBrakeSpeed = 60f
 
 /**
  * How far into the glide its first frame is. The finger's last movement was drawn the frame before,
  * so starting from zero would hold the list still for a frame just as it is let go. One frame at
- * 120 Hz: never too far, whatever the refresh rate.
+ * 120 Hz until a glide has shown how long this screen's frames are, and at most one at 60 Hz.
  */
 private const val GlideFirstFrameNanos = 8_333_333L
+private const val GlideFirstFrameMaxNanos = 16_666_667L
 
 private const val NanosPerSecond = 1_000_000_000f
 
@@ -157,6 +152,7 @@ private class GlideFlingBehavior(
     private val ratePerSecond: Float,
 ) : FlingBehavior {
     private var endGlide: (() -> Unit)? = null
+    private var firstFrameNanos = GlideFirstFrameNanos
 
     /**
      * Ends the running glide where it is; false if there is none. By the time this returns the list
@@ -173,7 +169,7 @@ private class GlideFlingBehavior(
         if (abs(initialVelocity) <= 1f) return 0f
         val scrollScope = this
         val curve = GlideCurve(
-            initialVelocity = initialVelocity * glideBoost(abs(initialVelocity) / density),
+            initialVelocity = initialVelocity,
             ratePerSecond = ratePerSecond,
             brakeSpeed = GlideBrakeSpeed * density,
         )
@@ -200,8 +196,7 @@ private class GlideFlingBehavior(
         } finally {
             endGlide = null
         }
-        // What is left goes into the overscroll, which should not see more than the finger gave.
-        return velocityLeft.coerceIn(-abs(initialVelocity), abs(initialVelocity))
+        return velocityLeft
     }
 
     /**
@@ -211,6 +206,8 @@ private class GlideFlingBehavior(
      */
     private suspend fun ScrollScope.glide(curve: GlideCurve): Float {
         var startNanos = 0L
+        var lastNanos = 0L
+        var shortestFrameNanos = Long.MAX_VALUE
         var started = false
         var seconds = 0f
         var travelled = 0f
@@ -218,8 +215,13 @@ private class GlideFlingBehavior(
             val hitEdge = withFrameNanos { now ->
                 if (!started) {
                     started = true
-                    startNanos = now - GlideFirstFrameNanos
+                    startNanos = now - firstFrameNanos
+                } else if (now > lastNanos) {
+                    // The shortest, as a dropped frame counts as a long one.
+                    shortestFrameNanos = minOf(shortestFrameNanos, now - lastNanos)
+                    firstFrameNanos = shortestFrameNanos.coerceAtMost(GlideFirstFrameMaxNanos)
                 }
+                lastNanos = now
                 seconds = ((now - startNanos) / NanosPerSecond).coerceAtMost(curve.durationSeconds)
                 val distance = curve.distanceAt(seconds)
                 val delta = distance - travelled
@@ -230,12 +232,6 @@ private class GlideFlingBehavior(
         }
         return 0f
     }
-}
-
-/** What a release at [speedDp] per second is sped up by: nothing when slow, the full boost when fast. */
-internal fun glideBoost(speedDp: Float): Float {
-    val fraction = ((speedDp - GlideBoostFromSpeed) / (GlideBoostFullSpeed - GlideBoostFromSpeed)).coerceIn(0f, 1f)
-    return 1f + (GlideVelocityBoost - 1f) * fraction * fraction * (3f - 2f * fraction)
 }
 
 /**
