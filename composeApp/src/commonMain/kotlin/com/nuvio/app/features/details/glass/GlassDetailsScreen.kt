@@ -2914,6 +2914,7 @@ private fun DetailBlockContent(
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
                     showHeader = showHeader,
+                    horizontalScrollPadding = horizontalScrollPadding,
                 )
             }
             MetaScreenSectionKey.DETAILS -> {
