@@ -225,19 +225,7 @@ internal fun RatingsRow(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (visuals.source == PROVIDER_IMDB && !AppFeaturePolicy.imdbRatingLogoEnabled) {
-                    ImdbRatingSourceLabel(storeTextStyle = ratingTextStyle)
-                } else {
-                    val logoHeight = when (rating.rottenTomatoesStatus) {
-                        RottenTomatoesStatus.CERTIFIED_FRESH, RottenTomatoesStatus.VERIFIED_HOT -> 24.dp
-                        else -> 16.dp
-                    }
-                    Image(
-                        painter = painterResource(visuals.logoFor(rating)),
-                        contentDescription = visuals.displayName,
-                        modifier = Modifier.size(width = maxOf(visuals.logoWidth, logoHeight), height = logoHeight),
-                    )
-                }
+                RatingLogo(visuals = visuals, rating = rating, textStyle = ratingTextStyle)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = visuals.format(rating.value),
@@ -247,6 +235,42 @@ internal fun RatingsRow(
             }
         }
     }
+}
+
+@Composable
+private fun RatingLogo(visuals: RatingVisuals, rating: MetaExternalRating, textStyle: TextStyle) {
+    if (visuals.source == PROVIDER_IMDB && !AppFeaturePolicy.imdbRatingLogoEnabled) {
+        ImdbRatingSourceLabel(storeTextStyle = textStyle)
+    } else {
+        val logoHeight = when (rating.rottenTomatoesStatus) {
+            RottenTomatoesStatus.CERTIFIED_FRESH, RottenTomatoesStatus.VERIFIED_HOT -> 24.dp
+            else -> 16.dp
+        }
+        Image(
+            painter = painterResource(visuals.logoFor(rating)),
+            contentDescription = visuals.displayName,
+            modifier = Modifier.size(width = maxOf(visuals.logoWidth, logoHeight), height = logoHeight),
+        )
+    }
+}
+
+/** A rating with its value as its source writes it. */
+internal class RatingDisplay(val rating: MetaExternalRating, val value: String)
+
+/** The first [maxItems] of [ratings] in the order [RatingsRow] shows them, for other layouts. */
+internal fun ratingDisplays(ratings: List<MetaExternalRating>, maxItems: Int): List<RatingDisplay> {
+    if (ratings.isEmpty()) return emptyList()
+    val bySource = ratings.associateBy { it.source }
+    return ratingVisuals.mapNotNull { visuals ->
+        bySource[visuals.source]?.let { rating -> RatingDisplay(rating, visuals.format(rating.value)) }
+    }.take(maxItems)
+}
+
+/** The logo of the source of [rating]; [textStyle] is for a source that may only be named. */
+@Composable
+internal fun RatingSourceLogo(rating: MetaExternalRating, textStyle: TextStyle) {
+    val visuals = ratingVisuals.firstOrNull { it.source == rating.source } ?: return
+    RatingLogo(visuals = visuals, rating = rating, textStyle = textStyle)
 }
 
 @Composable

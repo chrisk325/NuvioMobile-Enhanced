@@ -1013,6 +1013,13 @@
     <string name="settings_homescreen_hero_style_full_bleed_description">Nuvio Default. Artwork fills the width of the screen.</string>
     <string name="settings_homescreen_hero_style_card">Card</string>
     <string name="settings_homescreen_hero_style_card_description">A clean rounded shaped card.</string>
+    <string name="settings_homescreen_hero_style_focus">Focus</string>
+    <string name="settings_homescreen_hero_style_focus_description">Full-screen artwork that shifts focus like a camera.</string>
+    <string name="settings_homescreen_hero_style_gallery">Gallery</string>
+    <string name="settings_homescreen_hero_style_gallery_description">Floating posters that glide past.</string>
+    <string name="settings_homescreen_hero_style_up_next">Up Next</string>
+    <string name="settings_homescreen_hero_style_up_next_description">Shows what is coming, then grows it into the hero.</string>
+    <string name="home_hero_rated">Rated</string>
     <string name="settings_homescreen_catalogs_source">Catalogs Source</string>
     <string name="settings_homescreen_selected_count">%1$d of %2$d selected</string>
     <string name="settings_homescreen_show_hero">Show Hero Section</string>
