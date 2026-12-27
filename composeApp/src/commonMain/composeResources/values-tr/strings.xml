@@ -608,7 +608,6 @@
     <string name="settings_homescreen_hero_source">Öne çıkan kaynağı</string>
     <string name="settings_homescreen_hidden">Gizli</string>
     <string name="settings_homescreen_keep_home_focused">Ana sayfayı odakta tut</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Sınıra ulaşıldı (en fazla %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Öne çıkan kaynağı seçilmedi</string>
     <string name="settings_homescreen_not_in_hero">Öne çıkanlarda değil</string>
     <string name="settings_homescreen_pin_to_move_toast">Taşımak için koleksiyondaki üste sabitlemeyi kaldır</string>

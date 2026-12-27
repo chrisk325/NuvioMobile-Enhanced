@@ -702,7 +702,6 @@
     <string name="settings_homescreen_hero_source">হিরো সোর্স</string>
     <string name="settings_homescreen_hidden">হাইড করা</string>
     <string name="settings_homescreen_keep_home_focused">হোম ফোকাসড রাখুন</string>
-    <string name="settings_homescreen_limit_reached">%1$s • সীমা পৌঁছেছে (সর্বোচ্চ %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">কোনো হিরো সোর্স নির্বাচন করা হয়নি</string>
     <string name="settings_homescreen_not_in_hero">হিরোতে নেই</string>
     <string name="settings_homescreen_pin_to_move_toast">সরানোর জন্য কালেকশনটি থেকে উপরে পিন করা সরান</string>

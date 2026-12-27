@@ -790,7 +790,6 @@
     <string name="settings_homescreen_hero_source">Sumber hero</string>
     <string name="settings_homescreen_hidden">Tersembunyi</string>
     <string name="settings_homescreen_keep_home_focused">Pertahankan fokus Beranda</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Batas tercapai (maks %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Tidak ada sumber hero dipilih</string>
     <string name="settings_homescreen_not_in_hero">Tidak di hero</string>
     <string name="settings_homescreen_pin_to_move_toast">Lepas sematkan ke atas dari koleksi untuk memindahkan</string>

@@ -708,7 +708,6 @@
     <string name="settings_homescreen_hero_source">Fuente de Destacado</string>
     <string name="settings_homescreen_hidden">Oculto</string>
     <string name="settings_homescreen_keep_home_focused">Mantener Inicio enfocado</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Límite alcanzado (máx. %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">No hay fuentes de Destacado seleccionadas</string>
     <string name="settings_homescreen_not_in_hero">No está en Destacado</string>
     <string name="settings_homescreen_pin_to_move_toast">Quita fijar arriba de la colección para moverla</string>

@@ -712,7 +712,6 @@
     <string name="settings_homescreen_hero_source">Source du hero</string>
     <string name="settings_homescreen_hidden">Masqué</string>
     <string name="settings_homescreen_keep_home_focused">Garder le focus sur l’accueil</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Limite atteinte (max. %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Aucune source de hero sélectionnée</string>
     <string name="settings_homescreen_not_in_hero">Absent du hero</string>
     <string name="settings_homescreen_pin_to_move_toast">Retirez l’épingle de la collection pour la déplacer</string>

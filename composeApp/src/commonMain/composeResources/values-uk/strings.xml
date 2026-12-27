@@ -712,7 +712,6 @@
     <string name="settings_homescreen_hero_source">Джерело банера</string>
     <string name="settings_homescreen_hidden">Приховано</string>
     <string name="settings_homescreen_keep_home_focused">Тримати фокус на головній</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Досягнуто ліміт (макс. %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Джерела банера не вибрано</string>
     <string name="settings_homescreen_not_in_hero">Не в банері</string>
     <string name="settings_homescreen_pin_to_move_toast">Зніміть закріплення вгорі, щоб перемістити колекцію</string>

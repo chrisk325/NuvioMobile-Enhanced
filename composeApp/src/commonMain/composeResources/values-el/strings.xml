@@ -434,7 +434,6 @@
     <string name="settings_homescreen_hero_source">Πηγή hero</string>
     <string name="settings_homescreen_hidden">Κρυφό</string>
     <string name="settings_homescreen_keep_home_focused">Διατήρηση εστίασης στην Αρχική</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Έφτασε το όριο (μέγιστο %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Δεν έχουν επιλεγεί πηγές hero</string>
     <string name="settings_homescreen_not_in_hero">Όχι στο hero</string>
     <string name="settings_homescreen_pin_to_move_toast">Αφαιρέστε την καρφίτσα στην κορυφή από τη συλλογή για μετακίνηση</string>

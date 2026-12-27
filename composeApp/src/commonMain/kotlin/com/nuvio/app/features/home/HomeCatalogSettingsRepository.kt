@@ -152,7 +152,8 @@ private data class StoredHomeCatalogSettingsPayload(
 )
 
 object HomeCatalogSettingsRepository {
-    const val HERO_SOURCE_SELECTION_LIMIT = 2
+    /** How many catalogs feed the hero until the user picks more. There is no limit on what can be picked. */
+    private const val DEFAULT_HERO_SOURCE_COUNT = 2
 
     /** Bounds for the "start hero trailer after N seconds" preference. */
     const val MIN_HERO_TRAILER_START_DELAY_SECONDS = 0
@@ -358,13 +359,7 @@ object HomeCatalogSettingsRepository {
 
     fun setHeroSourceEnabled(key: String, enabled: Boolean) {
         updatePreference(key, pushRemote = false, heroSourcesChanged = true) { preference ->
-            if (!enabled) {
-                preference.copy(heroSourceEnabled = false)
-            } else if (selectedHeroSourceCount(excludingKey = key) >= HERO_SOURCE_SELECTION_LIMIT) {
-                preference
-            } else {
-                preference.copy(heroSourceEnabled = true)
-            }
+            preference.copy(heroSourceEnabled = enabled)
         }
     }
 
@@ -516,8 +511,7 @@ object HomeCatalogSettingsRepository {
             val heroSourceEnabled = if (entry.isCollection) {
                 false
             } else {
-                (stored?.heroSourceEnabled ?: true) &&
-                    enabledHeroSourceCount < HERO_SOURCE_SELECTION_LIMIT
+                stored?.heroSourceEnabled ?: (enabledHeroSourceCount < DEFAULT_HERO_SOURCE_COUNT)
             }
             if (heroSourceEnabled) {
                 enabledHeroSourceCount += 1
@@ -710,13 +704,19 @@ object HomeCatalogSettingsRepository {
         hideUnreleasedContent = payload.hideUnreleasedContent
         if (payload.items.isNotEmpty()) {
             val existingHeroState = preferences.mapValues { it.value.heroSourceEnabled }
-            val remotePreferences = payload.items.associate { item ->
+            val syncedKeys = payload.items.mapTo(mutableSetOf()) { item -> item.preferenceKey() }
+            definitions.mapTo(syncedKeys) { definition -> definition.key }
+            var heroSourceCount = existingHeroState.count { (key, enabled) -> enabled && key in syncedKeys }
+            val remotePreferences = payload.items.sortedBy { item -> item.order }.associate { item ->
                 val key = item.preferenceKey()
+                val heroSourceEnabled = existingHeroState[key]
+                    ?: (!item.isCollection && heroSourceCount < DEFAULT_HERO_SOURCE_COUNT)
+                        .also { enabled -> if (enabled) heroSourceCount += 1 }
                 key to StoredHomeCatalogPreference(
                     key = key,
                     customTitle = item.customTitle,
                     enabled = item.enabled,
-                    heroSourceEnabled = existingHeroState[key] ?: true,
+                    heroSourceEnabled = heroSourceEnabled,
                     order = item.order,
                 )
             }
@@ -815,7 +815,7 @@ object HomeCatalogSettingsRepository {
             key = key,
             enabled = true,
             heroSourceEnabled = isCatalog &&
-                selectedHeroSourceCount(excludingKey = key) < HERO_SOURCE_SELECTION_LIMIT,
+                selectedHeroSourceCount(excludingKey = key) < DEFAULT_HERO_SOURCE_COUNT,
             order = _uiState.value.items.firstOrNull { it.key == key }?.order
                 ?: ((preferences.values.maxOfOrNull { it.order } ?: -1) + 1),
         )

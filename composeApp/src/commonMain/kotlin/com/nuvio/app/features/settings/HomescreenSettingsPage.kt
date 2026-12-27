@@ -83,7 +83,6 @@ import nuvio.composeapp.generated.resources.settings_homescreen_addon_catalog_co
 import nuvio.composeapp.generated.resources.settings_homescreen_follow_addons_order
 import nuvio.composeapp.generated.resources.settings_homescreen_follow_addons_order_description
 import nuvio.composeapp.generated.resources.settings_homescreen_keep_home_focused
-import nuvio.composeapp.generated.resources.settings_homescreen_limit_reached
 import nuvio.composeapp.generated.resources.settings_homescreen_load_failed_title
 import nuvio.composeapp.generated.resources.settings_homescreen_no_sources_selected
 import nuvio.composeapp.generated.resources.settings_homescreen_pin_to_move_toast
@@ -454,7 +453,7 @@ private fun HeroSourcesDropdown(
                     text = stringResource(
                         Res.string.settings_homescreen_selected_count,
                         selectedHeroSourceCount,
-                        HomeCatalogSettingsRepository.HERO_SOURCE_SELECTION_LIMIT,
+                        items.size,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -483,20 +482,8 @@ private fun HeroSourcesDropdown(
                     }
                     SettingsSwitchRow(
                         title = item.displayTitle,
-                        description = if (!item.heroSourceEnabled &&
-                            selectedHeroSourceCount >= HomeCatalogSettingsRepository.HERO_SOURCE_SELECTION_LIMIT
-                        ) {
-                            stringResource(
-                                Res.string.settings_homescreen_limit_reached,
-                                item.addonName,
-                                HomeCatalogSettingsRepository.HERO_SOURCE_SELECTION_LIMIT,
-                            )
-                        } else {
-                            item.addonName
-                        },
+                        description = item.addonName,
                         checked = item.heroSourceEnabled,
-                        enabled = item.heroSourceEnabled ||
-                            selectedHeroSourceCount < HomeCatalogSettingsRepository.HERO_SOURCE_SELECTION_LIMIT,
                         isTablet = isTablet,
                         onCheckedChange = { HomeCatalogSettingsRepository.setHeroSourceEnabled(item.key, it) },
                     )

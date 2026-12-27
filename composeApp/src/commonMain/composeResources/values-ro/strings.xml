@@ -580,7 +580,6 @@
     <string name="settings_homescreen_hero_source">Sursă secțiune principală (Hero)</string>
     <string name="settings_homescreen_hidden">Ascuns</string>
     <string name="settings_homescreen_keep_home_focused">Păstrează ecranul principal în focalizare</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Limită atinsă (max %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Nicio sursă selectată pentru secțiunea principală</string>
     <string name="settings_homescreen_not_in_hero">Nu este în secțiunea principală</string>
     <string name="settings_homescreen_pin_to_move_toast">Elimină fixarea de sus a colecției pentru a o putea muta</string>

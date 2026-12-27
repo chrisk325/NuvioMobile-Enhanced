@@ -530,7 +530,6 @@
     <string name="settings_homescreen_hero_source">Źródło hero</string>
     <string name="settings_homescreen_hidden">Ukryte</string>
     <string name="settings_homescreen_keep_home_focused">Utrzymuj fokus na ekranie głównym</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Osiągnięto limit (maks. %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Nie wybrano źródeł hero</string>
     <string name="settings_homescreen_not_in_hero">Nie w hero</string>
     <string name="settings_homescreen_pin_to_move_toast">Usuń przypięcie kolekcji, aby ją przenieść</string>

@@ -552,7 +552,6 @@
     <string name="settings_homescreen_hero_source">Zdroj hero sekcie</string>
     <string name="settings_homescreen_hidden">Skryté</string>
     <string name="settings_homescreen_keep_home_focused">Udržať domovskú obrazovku v popredí</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Dosiahnutý limit (max %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Nie sú vybrané žiadne zdroje hero sekcie</string>
     <string name="settings_homescreen_not_in_hero">Nie v hero sekcii</string>
     <string name="settings_homescreen_pin_to_move_toast">Zrušte pripnutie nahor z kolekcie, aby ste ju mohli presunúť</string>

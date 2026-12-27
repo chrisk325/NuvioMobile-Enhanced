@@ -467,7 +467,6 @@
     <string name="settings_homescreen_hero_source">Hero-Quelle</string>
     <string name="settings_homescreen_hidden">Ausgeblendet</string>
     <string name="settings_homescreen_keep_home_focused">Start fokussiert halten</string>
-    <string name="settings_homescreen_limit_reached">%1$s • Limit erreicht (max. %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">Keine Hero-Quellen ausgewählt</string>
     <string name="settings_homescreen_not_in_hero">Nicht im Hero</string>
     <string name="settings_homescreen_pin_to_move_toast">Anheften aus der Sammlung entfernen, um zu verschieben</string>

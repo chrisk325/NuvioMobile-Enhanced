@@ -13,7 +13,6 @@
     <string name="settings_homescreen_hero_source">முக்கியக் காட்சி ஆதாரம்</string>
     <string name="settings_homescreen_hidden">மறைக்கப்பட்டது</string>
     <string name="settings_homescreen_keep_home_focused">முகப்பைத் தேர்ந்த நிலையில் வைத்திரு</string>
-    <string name="settings_homescreen_limit_reached">%1$s • வரம்பை எட்டியது (அதிகபட்சம் %2$d)</string>
     <string name="settings_homescreen_no_sources_selected">முக்கியக் காட்சிக்கான ஆதாரங்கள் தேர்ந்தெடுக்கப்படவில்லை</string>
     <string name="settings_homescreen_not_in_hero">முக்கியக் காட்சியில் இல்லை</string>
     <string name="settings_homescreen_pin_to_move_toast">நகர்த்த, தொகுப்பிலிருந்து மேலே பின் செய்ததை நீக்கவும்</string>
