@@ -3,7 +3,6 @@ package com.nuvio.app.features.plugins
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.*
@@ -18,6 +17,7 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.verticalGlideScroll
 import kotlinx.serialization.json.*
 
 @Composable
@@ -46,7 +46,7 @@ fun PluginSettingsDialog(
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
+                .verticalGlideScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             layout.forEach { element ->
