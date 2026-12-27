@@ -407,6 +407,7 @@ internal fun FloatingNavigationBar(
                                     Modifier.matchParentSize()
                                         .drawWithContent {
                                             drawContent()
+                                            if (motion.frame.glowOpacity <= 0f) return@drawWithContent
                                             val outline = (liquidBarShape.value ?: floatingBarShape)
                                                 .createOutline(size, layoutDirection, this)
                                             clipPath(Path().apply { addOutline(outline) }) {
@@ -439,6 +440,12 @@ internal fun FloatingNavigationBar(
                                                     settings = floatingBarEffects,
                                                     style = glassStyle.copy(shadow = false),
                                                     includeRefraction = false,
+                                                    // The lens is all that shows this copy of the bar.
+                                                    visiblePart = {
+                                                        jellyPillPath(motion, selectionPillCornerRadiusPercent)
+                                                            .getBounds()
+                                                            .inflate(SelectionCaptureMargin.toPx())
+                                                    },
                                                     liquidShape = { liquidBarShape.value },
                                                 )
                                             }
@@ -654,6 +661,9 @@ internal fun FloatingNavigationBar(
         }
     }
 }
+
+/** How far around the selection the bar is captured for its lens, which itself only bends what lies within it. */
+private val SelectionCaptureMargin = 12.dp
 
 /** A piece of the bar's glass on its own, for controls that float next to it. */
 @Composable
