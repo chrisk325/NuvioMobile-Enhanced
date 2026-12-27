@@ -103,7 +103,7 @@ class HomeHeroScrollTest {
         showHome(state)
 
         val page = compose.onNodeWithTag("page")
-        compose.mainClock.advanceTimeBy(7_000L)
+        compose.mainClock.advanceTimeBy(5_000L)
         page.performTouchInput {
             down(center)
             repeat(5) { moveBy(Offset(0f, -20f)) }

@@ -93,12 +93,19 @@ internal enum class HomeHeroArtworkSource(
 /**
  * Full-bleed keeps the original edge-to-edge hero. Card renders the artwork inside a rounded
  * TMDB-poster-ratio card inset from the screen edges, below the status bar.
+ *
+ * The others scroll with the page as one piece and dissolve into the rows below. Focus pulls the
+ * artwork out of focus and the next one into it. Gallery is a row of posters, on phones held upright;
+ * elsewhere it is Focus. In Up Next the next title grows out of its thumbnail.
  */
 internal enum class HomeHeroStyle(
     val storageValue: String,
 ) {
     FULL_BLEED("full_bleed"),
     CARD("card"),
+    FOCUS("focus"),
+    GALLERY("gallery"),
+    UP_NEXT("up_next"),
     ;
 
     companion object {

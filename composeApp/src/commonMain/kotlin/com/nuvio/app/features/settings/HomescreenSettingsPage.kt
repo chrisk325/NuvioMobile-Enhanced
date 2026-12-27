@@ -61,8 +61,14 @@ import nuvio.composeapp.generated.resources.settings_homescreen_hero_style
 import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_card
 import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_card_description
 import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_description
+import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_focus
+import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_focus_description
 import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_full_bleed
 import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_full_bleed_description
+import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_gallery
+import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_gallery_description
+import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_up_next
+import nuvio.composeapp.generated.resources.settings_homescreen_hero_style_up_next_description
 import nuvio.composeapp.generated.resources.settings_hero_trailer_start_delay
 import nuvio.composeapp.generated.resources.settings_hero_trailer_start_unmuted
 import nuvio.composeapp.generated.resources.settings_hero_trailer_start_unmuted_description
@@ -336,6 +342,38 @@ private fun HeroStyleOptions(
                     ),
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                HeroStyleOption(
+                    modifier = Modifier.weight(1f),
+                    style = HomeHeroStyle.FOCUS,
+                    selectedStyle = selectedStyle,
+                    title = stringResource(Res.string.settings_homescreen_hero_style_focus),
+                    description = stringResource(
+                        Res.string.settings_homescreen_hero_style_focus_description,
+                    ),
+                )
+                HeroStyleOption(
+                    modifier = Modifier.weight(1f),
+                    style = HomeHeroStyle.GALLERY,
+                    selectedStyle = selectedStyle,
+                    title = stringResource(Res.string.settings_homescreen_hero_style_gallery),
+                    description = stringResource(
+                        Res.string.settings_homescreen_hero_style_gallery_description,
+                    ),
+                )
+            }
+            HeroStyleOption(
+                modifier = Modifier.fillMaxWidth(),
+                style = HomeHeroStyle.UP_NEXT,
+                selectedStyle = selectedStyle,
+                title = stringResource(Res.string.settings_homescreen_hero_style_up_next),
+                description = stringResource(
+                    Res.string.settings_homescreen_hero_style_up_next_description,
+                ),
+            )
         }
     }
 }
