@@ -732,7 +732,9 @@ object HomeRepository {
             manifestUrl = manifestUrl,
             type = type,
             catalogId = catalogId,
-            maxItems = HOME_CATALOG_PREVIEW_FETCH_LIMIT,
+            // A built-in catalog's page is short, so its row starts with all of it: cutting it off
+            // would mean building the same page again as soon as the row is scrolled.
+            maxItems = HOME_CATALOG_PREVIEW_FETCH_LIMIT.takeUnless { isBuiltInAio() },
             forceRefresh = forceRefresh,
         )
         val items = if (pattern.isNotBlank()) {

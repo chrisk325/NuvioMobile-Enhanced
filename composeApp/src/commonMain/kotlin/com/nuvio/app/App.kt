@@ -85,16 +85,14 @@ internal fun AppEnvironment(
         setSingletonImageLoaderFactory { context ->
             // One network fetcher (and HTTP client) shared by the app loader and the cache loaders.
             val networkFetcherFactory = coil3.network.ktor3.KtorNetworkFetcherFactory(
-                httpClient = {
-                    io.ktor.client.HttpClient {
-                        install(com.nuvio.app.core.network.AppUserAgentPlugin)
-                    }
-                },
+                httpClient = { com.nuvio.app.core.network.createImageHttpClient() },
                 cacheStrategy = {
                     com.nuvio.app.core.cache.ContentCacheStrategy(
                         coil3.network.cachecontrol.CacheControlCacheStrategy(),
                     )
                 },
+                // A card scrolled into view while its poster is being prefetched waits for that download.
+                concurrentRequestStrategy = { coil3.network.DeDupeConcurrentRequestStrategy() },
             )
             val addAppImageComponents: coil3.ComponentRegistry.Builder.() -> Unit = {
                 add(CustomPosterFallbackInterceptor())
