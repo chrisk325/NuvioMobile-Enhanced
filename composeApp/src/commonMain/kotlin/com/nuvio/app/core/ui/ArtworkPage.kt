@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +23,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,14 +50,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.isIos
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import com.nuvio.app.core.ui.background.withTextShadow
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.backdropSlice
-import com.nuvio.app.core.ui.glass.hiddenBackdropSource
-import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.glass.liquidGlassButton
@@ -78,12 +73,7 @@ internal data class ArtworkPageBackdrop(
     val showsArtwork: Boolean,
     /** Blurred for good, so that nothing on the page has to blur it again. See [SoftArtworkPage]. */
     val soft: Boolean = false,
-    /** The page's background as it shows, blurred, where covers can take their part of it from there. */
-    val blurred: NuvioBackdrop? = null,
 )
-
-/** Whether the page fades between artworks that were blurred once, instead of blurring the fade. */
-private val FadesBlurredArtwork: Boolean = !isIos && isLiquidGlassAvailable()
 
 internal val LocalArtworkPage = compositionLocalOf<ArtworkPageBackdrop?> { null }
 
@@ -140,25 +130,14 @@ internal fun ArtworkPage(
     }
 
     val showsArtwork = shown != null
-    val blurredPage = rememberNuvioBackdrop().takeIf { FadesBlurredArtwork }
-    val page = remember(backdrop, showsArtwork, blurredPage) {
-        ArtworkPageBackdrop(backdrop, showsArtwork, blurred = blurredPage)
-    }
+    val page = remember(backdrop, showsArtwork) { ArtworkPageBackdrop(backdrop, showsArtwork) }
 
     Box(modifier = modifier.fillMaxSize()) {
-        val background = MaterialTheme.colorScheme.background
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .then(
-                    // With the blurred page over it, only the glass gets to show it.
-                    if (blurredPage != null && showsArtwork) {
-                        Modifier.hiddenBackdropSource(backdrop)
-                    } else {
-                        Modifier.nuvioBackdropSource(backdrop)
-                    },
-                )
-                .background(background)
+                .nuvioBackdropSource(backdrop)
+                .background(MaterialTheme.colorScheme.background)
                 .drawBehind {
                     val progress = fade.value
                     val next = shown
@@ -166,21 +145,7 @@ internal fun ArtworkPage(
                     next?.let { drawArtwork(it, progress) }
                 },
         )
-        if (blurredPage != null) {
-            if (showsArtwork) {
-                Box(Modifier.matchParentSize().nuvioBackdropSource(blurredPage).background(background)) {
-                    listOfNotNull(previous, shown).forEach { artwork ->
-                        key(artwork) {
-                            BlurredArtwork(
-                                artwork = artwork,
-                                background = background,
-                                alpha = { if (artwork === shown) fade.value else 1f },
-                            )
-                        }
-                    }
-                }
-            }
-        } else if (showsArtwork) {
+        if (showsArtwork) {
             Box(Modifier.matchParentSize().liquidGlassBlur(backdrop, ArtworkPageBlur))
         }
         CompositionLocalProvider(
@@ -191,32 +156,6 @@ internal fun ArtworkPage(
             ArtworkReadableTheme(enabled = showsArtwork, content = content)
         }
     }
-}
-
-/**
- * One artwork of an [ArtworkPage], blurred over the whole page. Its blur is kept while [alpha] changes: a
- * fade between two of these looks the same as the blur of that fade, which would be made anew every frame.
- */
-@Composable
-private fun BoxScope.BlurredArtwork(artwork: TonedArtwork, background: Color, alpha: () -> Float) {
-    val source = rememberNuvioBackdrop()
-    Box(
-        Modifier
-            .matchParentSize()
-            .hiddenBackdropSource(source)
-            .background(background)
-            .drawBehind { drawArtwork(artwork, 1f) },
-    )
-    Box(
-        Modifier
-            .matchParentSize()
-            .graphicsLayer {
-                this.alpha = alpha()
-                // A single picture, so it needs no layer of its own to be faded as one.
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }
-            .liquidGlassBlur(source, ArtworkPageBlur),
-    )
 }
 
 private const val SoftArtworkBlurDivisor = 9
@@ -419,7 +358,6 @@ internal fun Modifier.artworkPageCover(fallback: Color): Modifier {
     val page = LocalArtworkPage.current
     if (page == null || !page.showsArtwork || !page.backdrop.isReady) return appBackgroundCover(fallback)
     if (page.soft) return backdropSlice(page.backdrop)
-    if (page.blurred?.isReady == true) return backdropSlice(page.blurred)
     return backdropSlice(page.backdrop).liquidGlassBlur(page.backdrop, ArtworkPageBlur)
 }
 
