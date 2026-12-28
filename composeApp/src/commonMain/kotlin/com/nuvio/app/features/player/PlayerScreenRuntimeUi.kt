@@ -783,7 +783,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 { showUserRatingSheet = true }
             } else null,
             userRating = userRating,
-            onVideoSettingsClick = if (isIos || isAnimePlayback) {
+            onVideoSettingsClick = if (
+                isIos || isAnimePlayback || playerController?.playbackEngine == AndroidPlaybackEngine.ExoPlayer
+            ) {
                 {
                     showVideoSettingsModal = true
                     controlsVisible = true
@@ -1282,6 +1284,8 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         },
         onVideoSettingsModalDismissed = { showVideoSettingsModal = false },
         animeEnhancementStatus = steadySnapshot.animeEnhancement,
+        showAnimeEnhancements = isAnimePlayback,
+        showPictureBoost = playerController?.playbackEngine == AndroidPlaybackEngine.ExoPlayer,
         showSourcesPanel = showSourcesPanel,
         sourceStreamsState = sourceStreamsState,
         contentTitle = title,

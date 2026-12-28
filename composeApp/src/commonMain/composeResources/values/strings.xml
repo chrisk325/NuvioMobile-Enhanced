@@ -2763,6 +2763,10 @@
     <string name="cloud_library_provider_unavailable">Cloud library is not available for %1$s.</string>
     <!-- Player iOS video settings modal -->
     <string name="player_video_settings_title">Video</string>
+    <string name="player_picture_boost">Picture boost</string>
+    <string name="player_picture_boost_description">More contrast, color, sharpness and brightness. Higher is stronger.</string>
+    <string name="player_picture_boost_tunneling">Turn off tunneled playback in the playback settings to use this.</string>
+    <string name="player_picture_boost_unavailable">Picture boost isn’t available for this video</string>
     <string name="player_anime4k_title">Anime4K</string>
     <string name="player_anime4k_badge_upscale">%1$dp → %2$dp</string>
     <string name="player_anime4k_badge_sharpen">Sharpen</string>

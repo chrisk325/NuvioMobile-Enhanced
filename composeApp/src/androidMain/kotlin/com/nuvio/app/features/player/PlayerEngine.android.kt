@@ -423,6 +423,7 @@ private fun ExoPlayerSurface(
         MotionSmoothingTracker { fps -> mainHandler.post { motionSmoothingFps = fps } }
     }
     val exoVideoEffects = remember(playerSourceKey) { ExoVideoEffectsHolder() }
+    var pictureBoostBlocked by remember(playerSourceKey) { mutableStateOf(false) }
     val playbackDiagnostics = remember(playerSourceKey) { PlaybackDiagnostics() }
     var subtitleDelayMs by remember(playerSourceKey) { mutableStateOf(0) }
     var selectedExternalSubtitleMimeType by remember(playerSourceKey) { mutableStateOf<String?>(null) }
@@ -887,6 +888,15 @@ private fun ExoPlayerSurface(
             )
         }
 
+        // First, so the Anime4K shaders and in-between frames work on the boosted picture.
+        val pictureBoost = !playerSettings.tunnelingEnabled && !useYoutubeChunkedPlayback &&
+            !pictureBoostBlocked && liveAnimeSettings.androidPictureBoostLevel > 0
+        val pictureEffects = if (pictureBoost) {
+            listOf<Effect>(PictureBoostEffect { PlayerSettingsRepository.uiState.value.androidPictureBoostLevel }) + animeVideoEffects
+        } else {
+            animeVideoEffects
+        }
+
         InAppLogger.info(
             "ExoPlayer/Android",
             "Initializing ExoPlayer decoderPriority=${effectiveDecoderPriority.decoderPriorityName()} " +
@@ -895,7 +905,7 @@ private fun ExoPlayerSurface(
                 "animeUpscale=$animeUpscaleEnabled " +
                 "animeLineSharpen=$animeLineSharpenEnabled " +
                 "animeMotionSmoothing=$animeMotionSmoothingEnabled " +
-                "animeEffects=${animeVideoEffects.isNotEmpty()}",
+                "animeEffects=${animeVideoEffects.isNotEmpty()} pictureBoost=$pictureBoost",
         )
 
         // Audio focus is handled by PlayerAudioFocus, so a denied request (e.g. during a call)
@@ -931,7 +941,7 @@ private fun ExoPlayerSurface(
                 if (videoEffectsNeeded) {
                     val effectiveMode = when {
                         playerSettings.tunnelingEnabled -> "OVERLAY"
-                        animeVideoEffects.isNotEmpty() -> "VIDEO_EFFECT"
+                        pictureEffects.isNotEmpty() -> "VIDEO_EFFECT"
                         else -> playerSettings.libassRenderMode
                     }
                     if (effectiveMode != "OVERLAY") {
@@ -940,13 +950,14 @@ private fun ExoPlayerSurface(
                         }
                     }
                 }
-                val videoEffects = animeVideoEffects + assVideoEffects
+                val videoEffects = pictureEffects + assVideoEffects
                 if (videoEffects.isNotEmpty()) {
                     builtPlayer.setVideoEffects(videoEffects)
                 }
                 exoVideoEffects.update(
                     pipelineConfigured = videoEffects.isNotEmpty(),
-                    animeBuilt = animeVideoEffects.isNotEmpty(),
+                    pictureEffectsBuilt = pictureEffects.isNotEmpty(),
+                    pictureBoostBuilt = pictureBoost,
                     upscaleEnabled = animeUpscaleEnabled,
                     lineSharpenEnabled = animeLineSharpenEnabled,
                     motionSmoothingEnabled = animeMotionSmoothingEnabled,
@@ -965,12 +976,13 @@ private fun ExoPlayerSurface(
                 .setMediaSourceFactory(AudioDelayMediaSourceFactory(mediaSourceFactory, audioDelayUs::get))
                 .build()
                 .also { builtPlayer ->
-                    if (animeVideoEffects.isNotEmpty()) {
-                        builtPlayer.setVideoEffects(animeVideoEffects)
+                    if (pictureEffects.isNotEmpty()) {
+                        builtPlayer.setVideoEffects(pictureEffects)
                     }
                     exoVideoEffects.update(
-                        pipelineConfigured = animeVideoEffects.isNotEmpty(),
-                        animeBuilt = animeVideoEffects.isNotEmpty(),
+                        pipelineConfigured = pictureEffects.isNotEmpty(),
+                        pictureEffectsBuilt = pictureEffects.isNotEmpty(),
+                        pictureBoostBuilt = pictureBoost,
                         upscaleEnabled = animeUpscaleEnabled,
                         lineSharpenEnabled = animeLineSharpenEnabled,
                         motionSmoothingEnabled = animeMotionSmoothingEnabled,
@@ -1206,6 +1218,33 @@ private fun ExoPlayerSurface(
         return true
     }
 
+    fun showPictureBoostUnavailable() {
+        if (PlayerSettingsRepository.uiState.value.androidPictureBoostLevel == 0) return
+        Toast.makeText(
+            context,
+            runBlocking { getString(Res.string.player_picture_boost_unavailable) },
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    /** Plays this stream without the picture boost. True when that takes a rebuild of the player. */
+    fun dropPictureBoost(reason: String): Boolean {
+        if (pictureBoostBlocked || !exoVideoEffects.pictureBoostBuilt) return false
+        InAppLogger.warn("ExoPlayer/Android", "picture boost off for this stream: $reason; rebuilding the player")
+        showPictureBoostUnavailable()
+        preserveAudioSelectionForReload("pictureBoostRebuild")
+        val selectedSubtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
+        if (selectedSubtitle >= 0) {
+            pendingSubtitleTrackIndex.clear()
+            pendingSubtitleTrackIndex.add(selectedSubtitle)
+        }
+        fallbackStartPositionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+        latestOnError.value(null)
+        pictureBoostBlocked = true
+        animeRebuildGeneration += 1
+        return true
+    }
+
     // libass draws over a mapped Profile 5 stream instead of into its frames.
     var dolbyVisionP5Attached by remember(exoPlayer) { mutableStateOf(false) }
     val dolbyVisionP5Player = remember(exoPlayer) {
@@ -1220,6 +1259,7 @@ private fun ExoPlayerSurface(
                 otherFrameListener = aiostreamsAss ?: VideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, _, _ ->
                     exoPlayer.getAssHandlerCompat()?.videoFrameCallback?.invoke(presentationTimeUs, releaseTimeNs)
                 },
+                beforeAttach = { !dropPictureBoost("Dolby Vision Profile 5") },
                 onAttached = { dolbyVisionP5Attached = true },
                 onGiveUp = { reason ->
                     prepareDolbyVisionRebuild(reason)
@@ -1276,16 +1316,26 @@ private fun ExoPlayerSurface(
         liveSettings.androidAnimeUpscaleEnabled,
         liveSettings.androidAnimeLineSharpenEnabled,
         liveSettings.androidAnimeMotionSmoothingEnabled,
+        liveSettings.pictureBoostOn,
     ) {
         val upscale = animeContent && liveSettings.androidAnimeUpscaleEnabled
         val sharpen = animeContent && liveSettings.androidAnimeLineSharpenEnabled
         val motionSmoothing = animeContent && liveSettings.androidAnimeMotionSmoothingEnabled
         if (playerSettings.tunnelingEnabled) return@LaunchedEffect
-        if (exoVideoEffects.matches(upscale, sharpen, motionSmoothing)) return@LaunchedEffect
-        if (!exoVideoEffects.pipelineConfigured && !upscale && !sharpen && !motionSmoothing) {
+        val addPictureBoost = liveSettings.pictureBoostOn && !useYoutubeChunkedPlayback && !exoVideoEffects.pictureBoostBuilt
+        val pictureBoostUnavailable = pictureBoostBlocked || dolbyVisionP5Player?.isMapping == true ||
+            initializedVideoDecoderName?.let(::isDolbyVisionDecoder) == true
+        if (addPictureBoost && pictureBoostUnavailable) {
+            if (!pictureBoostBlocked) showPictureBoostUnavailable()
+            pictureBoostBlocked = true
+        }
+        val pictureBoost = addPictureBoost && !pictureBoostUnavailable
+        if (!pictureBoost && exoVideoEffects.matches(upscale, sharpen, motionSmoothing)) return@LaunchedEffect
+        if (!exoVideoEffects.pipelineConfigured && !upscale && !sharpen && !motionSmoothing && !pictureBoost) {
             exoVideoEffects.update(
                 pipelineConfigured = false,
-                animeBuilt = false,
+                pictureEffectsBuilt = false,
+                pictureBoostBuilt = false,
                 upscaleEnabled = false,
                 lineSharpenEnabled = false,
                 motionSmoothingEnabled = false,
@@ -1295,7 +1345,8 @@ private fun ExoPlayerSurface(
         delay(ANIME_EFFECTS_REBUILD_DEBOUNCE_MS)
         InAppLogger.info(
             "ExoPlayer/Android",
-            "anime effects changed, rebuilding player upscale=$upscale lineSharpen=$sharpen motionSmoothing=$motionSmoothing",
+            "video effects changed, rebuilding player upscale=$upscale lineSharpen=$sharpen " +
+                "motionSmoothing=$motionSmoothing pictureBoost=$pictureBoost",
         )
         preserveAudioSelectionForReload("animeEffectsRebuild")
         val selectedSubtitle = exoPlayer.currentTracks.selectedTextTrackOrdinal()
@@ -1303,7 +1354,7 @@ private fun ExoPlayerSurface(
             pendingSubtitleTrackIndex.clear()
             pendingSubtitleTrackIndex.add(selectedSubtitle)
         }
-        if (useLibass && (upscale || sharpen || motionSmoothing) && !videoEffectsNeeded &&
+        if (useLibass && (upscale || sharpen || motionSmoothing || pictureBoost) && !videoEffectsNeeded &&
             exoPlayer.currentTracks.hasSelectedAssWithoutDolbyVision()
         ) {
             videoEffectsNeeded = true
@@ -1376,6 +1427,14 @@ private fun ExoPlayerSurface(
                 if (liveEdgeRejoin?.tryRejoin(error, exoPlayer) == true) {
                     InAppLogger.warn("ExoPlayer/Android", "Live stream fell behind its window; rejoining the live edge")
                     latestOnError.value(null)
+                    return
+                }
+
+                if (
+                    (error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
+                        error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED) &&
+                    dropPictureBoost("frame processing error ${error.errorCodeName}")
+                ) {
                     return
                 }
 
@@ -1678,6 +1737,10 @@ private fun ExoPlayerSurface(
                     "ExoPlayer/Android",
                     "videoDecoder=$decoderName acceleration=${decoderName.decoderAccelerationHint()} initMs=$initializationDurationMs",
                 )
+                // Its frames come out in a form video effects show in wrong colors.
+                if (exoVideoEffects.pictureBoostBuilt && isDolbyVisionDecoder(decoderName)) {
+                    dropPictureBoost("decoder $decoderName")
+                }
                 dispatchExoPlayerSnapshot()
             }
 
@@ -4029,12 +4092,14 @@ private data class AnimeToggles(
     val androidAnimeUpscaleEnabled: Boolean,
     val androidAnimeLineSharpenEnabled: Boolean,
     val androidAnimeMotionSmoothingEnabled: Boolean,
+    val pictureBoostOn: Boolean,
 )
 
 private fun PlayerSettingsUiState.animeToggles() = AnimeToggles(
     androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
     androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
     androidAnimeMotionSmoothingEnabled = androidAnimeMotionSmoothingEnabled,
+    pictureBoostOn = androidPictureBoostLevel > 0,
 )
 
 @Composable
@@ -4049,12 +4114,23 @@ private fun rememberAnimeToggles(): androidx.compose.runtime.State<AnimeToggles>
 
 private const val ANIME_EFFECTS_REBUILD_DEBOUNCE_MS = 700L
 
+private fun isDolbyVisionDecoder(decoderName: String): Boolean = runCatching {
+    android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).codecInfos.any { info ->
+        !info.isEncoder && info.name == decoderName &&
+            info.supportedTypes.any { it.equals(MimeTypes.VIDEO_DOLBY_VISION, ignoreCase = true) }
+    }
+}.getOrDefault(false)
+
 private class ExoVideoEffectsHolder {
     @Volatile
     var pipelineConfigured = false
         private set
     @Volatile
-    var animeBuilt = false
+    var pictureEffectsBuilt = false
+        private set
+    /** The player was built with the picture boost, whose level then changes without a rebuild. */
+    @Volatile
+    var pictureBoostBuilt = false
         private set
     @Volatile
     private var upscaleEnabled = false
@@ -4065,13 +4141,15 @@ private class ExoVideoEffectsHolder {
 
     fun update(
         pipelineConfigured: Boolean,
-        animeBuilt: Boolean,
+        pictureEffectsBuilt: Boolean,
+        pictureBoostBuilt: Boolean,
         upscaleEnabled: Boolean,
         lineSharpenEnabled: Boolean,
         motionSmoothingEnabled: Boolean,
     ) {
         this.pipelineConfigured = pipelineConfigured
-        this.animeBuilt = animeBuilt
+        this.pictureEffectsBuilt = pictureEffectsBuilt
+        this.pictureBoostBuilt = pictureBoostBuilt
         this.upscaleEnabled = upscaleEnabled
         this.lineSharpenEnabled = lineSharpenEnabled
         this.motionSmoothingEnabled = motionSmoothingEnabled
@@ -4083,7 +4161,7 @@ private class ExoVideoEffectsHolder {
             this.motionSmoothingEnabled == motionSmoothingEnabled
 
     fun libassRenderMode(configuredMode: String): String =
-        if (animeBuilt) "VIDEO_EFFECT" else configuredMode
+        if (pictureEffectsBuilt) "VIDEO_EFFECT" else configuredMode
 }
 
 private fun androidx.media3.common.Tracks.hasSelectedAssWithoutDolbyVision(): Boolean {
