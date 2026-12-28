@@ -749,6 +749,7 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadAndroidAnimeUpscaleEnabled()?.let { put("android_anime_upscale_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAndroidAnimeLineSharpenEnabled()?.let { put("android_anime_line_sharpen_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAndroidAnimeMotionSmoothingEnabled()?.let { put("android_anime_motion_smoothing_enabled", encodeSyncBoolean(it)) }
+        PlayerSettingsStorage.loadAndroidPictureBoostLevel()?.let { put("android_picture_boost_level", encodeSyncInt(it)) }
         PlayerSettingsStorage.loadDecoderPriority()?.let { put("decoder_priority", encodeSyncInt(it)) }
         PlayerSettingsStorage.loadMapDV7ToHevc()?.let { put("map_d_v7_to_hevc", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadDolbyVisionSettings()?.let { put("dolby_vision_settings", encodeSyncString(it)) }
@@ -909,6 +910,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncBoolean("android_anime_upscale_enabled")?.let { PlayerSettingsStorage.saveAndroidAnimeUpscaleEnabled(it) }
         payload.decodeSyncBoolean("android_anime_line_sharpen_enabled")?.let { PlayerSettingsStorage.saveAndroidAnimeLineSharpenEnabled(it) }
         payload.decodeSyncBoolean("android_anime_motion_smoothing_enabled")?.let { PlayerSettingsStorage.saveAndroidAnimeMotionSmoothingEnabled(it) }
+        payload.decodeSyncInt("android_picture_boost_level")?.let { PlayerSettingsStorage.saveAndroidPictureBoostLevel(it) }
         payload.decodeSyncInt("decoder_priority")?.let { PlayerSettingsStorage.saveDecoderPriority(it) }
         payload.decodeSyncBoolean("map_d_v7_to_hevc")?.let { PlayerSettingsStorage.saveMapDV7ToHevc(it) }
         payload.decodeSyncString("dolby_vision_settings")?.let { PlayerSettingsStorage.saveDolbyVisionSettings(it) }

@@ -52,6 +52,8 @@ internal class DolbyVisionP5Player(
     private val playerView: () -> PlayerView?,
     /** Who else needs the frame times: a player takes only one listener. */
     private val otherFrameListener: VideoFrameMetadataListener,
+    /** Called before the renderer takes the decoder's output; false when the player gets rebuilt instead. */
+    private val beforeAttach: () -> Boolean,
     private val onAttached: () -> Unit,
     /** The mapping must go: rebuild the player. */
     private val onGiveUp: (reason: String) -> Unit,
@@ -106,6 +108,7 @@ internal class DolbyVisionP5Player(
             }
             return
         }
+        if (!beforeAttach()) return
         val renderer = DolbyVisionP5SurfaceRenderer(session)
         if (!renderer.start()) {
             renderer.release()

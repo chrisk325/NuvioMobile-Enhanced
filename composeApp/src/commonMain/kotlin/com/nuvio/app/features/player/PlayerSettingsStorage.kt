@@ -119,6 +119,8 @@ internal expect object PlayerSettingsStorage {
     fun loadAndroidAnimeUpscaleEnabled(): Boolean?
     fun loadAndroidAnimeLineSharpenEnabled(): Boolean?
     fun loadAndroidAnimeMotionSmoothingEnabled(): Boolean?
+    fun loadAndroidPictureBoostLevel(): Int?
+    fun saveAndroidPictureBoostLevel(level: Int)
     fun loadAndroidExoChaptersEnabled(): Boolean?
     fun loadChapterTitleEnabled(): Boolean?
     fun saveAndroidLibmpvYuv420pEnabled(enabled: Boolean)

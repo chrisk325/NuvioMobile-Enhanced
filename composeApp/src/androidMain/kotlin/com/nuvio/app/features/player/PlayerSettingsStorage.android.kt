@@ -74,6 +74,7 @@ actual object PlayerSettingsStorage {
     private const val androidAnimeUpscaleEnabledKey = "android_anime_upscale_enabled"
     private const val androidAnimeLineSharpenEnabledKey = "android_anime_line_sharpen_enabled"
     private const val androidAnimeMotionSmoothingEnabledKey = "android_anime_motion_smoothing_enabled"
+    private const val androidPictureBoostLevelKey = "android_picture_boost_level"
     private const val androidPlaybackEngineKey = "android_playback_engine"
     private const val chapterTitleEnabledKey = "chapter_title_enabled"
     private const val rememberAudioDelayPerDeviceKey = "remember_audio_delay_per_device"
@@ -1076,6 +1077,23 @@ actual object PlayerSettingsStorage {
                 null
             }
         }
+
+    actual fun loadAndroidPictureBoostLevel(): Int? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(androidPictureBoostLevelKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getInt(key, 0)
+            } else {
+                null
+            }
+        }
+
+    actual fun saveAndroidPictureBoostLevel(level: Int) {
+        preferences
+            ?.edit()
+            ?.putInt(ProfileScopedKey.of(androidPictureBoostLevelKey), level)
+            ?.apply()
+    }
 
     actual fun loadAndroidExoChaptersEnabled(): Boolean? =
         preferences?.let { sharedPreferences ->

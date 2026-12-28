@@ -83,6 +83,8 @@ data class PlayerSettingsUiState(
     val androidAnimeUpscaleEnabled: Boolean = false,
     val androidAnimeLineSharpenEnabled: Boolean = false,
     val androidAnimeMotionSmoothingEnabled: Boolean = false,
+    /** How strongly ExoPlayer enhances the picture: one of [PICTURE_BOOST_LEVELS], 0 being off. */
+    val androidPictureBoostLevel: Int = 0,
     val androidExoChaptersEnabled: Boolean = false,
     val chapterTitleEnabled: Boolean = true,
     val rememberAudioDelayPerDevice: Boolean = true,
@@ -242,6 +244,7 @@ object PlayerSettingsRepository {
     private var androidAnimeUpscaleEnabled = false
     private var androidAnimeLineSharpenEnabled = false
     private var androidAnimeMotionSmoothingEnabled = false
+    private var androidPictureBoostLevel = 0
     private var androidExoChaptersEnabled = false
     private var chapterTitleEnabled = true
     private var rememberAudioDelayPerDevice = true
@@ -380,6 +383,7 @@ object PlayerSettingsRepository {
         androidAnimeUpscaleEnabled = false
         androidAnimeLineSharpenEnabled = false
         androidAnimeMotionSmoothingEnabled = false
+        androidPictureBoostLevel = 0
         androidExoChaptersEnabled = false
         chapterTitleEnabled = true
         rememberAudioDelayPerDevice = true
@@ -556,6 +560,7 @@ object PlayerSettingsRepository {
         androidAnimeUpscaleEnabled = PlayerSettingsStorage.loadAndroidAnimeUpscaleEnabled() ?: false
         androidAnimeLineSharpenEnabled = PlayerSettingsStorage.loadAndroidAnimeLineSharpenEnabled() ?: false
         androidAnimeMotionSmoothingEnabled = PlayerSettingsStorage.loadAndroidAnimeMotionSmoothingEnabled() ?: false
+        androidPictureBoostLevel = PlayerSettingsStorage.loadAndroidPictureBoostLevel()?.takeIf { it in PICTURE_BOOST_LEVELS } ?: 0
         androidExoChaptersEnabled = PlayerSettingsStorage.loadAndroidExoChaptersEnabled() ?: false
         chapterTitleEnabled = PlayerSettingsStorage.loadChapterTitleEnabled() ?: true
         rememberAudioDelayPerDevice = PlayerSettingsStorage.loadRememberAudioDelayPerDevice() ?: true
@@ -1095,6 +1100,14 @@ object PlayerSettingsRepository {
         androidAnimeMotionSmoothingEnabled = enabled
         publish()
         PlayerSettingsStorage.saveAndroidAnimeMotionSmoothingEnabled(enabled)
+    }
+
+    fun setAndroidPictureBoostLevel(level: Int) {
+        ensureLoaded()
+        if (level !in PICTURE_BOOST_LEVELS || androidPictureBoostLevel == level) return
+        androidPictureBoostLevel = level
+        publish()
+        PlayerSettingsStorage.saveAndroidPictureBoostLevel(level)
     }
 
     fun setAndroidExoChaptersEnabled(enabled: Boolean) {
@@ -1841,6 +1854,7 @@ object PlayerSettingsRepository {
             androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
             androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
             androidAnimeMotionSmoothingEnabled = androidAnimeMotionSmoothingEnabled,
+            androidPictureBoostLevel = androidPictureBoostLevel,
             androidExoChaptersEnabled = androidExoChaptersEnabled,
             chapterTitleEnabled = chapterTitleEnabled,
             rememberAudioDelayPerDevice = rememberAudioDelayPerDevice,

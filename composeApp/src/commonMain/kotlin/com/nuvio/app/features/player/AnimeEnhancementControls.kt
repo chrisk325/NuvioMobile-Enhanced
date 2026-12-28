@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.verticalGlideScroll
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
+import nuvio.composeapp.generated.resources.player_action_video_settings
 import nuvio.composeapp.generated.resources.player_anime4k_badge_motion_smoothing
 import nuvio.composeapp.generated.resources.player_anime4k_badge_sharpen
 import nuvio.composeapp.generated.resources.player_anime4k_badge_upscale
@@ -87,6 +88,10 @@ internal fun AnimeEnhancementPanel(
     status: AnimeEnhancementStatus?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The playing title is anime, so the Anime4K switches apply. */
+    showAnimeEnhancements: Boolean = true,
+    /** ExoPlayer is playing, so the picture boost applies. */
+    showPictureBoost: Boolean = false,
 ) {
     PlayerSidePanel(
         visible = visible,
@@ -99,7 +104,9 @@ internal fun AnimeEnhancementPanel(
                 .padding(24.dp),
         ) {
             PlayerPanelHeader(
-                title = stringResource(Res.string.player_anime4k_title),
+                title = stringResource(
+                    if (showAnimeEnhancements) Res.string.player_anime4k_title else Res.string.player_action_video_settings,
+                ),
             ) {
                 PlayerDialogButton(
                     label = stringResource(Res.string.action_close),
@@ -109,18 +116,20 @@ internal fun AnimeEnhancementPanel(
 
             Spacer(Modifier.height(8.dp))
 
-            val enabled = settings.androidAnimeUpscaleEnabled ||
-                settings.androidAnimeLineSharpenEnabled ||
-                settings.androidAnimeMotionSmoothingEnabled
-            Text(
-                text = when {
-                    status != null -> stringResource(Res.string.player_anime4k_status_active, animeEnhancementSummary(status))
-                    enabled -> stringResource(Res.string.player_anime4k_status_inactive)
-                    else -> stringResource(Res.string.player_anime4k_status_off)
-                },
-                color = if (status != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-            )
+            if (showAnimeEnhancements) {
+                val enabled = settings.androidAnimeUpscaleEnabled ||
+                    settings.androidAnimeLineSharpenEnabled ||
+                    settings.androidAnimeMotionSmoothingEnabled
+                Text(
+                    text = when {
+                        status != null -> stringResource(Res.string.player_anime4k_status_active, animeEnhancementSummary(status))
+                        enabled -> stringResource(Res.string.player_anime4k_status_inactive)
+                        else -> stringResource(Res.string.player_anime4k_status_off)
+                    },
+                    color = if (status != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -130,24 +139,33 @@ internal fun AnimeEnhancementPanel(
                     .verticalGlideScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                AnimeEnhancementToggleRow(
-                    title = stringResource(Res.string.settings_playback_anime_upscale),
-                    description = stringResource(Res.string.settings_playback_anime_upscale_description),
-                    checked = settings.androidAnimeUpscaleEnabled,
-                    onCheckedChange = PlayerSettingsRepository::setAndroidAnimeUpscaleEnabled,
-                )
-                AnimeEnhancementToggleRow(
-                    title = stringResource(Res.string.settings_playback_anime_line_sharpen),
-                    description = stringResource(Res.string.settings_playback_anime_line_sharpen_description),
-                    checked = settings.androidAnimeLineSharpenEnabled,
-                    onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
-                )
-                AnimeEnhancementToggleRow(
-                    title = stringResource(Res.string.settings_playback_anime_motion_smoothing),
-                    description = stringResource(Res.string.settings_playback_anime_motion_smoothing_description),
-                    checked = settings.androidAnimeMotionSmoothingEnabled,
-                    onCheckedChange = PlayerSettingsRepository::setAndroidAnimeMotionSmoothingEnabled,
-                )
+                if (showPictureBoost) {
+                    PictureBoostSwitcher(
+                        level = settings.androidPictureBoostLevel,
+                        tunnelingEnabled = settings.tunnelingEnabled,
+                        onLevelSelected = PlayerSettingsRepository::setAndroidPictureBoostLevel,
+                    )
+                }
+                if (showAnimeEnhancements) {
+                    AnimeEnhancementToggleRow(
+                        title = stringResource(Res.string.settings_playback_anime_upscale),
+                        description = stringResource(Res.string.settings_playback_anime_upscale_description),
+                        checked = settings.androidAnimeUpscaleEnabled,
+                        onCheckedChange = PlayerSettingsRepository::setAndroidAnimeUpscaleEnabled,
+                    )
+                    AnimeEnhancementToggleRow(
+                        title = stringResource(Res.string.settings_playback_anime_line_sharpen),
+                        description = stringResource(Res.string.settings_playback_anime_line_sharpen_description),
+                        checked = settings.androidAnimeLineSharpenEnabled,
+                        onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
+                    )
+                    AnimeEnhancementToggleRow(
+                        title = stringResource(Res.string.settings_playback_anime_motion_smoothing),
+                        description = stringResource(Res.string.settings_playback_anime_motion_smoothing_description),
+                        checked = settings.androidAnimeMotionSmoothingEnabled,
+                        onCheckedChange = PlayerSettingsRepository::setAndroidAnimeMotionSmoothingEnabled,
+                    )
+                }
             }
         }
     }
