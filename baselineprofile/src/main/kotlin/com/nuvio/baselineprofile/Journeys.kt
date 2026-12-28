@@ -344,26 +344,56 @@ private fun MacrobenchmarkScope.mainList(): UiObject2? = try {
     null
 }
 
-/** Taps the first poster of the [rowIndex]-th horizontal row on screen and waits for the page. */
+/** Taps the first poster of the [rowIndex]-th horizontal row on screen and waits for its details page. */
 internal fun MacrobenchmarkScope.openFirstPoster(rowIndex: Int): Boolean {
-    val rows = awaitHorizontalRows()
+    awaitHorizontalRows()
+    val rows = clearHorizontalRows().ifEmpty {
+        // The first row starts beneath the bottom bar, where a tap would land on one of its tabs.
+        dragPageUp()
+        clearHorizontalRows()
+    }
     if (rows.isEmpty()) {
-        Log.w(Journeys.LOG_TAG, "openFirstPoster: no poster rows on screen")
+        Log.w(Journeys.LOG_TAG, "openFirstPoster: no poster rows clear of the bottom bar")
+        captureDiagnostics("poster-rows")
         return false
     }
-    val row = rows[rowIndex % rows.size]
-    return try {
-        val poster = row.findObject(By.clickable(true)) ?: run {
+    try {
+        val poster = rows[rowIndex % rows.size].findObject(By.clickable(true)) ?: run {
             Log.w(Journeys.LOG_TAG, "openFirstPoster: row has no clickable poster")
             return false
         }
         poster.click()
-        device.waitForIdle()
-        device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) != null
     } catch (_: StaleObjectException) {
-        false
+        return false
     }
+    // A details page has no bottom bar.
+    if (device.wait(Until.gone(By.desc(Journeys.HOME_TAB_LABEL)), Journeys.UI_TIMEOUT_MS) != true) {
+        Log.w(Journeys.LOG_TAG, "openFirstPoster: still on home")
+        captureDiagnostics("details")
+        return false
+    }
+    device.waitForIdle()
+    SystemClock.sleep(DETAILS_LOAD_MS)
+    return awaitMainList() != null
 }
+
+/** The rows whose middle is neither beneath the bottom bar nor beneath the status bar. */
+private fun MacrobenchmarkScope.clearHorizontalRows(): List<UiObject2> = try {
+    val clear = (device.displayHeight * 0.15f).toInt()..(device.displayHeight * 0.75f).toInt()
+    horizontalRows().filter { it.visibleBounds.centerY() in clear }
+} catch (_: StaleObjectException) {
+    emptyList()
+}
+
+/** Slowly enough that the page stays about where the finger leaves it. */
+private fun MacrobenchmarkScope.dragPageUp() {
+    val x = device.displayWidth / 2
+    device.swipe(x, (device.displayHeight * 0.7f).toInt(), x, (device.displayHeight * 0.3f).toInt(), DRAG_STEPS)
+    device.waitForIdle()
+}
+
+private const val DRAG_STEPS = 200
+private const val DETAILS_LOAD_MS = 2_500L
 
 /** Opens the first home row's "View All" catalog grid, if the row has one. */
 internal fun MacrobenchmarkScope.openFirstCatalogGrid(): Boolean {
