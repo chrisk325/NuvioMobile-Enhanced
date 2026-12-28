@@ -21,6 +21,7 @@ actual object ThemeSettingsStorage {
     private const val liquidGlassNativeTabBarEnabledKey = "liquid_glass_native_tab_bar_enabled"
     private const val dynamicArtworkBackgroundEnabledKey = "dynamic_artwork_background_enabled"
     private const val showCatalogAccentEnabledKey = "show_catalog_accent_enabled"
+    private const val cardScrollStyleKey = "card_scroll_style"
     private const val scrollHapticsEnabledKey = "enhanced_local_scroll_haptics_enabled"
     private const val scrollHapticsDisabledPagesKey = "enhanced_local_scroll_haptics_disabled_pages"
     private const val tabBarBehaviorKey = "tab_bar_behavior"
@@ -182,6 +183,12 @@ actual object ThemeSettingsStorage {
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(showCatalogAccentEnabledKey), enabled)
             ?.apply()
+    }
+
+    actual fun loadCardScrollStyle(): String? = loadRawString(cardScrollStyleKey)
+
+    actual fun saveCardScrollStyle(styleKey: String) {
+        saveRawString(cardScrollStyleKey, styleKey)
     }
 
     // Device-wide: haptics are a property of the phone in hand, not of the profile.

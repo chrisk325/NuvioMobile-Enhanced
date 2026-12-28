@@ -1,7 +1,11 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.ui.CardRowItem
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.cardRowMotion
+import com.nuvio.app.core.ui.rememberCardRowMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -26,7 +30,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -219,22 +224,31 @@ private fun InsightTray(
         TrayText(stringResource(Res.string.player_tray_no_cast))
         return
     }
+    val rowState = rememberLazyListState()
+    val motion = rememberCardRowMotion(rowState)
     GlideLazyRow(
+        modifier = Modifier.cardRowMotion(motion),
+        state = rowState,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(top = 6.dp),
     ) {
-        items(content.cast, key = { it.tmdbId?.let { id -> "tmdb:$id" } ?: "name:${it.name}" }) { member ->
-            Column(
-                Modifier
-                    .width(76.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onPerson(member) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                TrayPhoto(member.photo, member.name, Modifier.size(48.dp).clip(CircleShape))
-                Spacer(Modifier.height(3.dp))
-                TrayText(member.name, small = true)
-                member.role?.takeIf { it.isNotBlank() }?.let { TrayText(it, small = true, muted = true) }
+        itemsIndexed(
+            content.cast,
+            key = { _, member -> member.tmdbId?.let { id -> "tmdb:$id" } ?: "name:${member.name}" },
+        ) { index, member ->
+            CardRowItem(motion, index) {
+                Column(
+                    Modifier
+                        .width(76.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onPerson(member) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    TrayPhoto(member.photo, member.name, Modifier.size(48.dp).clip(CircleShape))
+                    Spacer(Modifier.height(3.dp))
+                    TrayText(member.name, small = true)
+                    member.role?.takeIf { it.isNotBlank() }?.let { TrayText(it, small = true, muted = true) }
+                }
             }
         }
     }
@@ -247,37 +261,45 @@ private fun HistoryTray(content: CinematicTrayContent) {
         TrayText(stringResource(Res.string.player_tray_empty))
         return
     }
-    GlideLazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(content.continueWatching, key = { it.videoId }) { entry ->
-            Column(
-                Modifier
-                    .width(132.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { open(entry) },
-            ) {
-                Box(Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(8.dp))) {
-                    TrayPhoto(
-                        entry.episodeThumbnail ?: entry.landscapePoster ?: entry.background ?: entry.poster,
-                        entry.title,
-                        Modifier.fillMaxSize(),
-                        person = false,
-                    )
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth(entry.progressFraction.coerceIn(0f, 1f))
-                            .height(3.dp)
-                            .background(Color.White),
-                    )
+    val rowState = rememberLazyListState()
+    val motion = rememberCardRowMotion(rowState)
+    GlideLazyRow(
+        modifier = Modifier.cardRowMotion(motion),
+        state = rowState,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        itemsIndexed(content.continueWatching, key = { _, entry -> entry.videoId }) { index, entry ->
+            CardRowItem(motion, index) {
+                Column(
+                    Modifier
+                        .width(132.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { open(entry) },
+                ) {
+                    Box(Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(8.dp))) {
+                        TrayPhoto(
+                            entry.episodeThumbnail ?: entry.landscapePoster ?: entry.background ?: entry.poster,
+                            entry.title,
+                            Modifier.fillMaxSize(),
+                            person = false,
+                        )
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth(entry.progressFraction.coerceIn(0f, 1f))
+                                .height(3.dp)
+                                .background(Color.White),
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    TrayText(entry.title, small = true)
+                    val episode = if (entry.seasonNumber != null && entry.episodeNumber != null) {
+                        "S${entry.seasonNumber} E${entry.episodeNumber}  ·  "
+                    } else {
+                        ""
+                    }
+                    TrayText(episode + formatPlaybackTime(entry.lastPositionMs), small = true, muted = true)
                 }
-                Spacer(Modifier.height(3.dp))
-                TrayText(entry.title, small = true)
-                val episode = if (entry.seasonNumber != null && entry.episodeNumber != null) {
-                    "S${entry.seasonNumber} E${entry.episodeNumber}  ·  "
-                } else {
-                    ""
-                }
-                TrayText(episode + formatPlaybackTime(entry.lastPositionMs), small = true, muted = true)
             }
         }
     }
@@ -295,6 +317,7 @@ private fun TrayPhoto(url: String?, name: String, modifier: Modifier, person: Bo
         if (!url.isNullOrBlank()) {
             AsyncImage(model = url, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
+        CardRowSheen()
     }
 }
 

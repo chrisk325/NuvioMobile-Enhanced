@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -863,6 +864,7 @@ private fun ContinueWatchingCard(
                 contentScale = ContentScale.Crop,
             )
         }
+        CardRowSheen()
         if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
         Column(
             modifier = Modifier
@@ -1194,6 +1196,7 @@ private fun ContinueWatchingPosterCard(
                     contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
                 )
             }
+            CardRowSheen()
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
             if (item.showsReleaseBadge()) {
                 Box(
@@ -1306,6 +1309,7 @@ private fun ArtworkPanel(
                 contentScale = contentScale,
             )
         }
+        CardRowSheen()
     }
 }
 

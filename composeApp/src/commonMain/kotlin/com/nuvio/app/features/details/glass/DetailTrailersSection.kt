@@ -51,15 +51,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.CardRowItem
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.LocalNuvioSheetBackdrop
 import com.nuvio.app.core.ui.Menu
 import com.nuvio.app.core.ui.MenuItem
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
+import com.nuvio.app.core.ui.cardRowMotion
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.rememberCardRowMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.releaseGlideOnTouch
@@ -119,30 +123,35 @@ internal fun DetailTrailersSection(
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val sizing = trailerSectionSizing(maxWidth.value, userCornerRadius)
             val glide = rememberRowGlideFlingBehavior()
+            val rowState = rememberLookAheadRowState()
+            val motion = rememberCardRowMotion(rowState)
             LazyRow(
                 flingBehavior = glide,
-                state = rememberLookAheadRowState(),
+                state = rowState,
                 modifier = Modifier
                     .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                     .detailRowFade(horizontalScrollPadding)
                     .fillMaxWidth()
-                    .releaseGlideOnTouch(glide),
+                    .releaseGlideOnTouch(glide)
+                    .cardRowMotion(motion),
                 contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                 horizontalArrangement = Arrangement.spacedBy(sizing.cardSpacing),
             ) {
                 itemsIndexed(
                     items = selectedTrailers,
                     key = { index, trailer -> "${trailer.type}-${trailer.id}-${trailer.seasonNumber ?: 0}#$index" },
-                ) { _, trailer ->
-                    TrailerCard(
-                        trailer = trailer,
-                        fallbackThumbnail = fallbackThumbnail,
-                        cardWidth = sizing.cardWidth,
-                        cornerRadius = sizing.cardRadius,
-                        titleFontSize = sizing.titleFontSize,
-                        metaFontSize = sizing.metaFontSize,
-                        onClick = { onTrailerClick(trailer) },
-                    )
+                ) { index, trailer ->
+                    CardRowItem(motion, index) {
+                        TrailerCard(
+                            trailer = trailer,
+                            fallbackThumbnail = fallbackThumbnail,
+                            cardWidth = sizing.cardWidth,
+                            cornerRadius = sizing.cardRadius,
+                            titleFontSize = sizing.titleFontSize,
+                            metaFontSize = sizing.metaFontSize,
+                            onClick = { onTrailerClick(trailer) },
+                        )
+                    }
                 }
             }
         }
@@ -342,6 +351,7 @@ private fun TrailerCard(
                         .matchParentSize()
                         .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.12f))
                 )
+                CardRowSheen()
             }
             Box(
                 modifier = Modifier

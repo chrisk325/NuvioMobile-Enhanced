@@ -58,6 +58,8 @@ import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.supportsPosterNavigationMotion
+import nuvio.composeapp.generated.resources.settings_card_scroll
+import nuvio.composeapp.generated.resources.settings_card_scroll_description
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_description
 import nuvio.composeapp.generated.resources.settings_layout_section_feel
@@ -454,6 +456,14 @@ internal fun settingsSearchEntries(
         key = "catalog-accent",
         title = stringResource(Res.string.settings_appearance_catalog_accent),
         description = stringResource(Res.string.settings_appearance_catalog_accent_description),
+        pageLabel = layoutPage,
+        section = stringResource(Res.string.settings_appearance_section_home),
+    )
+    addRow(
+        page = SettingsPage.Layout,
+        key = "card-scroll-animation",
+        title = stringResource(Res.string.settings_card_scroll),
+        description = stringResource(Res.string.settings_card_scroll_description),
         pageLabel = layoutPage,
         section = stringResource(Res.string.settings_appearance_section_home),
     )

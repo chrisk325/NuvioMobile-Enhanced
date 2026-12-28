@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player.skip
 
+import com.nuvio.app.core.ui.CardRowItem
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
@@ -17,13 +19,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,7 +63,9 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.details_more_like_this
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.core.ui.cardRowMotion
 import com.nuvio.app.core.ui.glass.ambientLiquidGlass
+import com.nuvio.app.core.ui.rememberCardRowMotion
 
 @Composable
 fun MovieRecommendationCard(
@@ -158,36 +164,50 @@ fun MovieRecommendationCard(
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
+            val rowState = rememberLazyListState()
+            val motion = rememberCardRowMotion(rowState)
             GlideLazyRow(
+                modifier = Modifier.cardRowMotion(motion),
+                state = rowState,
                 contentPadding = PaddingValues(horizontal = 9.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(recommendations, key = { "${it.type}:${it.id}" }) { preview ->
+                itemsIndexed(
+                    recommendations,
+                    key = { _, preview -> "${preview.type}:${preview.id}" },
+                ) { index, preview ->
                     val shown = preview.withAddonArtwork(aioArtwork[preview.addonArtworkKey()], preserveCustomPoster)
-                    Column(
-                        modifier = Modifier
-                            .width(72.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .clickable(enabled = visible) { onOpen(preview) },
-                    ) {
-                        AsyncImage(
-                            model = shown.poster ?: shown.banner,
-                            contentDescription = preview.name,
+                    CardRowItem(motion, index) {
+                        Column(
                             modifier = Modifier
-                                .size(width = 72.dp, height = 108.dp)
+                                .width(72.dp)
                                 .clip(RoundedCornerShape(9.dp))
-                                .background(Color.White.copy(alpha = 0.08f)),
-                            contentScale = ContentScale.Crop,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = preview.name,
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium,
-                        )
+                                .clickable(enabled = visible) { onOpen(preview) },
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 72.dp, height = 108.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(Color.White.copy(alpha = 0.08f)),
+                            ) {
+                                AsyncImage(
+                                    model = shown.poster ?: shown.banner,
+                                    contentDescription = preview.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                CardRowSheen()
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = preview.name,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
             }

@@ -38,7 +38,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -94,15 +95,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
+import com.nuvio.app.core.ui.CardRowItem
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.LocalNuvioProfileAvatarInset
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.cardRowMotion
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvioOverlayGlass
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.rememberCardRowMotion
 import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.details.HeroTrailerAudioState
 import com.nuvio.app.features.details.HeroTrailerSurface
@@ -843,12 +848,16 @@ private fun ShortsPeoplePanel(
                 color = Color.White.copy(alpha = 0.6f),
                 modifier = Modifier.padding(horizontal = 14.dp),
             )
+            val rowState = rememberLazyListState()
+            val motion = rememberCardRowMotion(rowState)
             GlideLazyRow(
+                modifier = Modifier.cardRowMotion(motion),
+                state = rowState,
                 contentPadding = PaddingValues(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(cast) { person ->
-                    CastMember(person)
+                itemsIndexed(cast) { index, person ->
+                    CardRowItem(motion, index) { CastMember(person) }
                 }
             }
         }
@@ -900,6 +909,7 @@ private fun PersonAvatar(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        CardRowSheen()
     }
 }
 

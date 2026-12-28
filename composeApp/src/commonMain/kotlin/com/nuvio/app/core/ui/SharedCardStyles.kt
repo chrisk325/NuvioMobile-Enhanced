@@ -10,6 +10,7 @@ import com.nuvio.app.features.settings.ThemeSettingsRepository
 internal val LocalPosterCardStyleState = staticCompositionLocalOf<State<PosterCardStyleUiState>?> { null }
 internal val LocalCardDepthStyleState = staticCompositionLocalOf<State<CardDepthStyleUiState>?> { null }
 internal val LocalShowCatalogAccentState = staticCompositionLocalOf<State<Boolean>?> { null }
+internal val LocalCardScrollStyleState = staticCompositionLocalOf<State<CardScrollStyle>?> { null }
 
 @Composable
 internal fun SharedCardStylesProvider(content: @Composable () -> Unit) {
@@ -18,10 +19,12 @@ internal fun SharedCardStylesProvider(content: @Composable () -> Unit) {
     val posterCardStyle = PosterCardStyleRepository.uiState.collectAsState()
     val cardDepthStyle = CardDepthStyleRepository.uiState.collectAsState()
     val showCatalogAccent = ThemeSettingsRepository.showCatalogAccentEnabled.collectAsState()
+    val cardScrollStyle = ThemeSettingsRepository.cardScrollStyle.collectAsState()
     CompositionLocalProvider(
         LocalPosterCardStyleState provides posterCardStyle,
         LocalCardDepthStyleState provides cardDepthStyle,
         LocalShowCatalogAccentState provides showCatalogAccent,
+        LocalCardScrollStyleState provides cardScrollStyle,
         content = content,
     )
 }
@@ -31,4 +34,11 @@ internal fun rememberShowCatalogAccentEnabled(): Boolean {
     val shared = LocalShowCatalogAccentState.current
     if (shared != null) return shared.value
     return ThemeSettingsRepository.showCatalogAccentEnabled.collectAsState().value
+}
+
+@Composable
+internal fun rememberCardScrollStyle(): CardScrollStyle {
+    val shared = LocalCardScrollStyleState.current
+    if (shared != null) return shared.value
+    return ThemeSettingsRepository.cardScrollStyle.collectAsState().value
 }

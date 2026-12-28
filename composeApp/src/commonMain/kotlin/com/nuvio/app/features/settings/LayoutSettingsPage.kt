@@ -1,6 +1,8 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -16,6 +18,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.CardScrollStyle
+import com.nuvio.app.core.ui.DialogOption
+import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.LocalNuvioTabletNavLayout
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
@@ -24,6 +29,8 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.cd_selected
+import nuvio.composeapp.generated.resources.settings_card_scroll
+import nuvio.composeapp.generated.resources.settings_card_scroll_description
 import nuvio.composeapp.generated.resources.settings_layout_cinema_layout
 import nuvio.composeapp.generated.resources.settings_layout_cinema_layout_description
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
@@ -93,6 +100,8 @@ internal fun LazyListScope.layoutSettingsContent(
 ) {
     item {
         val dynamicArtworkBackgroundEnabled by ThemeSettingsRepository.dynamicArtworkBackgroundEnabled.collectAsStateWithLifecycle()
+        val cardScrollStyle by ThemeSettingsRepository.cardScrollStyle.collectAsStateWithLifecycle()
+        var showCardScrollDialog by remember { mutableStateOf(false) }
         val showCatalogAccentEnabled by ThemeSettingsRepository.showCatalogAccentEnabled.collectAsStateWithLifecycle()
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_home),
@@ -127,6 +136,13 @@ internal fun LazyListScope.layoutSettingsContent(
                     onClick = onPosterCustomizationClick,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_card_scroll),
+                    description = stringResource(cardScrollStyle.labelRes),
+                    isTablet = isTablet,
+                    onClick = { showCardScrollDialog = true },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_appearance_dynamic_artwork_background),
                     description = stringResource(
@@ -145,6 +161,16 @@ internal fun LazyListScope.layoutSettingsContent(
                     onCheckedChange = ThemeSettingsRepository::setShowCatalogAccent,
                 )
             }
+        }
+        if (showCardScrollDialog) {
+            CardScrollStyleDialog(
+                selectedStyle = cardScrollStyle,
+                onStyleSelected = { style ->
+                    ThemeSettingsRepository.setCardScrollStyle(style)
+                    showCardScrollDialog = false
+                },
+                onDismiss = { showCardScrollDialog = false },
+            )
         }
     }
     item {
@@ -322,6 +348,34 @@ internal fun LazyListScope.layoutSettingsContent(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardScrollStyleDialog(
+    selectedStyle: CardScrollStyle,
+    onStyleSelected: (CardScrollStyle) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.settings_card_scroll),
+        message = stringResource(Res.string.settings_card_scroll_description),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CardScrollStyle.entries.forEach { style ->
+                DialogOption(
+                    text = stringResource(style.labelRes),
+                    description = stringResource(style.descriptionRes),
+                    selected = style == selectedStyle,
+                    onClick = { onStyleSelected(style) },
+                    dismissesDialog = true,
+                )
             }
         }
     }

@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_card_scroll">Card scroll animation</string>
+    <string name="settings_card_scroll_description">How posters, cast, episodes and other cards move as you swipe through a row, on every page.</string>
+    <string name="settings_card_scroll_off">Off</string>
+    <string name="settings_card_scroll_off_description">Cards simply slide along.</string>
+    <string name="settings_card_scroll_soft_edge">Soft Edge</string>
+    <string name="settings_card_scroll_soft_edge_description">Cards grow and fade in as they arrive, then shrink and fade as they leave.</string>
+    <string name="settings_card_scroll_signature">Signature Blend</string>
+    <string name="settings_card_scroll_signature_description">Soft edges with gaps that stretch, a slight tilt and a sweep of light as you flick.</string>
     <string name="settings_layout_section_feel">FEEL</string>
     <string name="settings_layout_scroll_haptics">Scroll haptics</string>
     <string name="settings_layout_scroll_haptics_description">A light tick as you scroll through lists, rows and pages.</string>
