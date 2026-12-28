@@ -467,4 +467,5 @@ private fun MacrobenchmarkScope.fling(area: Rect, direction: Direction) {
 private const val FLING_STEPS = 20
 private const val FLING_GLIDE_MS = 900L
 
-private fun Rect.isHorizontalRow(): Boolean = width() > height() * 2
+/** A row of large posters with their titles is not much wider than it is high; a page is higher than wide. */
+private fun Rect.isHorizontalRow(): Boolean = width() > height() * 1.2f
