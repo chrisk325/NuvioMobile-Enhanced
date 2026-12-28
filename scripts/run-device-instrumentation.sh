@@ -33,7 +33,8 @@ find_apk() {
   echo "${apks[0]}"
 }
 
-app_apk="$(find_apk "androidApp/build/outputs/apk/full/${variant}")"
+# APP_APK_DIR: another build of the app to run the same tests on.
+app_apk="$(find_apk "${APP_APK_DIR:-androidApp/build/outputs/apk/full/${variant}}")"
 test_apk="$(find_apk "baselineprofile/build/outputs/apk/full/${variant}")"
 
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -46,6 +47,8 @@ app_package="$("${aapt2}" dump packagename "${app_apk}")"
 test_package="$("${aapt2}" dump packagename "${test_apk}")"
 echo "App:  ${app_package} (${app_apk})"
 echo "Test: ${test_package} (${test_apk})"
+# How much of the app its baseline profile covers, as the wildcard rules only expand in the build.
+unzip -l "${app_apk}" 'assets/dexopt/*' || true
 
 adb wait-for-device
 adb install -r -t -g "${app_apk}"

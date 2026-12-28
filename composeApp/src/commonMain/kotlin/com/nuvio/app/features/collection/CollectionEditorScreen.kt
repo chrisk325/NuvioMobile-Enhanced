@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -75,6 +74,7 @@ import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.panelColor
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import kotlinx.coroutines.launch
 import com.nuvio.app.features.home.PosterShape
@@ -515,7 +515,7 @@ private fun FolderReorderableList(
     onDelete: (String) -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
-    val lazyListState = rememberLazyListState()
+    val lazyListState = rememberLookAheadLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
     ) { from, to ->

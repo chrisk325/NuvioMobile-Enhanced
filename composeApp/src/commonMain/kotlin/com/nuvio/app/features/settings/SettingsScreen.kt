@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import com.nuvio.app.core.ui.nuvioAnimationSlowdown
 import com.nuvio.app.core.ui.glassPanel
 import com.nuvio.app.core.ui.panelColor
+import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.whatsnew.WhatsNewSettingsScreen
 import com.nuvio.app.navigation.LocalUseNativeNavigation
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -612,7 +612,7 @@ private fun MobileSettingsScreen(
         var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
         var rootSearchVisible by rememberSaveable { mutableStateOf(false) }
         var rootSearchRevealAnimating by rememberSaveable { mutableStateOf(false) }
-        val listState = rememberLazyListState()
+        val listState = rememberLookAheadLazyListState()
         ScreenActivityEffect(listState) { screenActive ->
             if (!screenActive) listState.stopScroll()
         }
@@ -1117,7 +1117,7 @@ private fun TabletSettingsScreen(
                 }
             }
 
-            val listState = rememberLazyListState()
+            val listState = rememberLookAheadLazyListState()
             ScreenActivityEffect(listState) { screenActive ->
                 if (!screenActive) listState.stopScroll()
             }

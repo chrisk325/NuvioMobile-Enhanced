@@ -32,6 +32,8 @@ internal object Journeys {
     const val PAGE_FLINGS = 2
     const val HOME_TAB_LABEL = "Home"
     const val SEARCH_TAB_LABEL = "Search"
+    /** The avatar beside the bottom bar, which opens Settings. */
+    const val SETTINGS_TAB_LABEL = "Profile"
     const val PROFILE_NAME_PLACEHOLDER = "Profile name"
 
     /** The bottom bar's labels in the default (English) locale; a tab not found is skipped. */
@@ -75,6 +77,14 @@ private fun MacrobenchmarkScope.captureDiagnostics(name: String) {
     } catch (t: Throwable) {
         Log.w(Journeys.LOG_TAG, "Could not save UI diagnostics for $name: $t")
     }
+}
+
+/** Saves a screenshot next to the benchmark results, once per [name], to compare how two builds look. */
+internal fun MacrobenchmarkScope.captureScreen(name: String) {
+    if (!Journeys.capturedDiagnostics.add("screen-$name")) return
+    val dir = InstrumentationRegistry.getInstrumentation().context.externalMediaDirs.firstOrNull { it != null } ?: return
+    dir.mkdirs()
+    device.takeScreenshot(File(dir, "screen-$name.png"))
 }
 
 internal fun targetPackageName(): String =
@@ -273,19 +283,24 @@ private const val APP_WINDOW_TIMEOUT_MS = 60_000L
 
 /** Flings the home page down (swiping a couple of poster rows on the way) and back up. */
 internal fun MacrobenchmarkScope.scrollHome() {
-    val list = device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) ?: return
+    val page = awaitMainList()?.visibleBounds ?: return
     repeat(Journeys.VERTICAL_FLINGS) {
-        flingSafely(list, Direction.DOWN)
+        fling(page, Direction.DOWN)
         flingHorizontalRows()
     }
-    repeat(Journeys.VERTICAL_FLINGS) { flingSafely(list, Direction.UP) }
+    repeat(Journeys.VERTICAL_FLINGS) { fling(page, Direction.UP) }
     device.waitForIdle()
 }
 
 private fun MacrobenchmarkScope.flingHorizontalRows() {
-    horizontalRows().take(Journeys.MAX_ROWS_PER_SCREEN).forEach { row ->
-        flingSafely(row, Direction.RIGHT)
-        flingSafely(row, Direction.LEFT)
+    val rows = try {
+        horizontalRows().take(Journeys.MAX_ROWS_PER_SCREEN).map { it.visibleBounds }
+    } catch (_: StaleObjectException) {
+        emptyList()
+    }
+    rows.forEach { row ->
+        fling(row, Direction.RIGHT)
+        fling(row, Direction.LEFT)
     }
 }
 
@@ -329,26 +344,56 @@ private fun MacrobenchmarkScope.mainList(): UiObject2? = try {
     null
 }
 
-/** Taps the first poster of the [rowIndex]-th horizontal row on screen and waits for the page. */
+/** Taps the first poster of the [rowIndex]-th horizontal row on screen and waits for its details page. */
 internal fun MacrobenchmarkScope.openFirstPoster(rowIndex: Int): Boolean {
-    val rows = awaitHorizontalRows()
+    awaitHorizontalRows()
+    val rows = clearHorizontalRows().ifEmpty {
+        // The first row starts beneath the bottom bar, where a tap would land on one of its tabs.
+        dragPageUp()
+        clearHorizontalRows()
+    }
     if (rows.isEmpty()) {
-        Log.w(Journeys.LOG_TAG, "openFirstPoster: no poster rows on screen")
+        Log.w(Journeys.LOG_TAG, "openFirstPoster: no poster rows clear of the bottom bar")
+        captureDiagnostics("poster-rows")
         return false
     }
-    val row = rows[rowIndex % rows.size]
-    return try {
-        val poster = row.findObject(By.clickable(true)) ?: run {
+    try {
+        val poster = rows[rowIndex % rows.size].findObject(By.clickable(true)) ?: run {
             Log.w(Journeys.LOG_TAG, "openFirstPoster: row has no clickable poster")
             return false
         }
         poster.click()
-        device.waitForIdle()
-        device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) != null
     } catch (_: StaleObjectException) {
-        false
+        return false
     }
+    // A details page has no bottom bar.
+    if (device.wait(Until.gone(By.desc(Journeys.HOME_TAB_LABEL)), Journeys.UI_TIMEOUT_MS) != true) {
+        Log.w(Journeys.LOG_TAG, "openFirstPoster: still on home")
+        captureDiagnostics("details")
+        return false
+    }
+    device.waitForIdle()
+    SystemClock.sleep(DETAILS_LOAD_MS)
+    return awaitMainList() != null
 }
+
+/** The rows whose middle is neither beneath the bottom bar nor beneath the status bar. */
+private fun MacrobenchmarkScope.clearHorizontalRows(): List<UiObject2> = try {
+    val clear = (device.displayHeight * 0.15f).toInt()..(device.displayHeight * 0.75f).toInt()
+    horizontalRows().filter { it.visibleBounds.centerY() in clear }
+} catch (_: StaleObjectException) {
+    emptyList()
+}
+
+/** Slowly enough that the page stays about where the finger leaves it. */
+private fun MacrobenchmarkScope.dragPageUp() {
+    val x = device.displayWidth / 2
+    device.swipe(x, (device.displayHeight * 0.7f).toInt(), x, (device.displayHeight * 0.3f).toInt(), DRAG_STEPS)
+    device.waitForIdle()
+}
+
+private const val DRAG_STEPS = 200
+private const val DETAILS_LOAD_MS = 2_500L
 
 /** Opens the first home row's "View All" catalog grid, if the row has one. */
 internal fun MacrobenchmarkScope.openFirstCatalogGrid(): Boolean {
@@ -387,21 +432,40 @@ internal fun MacrobenchmarkScope.openTab(label: String): Boolean {
 
 /** Flings the tallest scrollable on screen down and back up. */
 internal fun MacrobenchmarkScope.scrollCurrentPage(flings: Int = Journeys.PAGE_FLINGS) {
-    val list = mainList() ?: device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS)?.let { mainList() } ?: run {
+    val page = awaitMainList()?.visibleBounds ?: run {
         Log.w(Journeys.LOG_TAG, "scrollCurrentPage: nothing scrollable")
         return
     }
-    repeat(flings) { flingSafely(list, Direction.DOWN) }
-    repeat(flings) { flingSafely(list, Direction.UP) }
-}
-
-internal fun MacrobenchmarkScope.flingSafely(target: UiObject2, direction: Direction) {
-    try {
-        target.setGestureMargin(device.displayWidth / 5)
-        target.fling(direction)
-    } catch (_: StaleObjectException) {
-    }
+    repeat(flings) { fling(page, Direction.DOWN) }
+    repeat(flings) { fling(page, Direction.UP) }
     device.waitForIdle()
 }
 
-private fun Rect.isHorizontalRow(): Boolean = width() > height() * 2
+private fun MacrobenchmarkScope.awaitMainList(): UiObject2? =
+    mainList() ?: device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS)?.let { mainList() }
+
+/**
+ * Flicks a finger across the middle of [area] and gives the page a moment to glide, as one does when
+ * looking through a page. By position and not by the list on it: UI Automator loses hold of a list
+ * whose items have changed, and every fling after the first was then silently left out.
+ */
+private fun MacrobenchmarkScope.fling(area: Rect, direction: Direction) {
+    val x = area.centerX()
+    val y = area.centerY()
+    fun across(part: Float) = area.left + (area.width() * part).toInt()
+    fun down(part: Float) = area.top + (area.height() * part).toInt()
+    when (direction) {
+        Direction.DOWN -> device.swipe(x, down(0.75f), x, down(0.35f), FLING_STEPS)
+        Direction.UP -> device.swipe(x, down(0.45f), x, down(0.85f), FLING_STEPS)
+        Direction.RIGHT -> device.swipe(across(0.8f), y, across(0.2f), y, FLING_STEPS)
+        Direction.LEFT -> device.swipe(across(0.2f), y, across(0.8f), y, FLING_STEPS)
+    }
+    SystemClock.sleep(FLING_GLIDE_MS)
+}
+
+/** Of 5 ms each. */
+private const val FLING_STEPS = 20
+private const val FLING_GLIDE_MS = 900L
+
+/** A row of large posters with their titles is not much wider than it is high; a page is higher than wide. */
+private fun Rect.isHorizontalRow(): Boolean = width() > height() * 1.2f

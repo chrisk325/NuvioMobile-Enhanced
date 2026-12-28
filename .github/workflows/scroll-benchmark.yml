@@ -40,12 +40,16 @@ on:
           - "33"
           - "34"
           - "35"
+      compare_ref:
+        description: Commit to compare the app with; both are then measured in turns on the same emulator
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: scroll-benchmark-${{ github.ref }}
+  group: scroll-benchmark-${{ github.ref }}-${{ inputs.compare_ref }}
   cancel-in-progress: true
 
 jobs:
@@ -119,7 +123,18 @@ jobs:
         # Gradle (up to 12 GB) and the Kotlin compiler (up to 8 GB) plus a 4 GB emulator do not fit in
         # the runner's 16 GB; building first, then stopping the daemons, leaves the emulator step only
         # up-to-date checks, installs and the test run.
+        env:
+          COMPARE_REF: ${{ inputs.compare_ref }}
         run: |
+          if [[ -n "${COMPARE_REF}" ]]; then
+            git fetch --depth 1 origin -- "${COMPARE_REF}"
+            git rm -rq androidApp composeApp
+            git checkout FETCH_HEAD -- androidApp composeApp
+            ./gradlew :androidApp:packageFullBenchmarkRelease -Pnuvio.android.distribution=full --stacktrace
+            mv androidApp/build/outputs/apk/full/benchmarkRelease "${RUNNER_TEMP}/before-apk"
+            git rm -rqf androidApp composeApp
+            git checkout HEAD -- androidApp composeApp
+          fi
           ./gradlew :androidApp:packageFullBenchmarkRelease :baselineprofile:packageFullBenchmarkRelease -Pnuvio.android.distribution=full --stacktrace
           ./gradlew --stop
           # `--stop` leaves the Kotlin compile daemon (up to 8 GB) running; end it too.
@@ -156,7 +171,7 @@ jobs:
           # Animations on: transitions and scroll physics are what is being measured.
           disable-animations: false
           emulator-options: -no-window -gpu ${{ inputs.gpu }} -noaudio -no-boot-anim -camera-back none
-          script: ./scripts/run-scroll-benchmark.sh "$ADDON_MANIFEST_URL" "$ITERATIONS"
+          script: ./scripts/${{ inputs.compare_ref != '' && 'compare' || 'run' }}-scroll-benchmark.sh "$ADDON_MANIFEST_URL" "$ITERATIONS"
 
       - name: Show memory diagnostics
         if: failure()

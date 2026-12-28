@@ -54,7 +54,9 @@ class BaselineProfileGenerator {
                     scrollCurrentPage()
                 }
             }
-            openTab(Journeys.HOME_TAB_LABEL)
+            if (openTab(Journeys.SETTINGS_TAB_LABEL)) {
+                scrollCurrentPage()
+            }
         }
     }
 }
