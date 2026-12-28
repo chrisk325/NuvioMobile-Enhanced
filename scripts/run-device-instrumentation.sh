@@ -33,7 +33,8 @@ find_apk() {
   echo "${apks[0]}"
 }
 
-app_apk="$(find_apk "androidApp/build/outputs/apk/full/${variant}")"
+# APP_APK_DIR: another build of the app to run the same tests on.
+app_apk="$(find_apk "${APP_APK_DIR:-androidApp/build/outputs/apk/full/${variant}}")"
 test_apk="$(find_apk "baselineprofile/build/outputs/apk/full/${variant}")"
 
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"

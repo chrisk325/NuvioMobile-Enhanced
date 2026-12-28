@@ -79,6 +79,14 @@ private fun MacrobenchmarkScope.captureDiagnostics(name: String) {
     }
 }
 
+/** Saves a screenshot next to the benchmark results, once per [name], to compare how two builds look. */
+internal fun MacrobenchmarkScope.captureScreen(name: String) {
+    if (!Journeys.capturedDiagnostics.add("screen-$name")) return
+    val dir = InstrumentationRegistry.getInstrumentation().context.externalMediaDirs.firstOrNull { it != null } ?: return
+    dir.mkdirs()
+    device.takeScreenshot(File(dir, "screen-$name.png"))
+}
+
 internal fun targetPackageName(): String =
     InstrumentationRegistry.getArguments().getString("targetAppId") ?: Journeys.DEFAULT_PACKAGE_NAME
 
