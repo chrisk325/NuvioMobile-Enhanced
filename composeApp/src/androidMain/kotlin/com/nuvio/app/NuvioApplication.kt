@@ -7,26 +7,23 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
+import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.nuvio.app.core.ui.NuvioMotion
 import coil3.svg.SvgDecoder
-import com.nuvio.app.core.network.AppUserAgentPlugin
 import com.nuvio.app.core.network.AppUserAgentStorage
 import com.nuvio.app.core.network.LastPlayedStreamStorage
 import com.nuvio.app.core.network.DnsPlatform
-import com.nuvio.app.core.network.SharedOkHttpClient
-import com.nuvio.app.core.network.NetworkErrorInterceptor
+import com.nuvio.app.core.network.createImageHttpClient
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.core.cache.AppImageLoaderComponents
 import com.nuvio.app.core.cache.CacheSettingsStorage
 import com.nuvio.app.core.cache.ContentCacheStrategy
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
 
 /**
  * Custom Application class that implements [SingletonImageLoader.Factory] to guarantee
@@ -47,16 +44,10 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     /** One network fetcher (and HTTP client) shared by the app loader and the cache loaders. */
     private val imageNetworkFetcherFactory by lazy {
         KtorNetworkFetcherFactory(
-            httpClient = {
-                HttpClient(OkHttp) {
-                    install(AppUserAgentPlugin)
-                    engine {
-                        preconfigured = SharedOkHttpClient.base
-                        addInterceptor(NetworkErrorInterceptor())
-                    }
-                }
-            },
+            httpClient = { createImageHttpClient() },
             cacheStrategy = { ContentCacheStrategy(CacheControlCacheStrategy()) },
+            // A card scrolled into view while its poster is being prefetched waits for that download.
+            concurrentRequestStrategy = { DeDupeConcurrentRequestStrategy() },
         )
     }
 

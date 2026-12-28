@@ -27,6 +27,8 @@ object SharedCaches {
     suspend fun clearImageCache(context: PlatformContext) {
         withContext(Dispatchers.IO) {
             runCatching { SingletonImageLoader.get(context).diskCache?.clear() }
+            // Images prefetched into it have to be downloaded again.
+            ImageCache.resetPrefetchHistory()
         }
     }
 

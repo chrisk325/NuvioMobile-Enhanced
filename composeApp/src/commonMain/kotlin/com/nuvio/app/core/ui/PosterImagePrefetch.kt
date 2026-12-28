@@ -13,6 +13,10 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Size
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import com.nuvio.app.core.cache.CacheSettingsRepository
+import com.nuvio.app.core.cache.CacheType
+import com.nuvio.app.core.cache.ImageCache
+import com.nuvio.app.core.cache.ImageCacheTarget
 import com.nuvio.app.core.cache.rememberPosterImageLoader
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -25,6 +29,12 @@ internal val ShelfRowCacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.5f, b
 private const val ShelfImagePrefetchAheadCount = 6
 
 private const val ShelfImagePrefetchSkipCount = 2
+
+/** How many posters past the decoded ones a row being scrolled downloads ahead of time. */
+private const val ShelfImageDownloadAheadCount = 36
+
+/** The same for a row that has not been scrolled yet, which may well be left as it is. */
+private const val ShelfImageIdleDownloadAheadCount = 6
 
 internal fun posterImageModel(
     platformContext: PlatformContext,
@@ -100,6 +110,20 @@ internal fun PosterRowImagePrefetchEffect(
                             .build(),
                     )
                 }
+
+                // Only into the disk cache this row's posters are read from.
+                if (!usePosterCache && CacheSettingsRepository.isEnabled(CacheType.Posters)) return@collect
+                // Further along only the download is done early: decoded, that many posters would
+                // push the ones on screen out of the memory cache.
+                val downloadCount = if (state.firstVisibleItemIndex > 0) {
+                    ShelfImageDownloadAheadCount
+                } else {
+                    ShelfImageIdleDownloadAheadCount
+                }
+                val upcoming = (to + 1..min(items.lastIndex, to + downloadCount)).mapNotNull { index ->
+                    items[index]?.let { ImageCacheTarget(it.imageUrl, it.fallbackImageUrl) }
+                }
+                ImageCache.prefetchAhead(CacheType.Posters, platformContext, upcoming)
             }
     }
 }

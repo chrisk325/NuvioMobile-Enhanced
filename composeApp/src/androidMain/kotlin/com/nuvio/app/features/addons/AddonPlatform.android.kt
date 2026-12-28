@@ -110,7 +110,7 @@ internal object AddonHttpClientProvider {
 
 private val addonDispatcher = Dispatcher().apply {
     maxRequests = 128
-    maxRequestsPerHost = 8
+    maxRequestsPerHost = 16
 }
 
 private fun buildAddonHttpClient(cache: Cache? = null): OkHttpClient =

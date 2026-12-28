@@ -120,6 +120,7 @@ import com.nuvio.app.core.ui.DisintegrationRequest
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.core.cache.CacheType
 import com.nuvio.app.core.cache.ImageCachePrefetchEffect
+import com.nuvio.app.features.home.components.HomeRowsPosterPrefetchEffect
 import com.nuvio.app.features.home.components.toPosterCacheTargets
 import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watching.domain.WatchingContentRef
@@ -1117,6 +1118,13 @@ fun HomeScreen(
                 .toPosterCacheTargets(posterCardStyle)
         }
         ImageCachePrefetchEffect(CacheType.Posters, homePosterCacheTargets)
+        HomeRowsPosterPrefetchEffect(
+            listState = homeListState,
+            rowKeys = remember(keyedEnabledHomeItems) { keyedEnabledHomeItems.map { it.lazyKey } },
+            sections = sectionsMap,
+            posterCardStyle = posterCardStyle,
+            sectionAt = { index -> keyedEnabledHomeItems.getOrNull(index)?.let { sectionsMap[it.value.key] } },
+        )
         val continueWatchingLayout = rememberContinueWatchingLayout(maxWidth.value, posterCardStyle)
         val nativeBottomNavigationOverlayHeight =
             if (LocalNuvioBottomNavigationOverlayPadding.current > 0.dp) {

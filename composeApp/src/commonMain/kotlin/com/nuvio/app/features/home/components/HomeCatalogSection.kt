@@ -198,7 +198,7 @@ private fun HomeCatalogRowSectionContent(
 }
 
 /** Start fetching the next page while at least this many posters are still ahead of the viewport. */
-private const val HOME_ROW_LOAD_MORE_MIN_AHEAD = 24
+private const val HOME_ROW_LOAD_MORE_MIN_AHEAD = 60
 
 /** ...or while fewer than this many screenfuls of posters are left ahead, whichever is larger. */
-private const val HOME_ROW_LOAD_MORE_SCREENS_AHEAD = 4
+private const val HOME_ROW_LOAD_MORE_SCREENS_AHEAD = 8
