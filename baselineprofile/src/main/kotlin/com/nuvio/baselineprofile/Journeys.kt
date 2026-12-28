@@ -275,19 +275,24 @@ private const val APP_WINDOW_TIMEOUT_MS = 60_000L
 
 /** Flings the home page down (swiping a couple of poster rows on the way) and back up. */
 internal fun MacrobenchmarkScope.scrollHome() {
-    val list = device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS) ?: return
+    val page = awaitMainList()?.visibleBounds ?: return
     repeat(Journeys.VERTICAL_FLINGS) {
-        flingSafely(list, Direction.DOWN)
+        fling(page, Direction.DOWN)
         flingHorizontalRows()
     }
-    repeat(Journeys.VERTICAL_FLINGS) { flingSafely(list, Direction.UP) }
+    repeat(Journeys.VERTICAL_FLINGS) { fling(page, Direction.UP) }
     device.waitForIdle()
 }
 
 private fun MacrobenchmarkScope.flingHorizontalRows() {
-    horizontalRows().take(Journeys.MAX_ROWS_PER_SCREEN).forEach { row ->
-        flingSafely(row, Direction.RIGHT)
-        flingSafely(row, Direction.LEFT)
+    val rows = try {
+        horizontalRows().take(Journeys.MAX_ROWS_PER_SCREEN).map { it.visibleBounds }
+    } catch (_: StaleObjectException) {
+        emptyList()
+    }
+    rows.forEach { row ->
+        fling(row, Direction.RIGHT)
+        fling(row, Direction.LEFT)
     }
 }
 
@@ -389,21 +394,39 @@ internal fun MacrobenchmarkScope.openTab(label: String): Boolean {
 
 /** Flings the tallest scrollable on screen down and back up. */
 internal fun MacrobenchmarkScope.scrollCurrentPage(flings: Int = Journeys.PAGE_FLINGS) {
-    val list = mainList() ?: device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS)?.let { mainList() } ?: run {
+    val page = awaitMainList()?.visibleBounds ?: run {
         Log.w(Journeys.LOG_TAG, "scrollCurrentPage: nothing scrollable")
         return
     }
-    repeat(flings) { flingSafely(list, Direction.DOWN) }
-    repeat(flings) { flingSafely(list, Direction.UP) }
-}
-
-internal fun MacrobenchmarkScope.flingSafely(target: UiObject2, direction: Direction) {
-    try {
-        target.setGestureMargin(device.displayWidth / 5)
-        target.fling(direction)
-    } catch (_: StaleObjectException) {
-    }
+    repeat(flings) { fling(page, Direction.DOWN) }
+    repeat(flings) { fling(page, Direction.UP) }
     device.waitForIdle()
 }
+
+private fun MacrobenchmarkScope.awaitMainList(): UiObject2? =
+    mainList() ?: device.wait(Until.findObject(By.scrollable(true)), Journeys.UI_TIMEOUT_MS)?.let { mainList() }
+
+/**
+ * Flicks a finger across the middle of [area] and gives the page a moment to glide, as one does when
+ * looking through a page. By position and not by the list on it: UI Automator loses hold of a list
+ * whose items have changed, and every fling after the first was then silently left out.
+ */
+private fun MacrobenchmarkScope.fling(area: Rect, direction: Direction) {
+    val x = area.centerX()
+    val y = area.centerY()
+    fun across(part: Float) = area.left + (area.width() * part).toInt()
+    fun down(part: Float) = area.top + (area.height() * part).toInt()
+    when (direction) {
+        Direction.DOWN -> device.swipe(x, down(0.75f), x, down(0.35f), FLING_STEPS)
+        Direction.UP -> device.swipe(x, down(0.45f), x, down(0.85f), FLING_STEPS)
+        Direction.RIGHT -> device.swipe(across(0.8f), y, across(0.2f), y, FLING_STEPS)
+        Direction.LEFT -> device.swipe(across(0.2f), y, across(0.8f), y, FLING_STEPS)
+    }
+    SystemClock.sleep(FLING_GLIDE_MS)
+}
+
+/** Of 5 ms each. */
+private const val FLING_STEPS = 20
+private const val FLING_GLIDE_MS = 900L
 
 private fun Rect.isHorizontalRow(): Boolean = width() > height() * 2

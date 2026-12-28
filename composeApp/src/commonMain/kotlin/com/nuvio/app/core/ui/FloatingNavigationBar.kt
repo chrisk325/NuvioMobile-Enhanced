@@ -405,17 +405,9 @@ internal fun FloatingNavigationBar(
                             KeyedLiquidGlassRadius(
                                 cornerRadiusPercent = floatingBarCornerRadiusPercent.toFloat(),
                             ) {
-                                Box(
-                                    Modifier.matchParentSize()
-                                        .drawWithContent {
-                                            drawContent()
-                                            val outline = (liquidBarShape.value ?: floatingBarShape)
-                                                .createOutline(size, layoutDirection, this)
-                                            clipPath(Path().apply { addOutline(outline) }) {
-                                                drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
-                                            }
-                                        },
-                                ) {
+                                // In a layer of its own, as everything around it is drawn anew on each frame of the
+                                // selection's motion, which would have the shadow and highlight blurred again.
+                                Box(Modifier.matchParentSize().then(if (isIos) Modifier else Modifier.graphicsLayer())) {
                                     if (glassMode.bar && liquidGlassBarBackdrop != null && !isIos) {
                                         CapturedLiquidGlassBar(
                                             backdrop = backdrop!!,
@@ -462,6 +454,16 @@ internal fun FloatingNavigationBar(
                                         )
                                     }
                                 }
+                                Box(
+                                    Modifier.matchParentSize().drawBehind {
+                                        if (motion.frame.glowOpacity <= 0f) return@drawBehind
+                                        val outline = (liquidBarShape.value ?: floatingBarShape)
+                                            .createOutline(size, layoutDirection, this)
+                                        clipPath(Path().apply { addOutline(outline) }) {
+                                            drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
+                                        }
+                                    },
+                                )
                             }
                             Box(
                                 Modifier.matchParentSize().drawWithContent {

@@ -345,15 +345,15 @@ internal fun LiquidGlassSelectionSurface(
                     }
                 },
                 layerBlock = layerBlock,
+                // None at all while nothing is pressed: with no opacity they would still be blurred.
                 highlight = {
-                    Highlight.Default.copy(alpha = pressProgress().coerceIn(0f, 1f))
+                    visiblePress(pressProgress)?.let { Highlight.Default.copy(alpha = it) }
                 },
                 shadow = {
-                    Shadow(alpha = pressProgress().coerceIn(0f, 1f))
+                    visiblePress(pressProgress)?.let { Shadow(alpha = it) }
                 },
                 innerShadow = {
-                    val progress = pressProgress().coerceIn(0f, 1f)
-                    InnerShadow(radius = 8f.dp * progress, alpha = progress)
+                    visiblePress(pressProgress)?.let { InnerShadow(radius = 8f.dp * it, alpha = it) }
                 },
                 onDrawSurface = {
                     val progress = pressProgress().coerceIn(0f, 1f)
@@ -407,6 +407,10 @@ internal fun LiquidGlassIconRefractionSurface(
             ),
     )
 }
+
+/** How far the press has come, or null while that is too little for a single step of a colour. */
+private fun visiblePress(progress: () -> Float): Float? =
+    progress().coerceIn(0f, 1f).takeIf { it > 0.002f }
 
 internal val GlassSurfaceColor = Color(0xFF1C1C1E)
 

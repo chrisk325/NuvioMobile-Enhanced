@@ -40,12 +40,16 @@ on:
           - "33"
           - "34"
           - "35"
+      compare_ref:
+        description: Commit to build the app from, with this branch's journeys, as the "before" of a comparison
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: scroll-benchmark-${{ github.ref }}
+  group: scroll-benchmark-${{ github.ref }}-${{ inputs.compare_ref }}
   cancel-in-progress: true
 
 jobs:
@@ -67,6 +71,15 @@ jobs:
 
       - name: Check out source
         uses: actions/checkout@v6
+
+      - name: Take the app from the commit to compare with
+        if: inputs.compare_ref != ''
+        env:
+          COMPARE_REF: ${{ inputs.compare_ref }}
+        run: |
+          git fetch --depth 1 origin -- "${COMPARE_REF}"
+          git rm -rq androidApp composeApp
+          git checkout FETCH_HEAD -- androidApp composeApp
 
       - name: Set up Java
         uses: actions/setup-java@v5
