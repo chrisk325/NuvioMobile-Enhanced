@@ -1,6 +1,10 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.core.ui.CardRowItem
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.cardRowMotion
+import com.nuvio.app.core.ui.rememberCardRowMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
@@ -730,31 +734,35 @@ private fun SeasonPosterScrollRow(
     }
 
     val glide = rememberRowGlideFlingBehavior()
+    val motion = rememberCardRowMotion(seasonListState)
     LazyRow(
         flingBehavior = glide,
         state = seasonListState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
             .fillMaxWidth()
-            .releaseGlideOnTouch(glide),
+            .releaseGlideOnTouch(glide)
+            .cardRowMotion(motion),
         contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
         horizontalArrangement = Arrangement.spacedBy(sizing.seasonChipGap),
     ) {
-        items(seasons, key = { season -> season }) { season ->
-            SeasonPosterButton(
-                label = season.label(),
-                imageUrl = resolveSeasonPoster(
-                    season = season,
-                    groupedEpisodes = groupedEpisodes,
-                    meta = meta,
+        itemsIndexed(seasons, key = { _, season -> season }) { index, season ->
+            CardRowItem(motion, index) {
+                SeasonPosterButton(
+                    label = season.label(),
+                    imageUrl = resolveSeasonPoster(
+                        season = season,
+                        groupedEpisodes = groupedEpisodes,
+                        meta = meta,
+                    )
+                        ?: meta.poster
+                        ?: meta.background,
+                    isSelected = season == currentSeason,
+                    sizing = sizing,
+                    onClick = { onSelect(season) },
+                    onLongClick = onLongPress?.let { handler -> { handler(season) } },
                 )
-                    ?: meta.poster
-                    ?: meta.background,
-                isSelected = season == currentSeason,
-                sizing = sizing,
-                onClick = { onSelect(season) },
-                onLongClick = onLongPress?.let { handler -> { handler(season) } },
-            )
+            }
         }
     }
 }
@@ -831,6 +839,7 @@ private fun SeasonPosterButton(
                     )
                 }
             }
+            CardRowSheen()
         }
         Text(
             text = label,
@@ -895,13 +904,15 @@ private fun EpisodeHorizontalRow(
     }
 
     val glide = rememberRowGlideFlingBehavior()
+    val motion = rememberCardRowMotion(listState)
     LazyRow(
         flingBehavior = glide,
         state = listState,
         modifier = Modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
             .fillMaxWidth()
-            .releaseGlideOnTouch(glide),
+            .releaseGlideOnTouch(glide)
+            .cardRowMotion(motion),
         contentPadding = PaddingValues(
             horizontal = horizontalScrollPadding + rowMetrics.rowHorizontalPadding,
             vertical = rowMetrics.rowVerticalPadding,
@@ -911,7 +922,7 @@ private fun EpisodeHorizontalRow(
         itemsIndexed(
             items = episodes,
             key = { index, episode -> "${episode.season}:${episode.episode}:${episode.id}#$index" },
-        ) { _, episode ->
+        ) { index, episode ->
             val episodeVideoId = buildPlaybackVideoId(
                 parentMetaId = parentMetaId,
                 seasonNumber = episode.season,
@@ -919,27 +930,29 @@ private fun EpisodeHorizontalRow(
                 fallbackVideoId = episode.id,
             )
             val userRatingTarget = remember(episode) { userRatingTargetFor(episode) }
-            Box(modifier = Modifier.episodeJumpHighlight(episode.navigatorKey() == highlightedKey)) {
-            EpisodeHorizontalCard(
-                video = episode,
-                userRating = rememberUserRating(userRatingTarget),
-                fallbackImage = fallbackImage,
-                progressEntry = progressByVideoId[episodeVideoId],
-                tmdbRating = episode.shownTmdbRating(episodeRatings),
-                imdbRating = episode.shownImdbRating(episodeRatings),
-                isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
-                    WatchingState.isEpisodeWatched(
-                        watchedKeys = watchedKeys,
-                        metaType = metaType,
-                        metaId = parentMetaId,
-                        episode = episode,
-                    ),
-                episodeRatingsVisibility = episodeRatingsVisibility,
-                blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                metrics = rowMetrics,
-                onClick = { onEpisodeClick?.invoke(episode) },
-                onLongPress = { onEpisodeLongPress?.invoke(episode) },
-            )
+            CardRowItem(motion, index) {
+                Box(modifier = Modifier.episodeJumpHighlight(episode.navigatorKey() == highlightedKey)) {
+                EpisodeHorizontalCard(
+                    video = episode,
+                    userRating = rememberUserRating(userRatingTarget),
+                    fallbackImage = fallbackImage,
+                    progressEntry = progressByVideoId[episodeVideoId],
+                    tmdbRating = episode.shownTmdbRating(episodeRatings),
+                    imdbRating = episode.shownImdbRating(episodeRatings),
+                    isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
+                        WatchingState.isEpisodeWatched(
+                            watchedKeys = watchedKeys,
+                            metaType = metaType,
+                            metaId = parentMetaId,
+                            episode = episode,
+                        ),
+                    episodeRatingsVisibility = episodeRatingsVisibility,
+                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                    metrics = rowMetrics,
+                    onClick = { onEpisodeClick?.invoke(episode) },
+                    onLongPress = { onEpisodeLongPress?.invoke(episode) },
+                )
+                }
             }
         }
     }
@@ -1041,6 +1054,8 @@ private fun EpisodeHorizontalCard(
                     ),
                 ),
         )
+
+        CardRowSheen()
 
         NuvioAnimatedWatchedBadge(
             isVisible = isWatched,

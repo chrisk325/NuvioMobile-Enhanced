@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -86,6 +86,7 @@ fun <T> NuvioShelfSection(
     ScreenActivityEffect(state) { active ->
         if (!active) state.stopScroll()
     }
+    val motion = rememberCardRowMotion(state)
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap + NuvioTokens.Space.s2),
@@ -103,7 +104,8 @@ fun <T> NuvioShelfSection(
         LazyRow(
             modifier = rowModifier
                 .nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current)
-                .releaseGlideOnTouch(flingBehavior),
+                .releaseGlideOnTouch(flingBehavior)
+                .cardRowMotion(motion),
             state = state,
             contentPadding = rowContentPadding.withVerticalBar(),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
@@ -111,22 +113,26 @@ fun <T> NuvioShelfSection(
             flingBehavior = flingBehavior,
         ) {
             if (key != null) {
-                items(
+                itemsIndexed(
                     items = entries.withDuplicateSafeLazyKeys(key),
-                    key = { entry -> entry.lazyKey },
-                ) { keyedEntry ->
+                    key = { _, entry -> entry.lazyKey },
+                ) { index, keyedEntry ->
                     if (animatePlacement) {
-                        Box(modifier = nuvioAnimateItem()) { itemContent(keyedEntry.value) }
+                        Box(modifier = nuvioAnimateItem()) {
+                            CardRowItem(motion, index) { itemContent(keyedEntry.value) }
+                        }
                     } else {
-                        itemContent(keyedEntry.value)
+                        CardRowItem(motion, index) { itemContent(keyedEntry.value) }
                     }
                 }
             } else {
-                items(entries) { entry ->
+                itemsIndexed(entries) { index, entry ->
                     if (animatePlacement) {
-                        Box(modifier = nuvioAnimateItem()) { itemContent(entry) }
+                        Box(modifier = nuvioAnimateItem()) {
+                            CardRowItem(motion, index) { itemContent(entry) }
+                        }
                     } else {
-                        itemContent(entry)
+                        CardRowItem(motion, index) { itemContent(entry) }
                     }
                 }
             }
@@ -266,6 +272,7 @@ fun NuvioPosterCard(
             }
 
             NuvioPosterWatchedOverlay(isWatched = isWatched)
+            CardRowSheen()
         }
         if (shouldShowTitleBelow) {
             Text(

@@ -984,6 +984,7 @@ internal object SettingsConfigTransfer {
         ThemeSettingsStorage.loadTabBarBehavior()?.let { put("tab_bar_behavior", encodeSyncString(it)) }
         ThemeSettingsStorage.loadDynamicArtworkBackgroundEnabled()?.let { put("dynamic_artwork_background_enabled", encodeSyncBoolean(it)) }
         ThemeSettingsStorage.loadShowCatalogAccentEnabled()?.let { put("show_catalog_accent_enabled", encodeSyncBoolean(it)) }
+        ThemeSettingsStorage.loadCardScrollStyle()?.let { put("card_scroll_style", encodeSyncString(it)) }
         ThemeSettingsStorage.loadScrollHapticsEnabled()?.let { put("scroll_haptics_enabled", encodeSyncBoolean(it)) }
         ThemeSettingsStorage.loadScrollHapticsDisabledPages()?.let { put("scroll_haptics_disabled_pages", encodeSyncString(it)) }
         ThemeSettingsStorage.loadSelectedAppLanguage()?.let { put("selected_app_language", encodeSyncString(it)) }
@@ -1006,6 +1007,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncString("tab_bar_behavior")?.let { ThemeSettingsStorage.saveTabBarBehavior(it) }
         payload.decodeSyncBoolean("dynamic_artwork_background_enabled")?.let { ThemeSettingsStorage.saveDynamicArtworkBackgroundEnabled(it) }
         payload.decodeSyncBoolean("show_catalog_accent_enabled")?.let { ThemeSettingsStorage.saveShowCatalogAccentEnabled(it) }
+        payload.decodeSyncString("card_scroll_style")?.let { ThemeSettingsStorage.saveCardScrollStyle(it) }
         payload.decodeSyncBoolean("scroll_haptics_enabled")?.let { ThemeSettingsStorage.saveScrollHapticsEnabled(it) }
         payload.decodeSyncString("scroll_haptics_disabled_pages")?.let { ThemeSettingsStorage.saveScrollHapticsDisabledPages(it) }
         payload.decodeSyncString("selected_app_language")?.let { ThemeSettingsStorage.saveSelectedAppLanguage(it) }

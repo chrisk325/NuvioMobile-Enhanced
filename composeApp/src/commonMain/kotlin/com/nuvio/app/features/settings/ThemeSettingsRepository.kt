@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.AppTheme
+import com.nuvio.app.core.ui.CardScrollStyle
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.ScrollHapticsPage
@@ -55,6 +56,9 @@ object ThemeSettingsRepository {
 
     private val _showCatalogAccentEnabled = MutableStateFlow(false)
     val showCatalogAccentEnabled: StateFlow<Boolean> = _showCatalogAccentEnabled.asStateFlow()
+
+    private val _cardScrollStyle = MutableStateFlow(CardScrollStyle.Default)
+    val cardScrollStyle: StateFlow<CardScrollStyle> = _cardScrollStyle.asStateFlow()
 
     private val _scrollHapticsEnabled = MutableStateFlow(true)
     val scrollHapticsEnabled: StateFlow<Boolean> = _scrollHapticsEnabled.asStateFlow()
@@ -124,6 +128,7 @@ object ThemeSettingsRepository {
         _liquidGlassNativeTabBarEnabled.value = NuvioTabBarBehavior.Default.isEnabled
         _dynamicArtworkBackgroundEnabled.value = false
         _showCatalogAccentEnabled.value = false
+        _cardScrollStyle.value = CardScrollStyle.Default
         NativeTabBridge.publishAccentColor(
             hexColor = AppTheme.WHITE.nativeTabAccentHex(),
             gradientHexColors = ThemeColors.getColorPalette(AppTheme.WHITE).nativeAccentGradientHex(),
@@ -164,6 +169,7 @@ object ThemeSettingsRepository {
             ThemeSettingsStorage.loadDynamicArtworkBackgroundEnabled() ?: false
         _showCatalogAccentEnabled.value =
             ThemeSettingsStorage.loadShowCatalogAccentEnabled() ?: false
+        _cardScrollStyle.value = CardScrollStyle.fromKey(ThemeSettingsStorage.loadCardScrollStyle())
         _scrollHapticsEnabled.value = ThemeSettingsStorage.loadScrollHapticsEnabled() ?: true
         _scrollHapticsDisabledPages.value = ScrollHapticsPage.decodeSet(ThemeSettingsStorage.loadScrollHapticsDisabledPages())
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
@@ -250,6 +256,13 @@ object ThemeSettingsRepository {
         if (_showCatalogAccentEnabled.value == enabled) return
         _showCatalogAccentEnabled.value = enabled
         ThemeSettingsStorage.saveShowCatalogAccentEnabled(enabled)
+    }
+
+    fun setCardScrollStyle(style: CardScrollStyle) {
+        ensureLoaded()
+        if (_cardScrollStyle.value == style) return
+        _cardScrollStyle.value = style
+        ThemeSettingsStorage.saveCardScrollStyle(style.key)
     }
 
     fun setScrollHaptics(enabled: Boolean) {

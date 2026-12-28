@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
@@ -174,6 +175,8 @@ private fun CollectionFolderCard(
                         )
                     }
                 }
+
+                CardRowSheen()
 
                 if (onClick != null) {
                     Box(

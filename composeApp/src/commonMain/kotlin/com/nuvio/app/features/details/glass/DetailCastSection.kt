@@ -41,10 +41,14 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import com.nuvio.app.core.ui.CardRowItem
+import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
+import com.nuvio.app.core.ui.cardRowMotion
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.rememberCardRowMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
@@ -125,14 +129,17 @@ private fun PeopleRow(
         val sizing = castSectionSizing(maxWidth.value)
 
         val glide = rememberRowGlideFlingBehavior()
+        val rowState = rememberLookAheadRowState()
+        val motion = rememberCardRowMotion(rowState)
         LazyRow(
             flingBehavior = glide,
-            state = rememberLookAheadRowState(),
+            state = rowState,
             modifier = Modifier
                 .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                 .detailRowFade(horizontalScrollPadding)
                 .fillMaxWidth()
-                .releaseGlideOnTouch(glide),
+                .releaseGlideOnTouch(glide)
+                .cardRowMotion(motion),
             contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
             horizontalArrangement = Arrangement.spacedBy(sizing.avatarGap),
             verticalAlignment = Alignment.Top,
@@ -144,18 +151,20 @@ private fun PeopleRow(
                 val sharedTransitionKey = person.tmdbId
                     ?.takeIf { it > 0 }
                     ?.let { castAvatarSharedTransitionKey(it, occurrenceIndex = occurrenceOffset + index) }
-                CastItem(
-                    person = person,
-                    sharedTransitionKey = sharedTransitionKey,
-                    sizing = sizing,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    onClick = if (onCastClick != null && person.tmdbId != null && person.tmdbId > 0) {
-                        { onCastClick(person, sharedTransitionKey) }
-                    } else {
-                        null
-                    },
-                )
+                CardRowItem(motion, index) {
+                    CastItem(
+                        person = person,
+                        sharedTransitionKey = sharedTransitionKey,
+                        sizing = sizing,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        onClick = if (onCastClick != null && person.tmdbId != null && person.tmdbId > 0) {
+                            { onCastClick(person, sharedTransitionKey) }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
     }
@@ -279,6 +288,7 @@ private fun CastItem(
                     fontWeight = FontWeight.Bold,
                 )
             }
+            CardRowSheen()
         }
         Text(
             text = person.name,

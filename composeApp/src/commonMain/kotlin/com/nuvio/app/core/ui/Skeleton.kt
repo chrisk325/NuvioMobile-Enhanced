@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -71,21 +72,26 @@ internal fun SkeletonPosterRow(
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val count = ((maxWidth - horizontalPadding) / (width + 10.dp)).toInt().coerceAtLeast(0) + 2
+        val state = rememberLazyListState()
+        val motion = rememberCardRowMotion(state)
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
+            state = state,
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             userScrollEnabled = false,
         ) {
-            items(count) {
-                SkeletonPoster(
-                    modifier = Modifier.width(width),
-                    aspectRatio = width / height,
-                    cornerRadius = cornerRadius,
-                    showLabels = showLabels,
-                    showDetail = showDetail,
-                    labelSpacing = 6.dp,
-                )
+            items(count) { index ->
+                CardRowItem(motion, index) {
+                    SkeletonPoster(
+                        modifier = Modifier.width(width),
+                        aspectRatio = width / height,
+                        cornerRadius = cornerRadius,
+                        showLabels = showLabels,
+                        showDetail = showDetail,
+                        labelSpacing = 6.dp,
+                    )
+                }
             }
         }
     }

@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,10 +34,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.CardRowItem
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.SkeletonBlock
+import com.nuvio.app.core.ui.cardRowMotion
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.rememberCardRowMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberRowGlideFlingBehavior
@@ -84,17 +88,21 @@ fun DetailCommentsSection(
         when {
             isLoading -> {
                 val glide = rememberRowGlideFlingBehavior()
+                val rowState = rememberLazyListState()
+                val motion = rememberCardRowMotion(rowState)
                 LazyRow(
                     flingBehavior = glide,
+                    state = rowState,
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                         .fillMaxWidth()
-                        .releaseGlideOnTouch(glide),
+                        .releaseGlideOnTouch(glide)
+                        .cardRowMotion(motion),
                     contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(3) {
-                        LoadingCommentCard()
+                    items(3) { index ->
+                        CardRowItem(motion, index) { LoadingCommentCard() }
                     }
                 }
             }
@@ -131,29 +139,35 @@ fun DetailCommentsSection(
 
             else -> {
                 val glide = rememberRowGlideFlingBehavior()
+                val motion = rememberCardRowMotion(listState)
                 LazyRow(
                     flingBehavior = glide,
                     modifier = Modifier
                         .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                         .fillMaxWidth()
-                        .releaseGlideOnTouch(glide),
+                        .releaseGlideOnTouch(glide)
+                        .cardRowMotion(motion),
                     state = listState,
                     contentPadding = PaddingValues(horizontal = horizontalScrollPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = comments.withDuplicateSafeLazyKeys { it.id },
-                        key = { it.lazyKey },
-                    ) { keyedReview ->
+                        key = { _, keyedReview -> keyedReview.lazyKey },
+                    ) { index, keyedReview ->
                         val review = keyedReview.value
-                        CommentCard(
-                            review = review,
-                            onClick = { onCommentClick(review) },
-                        )
+                        CardRowItem(motion, index) {
+                            CommentCard(
+                                review = review,
+                                onClick = { onCommentClick(review) },
+                            )
+                        }
                     }
                     if (isLoadingMore) {
                         item(key = "loading_more_comments") {
-                            LoadingCommentCard()
+                            CardRowItem(motion, comments.size) {
+                                LoadingCommentCard()
+                            }
                         }
                     }
                 }
