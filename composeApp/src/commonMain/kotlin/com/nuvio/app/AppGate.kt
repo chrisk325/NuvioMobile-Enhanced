@@ -93,6 +93,11 @@ internal fun AppGate(
     onTabTitles: ((home: String, search: String, library: String, profile: String, switchProfile: String, addProfile: String) -> Unit)?,
     nativeProfileSwitcherController: NativeProfileSwitcherController?,
     appGateController: AppGateController?,
+    /**
+     * Set when the host covers the app with an intro of its own. The app then leaves out its intro,
+     * and calls this once there is a screen to uncover.
+     */
+    onIntroFinished: (() -> Unit)? = null,
 ) {
     PreloadAppBrandWordmark()
     if (bypassAppGate) {
@@ -169,7 +174,7 @@ internal fun AppGate(
 
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
-    var introHoldElapsed by rememberSaveable { mutableStateOf(false) }
+    var introHoldElapsed by rememberSaveable { mutableStateOf(onIntroFinished != null) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(AppIntroMinDurationMs)
         introHoldElapsed = true
@@ -255,6 +260,15 @@ internal fun AppGate(
     fun reportAppReady(ready: Boolean) {
         appGateController?.reportAppReady(ready)
         onAppReady?.invoke(ready)
+    }
+
+    // The host's intro only covers the first loading screen, not one after signing out, say.
+    var hostIntroActive by remember { mutableStateOf(onIntroFinished != null) }
+    LaunchedEffect(gateScreen, onIntroFinished) {
+        if (gateScreen != AppGateScreen.Loading.name && hostIntroActive) {
+            hostIntroActive = false
+            onIntroFinished?.invoke()
+        }
     }
 
     LaunchedEffect(gateScreen, onAppReady) {
@@ -571,7 +585,17 @@ internal fun AppGate(
         ) { currentGate ->
             when (currentGate) {
                 AppGateScreen.Loading.name -> {
-                    AppIntroContent(modifier = Modifier.fillMaxSize())
+                    // Remembered, so this does not turn into the app's intro while it fades out.
+                    val coveredByHostIntro = remember { hostIntroActive }
+                    if (!coveredByHostIntro) {
+                        AppIntroContent(modifier = Modifier.fillMaxSize())
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.nuvio.colors.background),
+                        )
+                    }
                 }
                 AppGateScreen.Auth.name -> {
                     AuthScreen(

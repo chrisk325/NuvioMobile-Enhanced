@@ -35,11 +35,8 @@ private const val MaxVideoWidthDp = 560f
 private const val GrowStartMs = 420f
 private const val GrowEndMs = 1_620f
 
-/** The lettering is complete here; the rest of the video holds still. */
-private const val MotionEndMs = 2_050
-
 /** Gives up on a video that never starts or stalls, so it cannot keep the app covered. */
-private const val WatchdogMs = 7_000L
+private const val WatchdogMs = 5_000L
 
 private const val FadeOutMs = 250L
 
@@ -47,8 +44,8 @@ private const val FadeOutMs = 250L
  * Plays the animated logo over the app when it opens. The system splash screen can only show an
  * icon, so it shows the video's first frame and this view continues from there.
  *
- * The app is built underneath once the logo stops moving (see [awaitMotionEnd]): composing it
- * earlier would keep the main thread busy and make the animation stutter.
+ * The app is built underneath once the video is over (see [awaitEnd]): composing it earlier would
+ * keep the main thread busy and make the animation stutter. The finished logo stays until then.
  */
 @SuppressLint("ViewConstructor")
 internal class SplashAnimationView private constructor(
@@ -62,7 +59,7 @@ internal class SplashAnimationView private constructor(
         isOpaque = false
         surfaceTextureListener = this@SplashAnimationView
     }
-    private val motionEnd = CompletableDeferred<Unit>()
+    private val end = CompletableDeferred<Unit>()
     private val watchdog = Runnable {
         InAppLogger.warn(LogTag, "video did not finish in time")
         finishPlayback()
@@ -75,6 +72,7 @@ internal class SplashAnimationView private constructor(
     private var startScale = 1f
     private var playbackFinished = false
     private var contentReady = false
+    private var contentDrawn = false
     private var leaving = false
 
     init {
@@ -86,13 +84,15 @@ internal class SplashAnimationView private constructor(
         addView(video)
     }
 
-    /** Returns once the logo has stopped moving, or straight away if the video cannot play. */
-    suspend fun awaitMotionEnd() = motionEnd.await()
+    /** Returns once the video is over, or straight away if it cannot play. */
+    suspend fun awaitEnd() = end.await()
 
-    /** The app is on screen underneath: fade out as soon as the video is over. */
+    /** The app has been built underneath: fade out once it has been drawn and the video is over. */
     fun onContentReady() {
+        if (contentReady) return
         contentReady = true
-        fadeOutIfDone()
+        // The first frame of the app is a slow one. Starting the fade before it would skip the fade.
+        postOnAnimation { postOnAnimation { contentDrawn = true; fadeOutIfDone() } }
     }
 
     fun release() {
@@ -139,12 +139,12 @@ internal class SplashAnimationView private constructor(
         if (playbackFinished) return
         playbackFinished = true
         removeCallbacks(watchdog)
-        motionEnd.complete(Unit)
+        end.complete(Unit)
         fadeOutIfDone()
     }
 
     private fun fadeOutIfDone() {
-        if (!playbackFinished || !contentReady || leaving) return
+        if (!playbackFinished || !contentDrawn || leaving) return
         leaving = true
         animate()
             .alpha(0f)
@@ -167,9 +167,7 @@ internal class SplashAnimationView private constructor(
         val mediaPlayer = player ?: return
         if (!started || playbackFinished) return
         firstFrame.visibility = View.INVISIBLE
-        val position = mediaPlayer.currentPosition
-        applyVideoScale(position)
-        if (position >= MotionEndMs) motionEnd.complete(Unit)
+        applyVideoScale(mediaPlayer.currentPosition)
     }
 
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
