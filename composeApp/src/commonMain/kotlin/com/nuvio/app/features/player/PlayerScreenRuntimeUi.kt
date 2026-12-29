@@ -909,6 +909,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onTimelineTouchChange = { touching -> isTouchingTimeline = touching },
             foldLayout = folded,
             cinematicLayout = playerSettingsUiState.useCinematicPlayerLayout,
+            cinematicSideMargin = cinematicSideMargin,
             openCinematicMenu = when {
                 !playerSettingsUiState.useCinematicPlayerLayout -> null
                 showCinematicMoreMenu -> CinematicMenu.More
@@ -947,7 +948,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 playedMs = playbackSnapshot.positionMs,
                 bufferedMs = playbackSnapshot.bufferedPositionMs,
                 durationMs = playbackSnapshot.durationMs,
-                sideMargin = maxOf(CinematicTokens.SideMargin, metrics.horizontalPadding + horizontalSafePadding),
+                sideMargin = cinematicSideMargin,
                 metrics = metrics,
                 modifier = modifier.fillMaxSize(),
             )

@@ -33,6 +33,10 @@ internal val LocalCinematicPanelGlass = staticCompositionLocalOf { false }
 
 internal object CinematicTokens {
     val SideMargin = 40.dp
+    /** The controls' own margin: close to the edges, wider only around a camera cutout in the way. */
+    val ControlsMargin = 24.dp
+    /** From this content width the round buttons sit beside the tray pills, under the time line. */
+    val WideControlsWidth = 560.dp
 
     // Transport segments are painted side by side, so transparency does not stack.
     val Played = Color(0xFFF4F4F4).copy(alpha = 0.56f)

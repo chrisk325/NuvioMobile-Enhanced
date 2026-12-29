@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -7,6 +9,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -77,6 +82,16 @@ actual fun FullscreenPlayerDialog(onDismiss: () -> Unit, content: @Composable ()
 
 @Composable
 actual fun HidePlayerSystemBars() = Unit
+
+/** The notch and the Dynamic Island are tall enough to reach the bottom controls: always clear them. */
+@Composable
+internal actual fun playerSideCutoutPadding(clearTop: Dp, clearBottom: Dp): Dp {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val insets = WindowInsets.displayCutout
+    val widest = maxOf(insets.getLeft(density, direction), insets.getRight(density, direction))
+    return with(density) { widest.toDp() }
+}
 
 @Composable
 actual fun EnterImmersivePlayerMode(keepScreenAwake: Boolean) {

@@ -156,6 +156,25 @@ internal fun playerTextCutoutPadding(metrics: PlayerLayoutMetrics): Dp {
     return (widest - metrics.horizontalPadding).coerceAtLeast(0.dp)
 }
 
+/**
+ * The Cinematic controls' side margin. The swipe-back strip is not kept free, and a camera cutout
+ * only counts when it is level with the controls: most sit halfway up the side, between them.
+ */
+@Composable
+internal fun cinematicControlsMargin(): Dp =
+    maxOf(
+        CinematicTokens.ControlsMargin,
+        playerSideCutoutPadding(clearTop = CinematicTopControlsHeight, clearBottom = CinematicBottomControlsHeight),
+    )
+
+/** What the Cinematic controls take up along the sides, at the top and at the bottom. */
+private val CinematicTopControlsHeight = 60.dp
+private val CinematicBottomControlsHeight = 164.dp
+
+/** Whether a cutout from [top] to [bottom] reaches the first [clearTop] or last [clearBottom] of [height]. */
+internal fun cutoutReachesControls(top: Int, bottom: Int, height: Int, clearTop: Int, clearBottom: Int): Boolean =
+    top < clearTop || bottom > height - clearBottom
+
 @Composable
 internal fun playerToolbarTopInsets(metrics: PlayerLayoutMetrics): WindowInsets {
     val safeInsets = WindowInsets.displayCutout.union(WindowInsets.statusBars).only(WindowInsetsSides.Top)

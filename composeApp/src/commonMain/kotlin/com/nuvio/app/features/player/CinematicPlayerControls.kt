@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
@@ -172,7 +174,7 @@ internal fun CinematicPlayerControls(
     chapters: List<PlayerChapter>,
     resizeMode: PlayerResizeMode,
     metrics: PlayerLayoutMetrics,
-    horizontalSafePadding: Dp,
+    sideMargin: Dp,
     showPlaybackControls: Boolean,
     showSkipButtons: Boolean,
     skipBackwardSeconds: Int,
@@ -197,7 +199,6 @@ internal fun CinematicPlayerControls(
 ) {
     val density = LocalDensity.current
     var scrubbing by remember { mutableStateOf(false) }
-    val sideMargin = maxOf(CinematicTokens.SideMargin, metrics.horizontalPadding + horizontalSafePadding)
     val paused = !playbackSnapshot.isPlaying && !playbackSnapshot.isLoading
     val isLive = playbackSnapshot.durationMs <= 0L && !playbackSnapshot.isLoading
 
@@ -224,6 +225,21 @@ internal fun CinematicPlayerControls(
             .fillMaxSize()
             .onGloballyPositioned { boxBottomPx = it.positionInRoot().y + it.size.height },
     ) {
+        // In landscape the round buttons sit beside the tray pills, under the time line; where they
+        // do not fit there, they stay beside the title.
+        val wide = !isLive && cinematicControlsWide(maxWidth, sideMargin)
+        // Menus open over the time line, which stays in sight.
+        val menuAnchorModifier = Modifier.onGloballyPositioned { coordinates ->
+            val lift = with(density) { (boxBottomPx - coordinates.positionInRoot().y).toDp() }
+            val next = CinematicMenuAnchor(
+                lift = (lift + CinematicTokens.MenuGap).coerceAtLeast(64.dp),
+                sideMargin = sideMargin,
+            )
+            if (next != anchor) {
+                anchor = next
+                onMenuAnchorChange(next)
+            }
+        }
         // Only a shade at the bottom, deeper than the other layouts, as on TV; a faint one at the top
         // keeps the touch-only buttons there readable.
         Box(
@@ -245,10 +261,7 @@ internal fun CinematicPlayerControls(
             warnings = parentalWarnings,
             isVisible = showParentalGuide,
             onAnimationComplete = onParentalGuideAnimationComplete,
-            contentPadding = PaddingValues(
-                horizontal = metrics.horizontalPadding + playerTextCutoutPadding(metrics),
-                vertical = metrics.verticalPadding,
-            ),
+            contentPadding = PaddingValues(horizontal = sideMargin, vertical = metrics.verticalPadding),
             modifier = Modifier.align(Alignment.TopStart),
         )
 
@@ -261,7 +274,7 @@ internal fun CinematicPlayerControls(
                     .align(Alignment.TopStart)
                     .fillMaxWidth()
                     .windowInsetsPadding(playerToolbarTopInsets(metrics))
-                    .padding(horizontal = sideMargin - 8.dp, vertical = 4.dp),
+                    .padding(horizontal = sideMargin),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -346,13 +359,30 @@ internal fun CinematicPlayerControls(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .windowInsetsPadding(playerTimelineBottomInsets(metrics))
-                    .padding(start = sideMargin, end = sideMargin, bottom = 12.dp),
+                    .padding(horizontal = sideMargin),
             ) {
                 val titleAlpha by animateFloatAsState(
                     targetValue = if (scrubbing || hideDetails) 0f else 1f,
                     animationSpec = NuvioMotion.standard(),
                     label = "cinematicTitle",
                 )
+                val chapterIndex by remember(chapters, clock) {
+                    derivedStateOf { PlayerChapters.indexAt(chapters, clock.positionMs) }
+                }
+                val chapterTitle: @Composable (Modifier) -> Unit = { chapterModifier ->
+                    PlayerChapterTitle(
+                        chapters = chapters,
+                        // Any time in the chapter names it; its start only changes with the chapter.
+                        positionMs = chapters.getOrNull(chapterIndex)?.startMs ?: -1L,
+                        modifier = chapterModifier,
+                        onClick = actions.chapters?.let { openChapters ->
+                            {
+                                actions.interaction()
+                                openChapters()
+                            }
+                        },
+                    )
+                }
                 AnimatedVisibility(
                     visible = !trayOpen,
                     enter = expandVertically(NuvioMotion.standard(), expandFrom = Alignment.Bottom) + fadeIn(NuvioMotion.standard()),
@@ -380,32 +410,24 @@ internal fun CinematicPlayerControls(
                             .weight(1f)
                             .graphicsLayer { alpha = titleAlpha },
                     )
-                    RoundButtons(
-                        actions = actions,
-                        open = openMenu,
-                        onMore = { onMoreMenuOpenChange(openMenu != CinematicMenu.More) },
-                        modifier = Modifier
-                            .graphicsLayer { alpha = if (scrubbing) titleAlpha else 1f }
-                            .onGloballyPositioned { coordinates ->
-                                val lift = with(density) { (boxBottomPx - coordinates.positionInRoot().y).toDp() }
-                                val next = CinematicMenuAnchor(
-                                    lift = (lift + CinematicTokens.MenuGap).coerceAtLeast(64.dp),
-                                    sideMargin = sideMargin,
-                                )
-                                if (next != anchor) {
-                                    anchor = next
-                                    onMenuAnchorChange(next)
-                                }
-                            },
-                    )
+                    if (wide) {
+                        chapterTitle(Modifier.widthIn(max = 260.dp).graphicsLayer { alpha = titleAlpha })
+                    } else {
+                        RoundButtons(
+                            actions = actions,
+                            open = openMenu,
+                            onMore = { onMoreMenuOpenChange(openMenu != CinematicMenu.More) },
+                            modifier = Modifier
+                                .graphicsLayer { alpha = if (scrubbing) titleAlpha else 1f }
+                                .then(menuAnchorModifier)
+                                .padding(bottom = 1.5.dp),
+                        )
+                    }
                 }
                 }
                 if (isLive) {
                     ElapsedTime(clock, Modifier.padding(top = 10.5.dp), maxLines = Int.MAX_VALUE)
                 } else {
-                    val chapterIndex by remember(chapters, clock) {
-                        derivedStateOf { PlayerChapters.indexAt(chapters, clock.positionMs) }
-                    }
                     CinematicTimeline(
                         clock = clock,
                         durationMs = playbackSnapshot.durationMs,
@@ -423,14 +445,17 @@ internal fun CinematicPlayerControls(
                             actions.scrubFinished(it)
                         },
                         seekPreview = seekPreview,
+                        modifier = if (wide) menuAnchorModifier else Modifier,
                     )
-                    // The tray pills on the left and the chapter in the middle, as on TV.
-                    Box(
-                        Modifier
-                            .padding(top = 4.dp)
+                    // The tray pills on the left; the round buttons on the right, or else the chapter.
+                    Row(
+                        modifier = Modifier
+                            .padding(top = CinematicBottomRowGap)
                             .fillMaxWidth()
-                            .height(28.dp)
+                            .height(cinematicBottomRowHeight(wide))
                             .graphicsLayer { alpha = if (scrubbing) 0f else 1f },
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (trays != null) {
                             CinematicTrayTabs(
@@ -440,21 +465,22 @@ internal fun CinematicPlayerControls(
                                     actions.interaction()
                                     openTray = if (openTray == tray) null else tray
                                 },
-                                modifier = Modifier.align(Alignment.CenterStart),
+                                // The pills' icons line up with the title; long names scroll.
+                                modifier = Modifier
+                                    .offset(x = (-7).dp)
+                                    .then(if (wide) Modifier.weight(1f) else Modifier)
+                                    .horizontalScroll(rememberScrollState()),
                             )
                         }
-                        PlayerChapterTitle(
-                            chapters = chapters,
-                            // Any time in the chapter names it; its start only changes with the chapter.
-                            positionMs = chapters.getOrNull(chapterIndex)?.startMs ?: -1L,
-                            modifier = Modifier.align(Alignment.Center).widthIn(max = 220.dp),
-                            onClick = actions.chapters?.let { openChapters ->
-                                {
-                                    actions.interaction()
-                                    openChapters()
-                                }
-                            },
-                        )
+                        if (wide) {
+                            RoundButtons(
+                                actions = actions,
+                                open = openMenu,
+                                onMore = { onMoreMenuOpenChange(openMenu != CinematicMenu.More) },
+                            )
+                        } else {
+                            chapterTitle(Modifier.weight(1f, fill = false))
+                        }
                     }
                     if (trays != null) {
                         CinematicTrayPanel(
@@ -547,10 +573,10 @@ private fun RoundButtons(
     actions: CinematicPlayerActions,
     open: CinematicMenu?,
     onMore: () -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.padding(bottom = 1.5.dp),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(CinematicTokens.RoundButtonSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -772,6 +798,7 @@ private fun CinematicTimeline(
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
     seekPreview: SeekPreviewController?,
+    modifier: Modifier = Modifier,
 ) {
     val description = stringResource(Res.string.player_seek_position)
     // A hold to speed up or a skip turns the head into a pill for a moment.
@@ -796,7 +823,7 @@ private fun CinematicTimeline(
         }
     }
 
-    Column(Modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
         Box(
             Modifier
                 .fillMaxWidth()

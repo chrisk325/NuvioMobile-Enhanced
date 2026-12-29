@@ -153,12 +153,17 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.isLoadingAddonSubtitles = isLoadingAddonSubtitles
         runtime.horizontalSafePadding = horizontalSafePadding
         runtime.metrics = metrics
-        runtime.sliderEdgePadding = horizontalSafePadding + metrics.horizontalPadding
+        runtime.cinematicSideMargin = cinematicControlsMargin()
+        runtime.sliderEdgePadding = if (playerSettingsUiState.useCinematicPlayerLayout) {
+            runtime.cinematicSideMargin
+        } else {
+            horizontalSafePadding + metrics.horizontalPadding
+        }
         runtime.overlayBottomPadding = if (playerSettingsUiState.useCinematicPlayerLayout) {
-            // Skip and next-episode pills sit above the Cinematic title and round buttons, as on TV.
-            // Plus the Info, InSight and Continue Watching pills under the time line.
+            // Skip and next-episode pills sit above the Cinematic title, as on TV, and so above the
+            // time line and the row of buttons under it.
             playerTimelineBottomInsets(metrics).asPaddingValues().calculateBottomPadding() +
-                if (runtime.cinematicTrayOpen) 236.dp else 172.dp
+                if (runtime.cinematicTrayOpen) 236.dp else 170.dp
         } else if (playerSettingsUiState.useLegacyPlayerLayout) {
             sliderOverlayBottomPadding(metrics)
         } else {

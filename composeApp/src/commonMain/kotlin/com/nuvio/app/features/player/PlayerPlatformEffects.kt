@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +48,13 @@ expect fun FullscreenPlayerDialog(
 
 @Composable
 expect fun HidePlayerSystemBars()
+
+/**
+ * The width of the camera cutout on either side of the screen, or 0 when it stays clear of the
+ * first [clearTop] and the last [clearBottom] of the height, where the controls are.
+ */
+@Composable
+internal expect fun playerSideCutoutPadding(clearTop: Dp, clearBottom: Dp): Dp
 
 @Composable
 expect fun EnterImmersivePlayerMode(keepScreenAwake: Boolean)
