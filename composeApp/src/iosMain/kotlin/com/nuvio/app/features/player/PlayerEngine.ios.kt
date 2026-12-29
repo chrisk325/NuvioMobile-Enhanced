@@ -35,8 +35,10 @@ import com.nuvio.app.features.audiosync.createIosAudioSyncFallback
 import com.nuvio.app.features.autosync.IosAutoSyncMpvPlatform
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
@@ -46,6 +48,8 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 private const val TAG = "NuvioiOSPlayer"
+
+private const val VIDEO_FRAME_TIMEOUT_MS = 5_000L
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
@@ -302,6 +306,12 @@ actual fun PlatformPlayerSurface(
 
             override suspend fun getMediaInfo(): PlayerMediaInfo =
                 mpvMediaInfo { name -> bridge.getProperty(name).ifBlank { null } }
+
+            override suspend fun captureVideoFrame(maxWidthPx: Int): ByteArray? {
+                val jpeg = CompletableDeferred<ByteArray?>()
+                bridge.captureVideoFrame(maxWidthPx) { data -> jpeg.complete(data?.toFrameBytes()) }
+                return withTimeoutOrNull(VIDEO_FRAME_TIMEOUT_MS) { jpeg.await() }
+            }
 
             override suspend fun getChapters(): List<PlayerChapter> =
                 mpvChapters { name -> bridge.getProperty(name).ifBlank { null } }

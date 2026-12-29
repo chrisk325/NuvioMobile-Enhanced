@@ -181,7 +181,7 @@ private fun Bitmap.averageLuma(): Float {
 }
 
 /** True when every sampled pixel is pure black, i.e. the copy returned an empty/protected frame. */
-private fun Bitmap.isBlankCapture(): Boolean {
+internal fun Bitmap.isBlankCapture(): Boolean {
     val stepX = (width / 8).coerceAtLeast(1)
     val stepY = (height / 8).coerceAtLeast(1)
     var y = stepY / 2
@@ -196,7 +196,7 @@ private fun Bitmap.isBlankCapture(): Boolean {
     return true
 }
 
-private suspend fun SurfaceView.copyFrameInto(bitmap: Bitmap, handler: Handler): Boolean {
+internal suspend fun SurfaceView.copyFrameInto(bitmap: Bitmap, handler: Handler): Boolean {
     if (width <= 0 || height <= 0 || holder.surface?.isValid != true) return false
     return suspendCancellableCoroutine { continuation ->
         try {

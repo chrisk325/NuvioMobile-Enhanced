@@ -1,0 +1,422 @@
+package com.nuvio.app.features.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.features.aiometadata.AioPeople
+import com.nuvio.app.features.aiometadata.AioPersonDetails
+import com.nuvio.app.features.aiometadata.aioToday
+import com.nuvio.app.features.details.MetaPerson
+import com.nuvio.app.features.xray.SceneCastState
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.scene_cast_born
+import nuvio.composeapp.generated.resources.scene_cast_born_age
+import nuvio.composeapp.generated.resources.scene_cast_born_died
+import nuvio.composeapp.generated.resources.scene_cast_cast
+import nuvio.composeapp.generated.resources.scene_cast_in_this_scene
+import nuvio.composeapp.generated.resources.scene_cast_people_count
+import nuvio.composeapp.generated.resources.scene_cast_searching
+import nuvio.composeapp.generated.resources.scene_cast_whole_cast
+import org.jetbrains.compose.resources.stringResource
+
+private val PersonCardShape = RoundedCornerShape(24.dp)
+private val TileShape = RoundedCornerShape(20.dp)
+private val SceneGlassTint = Color(0xFF111317).copy(alpha = 0.42f)
+private val SceneGlassFallback = Color(0xFF14161A).copy(alpha = 0.78f)
+private val SceneGlassRim = Color.White.copy(alpha = 0.16f)
+private val SceneGlassRimSelected = Color.White.copy(alpha = 0.75f)
+
+/** How wide the cards are where they stand beside the title's details. */
+internal fun pauseSceneCastWidth(screenWidth: Dp): Dp = (screenWidth * 0.42f).coerceIn(270.dp, 460.dp)
+
+/** Whether the pause screen has room for the cards: beside the details, or over them when it is narrow. */
+internal fun fitsPauseSceneCast(screenWidth: Dp, screenHeight: Dp): Boolean =
+    if (screenWidth >= PauseScenesWideMinWidth) screenHeight >= 300.dp else screenHeight >= 640.dp
+
+/**
+ * Who is in the paused scene, on glass cards in the part of the pause screen its details leave free:
+ * the end side of a wide screen, the top of a narrow one. One person is introduced at length, a tap
+ * on another card introduces that one, and the last card brings up the whole cast.
+ *
+ * Taps beside the cards fall through to the player.
+ */
+@Composable
+internal fun PauseSceneCast(
+    state: SceneCastState,
+    visible: Boolean,
+    sidePadding: Dp,
+    modifier: Modifier = Modifier,
+    /** What the screen shows along its top when it is narrow. */
+    topSpace: Dp = 0.dp,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(500)),
+        exit = fadeOut(tween(250)),
+        modifier = modifier,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= PauseScenesWideMinWidth
+            val scale = (minOf(maxWidth, maxHeight) / 360.dp).coerceIn(1f, 1.4f)
+            SceneCastShade(wide)
+            SceneCastCards(
+                state = state,
+                scale = scale,
+                roomy = maxHeight >= 420.dp,
+                showKnownFor = maxHeight >= 340.dp,
+                modifier = if (wide) {
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                        .padding(end = sidePadding, bottom = if (maxHeight < 420.dp) 20.dp else 40.dp)
+                        .width(pauseSceneCastWidth(maxWidth))
+                } else {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(start = sidePadding, end = sidePadding, top = topSpace + 28.dp)
+                        .fillMaxWidth()
+                },
+            )
+        }
+    }
+}
+
+/** A soft shade under the cards, so that the heading reads over a bright picture. */
+@Composable
+private fun BoxScope.SceneCastShade(wide: Boolean) {
+    val brush = if (wide) {
+        Brush.horizontalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.45f))
+    } else {
+        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.5f to Color.Transparent)
+    }
+    Box(Modifier.matchParentSize().background(brush))
+}
+
+@Composable
+private fun SceneCastCards(
+    state: SceneCastState,
+    scale: Float,
+    roomy: Boolean,
+    showKnownFor: Boolean,
+    modifier: Modifier,
+) {
+    var selectedName by remember { mutableStateOf<String?>(null) }
+    var wholeCast by remember { mutableStateOf(false) }
+    val found = state.inScene.isNotEmpty()
+    val showsScene = found && !wholeCast
+    val people = if (showsScene) state.inScene else state.cast.ifEmpty { state.inScene }
+    val selected = (state.inScene + state.cast).firstOrNull { it.name == selectedName }
+        ?: people.firstOrNull()
+        ?: return
+    // In the scene the person introduced above has no second card; the whole cast stays in place.
+    val tiles = if (showsScene) people.filter { it.name != selected.name } else people
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp * scale)) {
+        CardText(
+            text = stringResource(
+                when {
+                    showsScene -> Res.string.scene_cast_in_this_scene
+                    wholeCast -> Res.string.scene_cast_whole_cast
+                    state.searching -> Res.string.scene_cast_searching
+                    else -> Res.string.scene_cast_cast
+                },
+            ),
+            size = 16f * scale,
+            weight = FontWeight.Bold,
+        )
+        PersonCard(
+            person = selected,
+            titleTmdbId = state.titleTmdbId,
+            scale = scale,
+            roomy = roomy,
+            showKnownFor = showKnownFor,
+        )
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp * scale),
+        ) {
+            items(tiles, key = { "person:${it.tmdbId ?: it.name}" }) { person ->
+                CastTile(
+                    title = person.name,
+                    subtitle = person.role,
+                    scale = scale,
+                    selected = person.name == selected.name,
+                    onClick = { selectedName = person.name },
+                ) {
+                    PersonPhoto(person.photo, person.name, Modifier.fillMaxSize())
+                }
+            }
+            if (found && state.cast.isNotEmpty()) {
+                item(key = "whole-cast") {
+                    CastTile(
+                        title = stringResource(
+                            if (wholeCast) Res.string.scene_cast_in_this_scene else Res.string.scene_cast_whole_cast,
+                        ),
+                        subtitle = stringResource(
+                            Res.string.scene_cast_people_count,
+                            if (wholeCast) state.inScene.size else state.cast.size,
+                        ),
+                        scale = scale,
+                        selected = false,
+                        onClick = {
+                            wholeCast = !wholeCast
+                            selectedName = null
+                        },
+                    ) {
+                        TileIcon(Icons.Rounded.GridView, scale)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One person at length: photo, role, birthday and what else they are known for. */
+@Composable
+private fun PersonCard(
+    person: MetaPerson,
+    titleTmdbId: Int?,
+    scale: Float,
+    roomy: Boolean,
+    showKnownFor: Boolean,
+) {
+    val posterHeight = (if (roomy) 66.dp else 50.dp) * scale
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .sceneGlass(PersonCardShape, SceneGlassRimSelected)
+            // Reading about somebody is not a tap on the player.
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(12.dp * scale),
+    ) {
+        Crossfade(person, animationSpec = tween(260), label = "sceneCastPerson") { shown ->
+            val details by produceState<AioPersonDetails?>(null, shown.tmdbId, titleTmdbId) {
+                value = shown.tmdbId?.let { AioPeople.details(it, titleTmdbId) }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (showKnownFor) posterHeight + 58.dp * scale else 84.dp * scale),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PersonPhoto(
+                    url = shown.photo ?: details?.photo,
+                    name = shown.name,
+                    modifier = Modifier
+                        .size(width = 84.dp * scale, height = (if (roomy) 112.dp else 100.dp) * scale)
+                        .clip(RoundedCornerShape(16.dp * scale)),
+                )
+                Spacer(Modifier.width(12.dp * scale))
+                Column(Modifier.weight(1f)) {
+                    CardText(shown.name, size = 17f * scale, weight = FontWeight.Bold)
+                    shown.role?.takeIf { it.isNotBlank() }?.let {
+                        CardText(it, size = 13f * scale, alpha = 0.88f)
+                    }
+                    details?.let { lifeLine(it) }?.let {
+                        CardText(it, size = 11f * scale, alpha = 0.66f)
+                    }
+                    if (showKnownFor) KnownForPosters(details, posterHeight, scale)
+                }
+            }
+        }
+    }
+}
+
+/** As many posters as fit in the row. */
+@Composable
+private fun KnownForPosters(details: AioPersonDetails?, posterHeight: Dp, scale: Float) {
+    val titles = details?.knownFor.orEmpty()
+    if (titles.isEmpty()) return
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp * scale)) {
+        val posterWidth = posterHeight * (2f / 3f)
+        val gap = 6.dp * scale
+        val room = ((maxWidth + gap) / (posterWidth + gap)).toInt().coerceAtLeast(1)
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            titles.take(room).forEach { title ->
+                Box(
+                    Modifier
+                        .size(width = posterWidth, height = posterHeight)
+                        .clip(RoundedCornerShape(7.dp * scale))
+                        .background(Color.White.copy(alpha = 0.10f)),
+                ) {
+                    AsyncImage(
+                        model = title.poster,
+                        contentDescription = title.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CastTile(
+    title: String,
+    subtitle: String?,
+    scale: Float,
+    selected: Boolean,
+    onClick: () -> Unit,
+    picture: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(88.dp * scale)
+            .sceneGlass(TileShape, if (selected) SceneGlassRimSelected else SceneGlassRim)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp * scale, vertical = 8.dp * scale),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(46.dp * scale).clip(RoundedCornerShape(13.dp * scale))) { picture() }
+        Spacer(Modifier.height(4.dp * scale))
+        CardText(title, size = 11f * scale, weight = FontWeight.SemiBold, centered = true)
+        CardText(subtitle.orEmpty(), size = 10f * scale, alpha = 0.7f, centered = true)
+    }
+}
+
+@Composable
+private fun TileIcon(icon: ImageVector, scale: Float) {
+    Box(
+        Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp * scale))
+    }
+}
+
+@Composable
+private fun PersonPhoto(url: String?, name: String, modifier: Modifier) {
+    Box(modifier.background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        Icon(
+            CinematicGlyphs.Person,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.55f),
+            modifier = Modifier.size(24.dp),
+        )
+        if (!url.isNullOrBlank()) {
+            AsyncImage(
+                model = url,
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                // Faces are in the upper part of a portrait.
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardText(
+    text: String,
+    size: Float,
+    weight: FontWeight = FontWeight.Medium,
+    alpha: Float = 1f,
+    centered: Boolean = false,
+) {
+    Text(
+        text = text,
+        color = Color.White.copy(alpha = alpha),
+        fontSize = size.sp,
+        lineHeight = (size * 1.25f).sp,
+        fontWeight = weight,
+        textAlign = if (centered) TextAlign.Center else null,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** The player's own glass, clearer than its menus: there is little text on it. */
+@Composable
+private fun Modifier.sceneGlass(shape: RoundedCornerShape, rim: Color): Modifier =
+    playerLiquidGlass(
+        shape = shape,
+        blurRadius = 18.dp,
+        refractionHeight = 10.dp,
+        refractionAmount = 16.dp,
+        tint = SceneGlassTint,
+        fallback = SceneGlassFallback,
+        backdropOpacity = 1f,
+        rim = false,
+        isControl = false,
+    ).border(1.dp, rim, shape)
+
+/** "Born 22 September 1988 (age 38)", or both dates of somebody who has died. */
+@Composable
+private fun lifeLine(details: AioPersonDetails): String? {
+    val birthday = details.birthday ?: return null
+    val born = formatReleaseDateForDisplay(birthday)
+    details.deathday?.let { return stringResource(Res.string.scene_cast_born_died, born, formatReleaseDateForDisplay(it)) }
+    val age = ageOn(aioToday(), birthday) ?: return stringResource(Res.string.scene_cast_born, born)
+    return stringResource(Res.string.scene_cast_born_age, born, age)
+}
+
+/** Full years from [birthday] to [today], both ISO dates. */
+internal fun ageOn(today: String, birthday: String): Int? {
+    val (year, month, day) = birthday.isoDateParts() ?: return null
+    val (thisYear, thisMonth, thisDay) = today.isoDateParts() ?: return null
+    val hadBirthday = thisMonth > month || thisMonth == month && thisDay >= day
+    return (thisYear - year - if (hadBirthday) 0 else 1).takeIf { it >= 0 }
+}
+
+private fun String.isoDateParts(): Triple<Int, Int, Int>? {
+    val parts = take(10).split('-').mapNotNull { it.toIntOrNull() }
+    return if (parts.size == 3) Triple(parts[0], parts[1], parts[2]) else null
+}

@@ -262,6 +262,13 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     func getVideoHeight() -> Int32 { Int32(playerVC?.currentVideoHeight ?? 0) }
     func getErrorMessage() -> String { playerVC?.currentErrorMessage ?? "" }
     func getMediaInfoJson() -> String { playerVC?.getMediaInfoJson() ?? "{}" }
+    func captureVideoFrame(maxWidth: Int32, handler: VideoFrameHandler) {
+        guard let playerVC else {
+            handler.onFrame(jpeg: nil)
+            return
+        }
+        playerVC.captureVideoFrame(maxWidth: Int(maxWidth)) { handler.onFrame(jpeg: $0) }
+    }
     func getProperty(name: String) -> String { playerVC?.getString(name) ?? "" }
 
     func destroy() {
@@ -2765,6 +2772,79 @@ final class MPVPlayerViewController: UIViewController {
             defer { for ptr in cargs where ptr != nil { free(UnsafeMutablePointer(mutating: ptr!)) } }
             let ret = mpv_command(ctx, &cargs)
             if checkForErrors { self?.checkError(ret) }
+        }
+    }
+
+    /// The video as it shows right now, without subtitles, as a JPEG at most `maxWidth` wide.
+    /// Answers on the main thread, with nil when mpv has no picture.
+    func captureVideoFrame(maxWidth: Int, completion: @escaping (Data?) -> Void) {
+        guard mpv != nil else {
+            completion(nil)
+            return
+        }
+        onMpvQueue { [weak self] in
+            let jpeg: Data? = autoreleasepool {
+                guard let ctx = self?.mpv else { return nil }
+                return MPVPlayerViewController.screenshotJpeg(ctx, maxWidth: maxWidth)
+            }
+            DispatchQueue.main.async { completion(jpeg) }
+        }
+    }
+
+    private static func screenshotJpeg(_ ctx: OpaquePointer, maxWidth: Int) -> Data? {
+        var cargs: [UnsafePointer<CChar>?] = ["screenshot-raw", "video"].map { UnsafePointer(strdup($0)) }
+        cargs.append(nil)
+        defer { for ptr in cargs where ptr != nil { free(UnsafeMutablePointer(mutating: ptr!)) } }
+
+        var result = mpv_node()
+        guard mpv_command_ret(ctx, &cargs, &result) >= 0 else { return nil }
+        defer { mpv_free_node_contents(&result) }
+        guard result.format == MPV_FORMAT_NODE_MAP, let map = result.u.list?.pointee else { return nil }
+
+        var width = 0, height = 0, stride = 0
+        var format = ""
+        var pixels: Data?
+        for index in 0..<Int(map.num) {
+            guard let key = map.keys?[index], let value = map.values?[index] else { continue }
+            switch String(cString: key) {
+            case "w": width = Int(value.u.int64)
+            case "h": height = Int(value.u.int64)
+            case "stride": stride = Int(value.u.int64)
+            case "format": if let name = value.u.string { format = String(cString: name) }
+            case "data":
+                if let bytes = value.u.ba?.pointee, let start = bytes.data {
+                    pixels = Data(bytes: start, count: bytes.size)
+                }
+            default: break
+            }
+        }
+        // screenshot-raw always answers in 8 bit BGR with an unused fourth byte.
+        guard format == "bgr0", width > 0, height > 0, stride >= width * 4,
+              let pixels, pixels.count >= stride * height,
+              let provider = CGDataProvider(data: pixels as CFData),
+              let image = CGImage(
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bitsPerPixel: 32,
+                  bytesPerRow: stride,
+                  space: CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGBitmapInfo(
+                      rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
+                  ),
+                  provider: provider,
+                  decode: nil,
+                  shouldInterpolate: true,
+                  intent: .defaultIntent
+              ) else { return nil }
+
+        let scale = min(1, CGFloat(maxWidth) / CGFloat(width))
+        let size = CGSize(width: (CGFloat(width) * scale).rounded(), height: (CGFloat(height) * scale).rounded())
+        let rendererFormat = UIGraphicsImageRendererFormat()
+        rendererFormat.scale = 1
+        rendererFormat.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: rendererFormat).jpegData(withCompressionQuality: 0.85) { _ in
+            UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
         }
     }
 

@@ -49,6 +49,12 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     @get:Input
     abstract val tmdbApiKey: Property<String>
 
+    @get:Input
+    abstract val xrayServerUrl: Property<String>
+
+    @get:Input
+    abstract val xrayServerKey: Property<String>
+
     @TaskAction
     fun generate() {
         val props = Properties()
@@ -92,6 +98,20 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |
                 |object TmdbConfig {
                 |    const val API_KEY = "${tmdbApiKey.get()}"
+                |}
+                """.trimMargin()
+            )
+        }
+
+        outDir.resolve("com/nuvio/app/features/xray").apply {
+            mkdirs()
+            resolve("XrayConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.xray
+                |
+                |object XrayConfig {
+                |    const val SERVER_URL = "${xrayServerUrl.get()}"
+                |    const val SERVER_KEY = "${xrayServerKey.get()}"
                 |}
                 """.trimMargin()
             )
@@ -334,6 +354,12 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     supabaseFallbackUrl.set(runtimeConfigValue("NUVIO_SUPABASE_FALLBACK_URL"))
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))
     tmdbApiKey.set(runtimeConfigValue("TMDB_API_KEY"))
+    // The XrayDB servers behind "In this scene" on the pause screen, the first one that answers is used,
+    // and the key they ask for. local.properties or the environment can replace either.
+    xrayServerUrl.set(
+        runtimeConfigValue("XRAYDB_URL", "https://xray.slokker.cc/api,https://xray-backup.slokker.cc/api"),
+    )
+    xrayServerKey.set(runtimeConfigValue("XRAYDB_KEY", "tKOcoUI2qNRRZ522gcvHwxypVgJKOtL4"))
     sentryEnvironment.set(
         when {
             requestedGradleTasks.any { "benchmark" in it } -> "benchmark"

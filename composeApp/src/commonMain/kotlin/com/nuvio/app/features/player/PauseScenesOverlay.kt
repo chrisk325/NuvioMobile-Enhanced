@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,7 +59,11 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.nuvio.app.core.cache.rememberBackgroundImageLoader
+import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
+import com.nuvio.app.core.ui.glass.nuvioBackdropSource
+import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.features.xray.SceneCastState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -126,24 +131,50 @@ internal fun PauseScenesOverlay(
     sidePadding: Dp,
     onResume: () -> Unit,
     modifier: Modifier = Modifier,
-    details: @Composable () -> Unit,
+    sceneCast: SceneCastState = SceneCastState(),
+    /** Told whether the cards of who is in the scene are up as well. */
+    details: @Composable (besideSceneCast: Boolean) -> Unit,
 ) {
+    val sceneBackdrop = rememberNuvioBackdrop()
     val stills = remember(scenes, fallbackBackdrop) {
         scenes.ifEmpty { listOfNotNull(fallbackBackdrop?.takeIf { it.isNotBlank() }) }
     }
     BoxWithConstraints(modifier = modifier) {
         // 1 on a phone, up to 1.5 on a tablet.
         val scale = (minOf(maxWidth, maxHeight) / 360.dp).coerceIn(1f, 1.5f)
+        val isWide = maxWidth >= PauseScenesWideMinWidth
+        val showSceneCast = !sceneCast.isEmpty && fitsPauseSceneCast(maxWidth, maxHeight)
+        // Beside the cards the resume button moves up, out of their way.
+        val resumeOnTop = showSceneCast && isWide
+        val resumeScale = if (resumeOnTop) scale * 0.8f else scale
         if (stills.isEmpty()) {
             // Nothing to show: dim the paused frame so the details still read.
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
         } else {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+            // The cards' glass shows the scenes moving behind them.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (showSceneCast) Modifier.nuvioBackdropSource(sceneBackdrop) else Modifier)
+                    .background(Color.Black),
+            ) {
                 SceneReel(stills = stills)
             }
         }
         PauseScenesScrims()
-        details()
+        details(showSceneCast)
+        CompositionLocalProvider(
+            LocalLiquidGlassBackdrop provides
+                if (stills.isEmpty()) LocalLiquidGlassBackdrop.current else sceneBackdrop,
+        ) {
+            PauseSceneCast(
+                state = sceneCast,
+                visible = showSceneCast,
+                sidePadding = sidePadding,
+                topSpace = 46.dp * scale,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         PausedLabel(
             scale = scale,
             modifier = Modifier
@@ -152,12 +183,23 @@ internal fun PauseScenesOverlay(
                 .padding(start = sidePadding, end = sidePadding, top = 28.dp * scale),
         )
         ResumeButton(
-            scale = scale,
+            scale = resumeScale,
             onClick = onResume,
             modifier = Modifier
-                .align(if (maxWidth >= PauseScenesWideMinWidth) Alignment.BottomEnd else Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(start = sidePadding, end = sidePadding, bottom = 32.dp * scale),
+                .align(
+                    when {
+                        resumeOnTop -> Alignment.TopEnd
+                        isWide -> Alignment.BottomEnd
+                        else -> Alignment.BottomCenter
+                    },
+                )
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                .padding(
+                    start = sidePadding,
+                    end = sidePadding,
+                    top = 14.dp * scale,
+                    bottom = 32.dp * scale,
+                ),
         )
     }
 }

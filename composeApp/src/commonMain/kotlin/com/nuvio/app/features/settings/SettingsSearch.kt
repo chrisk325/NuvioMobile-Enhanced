@@ -348,6 +348,7 @@ internal fun settingsSearchEntries(
         PlaybackSearchRow("torbox-attribution", stringResource(Res.string.settings_licenses_attributions_torbox_title), stringResource(Res.string.settings_licenses_attributions_torbox_body)),
         PlaybackSearchRow("mdblist-attribution", stringResource(Res.string.settings_licenses_attributions_mdblist_title), stringResource(Res.string.settings_licenses_attributions_mdblist_body)),
         PlaybackSearchRow("introdb-attribution", stringResource(Res.string.settings_licenses_attributions_introdb_title), stringResource(Res.string.settings_licenses_attributions_introdb_body)),
+        PlaybackSearchRow("xraydb-attribution", stringResource(Res.string.settings_licenses_attributions_xraydb_title), stringResource(Res.string.settings_licenses_attributions_xraydb_body)),
         PlaybackSearchRow("imdb-datasets", stringResource(Res.string.settings_licenses_attributions_imdb_title), stringResource(Res.string.settings_licenses_attributions_imdb_body)),
         PlaybackSearchRow(
             if (isIos) "mpvkit-license" else "exoplayer-license",
@@ -730,6 +731,11 @@ internal fun settingsSearchEntries(
                 "pause-overlay",
                 stringResource(Res.string.settings_playback_pause_overlay),
                 stringResource(Res.string.settings_playback_pause_overlay_description),
+            ),
+            PlaybackSearchRow(
+                "scene-cast",
+                stringResource(Res.string.settings_playback_scene_cast),
+                stringResource(Res.string.settings_playback_scene_cast_description),
             ),
             PlaybackSearchRow(
                 "external-player",
