@@ -109,9 +109,10 @@ import kotlinx.coroutines.launch
 open class MainActivity : AppCompatActivity() {
     private val startupScope = MainScope()
     private var contentReady = false
+    private var splashAnimation: SplashAnimationView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().setKeepOnScreenCondition { !contentReady }
+        installSplashScreen().setKeepOnScreenCondition { !contentReady && splashAnimation == null }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(
                 scrim = android.graphics.Color.TRANSPARENT,
@@ -131,6 +132,8 @@ open class MainActivity : AppCompatActivity() {
         AudioSyncFallback.initialize(applicationContext)
         window.setBackgroundDrawableResource(R.color.nuvio_background)
         requestHighestRefreshRate()
+        // Only when the app is opened, not when Android recreates the activity.
+        if (savedInstanceState == null) splashAnimation = SplashAnimationView.show(this)
         SyncClientIdentityStorage.initialize(applicationContext)
         AddonHttpClientProvider.initialize(applicationContext)
         // AIOStreams on this device (Full builds), started again if it was left on.
@@ -215,11 +218,13 @@ open class MainActivity : AppCompatActivity() {
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
 
-        if (StartupPreloader.isComplete) {
+        val animation = splashAnimation
+        if (StartupPreloader.isComplete && animation == null) {
             showContent()
         } else {
             startupScope.launch {
                 StartupPreloader.awaitReady()
+                animation?.awaitMotionEnd()
                 if (!isFinishing && !isDestroyed) showContent()
             }
         }
@@ -247,6 +252,7 @@ open class MainActivity : AppCompatActivity() {
             }
         }
         contentReady = true
+        splashAnimation?.onContentReady()
     }
 
     override fun onResume() {
@@ -276,6 +282,7 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         startupScope.cancel()
+        splashAnimation?.release()
         EpisodeReleaseNotificationPlatform.unbindActivity(this)
         super.onDestroy()
     }
