@@ -2792,8 +2792,8 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     private static func screenshotJpeg(_ ctx: OpaquePointer, maxWidth: Int) -> Data? {
-        var cargs: [UnsafePointer<CChar>?] = ["screenshot-raw", "video"].map { UnsafePointer(strdup($0)) }
-        cargs.append(nil)
+        let argv: [String?] = ["screenshot-raw", "video", nil]
+        var cargs = argv.map { $0.flatMap { UnsafePointer<CChar>(strdup($0)) } }
         defer { for ptr in cargs where ptr != nil { free(UnsafeMutablePointer(mutating: ptr!)) } }
 
         var result = mpv_node()
