@@ -176,6 +176,8 @@ internal fun PauseMetadataOverlay(
     sidePadding: Dp = horizontalSafePadding + metrics.horizontalPadding,
     /** Drawn over the pause scenes: they bring their own shade, and the end side is for the resume button. */
     overScenes: Boolean = false,
+    /** The cards of who is in the scene are up: on a wide screen the end side is theirs. */
+    besideSceneCast: Boolean = false,
 ) {
     var logoLoadError by remember(logo) { mutableStateOf(false) }
     val logoUrl = logo?.takeIf { it.isNotBlank() }
@@ -194,7 +196,13 @@ internal fun PauseMetadataOverlay(
     }
 
     BoxWithConstraints(modifier = modifier.then(shade)) {
-        val contentWidthFraction = if (overScenes && maxWidth >= PauseScenesWideMinWidth) 0.62f else 1f
+        val isWide = maxWidth >= PauseScenesWideMinWidth
+        val endPadding = when {
+            besideSceneCast && isWide -> pauseSceneCastWidth(maxWidth) + sidePadding + 24.dp
+            overScenes && isWide -> 0.dp
+            else -> sidePadding
+        }
+        val contentWidthFraction = if (overScenes && isWide && !besideSceneCast) 0.62f else 1f
         val compactHeight = maxHeight < 420.dp
         val veryCompactHeight = maxHeight < 340.dp
         val topPadding = if (compactHeight) 24.dp else 40.dp
@@ -216,7 +224,7 @@ internal fun PauseMetadataOverlay(
         }
         val descriptionMaxLines = if (compactHeight) 2 else 3
         val descriptionWidthFraction = when {
-            overScenes -> 1f
+            overScenes || (besideSceneCast && isWide) -> 1f
             compactHeight -> 0.82f
             else -> 0.62f
         }
@@ -227,7 +235,7 @@ internal fun PauseMetadataOverlay(
                 .fillMaxWidth(contentWidthFraction)
                 .padding(
                     start = sidePadding,
-                    end = if (contentWidthFraction < 1f) 0.dp else sidePadding,
+                    end = endPadding,
                     top = topPadding,
                     bottom = bottomPadding,
                 ),

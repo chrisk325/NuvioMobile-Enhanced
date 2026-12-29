@@ -352,6 +352,9 @@ final class AetherPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     func getVideoHeight() -> Int32 { Int32(clamping: controller.videoHeight) }
     func getErrorMessage() -> String { controller.errorMessage }
 
+    /// The engine offers no picture of its own; the app then reads one from the stream.
+    func captureVideoFrame(maxWidth: Int32, handler: VideoFrameHandler) { handler.onFrame(jpeg: nil) }
+
     func getMediaInfoJson() -> String {
         var info = controller.mediaInfo()
         info.removeValue(forKey: "audioProfile")

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.core.storage.ProfileScopedKey
+import platform.Foundation.NSData
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 
@@ -116,10 +117,19 @@ interface NuvioPlayerBridge {
     fun getVideoHeight(): Int
     fun getErrorMessage(): String
     fun getMediaInfoJson(): String
+    /**
+     * Answers with the picture the video shows right now as a JPEG at most [maxWidth] wide, without
+     * subtitles or anything drawn over it, or null when the engine cannot read it.
+     */
+    fun captureVideoFrame(maxWidth: Int, handler: VideoFrameHandler)
     fun setKeyboardShortcutsEnabled(enabled: Boolean)
     fun setKeyboardShortcutHandler(handler: ((String) -> Unit)?)
     fun getProperty(name: String): String
     fun destroy()
+}
+
+fun interface VideoFrameHandler {
+    fun onFrame(jpeg: NSData?)
 }
 
 fun interface SubtitleTextHandler {

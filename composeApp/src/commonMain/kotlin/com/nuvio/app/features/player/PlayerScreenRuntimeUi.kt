@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -440,8 +441,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 fallbackBackdrop = background ?: poster,
                 sidePadding = sidePadding,
                 onResume = { togglePlayback() },
+                sceneCast = sceneCast,
                 modifier = Modifier.fillMaxSize().then(playerControlsDim),
-            ) {
+            ) { besideSceneCast ->
                 PauseMetadataOverlay(
                     title = title,
                     logo = logo,
@@ -455,6 +457,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     horizontalSafePadding = horizontalSafePadding,
                     sidePadding = sidePadding,
                     overScenes = true,
+                    besideSceneCast = besideSceneCast,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -464,19 +467,30 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             enter = fadeIn(animationSpec = NuvioMotion.standard()),
             exit = fadeOut(animationSpec = NuvioMotion.exit()),
         ) {
-            PauseMetadataOverlay(
-                title = if (isLiveTvPlayback) activeStreamTitle else title,
-                logo = if (isLiveTvPlayback) activeLogo else logo,
-                isEpisode = isEpisode,
-                seasonNumber = activeSeasonNumber,
-                episodeNumber = activeEpisodeNumber,
-                episodeTitle = activeEpisodeTitle,
-                pauseDescription = activePauseDescription ?: activeStreamSubtitle,
-                providerName = activeProviderName,
-                metrics = metrics,
-                horizontalSafePadding = horizontalSafePadding,
-                modifier = Modifier.fillMaxSize().then(playerControlsDim),
-            )
+            BoxWithConstraints(Modifier.fillMaxSize().then(playerControlsDim)) {
+                val showSceneCast = !isLiveTvPlayback && !sceneCast.isEmpty && !isInPip &&
+                    fitsPauseSceneCast(maxWidth, maxHeight)
+                PauseMetadataOverlay(
+                    title = if (isLiveTvPlayback) activeStreamTitle else title,
+                    logo = if (isLiveTvPlayback) activeLogo else logo,
+                    isEpisode = isEpisode,
+                    seasonNumber = activeSeasonNumber,
+                    episodeNumber = activeEpisodeNumber,
+                    episodeTitle = activeEpisodeTitle,
+                    pauseDescription = activePauseDescription ?: activeStreamSubtitle,
+                    providerName = activeProviderName,
+                    metrics = metrics,
+                    horizontalSafePadding = horizontalSafePadding,
+                    besideSceneCast = showSceneCast,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                PauseSceneCast(
+                    state = sceneCast,
+                    visible = showSceneCast,
+                    sidePadding = horizontalSafePadding + metrics.horizontalPadding,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
         // Cinematic: a hold to speed up or a skip shows on the time line's head, not as a pill up top.

@@ -1986,6 +1986,9 @@ private fun ExoPlayerSurface(
                     }
                 }
 
+                override suspend fun captureVideoFrame(maxWidthPx: Int): ByteArray? =
+                    playerViewRef?.videoSurfaceView?.captureVideoJpeg(maxWidthPx)
+
                 override suspend fun getMediaInfo(): PlayerMediaInfo {
                     val video = exoPlayer.videoFormat
                     val audio = exoPlayer.audioFormat
@@ -3072,6 +3075,23 @@ private class NuvioLibmpvView(
         }
     }
 
+    /**
+     * mpv's own screenshot, without subtitles. Its video is on a surface below the view's, which
+     * PixelCopy on the view would not see.
+     */
+    suspend fun captureVideoFrame(maxWidthPx: Int): ByteArray? {
+        if (released.get()) return null
+        val file = java.io.File(context.cacheDir, "scene-frame.jpg")
+        return try {
+            withContext(mpvDispatcher) {
+                if (!released.get()) mpv.command("screenshot-to-file", file.path, "video")
+            }
+            withContext(kotlinx.coroutines.Dispatchers.IO) { file.readScaledJpeg(maxWidthPx) }
+        } finally {
+            file.delete()
+        }
+    }
+
     /** mpv lists the chapters of the loaded file itself. */
     suspend fun readChapters(): List<PlayerChapter> {
         if (released.get()) return emptyList()
@@ -3428,6 +3448,9 @@ private class NuvioLibmpvView(
             }
 
             override suspend fun getMediaInfo(): PlayerMediaInfo = mediaInfo()
+
+            override suspend fun captureVideoFrame(maxWidthPx: Int): ByteArray? =
+                this@NuvioLibmpvView.captureVideoFrame(maxWidthPx)
 
             override fun setPlaybackSpeed(speed: Float) {
                 val target = speed.coerceIn(0.25f, 4f)

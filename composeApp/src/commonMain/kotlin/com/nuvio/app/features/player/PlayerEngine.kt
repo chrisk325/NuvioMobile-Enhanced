@@ -72,6 +72,11 @@ interface PlayerEngineController {
     fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {}
     fun clearNowPlayingInfo() {}
     suspend fun getMediaInfo(): PlayerMediaInfo = PlayerMediaInfo()
+    /**
+     * The picture the video shows right now, as a JPEG at most [maxWidthPx] wide: the video alone,
+     * without anything the app draws over it. Null when the engine cannot read it.
+     */
+    suspend fun captureVideoFrame(maxWidthPx: Int): ByteArray? = null
     /** The loaded file's chapters, unsorted; empty when the engine cannot read them. */
     suspend fun getChapters(): List<PlayerChapter> = emptyList()
     fun selectDiscTitle(index: Int) {}

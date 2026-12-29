@@ -714,6 +714,7 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadShowLoadingOverlay()?.let { put("show_loading_overlay", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadShowPlayerLoadingStatus()?.let { put("show_player_loading_status", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadPauseOverlayEnabled()?.let { put("pause_overlay_enabled", encodeSyncBoolean(it)) }
+        PlayerSettingsStorage.loadPauseSceneCastEnabled()?.let { put("pause_scene_cast_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadShowParentalGuide()?.let { put("show_parental_guide", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadResizeMode()?.let { put("resize_mode", encodeSyncString(it)) }
         PlayerSettingsStorage.loadHoldToSpeedEnabled()?.let { put("hold_to_speed_enabled", encodeSyncBoolean(it)) }
@@ -875,6 +876,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncBoolean("show_loading_overlay")?.let { PlayerSettingsStorage.saveShowLoadingOverlay(it) }
         payload.decodeSyncBoolean("show_player_loading_status")?.let { PlayerSettingsStorage.saveShowPlayerLoadingStatus(it) }
         payload.decodeSyncBoolean("pause_overlay_enabled")?.let { PlayerSettingsStorage.savePauseOverlayEnabled(it) }
+        payload.decodeSyncBoolean("pause_scene_cast_enabled")?.let { PlayerSettingsStorage.savePauseSceneCastEnabled(it) }
         payload.decodeSyncBoolean("show_parental_guide")?.let { PlayerSettingsStorage.saveShowParentalGuide(it) }
         payload.decodeSyncString("resize_mode")?.let { PlayerSettingsStorage.saveResizeMode(it) }
         payload.decodeSyncBoolean("hold_to_speed_enabled")?.let { PlayerSettingsStorage.saveHoldToSpeedEnabled(it) }

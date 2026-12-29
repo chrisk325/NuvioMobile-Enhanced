@@ -25,6 +25,9 @@ import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.tracking.TrackingMediaReference
 import com.nuvio.app.features.watched.WatchedUiState
 import com.nuvio.app.features.watchprogress.WatchProgressUiState
+import com.nuvio.app.features.xray.SceneCastFinder
+import com.nuvio.app.features.xray.SceneCastState
+import com.nuvio.app.features.xray.SceneTitle
 import kotlinx.coroutines.CoroutineScope
 import com.nuvio.app.features.usenet.UsenetFallbackSession
 import kotlinx.coroutines.Job
@@ -208,6 +211,9 @@ internal class PlayerScreenRuntime(
     var pauseScenes by mutableStateOf<List<String>>(emptyList())
     /** The title [pauseScenes] was looked up for, so a later pause does not ask again. */
     var pauseScenesLoadedFor: String? = null
+    /** Who is in the scene the player is paused at, for the cards on the pause screen. */
+    var sceneCast by mutableStateOf(SceneCastState())
+    var sceneCastFinder: Pair<SceneTitle, SceneCastFinder>? = null
     /** The Cinematic player pauses into slow-moving scenes from the title; live TV has none. */
     val usesPauseScenes: Boolean
         get() = playerSettingsUiState.useCinematicPlayerLayout && !isLiveTvPlayback
