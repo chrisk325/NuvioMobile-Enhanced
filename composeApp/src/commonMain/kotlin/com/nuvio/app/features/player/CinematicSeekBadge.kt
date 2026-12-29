@@ -6,7 +6,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -142,8 +141,7 @@ internal fun CinematicSeekFlash(
     } else {
         0f
     }
-    BoxWithConstraints(modifier) {
-        val rowHeight = cinematicBottomRowHeight(cinematicControlsWide(maxWidth, sideMargin))
+    Box(modifier) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -185,8 +183,8 @@ internal fun CinematicSeekFlash(
                     modifier = Modifier.matchParentSize().cinematicBadgeAt(played, CinematicBadgeCenterY),
                 )
             }
-            // The time row and the button row under the time line, kept empty so the bar does not move.
-            Spacer(Modifier.height(CinematicTimeRowHeight + CinematicBottomRowGap + rowHeight))
+            // The time row and the tray row under the time line, kept empty so the bar does not move.
+            Spacer(Modifier.height(CinematicBelowTimelineHeight))
         }
     }
 }
@@ -194,15 +192,5 @@ internal fun CinematicSeekFlash(
 /** The middle of the 7dp bar inside the 24dp time line box (3dp from its bottom). */
 internal val CinematicBadgeCenterY = 24.dp - 3.dp - 3.5.dp
 
-/** The times under the Cinematic time line: a 2dp gap and the text. */
-private val CinematicTimeRowHeight = 2.dp + 17.dp
-
-/** Between the times and the row of tray pills and round buttons. */
-internal val CinematicBottomRowGap = 4.dp
-
-/** Whether the round buttons fit beside the tray pills, under the time line. */
-internal fun cinematicControlsWide(width: Dp, sideMargin: Dp): Boolean =
-    width - sideMargin * 2 >= CinematicTokens.WideControlsWidth
-
-/** The row under the times: the tray pills alone, or with the round buttons beside them. */
-internal fun cinematicBottomRowHeight(wide: Boolean): Dp = if (wide) CinematicTokens.RoundButtonSize else 28.dp
+/** Time row (2 + 17) and tray row (4 + 28) under the Cinematic time line. */
+private val CinematicBelowTimelineHeight = 2.dp + 17.dp + 4.dp + 28.dp
