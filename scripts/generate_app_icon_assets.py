@@ -10,7 +10,6 @@ COLORWAYS = ROOT / "asset/Logo Colorways - Black"
 ANDROID_RES = ROOT / "composeApp/src/androidMain/res"
 ANDROID_THEMES = ANDROID_RES / "values/themes.xml"
 ANDROID_THEMES_V31 = ANDROID_RES / "values-v31/themes.xml"
-ANDROID_SPLASH = ANDROID_RES / "drawable-nodpi"
 COMPOSE_DRAWABLE = ROOT / "composeApp/src/commonMain/composeResources/drawable"
 IOS_ASSETS = ROOT / "iosApp/iosApp/Assets.xcassets"
 PREVIEW_BOARD = ROOT / "build/app-icon-full-catalogue.png"
@@ -203,11 +202,11 @@ def base_theme_contents() -> str:
 
 
 def v31_theme_contents() -> str:
-    alternate_themes = "\n\n".join(
-        f"""    <style name="{splash_theme_name(ios_name)}" parent="@style/Theme.Nuvio.Splash">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_{key}</item>
-    </style>"""
-        for key, _, ios_name, _ in VARIANTS[1:]
+    # ic_splash_logo is the first frame of res/raw/splash_animation.mp4, which plays on from it
+    # whichever app icon is chosen, so the alternate icons share it.
+    alternate_themes = "\n".join(
+        f'    <style name="{splash_theme_name(ios_name)}" parent="@style/Theme.Nuvio.Splash" />'
+        for _, _, ios_name, _ in VARIANTS[1:]
     )
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <resources>
@@ -216,7 +215,7 @@ def v31_theme_contents() -> str:
     </style>
 
     <style name="Theme.Nuvio.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/nuvio_background</item>
+        <item name="windowSplashScreenBackground">@color/nuvio_splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
         <item name="postSplashScreenTheme">@style/Theme.Nuvio</item>
     </style>
@@ -232,7 +231,6 @@ def remove_retired_assets() -> None:
             continue
         (COMPOSE_DRAWABLE / f"app_icon_{key}.png").unlink(missing_ok=True)
         (COMPOSE_DRAWABLE / f"app_logo_wordmark_{key}.png").unlink(missing_ok=True)
-        (ANDROID_SPLASH / f"ic_splash_logo_{key}.webp").unlink(missing_ok=True)
         (ANDROID_RES / "mipmap-anydpi-v26" / f"ic_launcher_{key}.xml").unlink(
             missing_ok=True,
         )
@@ -300,10 +298,7 @@ def generate() -> None:
         black = on_black(expanded)
         launcher_name = "ic_launcher" if key == "original" else f"ic_launcher_{key}"
         foreground_name = f"{launcher_name}_foreground"
-        splash_name = "ic_splash_logo" if key == "original" else f"ic_splash_logo_{key}"
         previews.append((label, black))
-
-        save_webp(transparent, ANDROID_SPLASH / f"{splash_name}.webp")
 
         adaptive_directory = ANDROID_RES / "mipmap-anydpi-v26"
         adaptive_directory.mkdir(parents=True, exist_ok=True)
