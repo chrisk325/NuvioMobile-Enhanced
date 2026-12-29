@@ -9,6 +9,8 @@ import androidx.activity.ComponentActivity
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -17,8 +19,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -89,6 +95,29 @@ actual fun HidePlayerSystemBars() {
             controller.show(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = previousBehavior
         }
+    }
+}
+
+@Composable
+internal actual fun playerSideCutoutPadding(clearTop: Dp, clearBottom: Dp): Dp {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val insets = WindowInsets.displayCutout
+    val widest = maxOf(insets.getLeft(density, direction), insets.getRight(density, direction))
+    if (widest == 0) return 0.dp
+    val view = LocalView.current
+    val height = view.rootView.height
+    val cutouts = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && height > 0) {
+        view.rootWindowInsets?.displayCutout?.boundingRects.orEmpty()
+    } else {
+        emptyList()
+    }
+    return with(density) {
+        // Without the cutout's outline, stay clear of it.
+        val inTheWay = cutouts.isEmpty() || cutouts.any {
+            cutoutReachesControls(it.top, it.bottom, height, clearTop.roundToPx(), clearBottom.roundToPx())
+        }
+        if (inTheWay) widest.toDp() else 0.dp
     }
 }
 

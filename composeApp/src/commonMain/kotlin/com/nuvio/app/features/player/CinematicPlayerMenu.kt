@@ -49,13 +49,13 @@ import com.nuvio.app.core.ui.menuGrowth
 import com.nuvio.app.core.ui.rememberMenuGrowth
 
 /**
- * Where menus open: [lift] above the bottom of the screen (just over the round buttons), and
+ * Where menus open: [lift] above the bottom of the screen (over the round buttons and the time line), and
  * lined up with the button they came from, [sideMargin] being the controls' own margin.
  */
-internal data class CinematicMenuAnchor(val lift: Dp = 147.dp, val sideMargin: Dp = CinematicTokens.SideMargin) {
-    /** The menu's right edge sits a little past its button's, as on TV (22 dp for a 40 dp margin). */
+internal data class CinematicMenuAnchor(val lift: Dp = 147.dp, val sideMargin: Dp = CinematicTokens.ControlsMargin) {
+    /** The menu's right edge sits a little past its button's, as on TV. */
     fun menuEnd(fromEnd: Int): Dp =
-        sideMargin - 18.dp + (CinematicTokens.RoundButtonSize + CinematicTokens.RoundButtonSpacing) * fromEnd
+        sideMargin - 8.dp + (CinematicTokens.RoundButtonSize + CinematicTokens.RoundButtonSpacing) * fromEnd
 }
 
 /** One line of a Cinematic player menu. */

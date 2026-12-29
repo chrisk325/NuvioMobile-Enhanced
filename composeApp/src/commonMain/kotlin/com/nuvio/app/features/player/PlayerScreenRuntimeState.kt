@@ -104,6 +104,8 @@ internal class PlayerScreenRuntime(
     var horizontalSafePadding by mutableStateOf<Dp>(0.dp)
     var metrics by mutableStateOf<PlayerLayoutMetrics>(PlayerLayoutMetrics.fromWidth(0.dp))
     var sliderEdgePadding by mutableStateOf<Dp>(0.dp)
+    /** The Cinematic controls' distance from either side of the screen. */
+    var cinematicSideMargin by mutableStateOf(CinematicTokens.ControlsMargin)
     var overlayBottomPadding by mutableStateOf<Dp>(0.dp)
     var sideGestureSystemEdgeExclusionPx: Float = 0f
     var horizontalSeekSystemEdgeExclusionPx: Float = 0f
