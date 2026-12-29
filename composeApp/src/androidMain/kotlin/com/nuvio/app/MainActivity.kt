@@ -224,7 +224,7 @@ open class MainActivity : AppCompatActivity() {
         } else {
             startupScope.launch {
                 StartupPreloader.awaitReady()
-                animation?.awaitMotionEnd()
+                animation?.awaitEnd()
                 if (!isFinishing && !isDestroyed) showContent()
             }
         }
@@ -239,6 +239,8 @@ open class MainActivity : AppCompatActivity() {
             lifecycle = lifecycle,
         )
         window.decorView.compositionContext = recomposer
+        // The splash animation is the intro: it stays up until the app has a screen to show.
+        val onIntroFinished = splashAnimation?.let { animation -> { animation.onContentReady() } }
         setContent(parent = recomposer) {
             // Text in rows that are built ahead of the scroll (see rememberLookAheadLazyListState) is
             // measured on a background thread between composition and layout, so poster titles and
@@ -247,12 +249,11 @@ open class MainActivity : AppCompatActivity() {
                 val sheetBackdropSource = rememberNuvioBackdrop()
                 val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
                 NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
-                    App()
+                    App(onIntroFinished = onIntroFinished)
                 }
             }
         }
         contentReady = true
-        splashAnimation?.onContentReady()
     }
 
     override fun onResume() {

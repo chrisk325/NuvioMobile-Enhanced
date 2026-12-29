@@ -2,6 +2,7 @@
 <resources>
     <color name="app_icon_background">#000000</color>
     <color name="nuvio_background">#0D0D0D</color>
-    <!-- Background of raw/splash_animation.mp4 and drawable-nodpi/ic_splash_logo.webp. -->
-    <color name="nuvio_splash_background">#0C0C0C</color>
+    <!-- Black, like the background of raw/splash_animation.mp4: phones may show any other shade of
+         a video slightly lighter or darker, and its edges would show. -->
+    <color name="nuvio_splash_background">#000000</color>
 </resources>
