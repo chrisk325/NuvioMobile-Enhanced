@@ -15,25 +15,18 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import com.nuvio.app.core.logging.InAppLogger
 import kotlinx.coroutines.CompletableDeferred
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val LogTag = "App/SplashAnimation"
 
-private const val VideoAspectRatio = 16f / 9f
-
-/**
- * Size of the system splash icon's canvas. `ic_splash_logo` is the video's first frame drawn across
- * the full width of that canvas, so a video this wide lines up with the system splash exactly.
- */
+/** Size of the system splash icon's canvas, which `ic_splash_logo` fills. */
 private const val SplashIconSizeDp = 288f
 
-/** Keeps the logo from filling a tablet; phones play the video across their full width. */
-private const val MaxVideoWidthDp = 560f
-
-/** While the logo shrinks to make room for the lettering, the video grows from icon to full size. */
-private const val GrowStartMs = 420f
-private const val GrowEndMs = 1_620f
+/**
+ * Size of the square video. Its first frame draws the logo as large as `ic_splash_logo` does at
+ * [SplashIconSizeDp], so the two line up exactly; it has to change along with either of them.
+ */
+private const val VideoSizeDp = 209.14f
 
 /** Gives up on a video that never starts or stalls, so it cannot keep the app covered. */
 private const val WatchdogMs = 5_000L
@@ -69,7 +62,6 @@ internal class SplashAnimationView private constructor(
     private var surface: Surface? = null
     private var prepared = false
     private var started = false
-    private var startScale = 1f
     private var playbackFinished = false
     private var contentReady = false
     private var contentDrawn = false
@@ -164,10 +156,7 @@ internal class SplashAnimationView private constructor(
     }
 
     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
-        val mediaPlayer = player ?: return
-        if (!started || playbackFinished) return
-        firstFrame.visibility = View.INVISIBLE
-        applyVideoScale(mediaPlayer.currentPosition)
+        if (started) firstFrame.visibility = View.INVISIBLE
     }
 
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
@@ -178,36 +167,21 @@ internal class SplashAnimationView private constructor(
         return true
     }
 
-    private fun applyVideoScale(positionMs: Int) {
-        val progress = ((positionMs - GrowStartMs) / (GrowEndMs - GrowStartMs)).coerceIn(0f, 1f)
-        val eased = progress * progress * (3f - 2f * progress)
-        val scale = startScale + (1f - startScale) * eased
-        video.scaleX = scale
-        video.scaleY = scale
-    }
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec)
-        val height = MeasureSpec.getSize(heightMeasureSpec)
-        setMeasuredDimension(width, height)
-
-        val density = resources.displayMetrics.density
-        val iconSize = SplashIconSizeDp * density
-        val videoWidth = min(
-            min(width.toFloat(), height * VideoAspectRatio),
-            MaxVideoWidthDp * density,
-        ).coerceAtLeast(1f)
-        startScale = iconSize / videoWidth
-        measureExactly(firstFrame, iconSize, iconSize)
-        measureExactly(video, videoWidth, videoWidth / VideoAspectRatio)
-        applyVideoScale(if (started) player?.currentPosition ?: Int.MAX_VALUE else 0)
+        setMeasuredDimension(
+            MeasureSpec.getSize(widthMeasureSpec),
+            MeasureSpec.getSize(heightMeasureSpec),
+        )
+        measureSquare(firstFrame, SplashIconSizeDp)
+        measureSquare(video, VideoSizeDp)
     }
 
-    private fun measureExactly(view: View, width: Float, height: Float) {
-        view.measure(
-            MeasureSpec.makeMeasureSpec(width.roundToInt(), MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(height.roundToInt(), MeasureSpec.EXACTLY),
+    private fun measureSquare(view: View, sizeDp: Float) {
+        val size = MeasureSpec.makeMeasureSpec(
+            (sizeDp * resources.displayMetrics.density).roundToInt(),
+            MeasureSpec.EXACTLY,
         )
+        view.measure(size, size)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
