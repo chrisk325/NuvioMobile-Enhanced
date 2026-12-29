@@ -219,7 +219,6 @@ internal fun PlayerControlsShell(
             showSkipButtons = showSkipButtons,
             skipBackwardSeconds = skipBackwardSeconds,
             skipForwardSeconds = skipForwardSeconds,
-            hideDetails = hideDetails,
             isCasting = isCasting,
             isPortraitPlayback = isPortraitPlayback,
             partyActive = partyActive,

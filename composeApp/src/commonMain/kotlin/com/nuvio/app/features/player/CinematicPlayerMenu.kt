@@ -49,7 +49,7 @@ import com.nuvio.app.core.ui.menuGrowth
 import com.nuvio.app.core.ui.rememberMenuGrowth
 
 /**
- * Where menus open: [lift] above the bottom of the screen (over the round buttons and the time line), and
+ * Where menus open: [lift] above the bottom of the screen (just over the round buttons), and
  * lined up with the button they came from, [sideMargin] being the controls' own margin.
  */
 internal data class CinematicMenuAnchor(val lift: Dp = 147.dp, val sideMargin: Dp = CinematicTokens.ControlsMargin) {

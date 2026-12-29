@@ -160,10 +160,10 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             horizontalSafePadding + metrics.horizontalPadding
         }
         runtime.overlayBottomPadding = if (playerSettingsUiState.useCinematicPlayerLayout) {
-            // Skip and next-episode pills sit above the Cinematic title, as on TV, and so above the
-            // time line and the row of buttons under it.
+            // Skip and next-episode pills sit above the Cinematic title and round buttons, as on TV.
+            // The title stays in sight under them, with its badges.
             playerTimelineBottomInsets(metrics).asPaddingValues().calculateBottomPadding() +
-                if (runtime.cinematicTrayOpen) 236.dp else 170.dp
+                if (runtime.cinematicTrayOpen) 224.dp else 172.dp
         } else if (playerSettingsUiState.useLegacyPlayerLayout) {
             sliderOverlayBottomPadding(metrics)
         } else {
