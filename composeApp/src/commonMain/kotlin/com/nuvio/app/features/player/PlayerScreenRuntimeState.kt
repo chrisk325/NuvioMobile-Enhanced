@@ -219,7 +219,7 @@ internal class PlayerScreenRuntime(
     /** The title, season and episode the server was told about. */
     var sceneCastPreparedFor: Triple<String, Int?, Int?>? = null
     /** The buttons pressed on the cards, such as "That's not them". */
-    val sceneCastPresses = MutableSharedFlow<SceneButton>(extraBufferCapacity = 1)
+    val sceneCastPresses = MutableSharedFlow<SceneButton>(extraBufferCapacity = 8)
     /** The Cinematic player pauses into slow-moving scenes from the title; live TV has none. */
     val usesPauseScenes: Boolean
         get() = playerSettingsUiState.useCinematicPlayerLayout && !isLiveTvPlayback

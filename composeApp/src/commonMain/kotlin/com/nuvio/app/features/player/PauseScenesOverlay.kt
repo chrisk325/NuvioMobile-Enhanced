@@ -63,8 +63,10 @@ import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.xray.SceneButton
 import com.nuvio.app.features.xray.SceneCastState
+import com.nuvio.app.features.xray.ScenePerson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -134,6 +136,7 @@ internal fun PauseScenesOverlay(
     modifier: Modifier = Modifier,
     sceneCast: SceneCastState = SceneCastState(),
     onSceneCastButton: (SceneButton) -> Unit = {},
+    onSceneCastPick: (ScenePerson, MetaPerson) -> Unit = { _, _ -> },
     /** Told whether the cards of who is in the scene are up as well. */
     details: @Composable (besideSceneCast: Boolean) -> Unit,
 ) {
@@ -175,6 +178,7 @@ internal fun PauseScenesOverlay(
                 sidePadding = sidePadding,
                 topSpace = 46.dp * scale,
                 onButton = onSceneCastButton,
+                onPick = onSceneCastPick,
                 modifier = Modifier.fillMaxSize(),
             )
         }

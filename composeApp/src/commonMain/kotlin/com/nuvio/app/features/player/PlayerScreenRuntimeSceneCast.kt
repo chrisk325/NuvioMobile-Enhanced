@@ -7,9 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.features.aiometadata.AioIds
+import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.xray.SceneButton
 import com.nuvio.app.features.xray.SceneCastFinder
 import com.nuvio.app.features.xray.SceneCastState
+import com.nuvio.app.features.xray.ScenePerson
 import com.nuvio.app.features.xray.SceneTitle
 import com.nuvio.app.features.xray.isSceneCastServerAvailable
 import kotlinx.coroutines.delay
@@ -60,6 +62,11 @@ internal fun PlayerScreenRuntime.BindSceneCastEffects() {
     LaunchedEffect(pausedAtSecond, activeSourceUrl, parentMetaId, activeSeasonNumber, activeEpisodeNumber) {
         if (pausedAtSecond != null) findSceneCast()
     }
+}
+
+/** Somebody was picked for a face; the server is told when that is nobody it had thought of. */
+internal fun PlayerScreenRuntime.pickSceneCast(card: ScenePerson, person: MetaPerson) {
+    sceneCastFinder?.second?.pick(card, person)?.let { sceneCastPresses.tryEmit(it) }
 }
 
 /** Lets the server get ready for what is playing, once for each film or episode. */
