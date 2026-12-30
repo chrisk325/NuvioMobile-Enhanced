@@ -442,6 +442,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 sidePadding = sidePadding,
                 onResume = { togglePlayback() },
                 sceneCast = sceneCast,
+                sceneCastSelection = sceneCastSelection,
                 onSceneCastButton = { sceneCastPresses.tryEmit(it) },
                 onSceneCastPick = { card, person -> pickSceneCast(card, person) },
                 modifier = Modifier.fillMaxSize().then(playerControlsDim),
@@ -490,6 +491,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     state = sceneCast,
                     visible = showSceneCast,
                     sidePadding = horizontalSafePadding + metrics.horizontalPadding,
+                    selection = sceneCastSelection,
                     onButton = { sceneCastPresses.tryEmit(it) },
                     onPick = { card, person -> pickSceneCast(card, person) },
                     modifier = Modifier.fillMaxSize(),
@@ -654,9 +656,26 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         } else {
             null
         }
+        // The next episode and the recommendations come up where the cards are.
+        val sceneCastHasRoom = !showNextEpisodeCard && !nextEpisodeAutoPlaySearching &&
+            nextEpisodeAutoPlayCountdown == null && stillWatchingCountdown == null && !showMovieRecommendationCard
+        val cinematicSceneCast = if (
+            cinematicControls && !isLiveTvPlayback && sceneCastHasRoom &&
+            playerSettingsUiState.pauseOverlayEnabled && playerSettingsUiState.pauseSceneCastEnabled
+        ) {
+            CinematicSceneCastContent(
+                state = sceneCast,
+                selection = sceneCastSelection,
+                onButton = { sceneCastPresses.tryEmit(it) },
+                onPick = { card, person -> pickSceneCast(card, person) },
+            )
+        } else {
+            null
+        }
         CompositionLocalProvider(
             LocalCinematicTrays provides cinematicTrays,
             LocalCinematicSeekBadge provides cinematicSeekBadge,
+            LocalCinematicSceneCast provides cinematicSceneCast,
         ) {
         PlayerControlsShell(
             title = title,

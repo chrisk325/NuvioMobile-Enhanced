@@ -32,18 +32,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,7 +75,9 @@ import com.nuvio.app.features.xray.SceneCastState
 import com.nuvio.app.features.xray.SceneDoubt
 import com.nuvio.app.features.xray.ScenePerson
 import com.nuvio.app.features.xray.wrongKey
+import kotlinx.coroutines.flow.drop
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.scene_cast_born
 import nuvio.composeapp.generated.resources.scene_cast_born_age
 import nuvio.composeapp.generated.resources.scene_cast_born_died
@@ -99,6 +106,63 @@ internal fun fitsPauseSceneCast(screenWidth: Dp, screenHeight: Dp): Boolean =
     if (screenWidth >= PauseScenesWideMinWidth) screenHeight >= 300.dp else screenHeight >= 640.dp
 
 /**
+ * What the viewer opened on the cards. Kept with the player and not with the cards, so that the pause
+ * screen goes on where the cards over the controls were left.
+ */
+@Stable
+internal class SceneCastSelection {
+    var selectedKey by mutableStateOf<String?>(null)
+        private set
+    var wholeCast by mutableStateOf(false)
+        private set
+
+    /** Over the controls somebody is only introduced once their card is tapped. */
+    var cardOpen by mutableStateOf(false)
+        private set
+
+    // Of the people a face could be: the one with the white edge, and whether that one is introduced.
+    private var optionFor by mutableStateOf<String?>(null)
+    private var option by mutableIntStateOf(0)
+    private var optionOpen by mutableStateOf(false)
+
+    fun select(key: String?) {
+        selectedKey = key
+        optionOpen = false
+        cardOpen = true
+    }
+
+    fun closeCard() {
+        cardOpen = false
+    }
+
+    fun toggleWholeCast() {
+        wholeCast = !wholeCast
+        selectedKey = null
+        cardOpen = false
+    }
+
+    fun option(card: ScenePerson): Int = if (optionFor == card.key) option else 0
+
+    fun isOptionOpen(card: ScenePerson): Boolean = optionFor == card.key && optionOpen
+
+    fun openOption(card: ScenePerson, index: Int) {
+        optionFor = card.key
+        option = index
+        optionOpen = true
+    }
+
+    /** Another scene, other people. */
+    fun reset() {
+        selectedKey = null
+        wholeCast = false
+        cardOpen = false
+        optionFor = null
+        option = 0
+        optionOpen = false
+    }
+}
+
+/**
  * Who is in the paused scene, on glass cards in the part of the pause screen its details leave free:
  * the end side of a wide screen, the top of a narrow one. One person is introduced at length, a tap
  * on another card introduces that one, and the last card brings up the whole cast. A face the server is
@@ -114,6 +178,7 @@ internal fun PauseSceneCast(
     modifier: Modifier = Modifier,
     /** What the screen shows along its top when it is narrow. */
     topSpace: Dp = 0.dp,
+    selection: SceneCastSelection = remember { SceneCastSelection() },
     /** A button of a card, such as "That's not them". */
     onButton: (SceneButton) -> Unit = {},
     /** Somebody picked among those a face could be. */
@@ -131,6 +196,7 @@ internal fun PauseSceneCast(
             SceneCastShade(wide)
             SceneCastCards(
                 state = state,
+                selection = selection,
                 scale = scale,
                 roomy = maxHeight >= 420.dp,
                 showKnownFor = maxHeight >= 340.dp,
@@ -165,18 +231,24 @@ private fun BoxScope.SceneCastShade(wide: Boolean) {
     Box(Modifier.matchParentSize().background(brush))
 }
 
+/** The heading, the large card and the row of small ones. */
 @Composable
-private fun SceneCastCards(
+internal fun SceneCastCards(
     state: SceneCastState,
+    selection: SceneCastSelection,
     scale: Float,
     roomy: Boolean,
     showKnownFor: Boolean,
     onButton: (SceneButton) -> Unit,
     onPick: (ScenePerson, MetaPerson) -> Unit,
     modifier: Modifier,
+    /** With little room there is either the row, or the large card of whoever was tapped in it. */
+    compact: Boolean = false,
+    /** The cards were touched. */
+    onInteraction: () -> Unit = {},
 ) {
-    var selectedKey by remember { mutableStateOf<String?>(null) }
-    var wholeCast by remember { mutableStateOf(false) }
+    val selectedKey = selection.selectedKey
+    val wholeCast = selection.wholeCast
     val found = state.inScene.isNotEmpty()
     val showsScene = found && !wholeCast
     val people = if (showsScene) state.inScene else state.cast.ifEmpty { state.inScene }
@@ -185,18 +257,34 @@ private fun SceneCastCards(
         ?: state.inScene.firstOrNull { it.box != null && it.wrongKey == selectedKey }
         ?: people.firstOrNull()
         ?: return
-    // Of the people a face could be: the one with the white edge, and whether that one is introduced.
-    var option by remember(selected.key) { mutableIntStateOf(0) }
-    var optionOpen by remember(selected.key) { mutableStateOf(false) }
+    val option = selection.option(selected)
+    val optionOpen = selection.isOptionOpen(selected)
+    val showsCard = !compact || selection.cardOpen
+    val showsRow = !compact || !selection.cardOpen
     // In the scene the person introduced above has no second card; the whole cast stays in place, and
     // so does the face nobody is sure about.
-    val tiles = if (showsScene) people.filter { it.key != selected.key || it.doubt != null } else people
+    val tiles = if (showsScene && !compact) people.filter { it.key != selected.key || it.doubt != null } else people
+
+    val rowState = rememberLazyListState()
+    val latestInteraction by rememberUpdatedState(onInteraction)
+    LaunchedEffect(rowState) {
+        snapshotFlow { rowState.isScrollInProgress }.drop(1).collect { latestInteraction() }
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp * scale)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!showsRow) {
+                    BackToRow(scale) {
+                        onInteraction()
+                        selection.closeCard()
+                    }
+                }
                 CardText(
                     text = when {
+                        // The small card has no room for a line of its own.
+                        !showsRow && selected.doubt != null && !optionOpen ->
+                            selected.doubt.heading ?: stringResource(Res.string.scene_cast_could_be)
                         showsScene -> state.heading ?: stringResource(Res.string.scene_cast_in_this_scene)
                         wholeCast -> stringResource(Res.string.scene_cast_whole_cast)
                         state.searching -> stringResource(Res.string.scene_cast_searching)
@@ -206,32 +294,37 @@ private fun SceneCastCards(
                     weight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                selected.buttons.forEach { button ->
-                    CardButton(button.name, scale) {
-                        // The same face stays up, now with who else it could be.
-                        selectedKey = selected.wrongKey
-                        onButton(button)
+                if (showsCard) {
+                    selected.buttons.forEach { button ->
+                        CardButton(button.name, scale) {
+                            onInteraction()
+                            // The same face stays up, now with who else it could be.
+                            selection.select(selected.wrongKey)
+                            onButton(button)
+                        }
                     }
                 }
             }
             // Why there is only the cast to show.
             state.heading?.takeIf { !found && !state.searching }?.let { CardText(it, size = 12f * scale, alpha = 0.7f) }
         }
-        SceneCastCard(
+        if (showsCard) SceneCastCard(
             doubt = selected.doubt.takeUnless { optionOpen },
             person = selected.doubt?.options?.getOrNull(option) ?: selected.person,
             option = option,
             onOption = {
-                option = it
-                optionOpen = true
+                onInteraction()
+                selection.openOption(selected, it)
                 selected.doubt?.options?.getOrNull(it)?.let { person -> onPick(selected, person) }
             },
             titleTmdbId = state.titleTmdbId,
             scale = scale,
             roomy = roomy,
             showKnownFor = showKnownFor,
+            compact = compact,
         )
-        LazyRow(
+        if (showsRow) LazyRow(
+            state = rowState,
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp * scale),
         ) {
@@ -241,10 +334,11 @@ private fun SceneCastCards(
                     title = if (isDoubt) stringResource(Res.string.scene_cast_whos_that) else tile.person.name,
                     subtitle = if (isDoubt) stringResource(Res.string.scene_cast_not_sure) else tile.person.role,
                     scale = scale,
-                    selected = tile.key == selected.key,
+                    selected = !compact && tile.key == selected.key,
+                    compact = compact,
                     onClick = {
-                        selectedKey = tile.key
-                        optionOpen = false
+                        onInteraction()
+                        selection.select(tile.key)
                     },
                 ) {
                     if (tile.doubt != null && tile.person.photo == null) {
@@ -266,9 +360,10 @@ private fun SceneCastCards(
                         ),
                         scale = scale,
                         selected = false,
+                        compact = compact,
                         onClick = {
-                            wholeCast = !wholeCast
-                            selectedKey = null
+                            onInteraction()
+                            selection.toggleWholeCast()
                         },
                     ) {
                         TileIcon(Icons.Rounded.GridView, scale)
@@ -291,6 +386,7 @@ private fun SceneCastCard(
     scale: Float,
     roomy: Boolean,
     showKnownFor: Boolean,
+    compact: Boolean,
 ) {
     Box(
         Modifier
@@ -303,8 +399,8 @@ private fun SceneCastCard(
         val shown: Any = doubt ?: person
         Crossfade(shown, animationSpec = tween(260), label = "sceneCastPerson") { target ->
             when (target) {
-                is SceneDoubt -> DoubtCard(target, option, onOption, scale, roomy)
-                is MetaPerson -> PersonCard(target, titleTmdbId, scale, roomy, showKnownFor)
+                is SceneDoubt -> DoubtCard(target, option, onOption, scale, roomy, compact)
+                is MetaPerson -> PersonCard(target, titleTmdbId, scale, roomy, showKnownFor, compact)
             }
         }
     }
@@ -318,14 +414,15 @@ private fun DoubtCard(
     onOption: (Int) -> Unit,
     scale: Float,
     roomy: Boolean,
+    compact: Boolean,
 ) {
     val options = doubt.options
     // With the whole cast to choose from the names scroll beside the face.
-    val scrolls = options.size > DoubtOptionsShown
+    val scrolls = compact || options.size > DoubtOptionsShown
     // Three names need the room that two leave to the photos.
-    val photoSize = (if (roomy) 38.dp else if (options.size == DoubtOptionsShown) 24.dp else 32.dp) * scale
+    val photoSize = (if (compact) 28.dp else if (roomy) 38.dp else if (options.size == DoubtOptionsShown) 24.dp else 32.dp) * scale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val faceSize = (maxWidth * 0.4f).coerceAtMost((if (roomy) 150.dp else 112.dp) * scale)
+        val faceSize = (maxWidth * 0.4f).coerceAtMost((if (compact) CompactPhotoHeight else if (roomy) 150.dp else 112.dp) * scale)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PersonPhoto(
                 url = doubt.face ?: doubt.cutOut,
@@ -338,7 +435,7 @@ private fun DoubtCard(
                 modifier = Modifier.weight(1f).then(if (scrolls) Modifier.height(faceSize) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(3.dp * scale),
             ) {
-                CardText(
+                if (!compact) CardText(
                     text = doubt.heading ?: stringResource(Res.string.scene_cast_could_be),
                     size = 13f * scale,
                     weight = FontWeight.SemiBold,
@@ -407,6 +504,9 @@ private fun UnknownFace(doubt: SceneDoubt, scale: Float) {
     }
 }
 
+/** As tall as a photo is on the large card where there is little room. */
+private val CompactPhotoHeight = 84.dp
+
 /** How many names fit beside the face without scrolling. */
 private const val DoubtOptionsShown = 3
 
@@ -418,6 +518,7 @@ private fun PersonCard(
     scale: Float,
     roomy: Boolean,
     showKnownFor: Boolean,
+    compact: Boolean,
 ) {
     val posterHeight = (if (roomy) 66.dp else 50.dp) * scale
     val details by produceState<AioPersonDetails?>(null, shown.tmdbId, titleTmdbId) {
@@ -433,7 +534,7 @@ private fun PersonCard(
             url = shown.photo ?: details?.photo,
             name = shown.name,
             modifier = Modifier
-                .size(width = 84.dp * scale, height = (if (roomy) 112.dp else 100.dp) * scale)
+                .size(width = 84.dp * scale, height = (if (compact) CompactPhotoHeight else if (roomy) 112.dp else 100.dp) * scale)
                 .clip(RoundedCornerShape(16.dp * scale)),
         )
         Spacer(Modifier.width(12.dp * scale))
@@ -447,6 +548,22 @@ private fun PersonCard(
             }
             if (showKnownFor) KnownForPosters(details, posterHeight, scale)
         }
+    }
+}
+
+/** From the large card back to the row, where there is only room for one of them. */
+@Composable
+private fun BackToRow(scale: Float, onClick: () -> Unit) {
+    val label = stringResource(Res.string.action_back)
+    Box(
+        Modifier
+            .padding(end = 8.dp * scale)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.16f))
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 9.dp * scale, vertical = 3.dp * scale),
+    ) {
+        Icon(CinematicGlyphs.Back, contentDescription = label, tint = Color.White, modifier = Modifier.size(14.dp * scale))
     }
 }
 
@@ -500,12 +617,13 @@ private fun CastTile(
     subtitle: String?,
     scale: Float,
     selected: Boolean,
+    compact: Boolean,
     onClick: () -> Unit,
     picture: @Composable () -> Unit,
 ) {
     Column(
         modifier = Modifier
-            .width(88.dp * scale)
+            .width((if (compact) 76.dp else 88.dp) * scale)
             .sceneGlass(TileShape, if (selected) SceneGlassRimSelected else SceneGlassRim)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp * scale, vertical = 8.dp * scale),

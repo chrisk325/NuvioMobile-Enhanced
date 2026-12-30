@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -217,6 +219,13 @@ internal fun CinematicPlayerControls(
     DisposableEffect(Unit) { onDispose { latestTrays?.onTrayOpenChange(false) } }
     val trayOpen = openTray != null && !isLive
 
+    // Who is in the scene, from the moment the video is paused; the pause screen shows the same cards.
+    val sceneCast = LocalCinematicSceneCast.current
+    val sceneCastVisible = sceneCast != null && !sceneCast.state.isEmpty && showPlaybackControls &&
+        paused && !isLive && !playbackSnapshot.isEnded && !scrubbing && openMenu == null && !trayOpen
+    val sceneCastMargin = maxOf(sideMargin, cinematicSceneCastCutoutPadding())
+    val topBarHeight = playerToolbarTopInsets(metrics).asPaddingValues().calculateTopPadding() + CinematicTokens.TopButtonSize
+
     var boxBottomPx by remember { mutableStateOf(0f) }
     var anchor by remember { mutableStateOf(CinematicMenuAnchor()) }
     BoxWithConstraints(
@@ -225,6 +234,18 @@ internal fun CinematicPlayerControls(
             .onGloballyPositioned { boxBottomPx = it.positionInRoot().y + it.size.height },
     ) {
         val rowWidth = maxWidth - sideMargin * 2
+        val sceneCastPlace = cinematicSceneCastPlace(
+            screenWidth = maxWidth,
+            screenHeight = maxHeight,
+            margin = sceneCastMargin,
+            topBarHeight = topBarHeight,
+            bottomLift = anchor.lift,
+            skipReach = if (showSkipButtons && !isLive) metrics.centerGap + CinematicSkipButtonSize else 0.dp,
+        )
+        // The opened card needs the room of the button to skip forward.
+        val sceneCastCoversSkip = sceneCastVisible && sceneCastPlace?.compact == true && sceneCastPlace.beside &&
+            sceneCast?.selection?.cardOpen == true
+        val sceneCastWidth = if (sceneCastCoversSkip) sceneCastPlace?.openWidth else sceneCastPlace?.width
         // Only a shade at the bottom, deeper than the other layouts, as on TV; a faint one at the top
         // keeps the touch-only buttons there readable.
         Box(
@@ -331,12 +352,35 @@ internal fun CinematicPlayerControls(
                     },
                 )
                 if (showSkipButtons && !isLive) {
-                    CinematicSkipButton(seconds = skipForwardSeconds, forward = true) {
-                        actions.interaction()
-                        actions.seekForward()
+                    val skipAlpha by animateFloatAsState(
+                        if (sceneCastCoversSkip) 0f else 1f,
+                        NuvioMotion.standard(),
+                        label = "cinematicSkipForward",
+                    )
+                    Box(Modifier.graphicsLayer { alpha = skipAlpha }) {
+                        CinematicSkipButton(seconds = skipForwardSeconds, forward = true) {
+                            if (!sceneCastCoversSkip) {
+                                actions.interaction()
+                                actions.seekForward()
+                            }
+                        }
                     }
                 }
             }
+            }
+
+            if (sceneCast != null && sceneCastPlace != null) {
+                CinematicSceneCast(
+                    content = sceneCast,
+                    visible = sceneCastVisible,
+                    place = sceneCastPlace,
+                    onInteraction = actions.interaction,
+                    modifier = if (sceneCastPlace.beside) {
+                        Modifier.align(Alignment.BottomEnd).padding(end = sceneCastMargin, bottom = anchor.lift)
+                    } else {
+                        Modifier.align(Alignment.TopCenter).padding(top = topBarHeight + CinematicSceneCastGap)
+                    },
+                )
             }
 
             Column(
@@ -376,6 +420,15 @@ internal fun CinematicPlayerControls(
                         modifier = Modifier
                             .padding(start = 3.dp)
                             .weight(1f)
+                            .then(
+                                // A long line of details ends before the cards.
+                                if (sceneCastVisible && sceneCastPlace?.beside == true && sceneCastWidth != null) {
+                                    val room = (rowWidth - sceneCastWidth - (sceneCastMargin - sideMargin) - 16.dp).coerceAtLeast(120.dp)
+                                    Modifier.wrapContentWidth(Alignment.Start).widthIn(max = room)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .graphicsLayer { alpha = titleAlpha },
                     )
                     RoundButtons(
@@ -716,7 +769,7 @@ private fun CinematicPlayPauseButton(isPlaying: Boolean, isBuffering: Boolean, o
     val description = stringResource(if (isPlaying) Res.string.compose_action_pause else Res.string.detail_btn_play)
     Box(
         modifier = Modifier
-            .size(76.dp)
+            .size(CinematicPlayButtonSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .cinematicButtonGlass(open = false, pressed = pressed, refraction = 12.dp)
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)
@@ -752,7 +805,7 @@ private fun CinematicSkipButton(seconds: Int, forward: Boolean, onClick: () -> U
     )
     Box(
         modifier = Modifier
-            .size(56.dp)
+            .size(CinematicSkipButtonSize)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .cinematicButtonGlass(open = false, pressed = pressed, refraction = 8.dp)
             .clickable(interactionSource = interactions, indication = null, onClick = onClick)

@@ -76,7 +76,7 @@ import nuvio.composeapp.generated.resources.compose_player_pause_scenes_resume
 import org.jetbrains.compose.resources.stringResource
 
 /** How long playback stays paused before the pause screen comes up. */
-internal const val PauseOverlayDelayMs = 3_000L
+internal const val PauseOverlayDelayMs = 10_000L
 
 /** How long one scene holds before the next fades in. */
 private const val SceneHoldMs = 7_000
@@ -135,6 +135,7 @@ internal fun PauseScenesOverlay(
     onResume: () -> Unit,
     modifier: Modifier = Modifier,
     sceneCast: SceneCastState = SceneCastState(),
+    sceneCastSelection: SceneCastSelection = remember { SceneCastSelection() },
     onSceneCastButton: (SceneButton) -> Unit = {},
     onSceneCastPick: (ScenePerson, MetaPerson) -> Unit = { _, _ -> },
     /** Told whether the cards of who is in the scene are up as well. */
@@ -177,6 +178,7 @@ internal fun PauseScenesOverlay(
                 visible = showSceneCast,
                 sidePadding = sidePadding,
                 topSpace = 46.dp * scale,
+                selection = sceneCastSelection,
                 onButton = onSceneCastButton,
                 onPick = onSceneCastPick,
                 modifier = Modifier.fillMaxSize(),
