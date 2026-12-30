@@ -599,45 +599,50 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         lockedOverlayVisible = false
     }
 
+    // Only the stills; when the pause screen comes up is decided below.
     LaunchedEffect(
         playerSettingsUiState.pauseOverlayEnabled,
         snapshotSignals.isPlaying,
         snapshotSignals.isLoading,
         snapshotSignals.durationMs,
-        errorMessage,
-        stillWatchingCountdown != null,
         usesPauseScenes && !folded,
     ) {
-        pausedOverlayVisible = false
-        if (!playerSettingsUiState.pauseOverlayEnabled || playbackSnapshot.isPlaying || playbackSnapshot.isLoading || playbackSnapshot.durationMs <= 0L || errorMessage != null ||
-            stillWatchingCountdown != null
+        val signals = snapshotSignals
+        if (playerSettingsUiState.pauseOverlayEnabled && usesPauseScenes && !folded &&
+            !signals.isPlaying && !signals.isLoading && signals.durationMs > 0L
         ) {
-            return@LaunchedEffect
+            loadPauseScenes()
         }
-        if (usesPauseScenes && !folded) {
-            launch { loadPauseScenes() }
-            runPauseScenesTimer(
-                activity = {
-                    PauseActivity(
-                        controlsVisible = controlsVisible,
-                        interactions = controlsActivityTick,
-                        busy = isAnyOverlayVisible || cinematicTrayOpen || showPartyPanel ||
-                            showSubtitleSyncByEar || showSwitchEngineConfirm || isScrubbingTimeline ||
-                            isTouchingTimeline || playerControlsLocked || isMiniPresentation ||
-                            playbackSnapshot.isEnded,
-                    )
-                },
-                isShown = { pausedOverlayVisible },
-                onShow = {
-                    pausedOverlayVisible = true
-                    controlsVisible = false
-                },
-                onHide = { pausedOverlayVisible = false },
-            )
-        } else {
-            delay(PauseOverlayDelayMs)
-            pausedOverlayVisible = true
-        }
+    }
+
+    // One timer for all pauses. It follows the player's state itself and is not started anew by each
+    // composition, so that a quick play and pause cannot slip past it.
+    LaunchedEffect(folded) {
+        pausedOverlayVisible = false
+        // A folded player has no pause screen.
+        if (folded) return@LaunchedEffect
+        runPauseScenesTimer(
+            activity = {
+                val signals = snapshotSignals
+                val paused = playerSettingsUiState.pauseOverlayEnabled &&
+                    !signals.isPlaying && !signals.isLoading && !signals.isEnded && signals.durationMs > 0L &&
+                    errorMessage == null && stillWatchingCountdown == null
+                PauseActivity(
+                    controlsVisible = controlsVisible,
+                    interactions = controlsActivityTick,
+                    busy = !paused || isAnyOverlayVisible || cinematicTrayOpen || showPartyPanel ||
+                        showSubtitleSyncByEar || showSwitchEngineConfirm || isScrubbingTimeline ||
+                        isTouchingTimeline || playerControlsLocked || isMiniPresentation,
+                )
+            },
+            isShown = { pausedOverlayVisible },
+            // Paused controls never leave by themselves, and the pause screen only shows without them.
+            onShow = {
+                pausedOverlayVisible = true
+                controlsVisible = false
+            },
+            onHide = { pausedOverlayVisible = false },
+        )
     }
 
     // Keyed on the position in whole seconds: the work below (server progress reporting, the

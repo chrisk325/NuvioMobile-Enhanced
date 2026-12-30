@@ -76,7 +76,7 @@ import nuvio.composeapp.generated.resources.compose_player_pause_scenes_resume
 import org.jetbrains.compose.resources.stringResource
 
 /** How long playback stays paused before the pause screen comes up. */
-internal const val PauseOverlayDelayMs = 10_000L
+internal const val PauseOverlayDelayMs = 3_000L
 
 /** How long one scene holds before the next fades in. */
 private const val SceneHoldMs = 7_000
@@ -90,16 +90,16 @@ internal val PauseScenesWideMinWidth = 600.dp
 /** How long the resume button stays before it fades away. */
 private const val ResumeHintMs = 4_000L
 
-/** What the player is doing while paused; a change of any of these restarts the pause timer. */
+/** What the player is doing; a change of any of these restarts the pause timer. */
 internal data class PauseActivity(
     val controlsVisible: Boolean,
     val interactions: Int,
-    /** A panel is open, the time line is being dragged, or there is no playback to come back to. */
+    /** The video is not paused, a panel is open, or the time line is being dragged. */
     val busy: Boolean,
 )
 
 /**
- * Runs the Cinematic pause timer: [onShow] once the paused player has been left alone for
+ * Runs the pause timer for as long as the player is there: [onShow] on every pause, once the paused player has been left alone for
  * [PauseOverlayDelayMs], controls up or not, and [onHide] as soon as it is touched again.
  * [onShow] is expected to hide the controls.
  */

@@ -806,11 +806,20 @@ private fun CinematicTimeline(
     val latestFinish by rememberUpdatedState(onScrubFinished)
     val latestScrubbing by rememberUpdatedState(onScrubbing)
     var dragMs by remember { mutableStateOf(0L) }
+    var dragging by remember { mutableStateOf(false) }
     // A tap leaves the head raised for a moment, as a step on the remote does.
     var tapTick by remember { mutableStateOf(0) }
     LaunchedEffect(tapTick) {
         if (tapTick > 0) {
             delay(700)
+            latestScrubbing(false)
+        }
+    }
+    // The controls can go away under the finger, or before the head is down again: without this the
+    // player would take the time line for touched from then on.
+    DisposableEffect(Unit) {
+        onDispose {
+            if (dragging && latestDuration > 0L) latestFinish(dragMs)
             latestScrubbing(false)
         }
     }
@@ -838,14 +847,17 @@ private fun CinematicTimeline(
                             val duration = latestDuration
                             if (duration <= 0L) return@detectHorizontalDragGestures
                             latestScrubbing(true)
+                            dragging = true
                             dragMs = (duration * (offset.x / size.width)).toLong().coerceIn(0L, duration)
                             latestChange(dragMs)
                         },
                         onDragEnd = {
+                            dragging = false
                             if (latestDuration > 0L) latestFinish(dragMs)
                             latestScrubbing(false)
                         },
                         onDragCancel = {
+                            dragging = false
                             if (latestDuration > 0L) latestFinish(dragMs)
                             latestScrubbing(false)
                         },
