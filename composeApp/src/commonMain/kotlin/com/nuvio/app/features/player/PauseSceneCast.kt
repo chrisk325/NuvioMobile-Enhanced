@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,16 +63,21 @@ import com.nuvio.app.features.aiometadata.AioPeople
 import com.nuvio.app.features.aiometadata.AioPersonDetails
 import com.nuvio.app.features.aiometadata.aioToday
 import com.nuvio.app.features.details.MetaPerson
+import com.nuvio.app.features.xray.SceneButton
 import com.nuvio.app.features.xray.SceneCastState
+import com.nuvio.app.features.xray.SceneDoubt
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.scene_cast_born
 import nuvio.composeapp.generated.resources.scene_cast_born_age
 import nuvio.composeapp.generated.resources.scene_cast_born_died
 import nuvio.composeapp.generated.resources.scene_cast_cast
+import nuvio.composeapp.generated.resources.scene_cast_could_be
 import nuvio.composeapp.generated.resources.scene_cast_in_this_scene
+import nuvio.composeapp.generated.resources.scene_cast_not_sure
 import nuvio.composeapp.generated.resources.scene_cast_people_count
 import nuvio.composeapp.generated.resources.scene_cast_searching
 import nuvio.composeapp.generated.resources.scene_cast_whole_cast
+import nuvio.composeapp.generated.resources.scene_cast_whos_that
 import org.jetbrains.compose.resources.stringResource
 
 private val PersonCardShape = RoundedCornerShape(24.dp)
@@ -91,7 +97,8 @@ internal fun fitsPauseSceneCast(screenWidth: Dp, screenHeight: Dp): Boolean =
 /**
  * Who is in the paused scene, on glass cards in the part of the pause screen its details leave free:
  * the end side of a wide screen, the top of a narrow one. One person is introduced at length, a tap
- * on another card introduces that one, and the last card brings up the whole cast.
+ * on another card introduces that one, and the last card brings up the whole cast. A face the server is
+ * not sure about is shown beside the people it could be.
  *
  * Taps beside the cards fall through to the player.
  */
@@ -103,6 +110,8 @@ internal fun PauseSceneCast(
     modifier: Modifier = Modifier,
     /** What the screen shows along its top when it is narrow. */
     topSpace: Dp = 0.dp,
+    /** A button of a card, such as "That's not them". */
+    onButton: (SceneButton) -> Unit = {},
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -119,6 +128,7 @@ internal fun PauseSceneCast(
                 scale = scale,
                 roomy = maxHeight >= 420.dp,
                 showKnownFor = maxHeight >= 340.dp,
+                onButton = onButton,
                 modifier = if (wide) {
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -154,34 +164,51 @@ private fun SceneCastCards(
     scale: Float,
     roomy: Boolean,
     showKnownFor: Boolean,
+    onButton: (SceneButton) -> Unit,
     modifier: Modifier,
 ) {
-    var selectedName by remember { mutableStateOf<String?>(null) }
+    var selectedKey by remember { mutableStateOf<String?>(null) }
     var wholeCast by remember { mutableStateOf(false) }
     val found = state.inScene.isNotEmpty()
     val showsScene = found && !wholeCast
     val people = if (showsScene) state.inScene else state.cast.ifEmpty { state.inScene }
-    val selected = (state.inScene + state.cast).firstOrNull { it.name == selectedName }
+    val selected = (state.inScene + state.cast).firstOrNull { it.key == selectedKey }
         ?: people.firstOrNull()
         ?: return
-    // In the scene the person introduced above has no second card; the whole cast stays in place.
-    val tiles = if (showsScene) people.filter { it.name != selected.name } else people
+    // Of the people a face could be: the one with the white edge, and whether that one is introduced.
+    var option by remember(selected.key) { mutableIntStateOf(0) }
+    var optionOpen by remember(selected.key) { mutableStateOf(false) }
+    // In the scene the person introduced above has no second card; the whole cast stays in place, and
+    // so does the face nobody is sure about.
+    val tiles = if (showsScene) people.filter { it.key != selected.key || it.doubt != null } else people
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp * scale)) {
-        CardText(
-            text = stringResource(
-                when {
-                    showsScene -> Res.string.scene_cast_in_this_scene
-                    wholeCast -> Res.string.scene_cast_whole_cast
-                    state.searching -> Res.string.scene_cast_searching
-                    else -> Res.string.scene_cast_cast
-                },
-            ),
-            size = 16f * scale,
-            weight = FontWeight.Bold,
-        )
-        PersonCard(
-            person = selected,
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CardText(
+                    text = when {
+                        showsScene -> state.heading ?: stringResource(Res.string.scene_cast_in_this_scene)
+                        wholeCast -> stringResource(Res.string.scene_cast_whole_cast)
+                        state.searching -> stringResource(Res.string.scene_cast_searching)
+                        else -> stringResource(Res.string.scene_cast_cast)
+                    },
+                    size = 16f * scale,
+                    weight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                selected.buttons.forEach { button -> CardButton(button.name, scale) { onButton(button) } }
+            }
+            // Why there is only the cast to show.
+            state.heading?.takeIf { !found && !state.searching }?.let { CardText(it, size = 12f * scale, alpha = 0.7f) }
+        }
+        SceneCastCard(
+            doubt = selected.doubt.takeUnless { optionOpen },
+            person = selected.doubt?.options?.getOrNull(option) ?: selected.person,
+            option = option,
+            onOption = {
+                option = it
+                optionOpen = true
+            },
             titleTmdbId = state.titleTmdbId,
             scale = scale,
             roomy = roomy,
@@ -191,15 +218,19 @@ private fun SceneCastCards(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp * scale),
         ) {
-            items(tiles, key = { "person:${it.tmdbId ?: it.name}" }) { person ->
+            items(tiles, key = { it.key }) { tile ->
+                val isDoubt = tile.doubt != null
                 CastTile(
-                    title = person.name,
-                    subtitle = person.role,
+                    title = if (isDoubt) stringResource(Res.string.scene_cast_whos_that) else tile.person.name,
+                    subtitle = if (isDoubt) stringResource(Res.string.scene_cast_not_sure) else tile.person.role,
                     scale = scale,
-                    selected = person.name == selected.name,
-                    onClick = { selectedName = person.name },
+                    selected = tile.key == selected.key,
+                    onClick = {
+                        selectedKey = tile.key
+                        optionOpen = false
+                    },
                 ) {
-                    PersonPhoto(person.photo, person.name, Modifier.fillMaxSize())
+                    PersonPhoto(tile.person.photo, tile.person.name, Modifier.fillMaxSize())
                 }
             }
             if (found && state.cast.isNotEmpty()) {
@@ -216,7 +247,7 @@ private fun SceneCastCards(
                         selected = false,
                         onClick = {
                             wholeCast = !wholeCast
-                            selectedName = null
+                            selectedKey = null
                         },
                     ) {
                         TileIcon(Icons.Rounded.GridView, scale)
@@ -224,19 +255,22 @@ private fun SceneCastCards(
                 }
             }
         }
+        state.credit?.takeIf { showsScene }?.let { CardText(it, size = 9.5f * scale, alpha = 0.55f) }
     }
 }
 
-/** One person at length: photo, role, birthday and what else they are known for. */
+/** The large card: [person] at length, or the face of a [doubt] beside everybody it could be. */
 @Composable
-private fun PersonCard(
+private fun SceneCastCard(
+    doubt: SceneDoubt?,
     person: MetaPerson,
+    option: Int,
+    onOption: (Int) -> Unit,
     titleTmdbId: Int?,
     scale: Float,
     roomy: Boolean,
     showKnownFor: Boolean,
 ) {
-    val posterHeight = (if (roomy) 66.dp else 50.dp) * scale
     Box(
         Modifier
             .fillMaxWidth()
@@ -245,36 +279,135 @@ private fun PersonCard(
             .pointerInput(Unit) { detectTapGestures { } }
             .padding(12.dp * scale),
     ) {
-        Crossfade(person, animationSpec = tween(260), label = "sceneCastPerson") { shown ->
-            val details by produceState<AioPersonDetails?>(null, shown.tmdbId, titleTmdbId) {
-                value = shown.tmdbId?.let { AioPeople.details(it, titleTmdbId) }
+        val shown: Any = doubt ?: person
+        Crossfade(shown, animationSpec = tween(260), label = "sceneCastPerson") { target ->
+            when (target) {
+                is SceneDoubt -> DoubtCard(target, option, onOption, scale, roomy)
+                is MetaPerson -> PersonCard(target, titleTmdbId, scale, roomy, showKnownFor)
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (showKnownFor) posterHeight + 58.dp * scale else 84.dp * scale),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PersonPhoto(
-                    url = shown.photo ?: details?.photo,
-                    name = shown.name,
-                    modifier = Modifier
-                        .size(width = 84.dp * scale, height = (if (roomy) 112.dp else 100.dp) * scale)
-                        .clip(RoundedCornerShape(16.dp * scale)),
+        }
+    }
+}
+
+/** A face from the scene, large, beside the people it could be: faces are compared, not names. */
+@Composable
+private fun DoubtCard(
+    doubt: SceneDoubt,
+    option: Int,
+    onOption: (Int) -> Unit,
+    scale: Float,
+    roomy: Boolean,
+) {
+    val options = doubt.options.take(DoubtOptionsShown)
+    // Three names need the room that two leave to the photos.
+    val photoSize = (if (roomy) 38.dp else if (options.size > 2) 24.dp else 32.dp) * scale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val faceSize = (maxWidth * 0.4f).coerceAtMost((if (roomy) 150.dp else 112.dp) * scale)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PersonPhoto(
+                url = doubt.face,
+                name = null,
+                alignment = Alignment.Center,
+                modifier = Modifier.size(faceSize).clip(RoundedCornerShape(16.dp * scale)),
+            )
+            Spacer(Modifier.width(10.dp * scale))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp * scale)) {
+                CardText(
+                    text = doubt.heading ?: stringResource(Res.string.scene_cast_could_be),
+                    size = 13f * scale,
+                    weight = FontWeight.SemiBold,
+                    alpha = 0.8f,
+                    modifier = Modifier.padding(start = 5.dp * scale),
                 )
-                Spacer(Modifier.width(12.dp * scale))
-                Column(Modifier.weight(1f)) {
-                    CardText(shown.name, size = 17f * scale, weight = FontWeight.Bold)
-                    shown.role?.takeIf { it.isNotBlank() }?.let {
-                        CardText(it, size = 13f * scale, alpha = 0.88f)
+                options.forEachIndexed { index, person ->
+                    val shape = RoundedCornerShape(12.dp * scale)
+                    val picked = index == option.coerceAtMost(options.lastIndex)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .then(
+                                if (picked) {
+                                    Modifier.background(Color.White.copy(alpha = 0.12f)).border(2.dp, Color.White, shape)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clickable(role = Role.Button) { onOption(index) }
+                            .padding(5.dp * scale),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PersonPhoto(
+                            url = person.photo,
+                            name = null,
+                            modifier = Modifier.size(photoSize).clip(RoundedCornerShape(9.dp * scale)),
+                        )
+                        Spacer(Modifier.width(8.dp * scale))
+                        Column {
+                            CardText(person.name, size = 13f * scale, weight = FontWeight.Bold)
+                            person.role?.takeIf { it.isNotBlank() }?.let { CardText(it, size = 11f * scale, alpha = 0.7f) }
+                        }
                     }
-                    details?.let { lifeLine(it) }?.let {
-                        CardText(it, size = 11f * scale, alpha = 0.66f)
-                    }
-                    if (showKnownFor) KnownForPosters(details, posterHeight, scale)
                 }
             }
         }
+    }
+}
+
+private const val DoubtOptionsShown = 3
+
+/** One person at length: photo, role, birthday and what else they are known for. */
+@Composable
+private fun PersonCard(
+    shown: MetaPerson,
+    titleTmdbId: Int?,
+    scale: Float,
+    roomy: Boolean,
+    showKnownFor: Boolean,
+) {
+    val posterHeight = (if (roomy) 66.dp else 50.dp) * scale
+    val details by produceState<AioPersonDetails?>(null, shown.tmdbId, titleTmdbId) {
+        value = shown.tmdbId?.let { AioPeople.details(it, titleTmdbId) }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (showKnownFor) posterHeight + 58.dp * scale else 84.dp * scale),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PersonPhoto(
+            url = shown.photo ?: details?.photo,
+            name = shown.name,
+            modifier = Modifier
+                .size(width = 84.dp * scale, height = (if (roomy) 112.dp else 100.dp) * scale)
+                .clip(RoundedCornerShape(16.dp * scale)),
+        )
+        Spacer(Modifier.width(12.dp * scale))
+        Column(Modifier.weight(1f)) {
+            CardText(shown.name, size = 17f * scale, weight = FontWeight.Bold)
+            shown.role?.takeIf { it.isNotBlank() }?.let {
+                CardText(it, size = 13f * scale, alpha = 0.88f)
+            }
+            details?.let { lifeLine(it) }?.let {
+                CardText(it, size = 11f * scale, alpha = 0.66f)
+            }
+            if (showKnownFor) KnownForPosters(details, posterHeight, scale)
+        }
+    }
+}
+
+/** A small pill beside the heading, about the person on the large card. */
+@Composable
+private fun CardButton(text: String, scale: Float, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .padding(start = 8.dp * scale)
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.16f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp * scale, vertical = 4.dp * scale),
+    ) {
+        CardText(text, size = 11f * scale, weight = FontWeight.SemiBold, alpha = 0.9f)
     }
 }
 
@@ -342,7 +475,13 @@ private fun TileIcon(icon: ImageVector, scale: Float) {
 }
 
 @Composable
-private fun PersonPhoto(url: String?, name: String, modifier: Modifier) {
+private fun PersonPhoto(
+    url: String?,
+    name: String?,
+    modifier: Modifier,
+    // Faces are in the upper part of a portrait.
+    alignment: Alignment = Alignment.TopCenter,
+) {
     Box(modifier.background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
         Icon(
             CinematicGlyphs.Person,
@@ -355,8 +494,7 @@ private fun PersonPhoto(url: String?, name: String, modifier: Modifier) {
                 model = url,
                 contentDescription = name,
                 contentScale = ContentScale.Crop,
-                // Faces are in the upper part of a portrait.
-                alignment = Alignment.TopCenter,
+                alignment = alignment,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -370,9 +508,11 @@ private fun CardText(
     weight: FontWeight = FontWeight.Medium,
     alpha: Float = 1f,
     centered: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     Text(
         text = text,
+        modifier = modifier,
         color = Color.White.copy(alpha = alpha),
         fontSize = size.sp,
         lineHeight = (size * 1.25f).sp,

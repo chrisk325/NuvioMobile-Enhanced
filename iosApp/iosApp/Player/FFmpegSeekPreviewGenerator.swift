@@ -21,6 +21,7 @@ final class FFmpegSeekPreviewGenerator: NSObject, NuvioSeekPreviewGenerator {
     private var didAttemptOpen = false
     private var openErrorMessage: String?
     private var lastErrorMessage: String?
+    private var lastPositionMs: Int64 = -1
 
     private static let maxVideoPacketsPerFrame = 120
     private static let packetsBeforeIgnoringKeyFlag = 8
@@ -44,6 +45,7 @@ final class FFmpegSeekPreviewGenerator: NSObject, NuvioSeekPreviewGenerator {
         lock.lock()
         defer { lock.unlock() }
         lastErrorMessage = nil
+        lastPositionMs = -1
         guard !abortFlag.isSet else {
             lastErrorMessage = "cancelled"
             return nil
@@ -65,6 +67,12 @@ final class FFmpegSeekPreviewGenerator: NSObject, NuvioSeekPreviewGenerator {
             return nil
         }
         return data
+    }
+
+    func lastFramePositionMs() -> Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastPositionMs
     }
 
     func lastError() -> String? {
@@ -244,13 +252,16 @@ final class FFmpegSeekPreviewGenerator: NSObject, NuvioSeekPreviewGenerator {
             let isKeyframe = packet.pointee.flags & AV_PKT_FLAG_KEY != 0
             if !isKeyframe, videoPackets < Self.packetsBeforeIgnoringKeyFlag { continue }
 
+            let packetPts = packet.pointee.pts
             _ = avcodec_send_packet(codecContext, packet)
             if avcodec_receive_frame(codecContext, frame) >= 0 {
+                rememberPosition(of: frame, packetPts: packetPts, stream: stream)
                 return frame
             }
             _ = avcodec_send_packet(codecContext, nil)
             let drainResult = avcodec_receive_frame(codecContext, frame)
             if drainResult >= 0 {
+                rememberPosition(of: frame, packetPts: packetPts, stream: stream)
                 return frame
             }
             lastErrorMessage = "decoder produced no frame: \(Self.describe(drainResult))"
@@ -263,6 +274,19 @@ final class FFmpegSeekPreviewGenerator: NSObject, NuvioSeekPreviewGenerator {
         }
         av_frame_free(&framePointer)
         return nil
+    }
+
+    private func rememberPosition(
+        of frame: UnsafeMutablePointer<AVFrame>,
+        packetPts: Int64,
+        stream: UnsafeMutablePointer<AVStream>
+    ) {
+        var pts = frame.pointee.pts != Self.noPtsValue ? frame.pointee.pts : packetPts
+        guard pts != Self.noPtsValue else { return }
+        if stream.pointee.start_time != Self.noPtsValue {
+            pts -= stream.pointee.start_time
+        }
+        lastPositionMs = max(0, av_rescale_q(pts, stream.pointee.time_base, AVRational(num: 1, den: 1000)))
     }
 
     private static func describe(_ code: Int32) -> String {

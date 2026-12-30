@@ -355,11 +355,9 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))
     tmdbApiKey.set(runtimeConfigValue("TMDB_API_KEY"))
     // The XrayDB servers behind "In this scene" on the pause screen, the first one that answers is used,
-    // and the key they ask for. local.properties or the environment can replace either.
-    xrayServerUrl.set(
-        runtimeConfigValue("XRAYDB_URL", "https://xray.slokker.cc/api,https://xray-backup.slokker.cc/api"),
-    )
-    xrayServerKey.set(runtimeConfigValue("XRAYDB_KEY", "tKOcoUI2qNRRZ522gcvHwxypVgJKOtL4"))
+    // and the key they ask for.
+    xrayServerUrl.set("https://xray.slokker.cc/api,https://xray-backup.slokker.cc/api")
+    xrayServerKey.set("tKOcoUI2qNRRZ522gcvHwxypVgJKOtL4")
     sentryEnvironment.set(
         when {
             requestedGradleTasks.any { "benchmark" in it } -> "benchmark"

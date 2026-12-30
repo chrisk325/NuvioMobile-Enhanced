@@ -16,17 +16,18 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlin.math.abs
 
-/** Wide enough for small faces; the server finds nobody else in a larger picture. */
-internal const val SceneFrameWidthPx = 1600
+internal const val SceneFrameJpegQuality = 80
 
-internal const val SceneFrameJpegQuality = 85
+/** From how close to the pause a picture is the one on screen. */
+private const val OnScreenReachMs = 100L
 
 /** This picture as a JPEG file. */
 internal expect fun ImageBitmap.toJpeg(quality: Int): ByteArray?
 
 /**
- * Pictures of the paused video. The paused one is read off the player's own video output, so neither
+ * Pictures of the video paused at [pausedAtMs]. The paused one is read off the player's own video output, so neither
  * the controls nor the pause screen can be in it. The ones around it come from opening the stream
  * once more, as the seek preview does; [streamUrl] is null when that is not wanted.
  */
@@ -34,14 +35,20 @@ internal class PlayerSceneFrames(
     private val controller: PlayerEngineController?,
     private val streamUrl: String?,
     private val headers: Map<String, String>,
+    private val pausedAtMs: Long,
 ) : SceneFrames {
     @Volatile
     private var source: SeekPreviewFrameSource? = null
     private var opened = false
 
+    override suspend fun at(positionMs: Long, widthPx: Int): SceneFrame? {
+        val onScreen = if (abs(positionMs - pausedAtMs) <= OnScreenReachMs) onScreen(widthPx) else null
+        return onScreen ?: fromStream(positionMs, widthPx)
+    }
+
     /** The picture on screen, or null when the player cannot give it. */
-    suspend fun onScreen(): SceneFrame? = try {
-        controller?.captureVideoFrame(SceneFrameWidthPx)?.let { SceneFrame(it, exact = true) }
+    private suspend fun onScreen(widthPx: Int): SceneFrame? = try {
+        controller?.captureVideoFrame(widthPx)?.let { SceneFrame(it, pausedAtMs) }
     } catch (error: CancellationException) {
         throw error
     } catch (error: Throwable) {
@@ -49,14 +56,16 @@ internal class PlayerSceneFrames(
         null
     }
 
-    override suspend fun near(positionMs: Long): SceneFrame? = withContext(Dispatchers.IO) {
+    private suspend fun fromStream(positionMs: Long, widthPx: Int): SceneFrame? = withContext(Dispatchers.IO) {
         try {
             if (!opened) {
                 opened = true
                 source = streamUrl?.let { openSeekPreviewFrameSource(it, headers) }
             }
-            source?.frameAt(positionMs, SceneFrameWidthPx)?.toJpeg(SceneFrameJpegQuality)
-                ?.let { SceneFrame(it, exact = false) }
+            source?.let { opened ->
+                opened.frameAt(positionMs, widthPx)?.toJpeg(SceneFrameJpegQuality)
+                    ?.let { SceneFrame(it, opened.lastFramePositionMs?.coerceAtLeast(0L) ?: positionMs) }
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -84,9 +93,10 @@ internal suspend fun withSceneFrames(
     controller: PlayerEngineController?,
     streamUrl: String?,
     headers: Map<String, String>,
+    pausedAtMs: Long,
     block: suspend (PlayerSceneFrames) -> Unit,
 ) {
-    val frames = PlayerSceneFrames(controller, streamUrl, headers)
+    val frames = PlayerSceneFrames(controller, streamUrl, headers, pausedAtMs)
     try {
         coroutineScope {
             // Reading a frame blocks: playing on must not wait for it.

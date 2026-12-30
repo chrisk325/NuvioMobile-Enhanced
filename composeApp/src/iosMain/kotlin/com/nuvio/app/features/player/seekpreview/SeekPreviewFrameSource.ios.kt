@@ -15,6 +15,9 @@ import platform.posix.memcpy
 interface NuvioSeekPreviewGenerator {
     fun frameJpeg(positionMs: Long, maxWidth: Int): NSData?
 
+    /** Where in the video the last frame really is, negative when unknown. */
+    fun lastFramePositionMs(): Long
+
     fun lastError(): String?
 
     fun cancel()
@@ -55,6 +58,8 @@ private class BridgedSeekPreviewFrameSource(
         }
         return Image.makeFromEncoded(bytes).toComposeImageBitmap()
     }
+
+    override val lastFramePositionMs: Long? get() = generator.lastFramePositionMs().takeIf { it >= 0L }
 
     override fun cancel() = generator.cancel()
 
