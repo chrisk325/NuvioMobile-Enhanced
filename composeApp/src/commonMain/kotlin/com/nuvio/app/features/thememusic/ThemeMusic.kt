@@ -3,13 +3,11 @@ package com.nuvio.app.features.thememusic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
@@ -53,10 +51,10 @@ internal expect fun rememberThemeMusicPlayer(
     onFailed: () -> Unit,
 ): ThemeMusicPlayer
 
-/** The theme of one visit to a details page. It loops until [stop], and never plays again after it. */
+/** The theme of a details page. It loops until [stop], and plays again only after [restart]. */
 @Stable
-internal class ThemeMusicState(finished: MutableState<Boolean>) {
-    var finished by finished
+internal class ThemeMusicState {
+    var finished by mutableStateOf(false)
         private set
     var theme by mutableStateOf<ThemeMusic?>(null)
         internal set
@@ -83,6 +81,13 @@ internal class ThemeMusicState(finished: MutableState<Boolean>) {
         theme = null
     }
 
+    /** Lets a stopped theme play once more, for when the page is returned to. */
+    fun restart() {
+        if (!finished) return
+        playedThrough = false
+        finished = false
+    }
+
     /** Suspends until the theme has had its turn (see [onPlayedThrough]), was stopped, or was never going to play. */
     suspend fun awaitPlayedThrough() {
         snapshotFlow { finished || playedThrough }.first { it }
@@ -91,16 +96,20 @@ internal class ThemeMusicState(finished: MutableState<Boolean>) {
 
 /**
  * Looks up and quietly loops the theme of [meta] once [ready], pausing while another screen covers
- * the page. A video still playing in the mini player keeps the sound to itself.
+ * the page. A video still playing in the mini player keeps the sound to itself, and so does a
+ * trailer that can be heard. Coming back to the page plays a theme that was stopped again.
  */
 @Composable
-internal fun rememberThemeMusic(meta: MetaDetails, enabled: Boolean, ready: Boolean): ThemeMusicState {
-    // Saved, so coming back to the page does not restart a theme that was stopped.
-    val finished = rememberSaveable(meta.type, meta.id) { mutableStateOf(false) }
-    val state = remember(finished) { ThemeMusicState(finished) }
+internal fun rememberThemeMusic(
+    meta: MetaDetails,
+    enabled: Boolean,
+    ready: Boolean,
+    trailerAudible: Boolean,
+): ThemeMusicState {
+    val state = remember(meta.type, meta.id) { ThemeMusicState() }
     val videoPlaying = MiniPlayerController.isActive
-    LaunchedEffect(state, enabled, ready, videoPlaying, state.failed) {
-        if (!enabled || videoPlaying) {
+    LaunchedEffect(state, enabled, ready, videoPlaying, trailerAudible, state.failed, state.finished) {
+        if (!enabled || videoPlaying || trailerAudible) {
             state.stop()
         } else if (ready && !state.finished && state.theme == null) {
             state.theme = ThemeMusicRepository.find(meta, state.failed)
@@ -110,6 +119,12 @@ internal fun rememberThemeMusic(meta: MetaDetails, enabled: Boolean, ready: Bool
 
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = LocalScreenActive.current && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    // On iOS a page stays composed beneath the one that covers it, so it has to notice the return.
+    var left by remember(state) { mutableStateOf(false) }
+    LaunchedEffect(state, visible) {
+        if (visible && left) state.restart()
+        left = !visible
+    }
     state.theme?.let { theme ->
         key(theme) {
             ThemeMusicPlayback(

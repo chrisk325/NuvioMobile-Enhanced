@@ -892,16 +892,14 @@ fun MetaDetailsScreen(
                         !heroTrailerStartUnmuted,
                     )
                 }
+                val trailerAudible = selectedTrailer != null ||
+                    (heroTrailerPlaybackSource != null && !heroTrailerFinished && !heroTrailerMuted)
                 val themeMusic = rememberThemeMusic(
                     meta = meta,
                     enabled = metaScreenSettingsUiState.themeMusic,
                     ready = deferredMetaWorkAllowed,
+                    trailerAudible = trailerAudible,
                 )
-                // Only one of them may be heard: a trailer opened or unmuted by hand ends the theme.
-                val trailerAudible = selectedTrailer != null || (heroTrailerPlaybackSource != null && !heroTrailerMuted)
-                LaunchedEffect(themeMusic, trailerAudible) {
-                    if (trailerAudible) themeMusic.stop()
-                }
                 val heroTrailerStartDelaySeconds = metaScreenSettingsUiState.heroTrailerStartDelaySeconds
                 LaunchedEffect(
                     heroTrailerPlaybackEnabled,
