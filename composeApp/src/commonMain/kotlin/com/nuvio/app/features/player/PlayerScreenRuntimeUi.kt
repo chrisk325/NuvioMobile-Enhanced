@@ -443,6 +443,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 onResume = { togglePlayback() },
                 sceneCast = sceneCast,
                 onSceneCastButton = { sceneCastPresses.tryEmit(it) },
+                onSceneCastPick = { card, person -> pickSceneCast(card, person) },
                 modifier = Modifier.fillMaxSize().then(playerControlsDim),
             ) { besideSceneCast ->
                 PauseMetadataOverlay(
@@ -490,6 +491,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     visible = showSceneCast,
                     sidePadding = horizontalSafePadding + metrics.horizontalPadding,
                     onButton = { sceneCastPresses.tryEmit(it) },
+                    onPick = { card, person -> pickSceneCast(card, person) },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

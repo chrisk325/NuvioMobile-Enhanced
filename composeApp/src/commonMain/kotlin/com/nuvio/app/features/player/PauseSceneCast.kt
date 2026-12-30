@@ -68,6 +68,7 @@ import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.xray.SceneButton
 import com.nuvio.app.features.xray.SceneCastState
 import com.nuvio.app.features.xray.SceneDoubt
+import com.nuvio.app.features.xray.ScenePerson
 import com.nuvio.app.features.xray.wrongKey
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.scene_cast_born
@@ -115,6 +116,8 @@ internal fun PauseSceneCast(
     topSpace: Dp = 0.dp,
     /** A button of a card, such as "That's not them". */
     onButton: (SceneButton) -> Unit = {},
+    /** Somebody picked among those a face could be. */
+    onPick: (ScenePerson, MetaPerson) -> Unit = { _, _ -> },
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -132,6 +135,7 @@ internal fun PauseSceneCast(
                 roomy = maxHeight >= 420.dp,
                 showKnownFor = maxHeight >= 340.dp,
                 onButton = onButton,
+                onPick = onPick,
                 modifier = if (wide) {
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -168,6 +172,7 @@ private fun SceneCastCards(
     roomy: Boolean,
     showKnownFor: Boolean,
     onButton: (SceneButton) -> Unit,
+    onPick: (ScenePerson, MetaPerson) -> Unit,
     modifier: Modifier,
 ) {
     var selectedKey by remember { mutableStateOf<String?>(null) }
@@ -219,6 +224,7 @@ private fun SceneCastCards(
             onOption = {
                 option = it
                 optionOpen = true
+                selected.doubt?.options?.getOrNull(it)?.let { person -> onPick(selected, person) }
             },
             titleTmdbId = state.titleTmdbId,
             scale = scale,
