@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.454",
+          "buildVersion": "425",
+          "date": "2026-12-30T10:24:01Z",
+          "localizedDescription": "- [Play the theme music again on returning to the details page (#316)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/316) @chrisk325  \n- [Show the pause screen after three seconds, on every pause (#315)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/315) @chrisk325  \n- [Tell XrayDB when somebody it had not thought of is picked for a face (#314)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/314) @chrisk325  \n- [Show who else it could be when a name in the scene is wrong (#313)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/313) @chrisk325  \n- [bump xray (#312)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/312) @chrisk325  \n- [Fix the iOS build: C strings for the paused frame's mpv command (#311)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/311) @chrisk325  \n- [Show who is in the paused scene on the pause screen (#310)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/310) @chrisk325  \n- [Put the Cinematic round buttons, chapter and title back in place (#309)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/309) @chrisk325  \n- [Use the empty space around the Cinematic player controls (#308)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/308) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.454-beta/nuvio-1.1.454-enhanced-release.ipa",
+          "size": 113146020,
+          "sha256": "97671181dcfee3e30cfc54319cde9e19be6aa8b1344cc2625a791a61f96d398a",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.446",
           "buildVersion": "417",
           "date": "2026-12-29T09:34:24Z",
