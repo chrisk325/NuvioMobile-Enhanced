@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GridView
@@ -66,6 +68,7 @@ import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.xray.SceneButton
 import com.nuvio.app.features.xray.SceneCastState
 import com.nuvio.app.features.xray.SceneDoubt
+import com.nuvio.app.features.xray.wrongKey
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.scene_cast_born
 import nuvio.composeapp.generated.resources.scene_cast_born_age
@@ -173,6 +176,8 @@ private fun SceneCastCards(
     val showsScene = found && !wholeCast
     val people = if (showsScene) state.inScene else state.cast.ifEmpty { state.inScene }
     val selected = (state.inScene + state.cast).firstOrNull { it.key == selectedKey }
+        // Just pressed, and about to turn into who else it could be.
+        ?: state.inScene.firstOrNull { it.box != null && it.wrongKey == selectedKey }
         ?: people.firstOrNull()
         ?: return
     // Of the people a face could be: the one with the white edge, and whether that one is introduced.
@@ -196,7 +201,13 @@ private fun SceneCastCards(
                     weight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                selected.buttons.forEach { button -> CardButton(button.name, scale) { onButton(button) } }
+                selected.buttons.forEach { button ->
+                    CardButton(button.name, scale) {
+                        // The same face stays up, now with who else it could be.
+                        selectedKey = selected.wrongKey
+                        onButton(button)
+                    }
+                }
             }
             // Why there is only the cast to show.
             state.heading?.takeIf { !found && !state.searching }?.let { CardText(it, size = 12f * scale, alpha = 0.7f) }
@@ -230,7 +241,11 @@ private fun SceneCastCards(
                         optionOpen = false
                     },
                 ) {
-                    PersonPhoto(tile.person.photo, tile.person.name, Modifier.fillMaxSize())
+                    if (tile.doubt != null && tile.person.photo == null) {
+                        UnknownFace(tile.doubt, scale)
+                    } else {
+                        PersonPhoto(tile.person.photo, tile.person.name, Modifier.fillMaxSize())
+                    }
                 }
             }
             if (found && state.cast.isNotEmpty()) {
@@ -298,20 +313,25 @@ private fun DoubtCard(
     scale: Float,
     roomy: Boolean,
 ) {
-    val options = doubt.options.take(DoubtOptionsShown)
+    val options = doubt.options
+    // With the whole cast to choose from the names scroll beside the face.
+    val scrolls = options.size > DoubtOptionsShown
     // Three names need the room that two leave to the photos.
-    val photoSize = (if (roomy) 38.dp else if (options.size > 2) 24.dp else 32.dp) * scale
+    val photoSize = (if (roomy) 38.dp else if (options.size == DoubtOptionsShown) 24.dp else 32.dp) * scale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val faceSize = (maxWidth * 0.4f).coerceAtMost((if (roomy) 150.dp else 112.dp) * scale)
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PersonPhoto(
-                url = doubt.face,
+                url = doubt.face ?: doubt.cutOut,
                 name = null,
                 alignment = Alignment.Center,
                 modifier = Modifier.size(faceSize).clip(RoundedCornerShape(16.dp * scale)),
             )
             Spacer(Modifier.width(10.dp * scale))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp * scale)) {
+            Column(
+                modifier = Modifier.weight(1f).then(if (scrolls) Modifier.height(faceSize) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(3.dp * scale),
+            ) {
                 CardText(
                     text = doubt.heading ?: stringResource(Res.string.scene_cast_could_be),
                     size = 13f * scale,
@@ -319,34 +339,19 @@ private fun DoubtCard(
                     alpha = 0.8f,
                     modifier = Modifier.padding(start = 5.dp * scale),
                 )
-                options.forEachIndexed { index, person ->
-                    val shape = RoundedCornerShape(12.dp * scale)
-                    val picked = index == option.coerceAtMost(options.lastIndex)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shape)
-                            .then(
-                                if (picked) {
-                                    Modifier.background(Color.White.copy(alpha = 0.12f)).border(2.dp, Color.White, shape)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clickable(role = Role.Button) { onOption(index) }
-                            .padding(5.dp * scale),
-                        verticalAlignment = Alignment.CenterVertically,
+                val picked = option.coerceAtMost(options.lastIndex)
+                if (scrolls) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp * scale),
                     ) {
-                        PersonPhoto(
-                            url = person.photo,
-                            name = null,
-                            modifier = Modifier.size(photoSize).clip(RoundedCornerShape(9.dp * scale)),
-                        )
-                        Spacer(Modifier.width(8.dp * scale))
-                        Column {
-                            CardText(person.name, size = 13f * scale, weight = FontWeight.Bold)
-                            person.role?.takeIf { it.isNotBlank() }?.let { CardText(it, size = 11f * scale, alpha = 0.7f) }
+                        itemsIndexed(options) { index, person ->
+                            DoubtOption(person, index == picked, photoSize, scale) { onOption(index) }
                         }
+                    }
+                } else {
+                    options.forEachIndexed { index, person ->
+                        DoubtOption(person, index == picked, photoSize, scale) { onOption(index) }
                     }
                 }
             }
@@ -354,6 +359,49 @@ private fun DoubtCard(
     }
 }
 
+/** Somebody a doubtful face could be; the one with the white edge is [picked]. */
+@Composable
+private fun DoubtOption(person: MetaPerson, picked: Boolean, photoSize: Dp, scale: Float, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp * scale)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(
+                if (picked) {
+                    Modifier.background(Color.White.copy(alpha = 0.12f)).border(2.dp, Color.White, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(5.dp * scale),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PersonPhoto(
+            url = person.photo,
+            name = null,
+            modifier = Modifier.size(photoSize).clip(RoundedCornerShape(9.dp * scale)),
+        )
+        Spacer(Modifier.width(8.dp * scale))
+        Column {
+            CardText(person.name, size = 13f * scale, weight = FontWeight.Bold)
+            person.role?.takeIf { it.isNotBlank() }?.let { CardText(it, size = 11f * scale, alpha = 0.7f) }
+        }
+    }
+}
+
+/** A face the app cut out itself: darkened, with a "?" over it, as the server draws its own. */
+@Composable
+private fun UnknownFace(doubt: SceneDoubt, scale: Float) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        PersonPhoto(doubt.face ?: doubt.cutOut, null, Modifier.fillMaxSize(), Alignment.Center)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+        CardText("?", size = 26f * scale, weight = FontWeight.Bold)
+    }
+}
+
+/** How many names fit beside the face without scrolling. */
 private const val DoubtOptionsShown = 3
 
 /** One person at length: photo, role, birthday and what else they are known for. */
@@ -476,7 +524,8 @@ private fun TileIcon(icon: ImageVector, scale: Float) {
 
 @Composable
 private fun PersonPhoto(
-    url: String?,
+    /** An address, or a picture itself. */
+    url: Any?,
     name: String?,
     modifier: Modifier,
     // Faces are in the upper part of a portrait.
@@ -489,7 +538,7 @@ private fun PersonPhoto(
             tint = Color.White.copy(alpha = 0.55f),
             modifier = Modifier.size(24.dp),
         )
-        if (!url.isNullOrBlank()) {
+        if (url != null && url != "") {
             AsyncImage(
                 model = url,
                 contentDescription = name,
