@@ -7,11 +7,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.features.aiometadata.AioIds
+import com.nuvio.app.features.xray.SceneButton
 import com.nuvio.app.features.xray.SceneCastFinder
 import com.nuvio.app.features.xray.SceneCastState
 import com.nuvio.app.features.xray.SceneTitle
 import com.nuvio.app.features.xray.isSceneCastServerAvailable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.onStart
 
 /** Lets a pause or a seek settle, so the picture and its position belong together. */
 private const val SceneFrameSettleMs = 400L
@@ -22,10 +26,24 @@ private const val SceneFrameSettleMs = 400L
  */
 private const val SceneAskDelayMs = 3_000L
 
+/** How long a video plays before the server is told, so that opening the wrong one asks nothing. */
+private const val ScenePrepareDelayMs = 2_000L
+
 /** Finds out who is in the scene while the video is paused, for the cards on the pause screen. */
 @Composable
 internal fun PlayerScreenRuntime.BindSceneCastEffects() {
     val folded = LocalFold.current != null
+    val playing by remember(this) {
+        derivedStateOf {
+            val snapshot = playbackSnapshot
+            val settings = playerSettingsUiState
+            settings.pauseOverlayEnabled && settings.pauseSceneCastEnabled && !isLiveTvPlayback &&
+                snapshot.isPlaying && snapshot.durationMs > 0L
+        }
+    }
+    LaunchedEffect(playing, parentMetaId, activeSeasonNumber, activeEpisodeNumber) {
+        if (playing) prepareSceneCast()
+    }
     // The position in whole seconds, or null while there is no scene to look at: a seek during the
     // pause is a new scene, the engine's ticks are not.
     val pausedAtSecond by remember(this, folded) {
@@ -44,24 +62,37 @@ internal fun PlayerScreenRuntime.BindSceneCastEffects() {
     }
 }
 
+/** Lets the server get ready for what is playing, once for each film or episode. */
+private suspend fun PlayerScreenRuntime.prepareSceneCast() {
+    if (!isSceneCastServerAvailable) return
+    val playing = Triple(parentMetaId, activeSeasonNumber, activeEpisodeNumber)
+    if (sceneCastPreparedFor == playing) return
+    delay(ScenePrepareDelayMs)
+    sceneCastFinder()?.prepare(playbackSnapshot.durationMs)
+    sceneCastPreparedFor = playing
+}
+
 private suspend fun PlayerScreenRuntime.findSceneCast() {
     sceneCast = SceneCastState()
     delay(SceneFrameSettleMs)
     val atMs = playbackSnapshot.positionMs
     val lengthMs = playbackSnapshot.durationMs
-    withSceneFrames(
-        controller = playerController,
-        streamUrl = activePlaybackSourceUrl?.takeIf {
-            // The same rule as for the seek preview, which opens the stream a second time too.
-            playerSettingsUiState.seekPreviewEnabled && activeTorrentInfoHash == null
-        },
-        headers = activeSourceHeaders,
-    ) { frames ->
-        val onScreen = if (isSceneCastServerAvailable) frames.onScreen() else null
-        delay(SceneAskDelayMs)
-        val finder = sceneCastFinder() ?: return@withSceneFrames
-        val paused = onScreen ?: if (isSceneCastServerAvailable) frames.near(atMs) else null
-        finder.find(atMs, lengthMs, paused, frames) { sceneCast = it }
+    delay(SceneAskDelayMs)
+    val finder = sceneCastFinder() ?: return
+    // Asked once for the pause, and again whenever a button on one of its cards is pressed.
+    val presses: Flow<SceneButton?> = sceneCastPresses
+    presses.onStart { emit(null) }.collectLatest { pressed ->
+        withSceneFrames(
+            controller = playerController,
+            streamUrl = activePlaybackSourceUrl?.takeIf {
+                // The same rule as for the seek preview, which opens the stream a second time too.
+                playerSettingsUiState.seekPreviewEnabled && activeTorrentInfoHash == null
+            },
+            headers = activeSourceHeaders,
+            pausedAtMs = atMs,
+        ) { frames ->
+            finder.find(atMs, lengthMs, frames, pressed) { sceneCast = it }
+        }
     }
 }
 

@@ -442,6 +442,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 sidePadding = sidePadding,
                 onResume = { togglePlayback() },
                 sceneCast = sceneCast,
+                onSceneCastButton = { sceneCastPresses.tryEmit(it) },
                 modifier = Modifier.fillMaxSize().then(playerControlsDim),
             ) { besideSceneCast ->
                 PauseMetadataOverlay(
@@ -488,6 +489,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     state = sceneCast,
                     visible = showSceneCast,
                     sidePadding = horizontalSafePadding + metrics.horizontalPadding,
+                    onButton = { sceneCastPresses.tryEmit(it) },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
