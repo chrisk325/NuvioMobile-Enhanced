@@ -62,9 +62,9 @@ class PauseScenesOverlayTest {
     }
 
     @Test
-    fun scenesReplaceTheControlsAfterTenSecondsAndStay() {
+    fun scenesReplaceTheControlsAfterThreeSecondsAndStay() {
         startTimer()
-        compose.mainClock.advanceTimeBy(9_500)
+        compose.mainClock.advanceTimeBy(2_500)
         assertFalse(shown)
         assertTrue(controlsVisible)
         compose.mainClock.advanceTimeBy(1_000)
@@ -77,18 +77,35 @@ class PauseScenesOverlayTest {
     @Test
     fun touchingThePlayerRestartsTheTimer() {
         startTimer()
-        compose.mainClock.advanceTimeBy(8_000)
+        compose.mainClock.advanceTimeBy(2_000)
         change { interactions += 1 }
-        compose.mainClock.advanceTimeBy(8_000)
+        compose.mainClock.advanceTimeBy(2_000)
         assertFalse(shown)
-        compose.mainClock.advanceTimeBy(3_000)
+        compose.mainClock.advanceTimeBy(1_500)
         assertTrue(shown)
 
         change { controlsVisible = true }
         assertFalse(shown)
-        compose.mainClock.advanceTimeBy(11_000)
+        compose.mainClock.advanceTimeBy(3_500)
         assertTrue(shown)
         assertFalse(controlsVisible)
+    }
+
+    @Test
+    fun everyPauseShowsTheScenes() {
+        startTimer()
+        repeat(3) {
+            compose.mainClock.advanceTimeBy(3_500)
+            assertTrue(shown)
+            // Playing, and paused again right away with the controls up.
+            change { busy = true }
+            assertFalse(shown)
+            change {
+                busy = false
+                controlsVisible = true
+            }
+            assertFalse(shown)
+        }
     }
 
     @Test
@@ -98,7 +115,7 @@ class PauseScenesOverlayTest {
         compose.mainClock.advanceTimeBy(30_000)
         assertFalse(shown)
         change { busy = false }
-        compose.mainClock.advanceTimeBy(11_000)
+        compose.mainClock.advanceTimeBy(3_500)
         assertTrue(shown)
     }
 

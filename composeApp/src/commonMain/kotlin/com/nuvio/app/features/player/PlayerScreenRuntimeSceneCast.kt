@@ -23,10 +23,10 @@ import kotlinx.coroutines.flow.onStart
 private const val SceneFrameSettleMs = 400L
 
 /**
- * How long a pause lasts before anybody is asked about it. Short pauses cost the server nothing, and
- * the names are still there by the time the pause screen comes up.
+ * How long a pause lasts before anybody is asked about it. The shortest ones cost the server nothing,
+ * and the names can still be there by the time the pause screen comes up.
  */
-private const val SceneAskDelayMs = 3_000L
+private const val SceneAskDelayMs = 1_000L
 
 /** How long a video plays before the server is told, so that opening the wrong one asks nothing. */
 private const val ScenePrepareDelayMs = 2_000L
