@@ -22,16 +22,13 @@ import kotlinx.coroutines.flow.onStart
 /** Lets a pause or a seek settle, so the picture and its position belong together. */
 private const val SceneFrameSettleMs = 400L
 
-/**
- * How long a pause lasts before anybody is asked about it. The shortest ones cost the server nothing,
- * and the names can still be there by the time the pause screen comes up.
- */
-private const val SceneAskDelayMs = 1_000L
-
 /** How long a video plays before the server is told, so that opening the wrong one asks nothing. */
 private const val ScenePrepareDelayMs = 2_000L
 
-/** Finds out who is in the scene while the video is paused, for the cards on the pause screen. */
+/**
+ * Finds out who is in the scene while the video is paused, for the cards over the Cinematic controls and
+ * on the pause screen. Both show the same [PlayerScreenRuntime.sceneCast]: it is looked up once.
+ */
 @Composable
 internal fun PlayerScreenRuntime.BindSceneCastEffects() {
     val folded = LocalFold.current != null
@@ -80,15 +77,24 @@ private suspend fun PlayerScreenRuntime.prepareSceneCast() {
 }
 
 private suspend fun PlayerScreenRuntime.findSceneCast() {
-    sceneCast = SceneCastState()
+    val finder = sceneCastFinder()
+    val title = sceneCastFinder?.first?.takeIf { finder != null }
+    // Paused where it was before: the names are still there.
+    val known = sceneCastFoundFor?.takeIf { (knownTitle, knownMs) ->
+        knownTitle == title && knownMs / 1000L == playbackSnapshot.positionMs / 1000L
+    }
+    if (known == null) {
+        sceneCastFoundFor = null
+        sceneCast = SceneCastState()
+        sceneCastSelection.reset()
+    }
+    if (finder == null || title == null) return
     delay(SceneFrameSettleMs)
-    val atMs = playbackSnapshot.positionMs
+    val atMs = known?.second ?: playbackSnapshot.positionMs
     val lengthMs = playbackSnapshot.durationMs
-    delay(SceneAskDelayMs)
-    val finder = sceneCastFinder() ?: return
-    // Asked once for the pause, and again whenever a button on one of its cards is pressed.
+    // Asked once for the scene, and again whenever a button on one of its cards is pressed.
     val presses: Flow<SceneButton?> = sceneCastPresses
-    presses.onStart { emit(null) }.collectLatest { pressed ->
+    presses.onStart { if (known == null) emit(null) }.collectLatest { pressed ->
         withSceneFrames(
             controller = playerController,
             streamUrl = activePlaybackSourceUrl?.takeIf {
@@ -100,6 +106,7 @@ private suspend fun PlayerScreenRuntime.findSceneCast() {
         ) { frames ->
             finder.find(atMs, lengthMs, frames, pressed) { sceneCast = it }
         }
+        sceneCastFoundFor = title to atMs
     }
 }
 

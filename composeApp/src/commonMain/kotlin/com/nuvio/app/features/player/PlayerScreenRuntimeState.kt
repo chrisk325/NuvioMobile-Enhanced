@@ -213,8 +213,12 @@ internal class PlayerScreenRuntime(
     var pauseScenes by mutableStateOf<List<String>>(emptyList())
     /** The title [pauseScenes] was looked up for, so a later pause does not ask again. */
     var pauseScenesLoadedFor: String? = null
-    /** Who is in the scene the player is paused at, for the cards on the pause screen. */
+    /** Who is in the scene the player is paused at, for the cards over the controls and on the pause screen. */
     var sceneCast by mutableStateOf(SceneCastState())
+    /** What is open on those cards, the same over the controls and on the pause screen. */
+    val sceneCastSelection = SceneCastSelection()
+    /** The title and the time [sceneCast] was found for, so that nobody is asked about it twice. */
+    var sceneCastFoundFor: Pair<SceneTitle, Long>? = null
     var sceneCastFinder: Pair<SceneTitle, SceneCastFinder>? = null
     /** The title, season and episode the server was told about. */
     var sceneCastPreparedFor: Triple<String, Int?, Int?>? = null
