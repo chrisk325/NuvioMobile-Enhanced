@@ -17,7 +17,7 @@ WORDMARK_SOURCE = COMPOSE_DRAWABLE / "app_logo_wordmark.png"
 FONT = Path("/System/Library/Fonts/SFNS.ttf")
 
 ALL_VARIANTS = [
-    ("original", "01-original-on-black.png", "AppIcon", "Original"),
+    ("original", "01-original-on-black.png", "AppIconOriginal", "Original"),
     ("glacier", "02-glacier.png", "AppIconGlacier", "Glacier"),
     ("arctic_blue", "03-arctic-blue.png", "AppIconArcticBlue", "Arctic Blue"),
     ("cobalt_pulse", "04-cobalt-pulse.png", "AppIconCobaltPulse", "Cobalt Pulse"),
@@ -40,7 +40,7 @@ ALL_VARIANTS = [
     ("burgundy", "21-burgundy.png", "AppIconBurgundy", "Burgundy"),
     ("copper", "22-copper.png", "AppIconCopper", "Copper"),
     ("champagne", "23-champagne.png", "AppIconChampagne", "Champagne"),
-    ("graphite", "24-graphite.png", "AppIconGraphite", "Graphite"),
+    ("graphite", "24-graphite.png", "AppIcon", "Graphite"),
     ("gold", "theme-gold.png", "AppIconGold", "Gold"),
 ]
 
@@ -180,6 +180,8 @@ def adaptive_icon_contents(foreground_name: str) -> str:
 
 def splash_theme_name(ios_name: str) -> str:
     if ios_name == "AppIcon":
+        return "Theme.Nuvio.Splash.Graphite"
+    if ios_name == "AppIconOriginal":
         return "Theme.Nuvio.Splash"
     return f"Theme.Nuvio.Splash.{ios_name.removeprefix('AppIcon')}"
 

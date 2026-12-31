@@ -7,9 +7,13 @@ internal enum class AppIconOption(
     val platformName: String?,
     val entitlement: CosmeticEntitlement? = null,
 ) {
+    GRAPHITE(
+        key = "graphite",
+        platformName = null,
+    ),
     ORIGINAL(
         key = "original",
-        platformName = null,
+        platformName = "AppIconOriginal",
     ),
     GOLD(
         key = "gold",
@@ -32,14 +36,13 @@ internal enum class AppIconOption(
         key = "copper",
         platformName = "AppIconCopper",
     ),
-    GRAPHITE(
-        key = "graphite",
-        platformName = "AppIconGraphite",
-    ),
     ;
 
     companion object {
+        /** The icon the app is installed with, which the platforms report as null. */
+        val DEFAULT = GRAPHITE
+
         fun fromPlatformName(name: String?): AppIconOption =
-            entries.firstOrNull { it.platformName == name } ?: ORIGINAL
+            entries.firstOrNull { it.platformName == name } ?: DEFAULT
     }
 }

@@ -9,8 +9,8 @@ import nuvio.composeapp.generated.resources.app_logo_wordmark_gold
 class AppIconOptionTest {
     @Test
     fun primaryIconUsesPlatformDefault() {
-        assertEquals(null, AppIconOption.ORIGINAL.platformName)
-        assertEquals(AppIconOption.ORIGINAL, AppIconOption.fromPlatformName(null))
+        assertEquals(null, AppIconOption.GRAPHITE.platformName)
+        assertEquals(AppIconOption.GRAPHITE, AppIconOption.fromPlatformName(null))
     }
 
     @Test
@@ -26,8 +26,8 @@ class AppIconOptionTest {
     }
 
     @Test
-    fun unknownIconFallsBackToOriginal() {
-        assertEquals(AppIconOption.ORIGINAL, AppIconOption.fromPlatformName("UnknownIcon"))
+    fun unknownIconFallsBackToDefault() {
+        assertEquals(AppIconOption.GRAPHITE, AppIconOption.fromPlatformName("UnknownIcon"))
     }
 
     @Test
