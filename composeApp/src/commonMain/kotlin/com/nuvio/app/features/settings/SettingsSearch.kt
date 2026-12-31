@@ -54,10 +54,14 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.panelColor
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.supportsPosterNavigationMotion
+import nuvio.composeapp.generated.resources.settings_advanced_optimize
+import nuvio.composeapp.generated.resources.settings_advanced_optimize_description
+import nuvio.composeapp.generated.resources.settings_advanced_section_performance
 import nuvio.composeapp.generated.resources.settings_card_scroll
 import nuvio.composeapp.generated.resources.settings_card_scroll_description
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
@@ -530,6 +534,17 @@ internal fun settingsSearchEntries(
         section = stringResource(Res.string.settings_advanced_section_startup),
         category = advancedCategory,
     )
+    if (AppUpdaterPlatform.canOptimizeInstall()) {
+        addRow(
+            page = SettingsPage.Advanced,
+            key = "optimize-install",
+            title = stringResource(Res.string.settings_advanced_optimize),
+            description = stringResource(Res.string.settings_advanced_optimize_description),
+            pageLabel = advancedPage,
+            section = stringResource(Res.string.settings_advanced_section_performance),
+            category = advancedCategory,
+        )
+    }
     addRow(
         page = SettingsPage.Advanced,
         key = "network-speed-test",

@@ -6,7 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
+import androidx.profileinstaller.ProfileVerifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -149,23 +149,27 @@ object AndroidAppUpdaterPlatform {
         context.startActivity(intent)
     }
 
-    fun installDownloadedApk(path: String): Result<Unit> = runCatching {
-        val context = requireContext()
-        val apkFile = File(path)
-        check(apkFile.exists()) { runBlocking { getString(Res.string.updates_downloaded_file_missing) } }
+    /** Installs the update with its ART profile where that works, and by the system installer screen elsewhere. */
+    suspend fun installDownloadedApk(path: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val context = requireContext()
+            val apkFile = File(path)
+            check(apkFile.exists()) { runBlocking { getString(Res.string.updates_downloaded_file_missing) } }
+            if (!ProfiledInstaller.installUpdate(context, apkFile)) {
+                ProfiledInstaller.launchSystemInstaller(context, apkFile)
+            }
+        }
+    }
 
-        val apkUri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile,
-        )
+    fun canOptimizeInstall(): Boolean = appContext?.let(ProfiledInstaller::canReinstall) == true
 
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(apkUri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    suspend fun isInstallOptimized(): Boolean = withContext(Dispatchers.IO) {
+        // Answers once the profile installer has had its look, some seconds after the launch.
+        runCatching { ProfileVerifier.getCompilationStatusAsync().get().isCompiledWithProfile }.getOrDefault(false)
+    }
 
-        context.startActivity(intent)
+    suspend fun optimizeInstall(): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching { ProfiledInstaller.reinstall(requireContext()) }
     }
 
     private fun preferences() = requireContext().getSharedPreferences(preferencesName, Context.MODE_PRIVATE)

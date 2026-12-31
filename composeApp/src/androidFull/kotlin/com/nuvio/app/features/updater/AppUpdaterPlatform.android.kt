@@ -41,5 +41,12 @@ actual object AppUpdaterPlatform {
         AndroidAppUpdaterPlatform.openUnknownSourcesSettings()
     }
 
-    actual fun installDownloadedApk(path: String): Result<Unit> = AndroidAppUpdaterPlatform.installDownloadedApk(path)
+    actual suspend fun installDownloadedApk(path: String): Result<Unit> =
+        AndroidAppUpdaterPlatform.installDownloadedApk(path)
+
+    actual fun canOptimizeInstall(): Boolean = AndroidAppUpdaterPlatform.canOptimizeInstall()
+
+    actual suspend fun isInstallOptimized(): Boolean = AndroidAppUpdaterPlatform.isInstallOptimized()
+
+    actual suspend fun optimizeInstall(): Result<Unit> = AndroidAppUpdaterPlatform.optimizeInstall()
 }

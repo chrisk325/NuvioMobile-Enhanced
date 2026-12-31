@@ -30,5 +30,14 @@ expect object AppUpdaterPlatform {
 
     fun openUnknownSourcesSettings()
 
-    fun installDownloadedApk(path: String): Result<Unit>
+    suspend fun installDownloadedApk(path: String): Result<Unit>
+
+    /** Whether [optimizeInstall] can work on this device. */
+    fun canOptimizeInstall(): Boolean
+
+    /** Whether the system has compiled this install with its profile, so nothing is left to gain. */
+    suspend fun isInstallOptimized(): Boolean
+
+    /** Installs this version over itself, for the system to compile it. The app closes once that starts. */
+    suspend fun optimizeInstall(): Result<Unit>
 }
