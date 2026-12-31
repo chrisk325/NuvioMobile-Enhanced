@@ -194,6 +194,7 @@ internal object DiscordRpcRepository {
     private var isObserving = false
     private var isAppVisible = false
     private var retryJob: Job? = null
+    private var pendingLogin: DiscordPendingLogin? = null
     private var failureCount = 0
 
     /** Set when Discord rejected the access token, until a session with a new one is ready. */
@@ -271,8 +272,10 @@ internal object DiscordRpcRepository {
             state = material.state,
             startedAtEpochMs = nowEpochMs(),
         )
+        // Also kept in memory, so that the login only depends on the storage if the app is closed meanwhile.
+        pendingLogin = pending
         runCatching { DiscordRpcStorage.savePendingLoginPayload(json.encodeToString(pending)) }
-            .onFailure { InAppLogger.error(TAG, "Unable to save the pending login") }
+            .onFailure { InAppLogger.error(TAG, "Unable to save the pending login: ${it::class.simpleName}") }
         _uiState.update { it.copy(tokenExpired = false, lastError = null) }
         return buildDiscordAuthorizeUrl(material)
     }
@@ -281,13 +284,18 @@ internal object DiscordRpcRepository {
     fun handleAuthCallback(url: String): Boolean {
         val callback = parseDiscordAuthCallback(url) ?: return false
         ensureLoaded()
-        val pending = DiscordRpcStorage.loadPendingLoginPayload()
+        val pending = pendingLogin ?: DiscordRpcStorage.loadPendingLoginPayload()
             ?.let { payload -> runCatching { json.decodeFromString<DiscordPendingLogin>(payload) }.getOrNull() }
         // Android can deliver the same link again, and any app can open it: only the login we started counts.
-        if (pending == null || callback.state != pending.state) return true
+        if (pending == null || callback.state != pending.state) {
+            InAppLogger.warn(TAG, "Ignoring a login callback that doesn't match a started login")
+            return true
+        }
+        InAppLogger.info(TAG, "Login callback received")
+        pendingLogin = null
         runCatching { DiscordRpcStorage.savePendingLoginPayload(null) }
         when {
-            callback is DiscordAuthCallback.Error && callback.isDenied -> Unit
+            callback is DiscordAuthCallback.Error && callback.isDenied -> InAppLogger.info(TAG, "Login was cancelled")
             callback is DiscordAuthCallback.Error -> onLoginFailed("Discord login failed (${callback.error})")
             pending.isExpired(nowEpochMs()) -> onLoginFailed("The Discord login took too long")
             callback is DiscordAuthCallback.Code -> completeLogin(callback.code, pending.verifier)
@@ -337,7 +345,7 @@ internal object DiscordRpcRepository {
     private fun saveCredentials(value: DiscordCredentials) {
         credentials = value
         runCatching { DiscordRpcStorage.saveCredentialsPayload(json.encodeToString(value)) }
-            .onFailure { InAppLogger.error(TAG, "Unable to save Discord credentials") }
+            .onFailure { InAppLogger.error(TAG, "Unable to save Discord credentials: ${it::class.simpleName}") }
     }
 
     /** Credentials that Discord should accept, refreshed if needed. Null if the presence can't be shown now. */
@@ -730,6 +738,7 @@ internal object DiscordRpcRepository {
         resetFailures()
         isTokenRejected = false
         credentials = null
+        pendingLogin = null
         runCatching { DiscordRpcStorage.saveCredentialsPayload(null) }
         runCatching { DiscordRpcStorage.savePendingLoginPayload(null) }
         DiscordRpcStorage.saveUserPayload(null)
