@@ -1,55 +1,38 @@
 package com.nuvio.app.features.settings
 
-import com.nuvio.app.core.ui.rememberNuvioDialogMotion
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.features.discord.DiscordGatewayState
-import com.nuvio.app.features.discord.DiscordLoginWebView
 import com.nuvio.app.features.discord.DiscordRpcActivityType
+import com.nuvio.app.features.discord.DiscordRpcPlatform
 import com.nuvio.app.features.discord.DiscordRpcRepository
 import com.nuvio.app.features.discord.DiscordRpcStatus
 import com.nuvio.app.features.discord.DiscordRpcUiState
@@ -57,10 +40,6 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.discord_rpc_activity_type_description
 import nuvio.composeapp.generated.resources.discord_rpc_activity_type_title
-import nuvio.composeapp.generated.resources.discord_rpc_application_id_description
-import nuvio.composeapp.generated.resources.discord_rpc_application_id_label
-import nuvio.composeapp.generated.resources.discord_rpc_application_id_title
-import nuvio.composeapp.generated.resources.discord_rpc_close
 import nuvio.composeapp.generated.resources.discord_rpc_enable_description
 import nuvio.composeapp.generated.resources.discord_rpc_enable_title
 import nuvio.composeapp.generated.resources.discord_rpc_hide_on_pause_description
@@ -71,14 +50,13 @@ import nuvio.composeapp.generated.resources.discord_rpc_logging_in
 import nuvio.composeapp.generated.resources.discord_rpc_login_button
 import nuvio.composeapp.generated.resources.discord_rpc_login_description
 import nuvio.composeapp.generated.resources.discord_rpc_login_failed
-import nuvio.composeapp.generated.resources.discord_rpc_login_title
 import nuvio.composeapp.generated.resources.discord_rpc_logout
 import nuvio.composeapp.generated.resources.discord_rpc_private_viewing_notice
-import nuvio.composeapp.generated.resources.discord_rpc_save
 import nuvio.composeapp.generated.resources.discord_rpc_section_account
-import nuvio.composeapp.generated.resources.discord_rpc_section_advanced
 import nuvio.composeapp.generated.resources.discord_rpc_section_display
 import nuvio.composeapp.generated.resources.discord_rpc_section_presence
+import nuvio.composeapp.generated.resources.discord_rpc_show_browsing_description
+import nuvio.composeapp.generated.resources.discord_rpc_show_browsing_title
 import nuvio.composeapp.generated.resources.discord_rpc_show_imdb_button_description
 import nuvio.composeapp.generated.resources.discord_rpc_show_imdb_button_title
 import nuvio.composeapp.generated.resources.discord_rpc_show_playback_state_description
@@ -112,9 +90,6 @@ internal fun LazyListScope.discordRpcSettingsContent(
     item {
         DiscordRpcDisplaySection(isTablet = isTablet)
     }
-    item {
-        DiscordRpcAdvancedSection(isTablet = isTablet)
-    }
 }
 
 @Composable
@@ -129,7 +104,7 @@ private fun DiscordRpcAccountSection(
     isTablet: Boolean,
 ) {
     val uiState = rememberDiscordRpcUiState()
-    var showLogin by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     SettingsSection(
         title = stringResource(Res.string.discord_rpc_section_account),
@@ -139,20 +114,12 @@ private fun DiscordRpcAccountSection(
             DiscordAccountRow(
                 isTablet = isTablet,
                 uiState = uiState,
-                onLoginClick = { showLogin = true },
+                onLoginClick = {
+                    DiscordRpcPlatform.openAuthorization(DiscordRpcRepository.beginLogin(), uriHandler)
+                },
                 onLogoutClick = DiscordRpcRepository::logout,
             )
         }
-    }
-
-    if (showLogin) {
-        DiscordLoginDialog(
-            onDismiss = { showLogin = false },
-            onTokenReceived = { token ->
-                showLogin = false
-                DiscordRpcRepository.login(token)
-            },
-        )
     }
 }
 
@@ -180,6 +147,15 @@ private fun DiscordRpcPresenceSection(
                 enabled = uiState.isLoggedIn,
                 isTablet = isTablet,
                 onCheckedChange = DiscordRpcRepository::setEnabled,
+            )
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.discord_rpc_show_browsing_title),
+                description = stringResource(Res.string.discord_rpc_show_browsing_description),
+                checked = settings.showBrowsing,
+                enabled = uiState.isLoggedIn && settings.enabled,
+                isTablet = isTablet,
+                onCheckedChange = DiscordRpcRepository::setShowBrowsing,
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsChipRow(
@@ -278,26 +254,6 @@ private fun DiscordRpcDisplaySection(
 }
 
 @Composable
-private fun DiscordRpcAdvancedSection(
-    isTablet: Boolean,
-) {
-    val settings = rememberDiscordRpcUiState().settings
-
-    SettingsSection(
-        title = stringResource(Res.string.discord_rpc_section_advanced),
-        isTablet = isTablet,
-    ) {
-        SettingsGroup(isTablet = isTablet) {
-            DiscordApplicationIdRow(
-                isTablet = isTablet,
-                value = settings.applicationId,
-                onCommitted = DiscordRpcRepository::setApplicationId,
-            )
-        }
-    }
-}
-
-@Composable
 private fun DiscordAccountRow(
     isTablet: Boolean,
     uiState: DiscordRpcUiState,
@@ -336,10 +292,8 @@ private fun DiscordAccountRow(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = stringResource(
-                            Res.string.discord_rpc_logged_in_as,
-                            user?.displayName.orEmpty(),
-                        ),
+                        text = user?.let { stringResource(Res.string.discord_rpc_logged_in_as, it.displayName) }
+                            ?: stringResource(Res.string.discord_rpc_section_account),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Medium,
@@ -369,13 +323,6 @@ private fun DiscordAccountRow(
                 OutlinedButton(onClick = onLogoutClick) {
                     Text(stringResource(Res.string.discord_rpc_logout))
                 }
-            }
-            uiState.lastError?.takeIf { it.isNotBlank() }?.let { error ->
-                Text(
-                    text = stringResource(Res.string.discord_rpc_last_error, error),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
             }
             OutlinedButton(
                 onClick = DiscordRpcRepository::sendTestPresence,
@@ -427,6 +374,13 @@ private fun DiscordAccountRow(
                 )
             }
         }
+        uiState.lastError?.takeIf { it.isNotBlank() }?.let { error ->
+            Text(
+                text = stringResource(Res.string.discord_rpc_last_error, error),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         Text(
             text = stringResource(Res.string.discord_rpc_tos_notice),
             style = MaterialTheme.typography.bodySmall,
@@ -449,111 +403,3 @@ private fun discordConnectionLabel(uiState: DiscordRpcUiState): String =
         DiscordGatewayState.Closed,
         -> stringResource(Res.string.discord_rpc_status_waiting)
     }
-
-@Composable
-private fun DiscordApplicationIdRow(
-    isTablet: Boolean,
-    value: String,
-    onCommitted: (String) -> Unit,
-) {
-    val horizontalPadding = if (isTablet) 20.dp else 16.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
-    var draft by rememberSaveable(value) { mutableStateOf(value) }
-    val normalizedDraft = draft.trim().filter(Char::isDigit)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = stringResource(Res.string.discord_rpc_application_id_title),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = stringResource(Res.string.discord_rpc_application_id_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { draft = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text(stringResource(Res.string.discord_rpc_application_id_label)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = {
-                    draft = normalizedDraft
-                    onCommitted(normalizedDraft)
-                },
-                enabled = normalizedDraft != value,
-            ) {
-                Text(stringResource(Res.string.discord_rpc_save))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiscordLoginDialog(
-    onDismiss: () -> Unit,
-    onTokenReceived: (String) -> Unit,
-) {
-    // Full-screen page: fade with only a hint of scale, so it doesn't look like it shrinks away.
-    val motion = rememberNuvioDialogMotion(onDismiss, startScale = 0.98f)
-    Dialog(
-        onDismissRequest = motion.onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = motion.modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = motion.onDismissRequest) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(Res.string.discord_rpc_close),
-                        )
-                    }
-                    Text(
-                        text = stringResource(Res.string.discord_rpc_login_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
-                    DiscordLoginWebView(
-                        modifier = Modifier.fillMaxSize(),
-                        onLoginCompleted = onTokenReceived,
-                    )
-                }
-            }
-        }
-    }
-}

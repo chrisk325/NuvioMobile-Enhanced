@@ -16,6 +16,9 @@ import platform.Security.*
 internal actual object DiscordRpcStorage {
     private const val settingsKey = "discord_rpc_settings_payload"
     private const val userKey = "discord_rpc_user_payload"
+    private const val credentialsAccount = "oauth_credentials"
+    private const val pendingLoginAccount = "oauth_pending_login"
+    private const val legacyTokenAccount = "token"
 
     actual fun loadSettingsPayload(): String? =
         NSUserDefaults.standardUserDefaults.stringForKey(settingsKey)
@@ -35,20 +38,34 @@ internal actual object DiscordRpcStorage {
         }
     }
 
-    actual fun loadToken(): String? = runCatching { readToken() }.getOrNull()
+    actual fun loadCredentialsPayload(): String? = loadSecret(credentialsAccount)
 
-    actual fun saveToken(token: String?) {
-        runCatching { writeToken(token?.takeIf { it.isNotBlank() }) }
+    actual fun saveCredentialsPayload(payload: String?) = saveSecret(credentialsAccount, payload)
+
+    actual fun loadPendingLoginPayload(): String? = loadSecret(pendingLoginAccount)
+
+    actual fun savePendingLoginPayload(payload: String?) = saveSecret(pendingLoginAccount, payload)
+
+    actual fun removeLegacyToken(): Boolean {
+        if (loadSecret(legacyTokenAccount) == null) return false
+        saveSecret(legacyTokenAccount, null)
+        return true
     }
 
-    private fun readToken(): String? = keychainQuery { query ->
+    private fun loadSecret(account: String): String? = runCatching { readSecret(account) }.getOrNull()
+
+    private fun saveSecret(account: String, value: String?) {
+        runCatching { writeSecret(account, value?.takeIf { it.isNotBlank() }) }
+    }
+
+    private fun readSecret(account: String): String? = keychainQuery(account) { query ->
         CFDictionarySetValue(query, kSecReturnData, kCFBooleanTrue)
         CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitOne)
         memScoped {
             val result = alloc<CFTypeRefVar>()
             val status = SecItemCopyMatching(query, result.ptr)
             if (status == errSecItemNotFound) return@memScoped null
-            check(status == errSecSuccess) { "Unable to read Discord token (OSStatus $status)" }
+            check(status == errSecSuccess) { "Unable to read Discord credentials (OSStatus $status)" }
             val data: CFDataRef = result.value?.reinterpret() ?: return@memScoped null
             try {
                 val bytes = CFDataGetBytePtr(data) ?: return@memScoped null
@@ -59,17 +76,17 @@ internal actual object DiscordRpcStorage {
         }
     }
 
-    private fun writeToken(token: String?) = keychainQuery { query ->
-        if (token == null) {
+    private fun writeSecret(account: String, value: String?) = keychainQuery(account) { query ->
+        if (value == null) {
             val status = SecItemDelete(query)
             check(status == errSecSuccess || status == errSecItemNotFound) {
-                "Unable to clear Discord token (OSStatus $status)"
+                "Unable to clear Discord credentials (OSStatus $status)"
             }
             return@keychainQuery
         }
-        val bytes = token.encodeToByteArray().toUByteArray()
+        val bytes = value.encodeToByteArray().toUByteArray()
         val data = CFDataCreate(null, bytes.refTo(0), bytes.size.toLong())
-            ?: error("Unable to encode Discord token")
+            ?: error("Unable to encode Discord credentials")
         val attributes = dictionary()
         try {
             CFDictionarySetValue(attributes, kSecValueData, data)
@@ -78,9 +95,9 @@ internal actual object DiscordRpcStorage {
                 CFDictionarySetValue(query, kSecValueData, data)
                 CFDictionarySetValue(query, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
                 val added = SecItemAdd(query, null)
-                check(added == errSecSuccess) { "Unable to save Discord token (OSStatus $added)" }
+                check(added == errSecSuccess) { "Unable to save Discord credentials (OSStatus $added)" }
             } else {
-                check(update == errSecSuccess) { "Unable to update Discord token (OSStatus $update)" }
+                check(update == errSecSuccess) { "Unable to update Discord credentials (OSStatus $update)" }
             }
         } finally {
             CFRelease(attributes)
@@ -92,10 +109,10 @@ internal actual object DiscordRpcStorage {
         CFDictionaryCreateMutable(null, 0L, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
             ?: error("Unable to create Keychain query")
 
-    private inline fun <T> keychainQuery(block: (CFMutableDictionaryRef) -> T): T {
+    private inline fun <T> keychainQuery(accountName: String, block: (CFMutableDictionaryRef) -> T): T {
         val service = CFStringCreateWithCString(null, "com.nuvio.media.discord", kCFStringEncodingUTF8)
             ?: error("Unable to encode Keychain service")
-        val account = CFStringCreateWithCString(null, "token", kCFStringEncodingUTF8)
+        val account = CFStringCreateWithCString(null, accountName, kCFStringEncodingUTF8)
             ?: error("Unable to encode Keychain account")
         val query = dictionary()
         try {
