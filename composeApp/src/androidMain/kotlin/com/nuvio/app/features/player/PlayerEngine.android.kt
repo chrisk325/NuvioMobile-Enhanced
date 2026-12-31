@@ -1987,7 +1987,13 @@ private fun ExoPlayerSurface(
                 }
 
                 override suspend fun captureVideoFrame(maxWidthPx: Int): ByteArray? =
-                    playerViewRef?.videoSurfaceView?.captureVideoJpeg(maxWidthPx)
+                    withContext(Dispatchers.Main) {
+                        val view = playerViewRef?.takeIf { it.player === exoPlayer } ?: return@withContext null
+                        // While it loads, the old picture is still up under the new position.
+                        val ready = awaitVideoFrame { exoPlayer.playbackState != Player.STATE_BUFFERING }
+                        if (!ready || exoPlayer.playbackState == Player.STATE_IDLE) return@withContext null
+                        view.videoSurfaceView?.captureVideoJpeg(maxWidthPx)
+                    }
 
                 override suspend fun getMediaInfo(): PlayerMediaInfo {
                     val video = exoPlayer.videoFormat
@@ -3081,9 +3087,16 @@ private class NuvioLibmpvView(
      */
     suspend fun captureVideoFrame(maxWidthPx: Int): ByteArray? {
         if (released.get()) return null
+        // The old picture stays up until a seek is done, and mpv is not "loading" during one while paused.
+        val ready = awaitVideoFrame {
+            released.get() || withContext(mpvDispatcher) { released.get() || mpv.getPropertyBoolean("seeking") != true }
+        }
+        if (!ready || released.get()) return null
         val file = java.io.File(context.cacheDir, "scene-frame.jpg")
         return try {
             withContext(mpvDispatcher) {
+                // One left behind would pass for the new picture if mpv cannot take any.
+                file.delete()
                 if (!released.get()) mpv.command("screenshot-to-file", file.path, "video")
             }
             withContext(kotlinx.coroutines.Dispatchers.IO) { file.readScaledJpeg(maxWidthPx) }

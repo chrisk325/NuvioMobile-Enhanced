@@ -43,7 +43,14 @@ internal class PlayerSceneFrames(
 
     override suspend fun at(positionMs: Long, widthPx: Int): SceneFrame? {
         val onScreen = if (abs(positionMs - pausedAtMs) <= OnScreenReachMs) onScreen(widthPx) else null
-        return onScreen ?: fromStream(positionMs, widthPx)
+        val frame = onScreen ?: fromStream(positionMs, widthPx)
+        val from = if (onScreen != null) "the screen" else "the stream"
+        InAppLogger.info(
+            LogTag,
+            if (frame == null) "no picture of $positionMs ms"
+            else "picture of $positionMs ms from $from: ${frame.atMs} ms, ${frame.jpeg.size / 1024} KB",
+        )
+        return frame
     }
 
     /** The picture on screen, or null when the player cannot give it. */
