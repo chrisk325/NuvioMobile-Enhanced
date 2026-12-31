@@ -9,8 +9,15 @@ internal actual object AppIconPlatform {
     actual val requiresCloseConfirmation: Boolean = true
 
     private const val launcherPackage = "com.nuvio.app.launcher"
+    // The class names are from when the original icon was the default one. They have to stay: Android
+    // remembers by them which icon was chosen.
     private val launcherComponents = AppIconOption.entries.map { option ->
-        option.platformName to "$launcherPackage.${option.platformName ?: "AppIconDefault"}"
+        val className = when (option) {
+            AppIconOption.ORIGINAL -> "AppIconDefault"
+            AppIconOption.GRAPHITE -> "AppIconGraphite"
+            else -> option.platformName
+        }
+        option.platformName to "$launcherPackage.$className"
     }
 
     private var context: Context? = null
@@ -47,7 +54,7 @@ internal actual object AppIconPlatform {
         return context.resources
             .getIdentifier(resourceName, "mipmap", context.packageName)
             .takeIf { it != 0 }
-            ?: com.nuvio.app.R.mipmap.ic_launcher
+            ?: com.nuvio.app.R.mipmap.ic_launcher_graphite
     }
 
     fun currentLauncherComponent(context: Context): ComponentName {

@@ -26,8 +26,8 @@ class AppIconRepositoryTest {
     }
 
     @Test
-    fun selectedIconsRestoreWhenThePlatformReportsOriginal() = runTest {
-        for (icon in AppIconOption.entries.drop(1) + AppIconOption.ORIGINAL) {
+    fun selectedIconsRestoreWhenThePlatformReportsTheDefault() = runTest {
+        for (icon in AppIconOption.entries.drop(1) + AppIconOption.DEFAULT) {
             AppIconRepository.select(icon)
             assertEquals(icon.key, AppIconPlatform.loadSelectedIconKey())
             assertTrue(AppIconPlatform.activateIcon(null))

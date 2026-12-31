@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal data class AppIconSettingsState(
-    val selected: AppIconOption = AppIconOption.ORIGINAL,
+    val selected: AppIconOption = AppIconOption.DEFAULT,
     val pending: AppIconOption? = null,
     val changeFailed: Boolean = false,
 )
@@ -33,10 +33,11 @@ internal object AppIconRepository {
         val savedKey = AppIconPlatform.loadSelectedIconKey()
         val savedIcon = AppIconOption.entries.firstOrNull { it.key == savedKey }
         val selected = savedIcon ?: AppIconOption.fromPlatformName(AppIconPlatform.currentIconName())
-        if (savedIcon == null && selected != AppIconOption.ORIGINAL) {
+        if (savedIcon == null && selected != AppIconOption.DEFAULT) {
             AppIconPlatform.saveSelectedIconKey(selected.key)
         }
         _state.value = AppIconSettingsState(selected = selected)
+        scope.launch { keepOriginalIcon(savedIcon) }
         scope.launch { revertWhenEntitlementLost() }
     }
 
@@ -67,6 +68,17 @@ internal object AppIconRepository {
         _state.value = current.copy(changeFailed = false)
     }
 
+    /**
+     * The original icon used to be the one the iOS app is installed with. For those who had chosen
+     * it, the update shows the new default until it is set again.
+     */
+    private suspend fun keepOriginalIcon(savedIcon: AppIconOption?) {
+        if (AppIconPlatform.requiresCloseConfirmation) return
+        if (savedIcon == AppIconOption.ORIGINAL && AppIconPlatform.currentIconName() == null) {
+            runCatching { AppIconPlatform.activateIcon(savedIcon.platformName) }
+        }
+    }
+
     private suspend fun revertWhenEntitlementLost() {
         MemberAccessRepository.verifiedAccess.filterNotNull().collect { access ->
             if (isEntitled(access)) return@collect
@@ -74,7 +86,7 @@ internal object AppIconRepository {
                 AppForegroundMonitor.events().first { it == AppVisibility.Background }
             }
             if (!isEntitled(MemberAccessRepository.verifiedAccess.value ?: access)) {
-                select(AppIconOption.ORIGINAL)
+                select(AppIconOption.DEFAULT)
             }
         }
     }
