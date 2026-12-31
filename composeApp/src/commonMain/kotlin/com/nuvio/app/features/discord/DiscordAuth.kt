@@ -22,6 +22,10 @@ import kotlin.time.Clock
 // Metrolist does it (https://github.com/MetrolistGroup/Metrolist, GPL-3.0). The app only ever holds a
 // token limited to DiscordRpcConfig.OAUTH_SCOPES, never the user's account token.
 
+// Not in companion objects: a private one hides the serializer from the code that stores these classes.
+private const val REFRESH_MARGIN_MS = 60L * 60L * 1_000L
+private const val LOGIN_TIMEOUT_MS = 15L * 60L * 1_000L
+
 @Serializable
 internal data class DiscordCredentials(
     @SerialName("access_token")
@@ -35,10 +39,6 @@ internal data class DiscordCredentials(
         get() = "Bearer $accessToken"
 
     fun needsRefresh(nowEpochMs: Long): Boolean = expiresAtEpochMs - nowEpochMs < REFRESH_MARGIN_MS
-
-    private companion object {
-        const val REFRESH_MARGIN_MS = 60L * 60L * 1_000L
-    }
 }
 
 /** A login the user was sent to Discord for. Stored, because the app may be killed in the meantime. */
@@ -52,10 +52,6 @@ internal data class DiscordPendingLogin(
     val startedAtEpochMs: Long,
 ) {
     fun isExpired(nowEpochMs: Long): Boolean = nowEpochMs - startedAtEpochMs !in 0..LOGIN_TIMEOUT_MS
-
-    private companion object {
-        const val LOGIN_TIMEOUT_MS = 15L * 60L * 1_000L
-    }
 }
 
 internal sealed interface DiscordAuthCallback {
