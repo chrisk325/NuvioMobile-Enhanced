@@ -36,6 +36,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.library.clearLibraryReleaseScheduleCache
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.updater.AppUpdaterPlatform
 import com.nuvio.app.features.watched.WatchedClock
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -107,6 +108,11 @@ internal fun LazyListScope.advancedSettingsContent(
                     onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
                 )
             }
+        }
+    }
+    if (AppUpdaterPlatform.canOptimizeInstall()) {
+        item {
+            OptimizeInstallSection(isTablet = isTablet)
         }
     }
     item {

@@ -56,6 +56,7 @@ class AppUpdaterController internal constructor(
     private var autoCheckStarted = false
     private var updateCheckJob: Job? = null
     private var downloadJob: Job? = null
+    private var installJob: Job? = null
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -257,10 +258,12 @@ class AppUpdaterController internal constructor(
             return
         }
 
-        AppUpdaterPlatform.installDownloadedApk(apkPath).onSuccess {
-            _uiState.update { state -> state.copy(showUnknownSourcesDialog = false) }
-        }.onFailure { error ->
-            scope.launch {
+        // Copying the update to the installer takes a moment; another tap must not start a second one.
+        if (installJob?.isActive == true) return
+        installJob = scope.launch {
+            AppUpdaterPlatform.installDownloadedApk(apkPath).onSuccess {
+                _uiState.update { state -> state.copy(showUnknownSourcesDialog = false) }
+            }.onFailure { error ->
                 val fallbackMessage = error.message ?: getString(Res.string.updates_install_failed)
                 _uiState.update { state ->
                     state.copy(

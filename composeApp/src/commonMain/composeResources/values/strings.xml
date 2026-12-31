@@ -768,6 +768,12 @@
     <string name="settings_search_placeholder">Search settings...</string>
     <string name="settings_search_results_section">RESULTS</string>
     <string name="settings_advanced_section_startup">STARTUP</string>
+    <string name="settings_advanced_section_performance">PERFORMANCE</string>
+    <string name="settings_advanced_optimize">Optimize for this device</string>
+    <string name="settings_advanced_optimize_description">Has Android compile the whole app for this device, so everything runs smoother. The app closes and is installed again, which can take a minute or two, and your data is kept. Open it again when it is done.</string>
+    <string name="settings_advanced_optimize_done">Optimized. Tap to do it again.</string>
+    <string name="settings_advanced_optimize_working">Preparing…</string>
+    <string name="settings_advanced_optimize_failed">The app could not be optimized on this device.</string>
     <string name="settings_advanced_section_diagnostics">DIAGNOSTICS</string>
     <string name="settings_advanced_section_cache">CACHE</string>
     <string name="settings_advanced_section_debugging">DEBUGGING</string>

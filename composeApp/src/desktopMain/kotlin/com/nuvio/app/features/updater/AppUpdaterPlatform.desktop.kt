@@ -1,6 +1,5 @@
 package com.nuvio.app.features.updater
 
-import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.updates_not_available
 import org.jetbrains.compose.resources.getString
@@ -35,6 +34,13 @@ actual object AppUpdaterPlatform {
 
     actual fun openUnknownSourcesSettings() = Unit
 
-    actual fun installDownloadedApk(path: String): Result<Unit> =
-        Result.failure(IllegalStateException(runBlocking { getString(Res.string.updates_not_available) }))
+    actual suspend fun installDownloadedApk(path: String): Result<Unit> =
+        Result.failure(IllegalStateException(getString(Res.string.updates_not_available)))
+
+    actual fun canOptimizeInstall(): Boolean = false
+
+    actual suspend fun isInstallOptimized(): Boolean = false
+
+    actual suspend fun optimizeInstall(): Result<Unit> =
+        Result.failure(IllegalStateException(getString(Res.string.updates_not_available)))
 }
