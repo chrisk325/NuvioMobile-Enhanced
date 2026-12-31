@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -244,7 +245,8 @@ internal object DiscordRpcRepository {
         scope.launch {
             ensureLoaded()
             launch {
-                AppForegroundMonitor.events().collectLatest { visibility ->
+                // The platforms only let the main thread watch the app's lifecycle.
+                AppForegroundMonitor.events().flowOn(Dispatchers.Main).collectLatest { visibility ->
                     // Opening the notification shade or switching apps briefly shouldn't drop the session.
                     if (visibility == AppVisibility.Background) delay(BACKGROUND_GRACE_MS)
                     isAppVisible = visibility == AppVisibility.Foreground
