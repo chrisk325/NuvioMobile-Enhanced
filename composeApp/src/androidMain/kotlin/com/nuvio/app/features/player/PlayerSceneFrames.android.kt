@@ -10,7 +10,9 @@ import android.view.View
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.roundToInt
@@ -21,6 +23,15 @@ private fun Bitmap.toJpeg(quality: Int): ByteArray? {
     val out = ByteArrayOutputStream()
     return if (compress(Bitmap.CompressFormat.JPEG, quality, out)) out.toByteArray() else null
 }
+
+private const val VideoFrameWaitMs = 10_000L
+private const val VideoFramePollMs = 100L
+
+/** Waits until [isUp] says that the player's picture is the one of its position. False when that takes too long. */
+internal suspend fun awaitVideoFrame(isUp: suspend () -> Boolean): Boolean = withTimeoutOrNull(VideoFrameWaitMs) {
+    while (!isUp()) delay(VideoFramePollMs)
+    true
+} ?: false
 
 /**
  * What this video surface shows, as a JPEG at most [maxWidthPx] wide. Only the surface's own buffer is
