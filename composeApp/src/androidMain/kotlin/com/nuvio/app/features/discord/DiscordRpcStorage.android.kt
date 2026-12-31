@@ -15,7 +15,9 @@ internal actual object DiscordRpcStorage {
     private const val preferencesName = "nuvio_discord_rpc"
     private const val settingsKey = "settings_payload"
     private const val userKey = "user_payload"
-    private const val tokenKey = "token"
+    private const val credentialsKey = "oauth_credentials"
+    private const val pendingLoginKey = "oauth_pending_login"
+    private const val legacyTokenKey = "token"
     private const val keyAlias = "com.nuvio.media.discord.token.v1"
 
     private var preferences: SharedPreferences? = null
@@ -44,41 +46,52 @@ internal actual object DiscordRpcStorage {
         editor.apply()
     }
 
-    actual fun loadToken(): String? = synchronized(lock) {
+    actual fun loadCredentialsPayload(): String? = loadSecret(credentialsKey)
+
+    actual fun saveCredentialsPayload(payload: String?) = saveSecret(credentialsKey, payload)
+
+    actual fun loadPendingLoginPayload(): String? = loadSecret(pendingLoginKey)
+
+    actual fun savePendingLoginPayload(payload: String?) = saveSecret(pendingLoginKey, payload)
+
+    actual fun removeLegacyToken(): Boolean {
+        val prefs = preferences ?: return false
+        if (!prefs.contains(legacyTokenKey)) return false
+        prefs.edit().remove(legacyTokenKey).commit()
+        return true
+    }
+
+    private fun loadSecret(key: String): String? = synchronized(lock) {
         val prefs = preferences ?: return@synchronized null
-        val value = prefs.getString(tokenKey, null) ?: return@synchronized null
+        val value = prefs.getString(key, null) ?: return@synchronized null
         try {
             val parts = value.split('.', limit = 2)
             require(parts.size == 2)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, decode(parts[0])))
-            cipher.updateAAD("$keyAlias:$tokenKey".toByteArray(Charsets.UTF_8))
+            cipher.updateAAD("$keyAlias:$key".toByteArray(Charsets.UTF_8))
             cipher.doFinal(decode(parts[1])).toString(Charsets.UTF_8)
         } catch (_: Exception) {
-            prefs.edit().remove(tokenKey).commit()
+            prefs.edit().remove(key).commit()
             null
         }
     }
 
-    actual fun saveToken(token: String?) {
+    private fun saveSecret(key: String, value: String?) {
         synchronized(lock) {
-            writeToken(token)
+            val prefs = preferences ?: return
+            val editor = prefs.edit()
+            if (value.isNullOrBlank()) {
+                editor.remove(key)
+            } else {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+                cipher.updateAAD("$keyAlias:$key".toByteArray(Charsets.UTF_8))
+                val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+                editor.putString(key, "${encode(cipher.iv)}.${encode(encrypted)}")
+            }
+            editor.commit()
         }
-    }
-
-    private fun writeToken(token: String?) {
-        val prefs = preferences ?: return
-        val editor = prefs.edit()
-        if (token.isNullOrBlank()) {
-            editor.remove(tokenKey)
-        } else {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-            cipher.updateAAD("$keyAlias:$tokenKey".toByteArray(Charsets.UTF_8))
-            val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
-            editor.putString(tokenKey, "${encode(cipher.iv)}.${encode(encrypted)}")
-        }
-        editor.commit()
     }
 
     private fun secretKey(): SecretKey {

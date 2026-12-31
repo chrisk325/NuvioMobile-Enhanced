@@ -122,6 +122,7 @@ import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.CollectionSyncService
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.discord.DiscordRpcRepository
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -319,6 +320,9 @@ internal fun MainAppContent(
             }
             remember {
                 ProfileSettingsSync.startObserving()
+            }
+            remember {
+                DiscordRpcRepository.startObserving()
             }
         }
         val hapticFeedback = LocalHapticFeedback.current

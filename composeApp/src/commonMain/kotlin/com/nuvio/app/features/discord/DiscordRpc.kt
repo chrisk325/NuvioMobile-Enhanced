@@ -29,9 +29,9 @@ internal data class CommonDiscordRpc(
 )
 
 internal class DiscordRpc(
-    val token: String,
+    val authorization: String,
 ) {
-    private val discordWebSocket = DiscordGatewayConnection(token)
+    private val discordWebSocket = DiscordGatewayConnection(authorization)
 
     val state: StateFlow<DiscordGatewayState>
         get() = discordWebSocket.state
@@ -51,15 +51,10 @@ internal class DiscordRpc(
     suspend fun updateRPC(
         commonRpc: CommonDiscordRpc,
         status: String,
-        applicationId: String,
     ) {
-        if (token.isBlank()) return
-        val largeImage = commonRpc.largeImage?.let { image ->
-            withTimeoutOrNull(IMAGE_RESOLVE_TIMEOUT_MS) { image.resolveImage(token, applicationId) }
-        }?.validAssetKey()
-        val smallImage = commonRpc.smallImage?.let { image ->
-            withTimeoutOrNull(IMAGE_RESOLVE_TIMEOUT_MS) { image.resolveImage(token, applicationId) }
-        }?.validAssetKey()
+        val largeImage = commonRpc.largeImage?.resolve()
+            ?: DiscordRpcImage.AppAsset(DiscordRpcConfig.LOGO_ASSET).resolve()
+        val smallImage = commonRpc.smallImage?.resolve()
         val buttons = commonRpc.buttons
             .filter { it.label.isNotBlank() && it.url.isNotBlank() }
             .take(2)
@@ -84,7 +79,7 @@ internal class DiscordRpc(
                         .takeIf { it.isNotEmpty() },
                     metadata = DiscordActivityMetadata(buttonUrls = buttons.map { it.url })
                         .takeIf { buttons.isNotEmpty() },
-                    applicationId = applicationId.takeIf { it.isNotEmpty() } ?: DiscordRpcConfig.APPLICATION_ID,
+                    applicationId = DiscordRpcConfig.APPLICATION_ID,
                 ),
             ),
             afk = true,
@@ -98,6 +93,9 @@ internal class DiscordRpc(
     private companion object {
         const val IMAGE_RESOLVE_TIMEOUT_MS = 8_000L
     }
+
+    private suspend fun DiscordRpcImage.resolve(): String? =
+        withTimeoutOrNull(IMAGE_RESOLVE_TIMEOUT_MS) { resolveImage(authorization) }?.validAssetKey()
 
     private fun String.validAssetKey(): String? {
         if (length <= DiscordRpcConfig.MAX_ASSET_KEY_LENGTH) return this

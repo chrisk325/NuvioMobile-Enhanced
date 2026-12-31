@@ -22,20 +22,61 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlin.time.Clock
 
 internal sealed class DiscordRpcImage {
-    abstract suspend fun resolveImage(token: String, applicationId: String): String?
+    abstract suspend fun resolveImage(authorization: String): String?
 
-    data class DiscordImage(val image: String) : DiscordRpcImage() {
-        override suspend fun resolveImage(token: String, applicationId: String): String =
-            "mp:$image"
+    /** An image uploaded to the application in the Discord Developer Portal, by its name there. */
+    data class AppAsset(val name: String) : DiscordRpcImage() {
+        override suspend fun resolveImage(authorization: String): String? = DiscordAppAssets.idOf(name)
     }
 
     data class ExternalImage(val image: String) : DiscordRpcImage() {
-        override suspend fun resolveImage(token: String, applicationId: String): String? =
-            DiscordExternalAssets.resolve(image, token, applicationId)
+        override suspend fun resolveImage(authorization: String): String? =
+            DiscordExternalAssets.resolve(image, authorization)
     }
 }
+
+/** Looks up the ids of the application's own images, so they can be replaced without an app update. */
+internal object DiscordAppAssets {
+    private const val TAG = "DiscordRPC"
+    private const val RETRY_AFTER_MS = 5L * 60L * 1_000L
+
+    private val client: HttpClient by lazy { createApiHttpClient() }
+    private val mutex = Mutex()
+    private var ids: Map<String, String> = emptyMap()
+    private var retryAtEpochMs = 0L
+
+    suspend fun idOf(name: String): String? = mutex.withLock {
+        ids[name]?.let { return@withLock it }
+        val now = Clock.System.now().toEpochMilliseconds()
+        if (now < retryAtEpochMs) return@withLock null
+        retryAtEpochMs = now + RETRY_AFTER_MS
+        load()?.let { ids = it }
+        ids[name].also { if (it == null) InAppLogger.warn(TAG, "The Discord application has no image named $name") }
+    }
+
+    private suspend fun load(): Map<String, String>? =
+        try {
+            val url = "${DiscordRpcConfig.DISCORD_API_URL}/oauth2/applications/${DiscordRpcConfig.APPLICATION_ID}/assets"
+            val response = client.get(url) { header(HttpHeaders.UserAgent, DiscordRpcConfig.userAgent) }
+            if (response.status.value in 200..299) parseDiscordAppAssets(response.bodyAsText()) else null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            InAppLogger.warn(TAG, "Application image request failed: ${error.message.orEmpty()}")
+            null
+        }
+}
+
+internal fun parseDiscordAppAssets(body: String): Map<String, String> =
+    (Json.parseToJsonElement(body) as? JsonArray).orEmpty().mapNotNull { element ->
+        val asset = element as? JsonObject ?: return@mapNotNull null
+        val name = (asset["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        val id = (asset["id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        name to id
+    }.toMap()
 
 internal object DiscordExternalAssets {
     private const val TAG = "DiscordRPC"
@@ -46,7 +87,7 @@ internal object DiscordExternalAssets {
     private val mutex = Mutex()
     private val cache = LinkedHashMap<String, String>()
 
-    suspend fun resolve(url: String, token: String, applicationId: String): String? {
+    suspend fun resolve(url: String, authorization: String): String? {
         val normalized = url.trim()
         if (normalized.isEmpty()) return null
         if (normalized.startsWith("mp:")) return normalized
@@ -54,7 +95,7 @@ internal object DiscordExternalAssets {
 
         mutex.withLock { cache[normalized] }?.let { return it }
 
-        val resolved = fromDiscord(normalized, token, applicationId) ?: fromKizzyApi(normalized)
+        val resolved = fromDiscord(normalized, authorization) ?: fromKizzyApi(normalized)
         if (resolved != null) {
             mutex.withLock {
                 cache.remove(normalized)
@@ -78,13 +119,14 @@ internal object DiscordExternalAssets {
         }
     }
 
-    private suspend fun fromDiscord(url: String, token: String, applicationId: String): String? =
+    private suspend fun fromDiscord(url: String, authorization: String): String? =
         try {
             val body = buildJsonObject {
                 put("urls", buildJsonArray { add(JsonPrimitive(url)) })
             }.toString()
-            val response = client.post("${DiscordRpcConfig.DISCORD_API_URL}/applications/$applicationId/external-assets") {
-                header(HttpHeaders.Authorization, token)
+            val response = client.post("${DiscordRpcConfig.DISCORD_API_URL}/applications/${DiscordRpcConfig.APPLICATION_ID}/external-assets") {
+                header(HttpHeaders.Authorization, authorization)
+                header(HttpHeaders.UserAgent, DiscordRpcConfig.userAgent)
                 setBody(TextContent(body, ContentType.Application.Json))
             }
             if (response.status.value !in 200..299) {

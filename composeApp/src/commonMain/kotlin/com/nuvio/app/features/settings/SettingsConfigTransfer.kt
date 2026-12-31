@@ -115,7 +115,6 @@ internal object SettingsConfigTransfer {
     private const val KEY_SETTINGS = "settings"
     private const val COLLECTION_KEY_PREFIX = "collection_"
     private const val DISMISSED_NEXT_UP_KEYS = "dismissedNextUpKeys"
-    private const val DISCORD_APPLICATION_ID_KEY = "application_id"
     private const val KEY_INCLUDES_SENSITIVE_DATA = "includes_sensitive_data"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -162,7 +161,7 @@ internal object SettingsConfigTransfer {
                     put("home", exportHomeSettings())
                     put("general", exportGeneralSettings())
                     put("p2p", exportP2pSettings())
-                    put("discord_rpc", exportDiscordSettings(includeCredentials))
+                    put("discord_rpc", exportDiscordSettings())
                     if (includeCredentials) {
                         put("live_tv", exportLiveTvSettings())
                         put("addons", exportAddons())
@@ -502,10 +501,8 @@ internal object SettingsConfigTransfer {
         P2pSettingsRepository.onProfileChanged()
     }
 
-    private fun exportDiscordSettings(includeCredentials: Boolean): JsonElement {
-        val settings = json.encodeToJsonElement(DiscordRpcSettings.serializer(), DiscordRpcRepository.uiState.value.settings).jsonObject
-        return if (includeCredentials) settings else JsonObject(settings - DISCORD_APPLICATION_ID_KEY)
-    }
+    private fun exportDiscordSettings(): JsonElement =
+        json.encodeToJsonElement(DiscordRpcSettings.serializer(), DiscordRpcRepository.uiState.value.settings)
 
     private fun importDiscordSettings(payload: JsonObject) {
         val settings = json.decodeFromJsonElement(DiscordRpcSettings.serializer(), payload)
@@ -517,9 +514,7 @@ internal object SettingsConfigTransfer {
         DiscordRpcRepository.setShowTimestamps(settings.showTimestamps)
         DiscordRpcRepository.setHideOnPause(settings.hideOnPause)
         DiscordRpcRepository.setShowImdbButton(settings.showImdbButton)
-        if (payload.containsKey(DISCORD_APPLICATION_ID_KEY)) {
-            DiscordRpcRepository.setApplicationId(settings.applicationId)
-        }
+        DiscordRpcRepository.setShowBrowsing(settings.showBrowsing)
         DiscordRpcRepository.setEnabled(settings.enabled)
     }
 

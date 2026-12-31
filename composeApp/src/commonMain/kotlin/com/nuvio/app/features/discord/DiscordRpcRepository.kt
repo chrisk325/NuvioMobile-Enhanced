@@ -2,23 +2,35 @@ package com.nuvio.app.features.discord
 
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.network.createApiHttpClient
+import com.nuvio.app.core.sync.AppForegroundMonitor
+import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.simkl.generateSimklPkceMaterial
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -30,6 +42,7 @@ import nuvio.composeapp.generated.resources.discord_rpc_activity_listening
 import nuvio.composeapp.generated.resources.discord_rpc_activity_playing
 import nuvio.composeapp.generated.resources.discord_rpc_activity_watching
 import nuvio.composeapp.generated.resources.discord_rpc_button_imdb
+import nuvio.composeapp.generated.resources.discord_rpc_presence_browsing
 import nuvio.composeapp.generated.resources.discord_rpc_presence_live
 import nuvio.composeapp.generated.resources.discord_rpc_presence_paused
 import nuvio.composeapp.generated.resources.discord_rpc_presence_playing
@@ -95,8 +108,8 @@ internal data class DiscordRpcSettings(
     val hideOnPause: Boolean = false,
     @SerialName("show_imdb_button")
     val showImdbButton: Boolean = true,
-    @SerialName("application_id")
-    val applicationId: String = "",
+    @SerialName("show_browsing")
+    val showBrowsing: Boolean = true,
 )
 
 @Serializable
@@ -144,9 +157,10 @@ internal data class DiscordPlaybackInfo(
     val isLive: Boolean = false,
     val imdbId: String? = null,
     val isTest: Boolean = false,
+    val isBrowsing: Boolean = false,
 ) {
     val isPaused: Boolean
-        get() = !isPlaying && !isLoading
+        get() = !isPlaying && !isLoading && !isBrowsing
 }
 
 internal object DiscordRpcRepository {
@@ -155,6 +169,8 @@ internal object DiscordRpcRepository {
     private const val SEEK_TOLERANCE_MS = 3_000L
     private const val DURATION_BUCKET_MS = 5_000L
     private const val FAILURE_COOLDOWN_MS = 60_000L
+    private const val MAX_FAILURE_COOLDOWN_MS = 15L * 60_000L
+    private const val BACKGROUND_GRACE_MS = 3_000L
     private const val TEST_PRESENCE_DURATION_MS = 60_000L
 
     private val json = Json {
@@ -163,12 +179,24 @@ internal object DiscordRpcRepository {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     private val httpClient: HttpClient by lazy { createApiHttpClient() }
+    private val auth: DiscordAuth by lazy { DiscordAuth(httpClient) }
+    private val refreshMutex = Mutex()
+    private val loadLock = SynchronizedObject()
+
+    private val browsing = DiscordPlaybackInfo(title = DiscordRpcConfig.APP_NAME, isBrowsing = true)
 
     private val _uiState = MutableStateFlow(DiscordRpcUiState())
     val uiState: StateFlow<DiscordRpcUiState> = _uiState.asStateFlow()
 
     private var hasLoaded = false
-    private var token: String? = null
+    private var credentials: DiscordCredentials? = null
+    private var isObserving = false
+    private var isAppVisible = false
+    private var retryJob: Job? = null
+    private var failureCount = 0
+
+    /** Set when Discord rejected the access token, until a session with a new one is ready. */
+    private var isTokenRejected = false
     private var playback: DiscordPlaybackInfo? = null
     private var rpc: DiscordRpc? = null
     private var rpcStateJob: Job? = null
@@ -180,42 +208,109 @@ internal object DiscordRpcRepository {
     private var lastHiddenReason: String? = null
     private var retryAfterEpochMs = 0L
 
-    fun ensureLoaded() {
-        if (hasLoaded) return
-        hasLoaded = true
+    fun ensureLoaded() = synchronized(loadLock) {
+        if (!hasLoaded) {
+            load()
+            hasLoaded = true
+        }
+    }
+
+    private fun load() {
         val settings = DiscordRpcStorage.loadSettingsPayload()
             ?.let { payload -> runCatching { json.decodeFromString<DiscordRpcSettings>(payload) }.getOrNull() }
             ?: DiscordRpcSettings()
         val user = DiscordRpcStorage.loadUserPayload()
             ?.let { payload -> runCatching { json.decodeFromString<DiscordRpcUser>(payload) }.getOrNull() }
-        val storedToken = runCatching { DiscordRpcStorage.loadToken() }.getOrNull()?.takeIf { it.isNotBlank() }
-        token = storedToken
+        credentials = DiscordRpcStorage.loadCredentialsPayload()
+            ?.let { payload -> runCatching { json.decodeFromString<DiscordCredentials>(payload) }.getOrNull() }
+        val removedLegacyLogin = runCatching { DiscordRpcStorage.removeLegacyToken() }.getOrDefault(false)
+        if (removedLegacyLogin) DiscordRpcPlatform.clearLegacyLoginSession()
+        val isLoggedIn = credentials != null
         _uiState.value = DiscordRpcUiState(
             isSupported = DiscordRpcPlatform.isSupported,
-            isLoggedIn = storedToken != null,
-            user = user.takeIf { storedToken != null },
+            isLoggedIn = isLoggedIn,
+            user = user.takeIf { isLoggedIn },
             settings = settings,
+            // Accounts from before the OAuth login have to log in again.
+            tokenExpired = !isLoggedIn && user != null,
         )
     }
 
-    fun login(newToken: String) {
+    /** Shows the browsing presence while the app is open and nothing is playing. */
+    fun startObserving() {
+        if (isObserving) return
+        isObserving = true
+        PlayerSettingsRepository.ensureLoaded()
+        scope.launch {
+            ensureLoaded()
+            launch {
+                AppForegroundMonitor.events().collectLatest { visibility ->
+                    // Opening the notification shade or switching apps briefly shouldn't drop the session.
+                    if (visibility == AppVisibility.Background) delay(BACKGROUND_GRACE_MS)
+                    isAppVisible = visibility == AppVisibility.Foreground
+                    scheduleUpdate(force = false)
+                }
+            }
+            launch {
+                PlayerSettingsRepository.uiState
+                    .map { it.privateViewingEnabled }
+                    .distinctUntilChanged()
+                    .collect { scheduleUpdate(force = false) }
+            }
+        }
+    }
+
+    /** Starts a login and returns the Discord page where the user approves it. */
+    fun beginLogin(): String {
         ensureLoaded()
-        val normalized = newToken.trim().removeSurrounding("\"")
-        if (normalized.isBlank()) return
+        val material = generateSimklPkceMaterial()
+        val pending = DiscordPendingLogin(
+            verifier = material.verifier,
+            state = material.state,
+            startedAtEpochMs = nowEpochMs(),
+        )
+        runCatching { DiscordRpcStorage.savePendingLoginPayload(json.encodeToString(pending)) }
+            .onFailure { InAppLogger.error(TAG, "Unable to save the pending login") }
+        _uiState.update { it.copy(tokenExpired = false, lastError = null) }
+        return buildDiscordAuthorizeUrl(material)
+    }
+
+    /** True when [url] was the login callback, whether or not the login succeeds. */
+    fun handleAuthCallback(url: String): Boolean {
+        val callback = parseDiscordAuthCallback(url) ?: return false
+        ensureLoaded()
+        val pending = DiscordRpcStorage.loadPendingLoginPayload()
+            ?.let { payload -> runCatching { json.decodeFromString<DiscordPendingLogin>(payload) }.getOrNull() }
+        // Android can deliver the same link again, and any app can open it: only the login we started counts.
+        if (pending == null || callback.state != pending.state) return true
+        runCatching { DiscordRpcStorage.savePendingLoginPayload(null) }
+        when {
+            callback is DiscordAuthCallback.Error && callback.isDenied -> Unit
+            callback is DiscordAuthCallback.Error -> onLoginFailed("Discord login failed (${callback.error})")
+            pending.isExpired(nowEpochMs()) -> onLoginFailed("The Discord login took too long")
+            callback is DiscordAuthCallback.Code -> completeLogin(callback.code, pending.verifier)
+        }
+        return true
+    }
+
+    private fun completeLogin(code: String, verifier: String) {
         _uiState.update { it.copy(isLoggingIn = true, tokenExpired = false) }
         scope.launch {
-            val user = fetchUser(normalized)
-            if (user == null) {
-                _uiState.update { it.copy(isLoggingIn = false, tokenExpired = true) }
+            val newCredentials = try {
+                auth.exchangeCode(code, verifier)
+            } catch (error: DiscordAuthException) {
+                onLoginFailed(error.message.orEmpty())
                 return@launch
             }
+            val user = fetchUser(newCredentials.authorization)
+            stopRpc()
+            saveCredentials(newCredentials)
+            isTokenRejected = false
+            resetFailures()
             val enabledSettings = _uiState.value.settings.copy(enabled = true)
             DiscordRpcStorage.saveSettingsPayload(json.encodeToString(enabledSettings))
-            runCatching { DiscordRpcStorage.saveToken(normalized) }
-                .onFailure { InAppLogger.error(TAG, "Unable to save Discord token") }
-            DiscordRpcStorage.saveUserPayload(json.encodeToString(user))
-            token = normalized
-            InAppLogger.info(TAG, "Logged in as ${user.displayName}")
+            DiscordRpcStorage.saveUserPayload(user?.let { json.encodeToString(it) })
+            InAppLogger.info(TAG, "Logged in")
             _uiState.update {
                 it.copy(
                     isLoggedIn = true,
@@ -227,6 +322,39 @@ internal object DiscordRpcRepository {
                 )
             }
             scheduleUpdate(force = true)
+        }
+    }
+
+    private fun onLoginFailed(message: String) {
+        InAppLogger.warn(TAG, message)
+        _uiState.update {
+            it.copy(isLoggingIn = false, tokenExpired = !it.isLoggedIn, lastError = message)
+        }
+    }
+
+    private fun saveCredentials(value: DiscordCredentials) {
+        credentials = value
+        runCatching { DiscordRpcStorage.saveCredentialsPayload(json.encodeToString(value)) }
+            .onFailure { InAppLogger.error(TAG, "Unable to save Discord credentials") }
+    }
+
+    /** Credentials that Discord should accept, refreshed if needed. Null if the presence can't be shown now. */
+    private suspend fun usableCredentials(): DiscordCredentials? = refreshMutex.withLock {
+        val current = credentials ?: return@withLock null
+        if (!current.needsRefresh(nowEpochMs())) return@withLock current
+        try {
+            // Discord replaces the refresh token, so the response must be stored even if this update is cancelled.
+            withContext(NonCancellable) {
+                val refreshed = auth.refresh(current)
+                if (credentials === current) saveCredentials(refreshed)
+            }
+            credentials
+        } catch (error: DiscordAuthException) {
+            if (credentials !== current) return@withLock null
+            InAppLogger.warn(TAG, "Unable to refresh the login: ${error.message}")
+            _uiState.update { it.copy(lastError = error.message) }
+            if (error.isGrantInvalid) signOut(expired = true) else onConnectionFailed(error.retryAfterMs)
+            null
         }
     }
 
@@ -255,9 +383,7 @@ internal object DiscordRpcRepository {
 
     fun setShowImdbButton(enabled: Boolean) = updateSettings { it.copy(showImdbButton = enabled) }
 
-    fun setApplicationId(applicationId: String) = updateSettings {
-        it.copy(applicationId = applicationId.trim().filter(Char::isDigit))
-    }
+    fun setShowBrowsing(enabled: Boolean) = updateSettings { it.copy(showBrowsing = enabled) }
 
     fun updatePlayback(info: DiscordPlaybackInfo) {
         ensureLoaded()
@@ -276,14 +402,14 @@ internal object DiscordRpcRepository {
         scope.launch {
             InAppLogger.debug(TAG, "Playback cleared")
             playback = null
-            stopRpc()
+            scheduleUpdate(force = false)
         }
     }
 
     fun sendTestPresence() {
         ensureLoaded()
         scope.launch {
-            if (token == null) return@launch
+            if (credentials == null) return@launch
             val currentPlayback = playback
             if (currentPlayback != null && !currentPlayback.isTest) {
                 scheduleUpdate(force = true)
@@ -296,14 +422,14 @@ internal object DiscordRpcRepository {
                 isPlaying = true,
                 isTest = true,
             )
-            retryAfterEpochMs = 0L
+            resetFailures()
             _uiState.update { it.copy(isTestActive = true, lastError = null) }
             scheduleUpdate(force = true)
             testJob = scope.launch {
                 delay(TEST_PRESENCE_DURATION_MS)
                 if (playback?.isTest == true) {
                     playback = null
-                    stopRpc()
+                    scheduleUpdate(force = false)
                 }
                 testJob = null
                 _uiState.update { it.copy(isTestActive = false) }
@@ -319,20 +445,19 @@ internal object DiscordRpcRepository {
         _uiState.update { it.copy(settings = updated) }
         DiscordRpcStorage.saveSettingsPayload(json.encodeToString(updated))
         scope.launch {
-            if (updated.applicationId != current.applicationId) stopRpc()
             scheduleUpdate(force = true)
         }
     }
 
     private fun scheduleUpdate(force: Boolean) {
-        val info = playback
-        val currentToken = token
         val state = _uiState.value
         val settings = state.settings
+        val info = currentInfo(settings)
+        val isLoggedIn = credentials != null
         val privateViewing = PlayerSettingsRepository.uiState.value.privateViewingEnabled
         val isTest = info?.isTest == true
         val shouldShow = info != null &&
-            currentToken != null &&
+            isLoggedIn &&
             state.isSupported &&
             (settings.enabled || isTest) &&
             (!privateViewing || isTest) &&
@@ -341,7 +466,7 @@ internal object DiscordRpcRepository {
         if (info == null || !shouldShow) {
             val reason = when {
                 info == null -> "no playback"
-                currentToken == null -> "not logged in"
+                !isLoggedIn -> "not logged in"
                 !state.isSupported -> "unsupported platform"
                 !(settings.enabled || isTest) -> "disabled in settings"
                 privateViewing && !isTest -> "private viewing enabled"
@@ -379,19 +504,21 @@ internal object DiscordRpcRepository {
         }
     }
 
-    private suspend fun applyPresence() {
-        val info = playback ?: return
-        val currentToken = token ?: return
-        val settings = _uiState.value.settings
-        val applicationId = settings.applicationId
-            .takeIf { it.length in DiscordRpcConfig.APPLICATION_ID_LENGTH_RANGE }
-            ?: DiscordRpcConfig.APPLICATION_ID
+    private fun currentInfo(settings: DiscordRpcSettings): DiscordPlaybackInfo? =
+        playback ?: browsing.takeIf { isAppVisible && settings.showBrowsing }
 
-        val client = rpc?.takeIf { it.token == currentToken } ?: run {
+    private suspend fun applyPresence() {
+        val authorization = (if (rpc?.isRpcRunning() == true) credentials else usableCredentials())
+            ?.authorization
+            ?: return
+        val settings = _uiState.value.settings
+        val info = currentInfo(settings) ?: return
+
+        val client = rpc?.takeIf { it.authorization == authorization } ?: run {
             rpc?.closeRPC()
             rpcStateJob?.cancel()
             rpcErrorJob?.cancel()
-            DiscordRpc(currentToken).also { created ->
+            DiscordRpc(authorization).also { created ->
                 rpc = created
                 rpcStateJob = scope.launch {
                     created.state.collect { state -> onGatewayStateChanged(created, state) }
@@ -410,7 +537,6 @@ internal object DiscordRpcRepository {
             client.updateRPC(
                 commonRpc = buildCommonRpc(info, settings),
                 status = settings.status,
-                applicationId = applicationId,
             )
             _uiState.update { it.copy(isPresenceActive = true) }
         } catch (error: CancellationException) {
@@ -432,16 +558,63 @@ internal object DiscordRpcRepository {
         }
         when (state) {
             DiscordGatewayState.AuthenticationFailed -> {
-                InAppLogger.warn(TAG, "Token Seems to be invalid, Please Login again")
-                signOut(expired = true)
+                if (isTokenRejected) {
+                    InAppLogger.warn(TAG, "Discord rejected a new token, the user has to log in again")
+                    signOut(expired = true)
+                } else {
+                    InAppLogger.info(TAG, "Discord rejected the token, refreshing it")
+                    isTokenRejected = true
+                    stopRpc()
+                    credentials = credentials?.copy(expiresAtEpochMs = 0L)
+                    scheduleUpdate(force = true)
+                }
             }
             DiscordGatewayState.Failed -> {
-                retryAfterEpochMs = nowEpochMs() + FAILURE_COOLDOWN_MS
-                stopRpc()
+                onConnectionFailed()
             }
-            DiscordGatewayState.Ready -> retryAfterEpochMs = 0L
+            DiscordGatewayState.Ready -> {
+                isTokenRejected = false
+                resetFailures()
+                saveGatewayUser(client)
+            }
             else -> Unit
         }
+    }
+
+    private fun saveGatewayUser(client: DiscordRpc) {
+        val ready = client.user.value ?: return
+        val user = DiscordRpcUser(
+            id = ready.id ?: return,
+            username = ready.username,
+            globalName = ready.globalName,
+            avatar = ready.avatar,
+        )
+        if (user == _uiState.value.user) return
+        DiscordRpcStorage.saveUserPayload(json.encodeToString(user))
+        _uiState.update { it.copy(user = user) }
+    }
+
+    /** Tries again later by itself, because nothing else updates the presence while the user is browsing. */
+    private fun onConnectionFailed(minimumDelayMs: Long = 0L) {
+        val cooldownMs = (FAILURE_COOLDOWN_MS shl failureCount.coerceAtMost(4))
+            .coerceAtMost(MAX_FAILURE_COOLDOWN_MS)
+            .coerceAtLeast(minimumDelayMs)
+        failureCount += 1
+        retryAfterEpochMs = nowEpochMs() + cooldownMs
+        stopRpc()
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(cooldownMs)
+            retryAfterEpochMs = 0L
+            scheduleUpdate(force = false)
+        }
+    }
+
+    private fun resetFailures() {
+        retryJob?.cancel()
+        retryJob = null
+        retryAfterEpochMs = 0L
+        failureCount = 0
     }
 
     private suspend fun buildCommonRpc(
@@ -449,6 +622,14 @@ internal object DiscordRpcRepository {
         settings: DiscordRpcSettings,
     ): CommonDiscordRpc {
         val appName = DiscordRpcConfig.APP_NAME
+        if (info.isBrowsing) {
+            return CommonDiscordRpc(
+                name = appName,
+                type = settings.activityType,
+                details = getString(Res.string.discord_rpc_presence_browsing, appName),
+                largeText = appName,
+            )
+        }
         val title = info.title.trim()
         val subtitle = info.subtitle?.trim()?.takeIf { it.isNotEmpty() }
         val now = nowEpochMs()
@@ -471,7 +652,7 @@ internal object DiscordRpcRepository {
             ?.takeIf { settings.showPoster && it.isNotBlank() }
             ?.let { DiscordRpcImage.ExternalImage(it) }
         val smallImage = if (settings.showPlaybackState) {
-            DiscordRpcImage.DiscordImage(
+            DiscordRpcImage.AppAsset(
                 if (info.isPaused) DiscordRpcConfig.PAUSE_ASSET else DiscordRpcConfig.PLAY_ASSET,
             )
         } else {
@@ -520,14 +701,14 @@ internal object DiscordRpcRepository {
         }
     }
 
-    private suspend fun fetchUser(candidateToken: String): DiscordRpcUser? =
+    private suspend fun fetchUser(authorization: String): DiscordRpcUser? =
         try {
             val response = httpClient.get("${DiscordRpcConfig.DISCORD_API_URL}/users/@me") {
-                header(HttpHeaders.Authorization, candidateToken)
+                header(HttpHeaders.Authorization, authorization)
+                header(HttpHeaders.UserAgent, DiscordRpcConfig.userAgent)
             }
             if (response.status.value !in 200..299) {
                 InAppLogger.warn(TAG, "User lookup failed with ${response.status.value}")
-                _uiState.update { it.copy(lastError = "Discord login check failed (HTTP ${response.status.value})") }
                 null
             } else {
                 json.decodeFromString<DiscordRpcUser>(response.bodyAsText())
@@ -536,7 +717,6 @@ internal object DiscordRpcRepository {
             throw error
         } catch (error: Exception) {
             InAppLogger.error(TAG, "User lookup failed: ${error.message.orEmpty()}")
-            _uiState.update { it.copy(lastError = error.message ?: "Discord login check failed") }
             null
         }
 
@@ -545,17 +725,20 @@ internal object DiscordRpcRepository {
         testJob = null
         playback = playback?.takeIf { !it.isTest }
         stopRpc()
-        token = null
-        runCatching { DiscordRpcStorage.saveToken(null) }
+        resetFailures()
+        isTokenRejected = false
+        credentials = null
+        runCatching { DiscordRpcStorage.saveCredentialsPayload(null) }
+        runCatching { DiscordRpcStorage.savePendingLoginPayload(null) }
         DiscordRpcStorage.saveUserPayload(null)
         DiscordExternalAssets.clear()
-        DiscordRpcPlatform.clearLoginSession()
         _uiState.update {
             it.copy(
                 isLoggedIn = false,
                 isLoggingIn = false,
                 user = null,
                 tokenExpired = expired,
+                lastError = it.lastError.takeIf { expired },
                 connectionState = DiscordGatewayState.Idle,
                 isPresenceActive = false,
                 isTestActive = false,

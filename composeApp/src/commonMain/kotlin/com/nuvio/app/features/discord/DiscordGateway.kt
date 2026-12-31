@@ -1,10 +1,11 @@
 package com.nuvio.app.features.discord
 
 import com.nuvio.app.core.logging.InAppLogger
-import com.nuvio.app.features.discord.DiscordIdentify.Companion.toIdentifyPayload
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
@@ -46,15 +47,12 @@ internal enum class DiscordGatewayState {
 }
 
 internal class DiscordGatewayConnection(
-    private val token: String,
+    /** The OAuth access token with its "Bearer" prefix. */
+    private val authorization: String,
 ) {
     private val dispatcher = Dispatchers.Default.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val client: HttpClient = createDiscordGatewayHttpClient()
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
 
     private var websocket: DefaultClientWebSocketSession? = null
     private var connectionJob: Job? = null
@@ -135,7 +133,10 @@ internal class DiscordGatewayConnection(
             try {
                 val url = resumeGatewayUrl ?: GATEWAY_URL
                 InAppLogger.info(TAG, "Connecting to $url")
-                client.webSocket(urlString = url) {
+                client.webSocket(
+                    urlString = url,
+                    request = { header(HttpHeaders.UserAgent, DiscordRpcConfig.userAgent) },
+                ) {
                     websocket = this
                     heartbeatAcknowledged = true
                     InAppLogger.info(TAG, "Gateway socket opened")
@@ -198,7 +199,7 @@ internal class DiscordGatewayConnection(
 
     private suspend fun handleMessage(jsonString: String) {
         val root = try {
-            json.parseToJsonElement(jsonString) as? JsonObject
+            discordGatewayJson.parseToJsonElement(jsonString) as? JsonObject
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -291,7 +292,7 @@ internal class DiscordGatewayConnection(
 
     private suspend fun sendHeartbeat() {
         heartbeatAcknowledged = false
-        send(op = DiscordOpCode.HEARTBEAT, d = sequence)
+        send(op = DiscordOpCode.HEARTBEAT, d = sequence?.let { JsonPrimitive(it) } ?: JsonNull)
     }
 
     private suspend fun reconnectWebSocket(reason: String) {
@@ -301,7 +302,7 @@ internal class DiscordGatewayConnection(
 
     private suspend fun sendIdentify() {
         InAppLogger.info(TAG, "Sending ${DiscordOpCode.IDENTIFY}")
-        send(op = DiscordOpCode.IDENTIFY, d = token.toIdentifyPayload())
+        send(op = DiscordOpCode.IDENTIFY, d = DiscordIdentify(token = authorization))
     }
 
     private suspend fun sendResume() {
@@ -311,14 +312,14 @@ internal class DiscordGatewayConnection(
             d = DiscordResume(
                 seq = sequence ?: 0,
                 sessionId = sessionId,
-                token = token,
+                token = authorization,
             ),
         )
     }
 
     private suspend fun sendPresence(presence: DiscordPresence) {
         InAppLogger.info(TAG, "Sending ${DiscordOpCode.PRESENCE_UPDATE}")
-        InAppLogger.debug(TAG, "Presence payload ${json.encodeToString(presence)}")
+        InAppLogger.debug(TAG, "Presence payload ${discordGatewayJson.encodeToString(presence)}")
         send(op = DiscordOpCode.PRESENCE_UPDATE, d = presence)
     }
 
@@ -361,7 +362,7 @@ internal class DiscordGatewayConnection(
 
     private suspend inline fun <reified T> send(op: DiscordOpCode, d: T?) {
         val session = websocket ?: return
-        val payload = json.encodeToString(
+        val payload = discordGatewayJson.encodeToString(
             DiscordOutgoingPayload(
                 op = op,
                 d = d,
@@ -396,6 +397,7 @@ internal class DiscordGatewayConnection(
         const val CLOSE_TIMEOUT_MS = 3_000L
         const val DEFAULT_HEARTBEAT_INTERVAL_MS = 41_250L
         const val HEARTBEAT_JITTER = 0.5
-        val FATAL_CLOSE_CODES = setOf(4010, 4011, 4012, 4013, 4014)
+        // Sending the same rejected opcode (4001) or payload (4002) again can't succeed.
+        val FATAL_CLOSE_CODES = setOf(4001, 4002, 4010, 4011, 4012, 4013, 4014)
     }
 }

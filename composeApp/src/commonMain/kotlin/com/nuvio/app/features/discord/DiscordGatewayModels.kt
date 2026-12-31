@@ -8,6 +8,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
 
 @Serializable(with = DiscordOpCodeSerializer::class)
 internal enum class DiscordOpCode(val value: Int) {
@@ -69,42 +70,34 @@ internal data class DiscordHeartbeat(
     val heartbeatInterval: Long,
 )
 
+/** Absent fields are left out: Discord's OAuth sessions are stricter about the payload than account ones. */
+internal val discordGatewayJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = false
+}
+
+/** Discord closes OAuth sessions that identify with a presence, so it is only sent after READY. */
 @Serializable
 internal data class DiscordIdentify(
-    @SerialName("capabilities")
-    val capabilities: Int,
-    @SerialName("compress")
-    val compress: Boolean,
-    @SerialName("large_threshold")
-    val largeThreshold: Int,
-    @SerialName("properties")
-    val properties: DiscordIdentifyProperties,
     @SerialName("token")
     val token: String,
-) {
-    companion object {
-        fun String.toIdentifyPayload() = DiscordIdentify(
-            capabilities = 65,
-            compress = false,
-            largeThreshold = 100,
-            properties = DiscordIdentifyProperties(
-                browser = "Discord Client",
-                device = "ktor",
-                os = "Windows",
-            ),
-            token = this,
-        )
-    }
-}
+    @SerialName("intents")
+    val intents: Int = 0,
+    @SerialName("compress")
+    val compress: Boolean = false,
+    @SerialName("properties")
+    val properties: DiscordIdentifyProperties = DiscordIdentifyProperties(),
+)
 
 @Serializable
 internal data class DiscordIdentifyProperties(
-    @SerialName("browser")
-    val browser: String,
-    @SerialName("device")
-    val device: String,
     @SerialName("os")
-    val os: String,
+    val os: String = DiscordRpcPlatform.osName,
+    @SerialName("browser")
+    val browser: String = "Nuvio",
+    @SerialName("device")
+    val device: String = "Nuvio",
 )
 
 @Serializable

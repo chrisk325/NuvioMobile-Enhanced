@@ -78,6 +78,15 @@
 
                 <data android:scheme="stremio" />
             </intent-filter>
+            <!-- The Discord login callback. Same value as DiscordRpcConfig.REDIRECT_SCHEME. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="discord-1588098478528270459" />
+            </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
