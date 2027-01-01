@@ -46,6 +46,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -282,8 +286,11 @@ internal fun MainAppContent(
         } else {
             opaquePageMotion
         }
+        val streamFlights = remember(navBackStack) { StreamFlights() }
+        val currentStreamFlights by rememberUpdatedState(streamFlights)
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->
+                if (key is StreamRoute) currentStreamFlights.dispose(key)
                 if (key is DetailRoute) cinemaNavigation.dispose(key)
                 if (key is AppRoute) disposeRoute(key)
             }
@@ -298,6 +305,7 @@ internal fun MainAppContent(
                 onExternalBack = onGoBack,
                 onExternalReplace = onReplace,
                 onLocalNavigate = { from, to ->
+                    streamFlights.navigate(from, to)
                     when {
                         currentCinemaEnabled -> cinemaNavigation.navigate(from, to)
                         currentPosterNavigationEnabled -> posterNavigation.navigate(from, to)
@@ -1743,7 +1751,8 @@ internal fun MainAppContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (settingsRouteBarVisible) Modifier.nuvioBackdropSource(settingsRouteBarBackdrop) else Modifier)
-                        .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
+                        .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding)
+                        .onGloballyPositioned { streamFlights.viewport = Rect(it.positionInRoot(), it.size.toSize()) },
                     onBack = { navController.popBackStack() },
                     entryDecorators = listOf(
                         rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
@@ -1993,10 +2002,13 @@ internal fun MainAppContent(
                 entry<EntityBrowseRoute>(metadata = pageMotion) { route ->
                     EntityDestination(route = route, navController = navController)
                 }
-                entry<StreamRoute>(metadata = StreamBlendTransition.metadata) { route ->
+                // It moves itself, out of what was pressed and back, as the details cards do.
+                entry<StreamRoute>(metadata = CinemaPageTransition.detailsMetadata) { route ->
                     OpaqueAppSurfaces {
+                        StreamFlightHost(route, streamFlights, navController) { settled ->
                         StreamDestination(
                             route = route,
+                            settled = settled,
                             onLandscapeLoadingChanged = { visible ->
                                 if (currentRoute == route) streamLandscapeLoadingVisible = visible
                             },
@@ -2005,6 +2017,7 @@ internal fun MainAppContent(
                             openExternalPlayback = ::openExternalPlayback,
                             openExternalStreamUrl = ::openExternalStreamUrl,
                         )
+                        }
                     }
                 }
                 entry<PlayerRoute>(

@@ -1340,7 +1340,7 @@ fun MetaDetailsScreen(
                     val backgroundMode = metaScreenSettingsUiState.backgroundMode
                     val cinematicBackground = backgroundMode == MetaScreenBackgroundMode.Cinematic &&
                         !backdropUrl.isNullOrBlank()
-                    // The streams page blends in with it when Play is pressed.
+                    // The streams page opens with it when Play is pressed.
                     ArtworkBackdropWarmUp(backdropUrl, enabled = deferredMetaWorkAllowed && !cinematicBackground)
                     val cinematicBackdrop = rememberArtworkBackdrop(
                         imageUrl = backdropUrl.takeIf { cinematicBackground },

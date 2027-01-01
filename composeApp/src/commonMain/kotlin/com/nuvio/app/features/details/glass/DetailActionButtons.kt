@@ -76,10 +76,13 @@ import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.PlayAnchorHolder
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.appIconPainter
+import com.nuvio.app.core.ui.heldCard
 import com.nuvio.app.core.ui.horizontalGlideScroll
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.rememberPlayButtonSource
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.features.details.MetaExternalRating
 import com.nuvio.app.features.details.components.DetailIconAction
@@ -221,9 +224,11 @@ private fun PlayPanel(
     val actionsPresent by remember { derivedStateOf { actionsOpen || actionsProgress.value > 0f } }
     val hasToggle = actions.isNotEmpty()
     val endTaken = if (hasToggle) PlayToggleInset + PlayToggleSize + 10.dp else PlayPillInset
+    val source = rememberPlayButtonSource()
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
+            .heldCard(source)
             .height(PlayPanelHeight * playPanelScale())
             .detailGlassSurface(shape = CircleShape)
             .background(PlayPanelSmoke)
@@ -231,7 +236,10 @@ private fun PlayPanel(
                 enabled = playEnabled,
                 role = Role.Button,
                 onLongClick = onPlayLongClick,
-                onClick = onPlayClick,
+                onClick = {
+                    PlayAnchorHolder.offer(source, cornerRadius = null)
+                    onPlayClick()
+                },
             ),
     ) {
         // Only as long as what it says, for the artwork to be seen beside it.
@@ -826,8 +834,10 @@ private fun PlayButton(
     onPlayLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+        val source = rememberPlayButtonSource()
         Surface(
             modifier = modifier
+                .heldCard(source)
                 .height(buttonHeight)
                 .then(
                     if (playEnabled) {
@@ -852,6 +862,7 @@ private fun PlayButton(
                     .combinedClickable(
                         enabled = playEnabled,
                         onClick = {
+                            PlayAnchorHolder.offer(source, cornerRadius = null)
                             onPlayClick()
                         },
                         onLongClick = onPlayLongClick,

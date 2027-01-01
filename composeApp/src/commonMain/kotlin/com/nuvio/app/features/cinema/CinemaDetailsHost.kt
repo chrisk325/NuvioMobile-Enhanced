@@ -102,18 +102,18 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sign
 
-private const val OpenMillis = 540
-private const val CloseMillis = 460
+internal const val CardOpenMillis = 540
+internal const val CardCloseMillis = 460
 
 /** For the list to be built and the poster to be found in it, before a card let go of flies back. */
 private const val LetGoGraceMillis = 500
-private val FlightEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
+internal val CardFlightEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
 
 /** Goes on from the speed the card is let go of with. */
 private val LetGoEasing = CubicBezierEasing(0.2f, 0.2f, 0f, 1f)
 
 /** The card follows the finger a little less at first, so that a short pull keeps it whole. */
-private val GestureEasing = Easing { it.pow(1.5f) }
+internal val CardGestureEasing = Easing { it.pow(1.5f) }
 
 /**
  * A details page as a card (Cinema Layout). The card grows out of the poster it was opened from,
@@ -633,26 +633,9 @@ private class CinemaFlight(
         return lerp(settled, lerp(with(density) { posterCorner.toPx() }, settled, progress), approach)
     }
 
-    /**
-     * Opens the card. Building the page can hold up the first frames, over which the transition's
-     * clock runs on and the card would jump; here a slow frame only moves it a little.
-     */
+    /** Opens the card. */
     suspend fun arrive() {
-        if (arrived >= 1f) return
-        val durationScale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
-        if (durationScale <= 0f) {
-            arrived = 1f
-            return
-        }
-        var last = withFrameNanos { it }
-        var played = 0f
-        while (played < OpenMillis) {
-            withFrameNanos { now ->
-                played += ((now - last) / 1e6f).coerceIn(0f, LongestFrameMillis) / durationScale
-                last = now
-                arrived = FlightEasing.transform((played / OpenMillis).coerceAtMost(1f))
-            }
-        }
+        if (arrived < 1f) playCardOpening { arrived = it }
     }
 
     /**
@@ -666,11 +649,11 @@ private class CinemaFlight(
         do withFrameNanos { } while (poster == null && search.isActive && ++frames < LetGoSearchFrames)
         var last = withFrameNanos { it }
         var played = 0f
-        while (played < CloseMillis) {
+        while (played < CardCloseMillis) {
             withFrameNanos { now ->
                 played += ((now - last) / 1e6f).coerceIn(0f, LongestFrameMillis)
                 last = now
-                letGoOpen = 1f - LetGoEasing.transform((played / CloseMillis).coerceAtMost(1f))
+                letGoOpen = 1f - LetGoEasing.transform((played / CardCloseMillis).coerceAtMost(1f))
             }
         }
         // The poster in the list shows again before its picture goes.
@@ -723,9 +706,31 @@ private class CinemaFlight(
 
         /** How long a card that was let go of waits for its poster before it leaves without one. */
         const val LetGoSearchFrames = 20
+    }
+}
 
-        /** A frame that took longer than this only moves the card as far as this. */
-        const val LongestFrameMillis = 34f
+/** A frame that took longer than this only moves the card as far as this. */
+private const val LongestFrameMillis = 34f
+
+/**
+ * Plays the opening of a card, [onOpen] from 0 to 1. Building a page can hold up the first frames,
+ * over which the transition's clock runs on and the card would jump; here a slow frame only moves
+ * it a little.
+ */
+internal suspend fun playCardOpening(onOpen: (Float) -> Unit) {
+    val durationScale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+    if (durationScale <= 0f) {
+        onOpen(1f)
+        return
+    }
+    var last = withFrameNanos { it }
+    var played = 0f
+    while (played < CardOpenMillis) {
+        withFrameNanos { now ->
+            played += ((now - last) / 1e6f).coerceIn(0f, LongestFrameMillis) / durationScale
+            last = now
+            onOpen(CardFlightEasing.transform((played / CardOpenMillis).coerceAtMost(1f)))
+        }
     }
 }
 
@@ -768,12 +773,12 @@ private fun rememberCinemaFlight(
     val open = transition.animateFloat(
         transitionSpec = {
             when {
-                targetState != EnterExitState.PostExit -> tween(OpenMillis, easing = FlightEasing)
+                targetState != EnterExitState.PostExit -> tween(CardOpenMillis, easing = CardFlightEasing)
                 // The finger moves the card itself.
-                role.byGesture -> tween(CloseMillis, easing = GestureEasing)
+                role.byGesture -> tween(CardCloseMillis, easing = CardGestureEasing)
                 // The card moves by its own clock; this only keeps the page until it is back.
-                session.isLetGo -> tween(CloseMillis + LetGoGraceMillis, easing = LinearEasing)
-                else -> tween(CloseMillis, easing = FlightEasing)
+                session.isLetGo -> tween(CardCloseMillis + LetGoGraceMillis, easing = LinearEasing)
+                else -> tween(CardCloseMillis, easing = CardFlightEasing)
             }
         },
         label = "cinemaCardOpen",
@@ -827,7 +832,7 @@ private fun rememberCinemaFlight(
     return flight
 }
 
-private class CinemaClip(private val bounds: Rect, private val radius: Float) : Shape {
+internal class CinemaClip(private val bounds: Rect, private val radius: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rounded(RoundRect(bounds, CornerRadius(radius)))
 }
@@ -838,7 +843,7 @@ private const val NeighboursInMillis = 260
 private const val PageRestMillis = 120L
 
 /** Below this a closing card without a poster fades out, and stops looking for one. */
-private const val PosterSearchEnd = 0.45f
+internal const val PosterSearchEnd = 0.45f
 
 private const val NeighbourPrefetchDelayMillis = 350L
 

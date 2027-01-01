@@ -1367,7 +1367,7 @@ fun GlassDetailsScreen(
                         url = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
                     )
-                    // The streams page blends in with it when Play is pressed.
+                    // The streams page opens with it when Play is pressed.
                     ArtworkBackdropWarmUp(backdropUrl, enabled = deferredMetaWorkAllowed)
                     val pageScene = rememberPageScene(
                         url = backdropUrl.takeIf { cinematicBackground },
