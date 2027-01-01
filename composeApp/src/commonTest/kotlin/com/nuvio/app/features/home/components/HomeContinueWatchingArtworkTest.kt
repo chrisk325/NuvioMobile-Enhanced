@@ -2,6 +2,7 @@ package com.nuvio.app.features.home.components
 
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -43,6 +44,23 @@ class HomeContinueWatchingArtworkTest {
                 artworkUrl = "backdrop.jpg",
             ),
         )
+    }
+
+    @Test
+    fun unairedEpisodeShowsItsThumbnailAndFallsBackToTheBackground() {
+        val item = item(progressFraction = 0f).copy(isNextUp = true, landscapePoster = "landscape.jpg")
+
+        assertEquals("thumb.jpg", item.continueWatchingCardArtworkUrl(useEpisodeThumbnails = true, isUnaired = true))
+        assertEquals("landscape.jpg", item.continueWatchingCardArtworkUrl(useEpisodeThumbnails = false, isUnaired = true))
+        assertEquals("backdrop.jpg", item.fallbackUrlForArtwork("thumb.jpg"))
+    }
+
+    @Test
+    fun unairedEpisodeDoesNotTakeTheRepeatedBackgroundForAThumbnail() {
+        val item = item(progressFraction = 0f)
+            .copy(isNextUp = true, landscapePoster = "landscape.jpg", episodeThumbnail = "backdrop.jpg")
+
+        assertEquals("landscape.jpg", item.continueWatchingCardArtworkUrl(useEpisodeThumbnails = true, isUnaired = true))
     }
 
     private fun item(progressFraction: Float) = ContinueWatchingItem(
