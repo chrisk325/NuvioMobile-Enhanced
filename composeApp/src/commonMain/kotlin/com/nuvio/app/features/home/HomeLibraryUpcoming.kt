@@ -55,6 +55,9 @@ private const val UPCOMING_ADDON_WAIT_MS = 15_000L
 private const val UPCOMING_FETCH_BATCH = 4
 private const val UPCOMING_MAX_RELEASES = 12
 
+/** Raised when titles looked up by an older version are missing something; those are looked up again. */
+private const val UPCOMING_LOOKUP_VERSION = 1
+
 private val UpcomingYearPattern = Regex("\\d{4}")
 private val UpcomingSeriesTypes = setOf("series", "tv", "show", "tvshow", "anime")
 
@@ -82,6 +85,7 @@ internal data class LibraryUpcomingTitle(
     val logo: String? = null,
     val releases: List<LibraryUpcomingRelease> = emptyList(),
     val checkedAtEpochMs: Long,
+    val lookupVersion: Int = 0,
 )
 
 private fun LibraryItem.isUpcomingSeries(): Boolean = type.trim().lowercase() in UpcomingSeriesTypes
@@ -139,7 +143,8 @@ internal fun upcomingReleasesOf(item: LibraryItem, meta: MetaDetails, nowEpochMs
             season = season,
             episode = episode,
             title = video.title.takeIf(String::isNotBlank),
-            thumbnail = video.thumbnail,
+            // Providers repeat the title's background for an episode without a picture of its own.
+            thumbnail = video.thumbnail?.takeUnless { it.isBlank() || it == meta.background },
             overview = video.overview,
         )
     }
@@ -273,7 +278,8 @@ internal object LibraryUpcomingRepository {
         val due = candidates.filter { item ->
             val checked = _titles.value[item.id]
             val failedAt = failedAtEpochMs[item.id]
-            (checked == null || now - checked.checkedAtEpochMs >= UPCOMING_RECHECK_MS) &&
+            (checked == null || checked.lookupVersion != UPCOMING_LOOKUP_VERSION ||
+                now - checked.checkedAtEpochMs >= UPCOMING_RECHECK_MS) &&
                 (failedAt == null || now - failedAt >= UPCOMING_FAILURE_RETRY_MS)
         }
         due.chunked(UPCOMING_FETCH_BATCH).forEach { batch ->
@@ -311,6 +317,7 @@ internal object LibraryUpcomingRepository {
             contentType = item.type,
             name = item.name.ifBlank { meta.name },
             checkedAtEpochMs = now,
+            lookupVersion = UPCOMING_LOOKUP_VERSION,
         )
         if (releases.isEmpty()) return title
         return title.copy(

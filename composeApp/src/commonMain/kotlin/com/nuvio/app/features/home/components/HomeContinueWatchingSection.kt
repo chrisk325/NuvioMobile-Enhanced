@@ -228,11 +228,16 @@ private fun ContinueWatchingItem.continueWatchingPosterArtworkUrl(
     )
 }
 
-private fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
+/** The episode's own picture; null when its provider only repeats the title's background for it. */
+private fun ContinueWatchingItem.ownEpisodeThumbnail(): String? =
+    episodeThumbnail?.takeUnless { it == background || it == rawBackgroundUrl }
+
+internal fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
     useEpisodeThumbnails: Boolean,
-    preferBackdropForNextUp: Boolean,
+    isUnaired: Boolean,
 ): String? = when {
-    isNextUp && preferBackdropForNextUp -> firstNonBlank(
+    isNextUp && isUnaired -> firstNonBlank(
+        if (useEpisodeThumbnails) ownEpisodeThumbnail() else null,
         landscapePoster,
         background,
         poster,
@@ -272,12 +277,16 @@ private fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
 private fun firstNonBlank(vararg values: String?): String? =
     values.firstOrNull { value -> !value.isNullOrBlank() }?.trim()
 
-private fun ContinueWatchingItem.fallbackUrlForArtwork(artworkUrl: String?): String? {
+internal fun ContinueWatchingItem.fallbackUrlForArtwork(artworkUrl: String?): String? {
     if (artworkUrl.isNullOrBlank()) return null
     val trimmed = artworkUrl.trim()
     if (trimmed == poster?.trim() && !rawPosterUrl.isNullOrBlank() && rawPosterUrl != poster) return rawPosterUrl
     if (trimmed == background?.trim() && !rawBackgroundUrl.isNullOrBlank() && rawBackgroundUrl != background) return rawBackgroundUrl
     if (trimmed == landscapePoster?.trim() && !background.isNullOrBlank() && background != landscapePoster) return background
+    // Addons list a picture for episodes that don't have one yet, mostly unaired ones.
+    if (isNextUp && trimmed == episodeThumbnail?.trim()) {
+        return firstNonBlank(rawBackgroundUrl, background, landscapePoster, poster)
+    }
     return null
 }
 
@@ -792,10 +801,10 @@ private fun ContinueWatchingCard(
     } else {
         null
     }
-    val preferBackdropForNextUp = item.isNextUp && airDateText != null && !item.isReleaseAlert
+    val isUnaired = item.isNextUp && airDateText != null && !item.isReleaseAlert
     val imageUrl = item.continueWatchingCardArtworkUrl(
         useEpisodeThumbnails = useEpisodeThumbnails,
-        preferBackdropForNextUp = preferBackdropForNextUp,
+        isUnaired = isUnaired,
     )
     val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
         blurUnwatchedEpisodes = blurNextUp,
