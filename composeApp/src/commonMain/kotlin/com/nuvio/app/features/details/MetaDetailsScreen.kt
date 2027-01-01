@@ -103,6 +103,7 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import androidx.compose.ui.graphics.SolidColor
 import com.nuvio.app.core.ui.ArtworkBackdrop
+import com.nuvio.app.core.ui.ArtworkBackdropWarmUp
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -1339,6 +1340,8 @@ fun MetaDetailsScreen(
                     val backgroundMode = metaScreenSettingsUiState.backgroundMode
                     val cinematicBackground = backgroundMode == MetaScreenBackgroundMode.Cinematic &&
                         !backdropUrl.isNullOrBlank()
+                    // The streams page blends in with it when Play is pressed.
+                    ArtworkBackdropWarmUp(backdropUrl, enabled = deferredMetaWorkAllowed && !cinematicBackground)
                     val cinematicBackdrop = rememberArtworkBackdrop(
                         imageUrl = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,

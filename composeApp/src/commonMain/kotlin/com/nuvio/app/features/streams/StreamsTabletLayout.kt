@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
@@ -44,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.horizontalGlideScroll
+import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
@@ -59,6 +62,9 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 @Composable
 internal fun TabletStreamsLayout(
+    /** False while the page blends in, when it is only its artwork. */
+    arrived: Boolean,
+    rise: () -> Float,
     isEpisode: Boolean,
     showSearchField: Boolean,
     searchQuery: String,
@@ -115,6 +121,11 @@ internal fun TabletStreamsLayout(
                 .nuvioBackdropSource(streamsPanelBackdrop),
         ) {
             if (cinematic && tabletBackdrop != null) {
+                // Blurred it is there at once, coming from the details page; the sharp one fades in over it.
+                ArtworkBackdrop(
+                    image = rememberArtworkBackdrop(tabletBackdrop),
+                    scrim = SolidColor(Color.Transparent),
+                )
                 AsyncImage(
                     model = tabletBackdrop,
                     contentDescription = null,
@@ -154,7 +165,7 @@ internal fun TabletStreamsLayout(
         val verticalBar = LocalVerticalBarPadding.current
         val layoutDirection = LocalLayoutDirection.current
         CompositionLocalProvider(LocalLiquidGlassBackdrop provides if (cinematic) streamsPanelBackdrop else null) {
-            Row(modifier = Modifier.fillMaxSize()) {
+            if (arrived) Row(modifier = Modifier.fillMaxSize().streamsRise(rise)) {
                 Box(
                     modifier = Modifier
                         .weight(0.4f)

@@ -1993,7 +1993,7 @@ internal fun MainAppContent(
                 entry<EntityBrowseRoute>(metadata = pageMotion) { route ->
                     EntityDestination(route = route, navController = navController)
                 }
-                entry<StreamRoute>(metadata = opaquePageMotion) { route ->
+                entry<StreamRoute>(metadata = StreamBlendTransition.metadata) { route ->
                     OpaqueAppSurfaces {
                         StreamDestination(
                             route = route,
