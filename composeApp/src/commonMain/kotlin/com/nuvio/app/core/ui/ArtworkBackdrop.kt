@@ -2,8 +2,6 @@ package com.nuvio.app.core.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -39,13 +37,15 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Precision
+import com.nuvio.app.core.ui.glass.BackdropBlurDivisor
 import com.nuvio.app.core.ui.glass.BakedPageGlass
 import com.nuvio.app.core.ui.glass.GlassPainting
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.boxBlurPixels
+import com.nuvio.app.core.ui.glass.boxBlurRadius
 import com.nuvio.app.core.ui.glass.glassBlurSigma
 import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -286,106 +286,3 @@ internal expect fun prepareArtworkBackdrop(
 internal expect fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap
 
 internal const val BackdropBlurDivisor = 36
-
-/** The radius at which three box blurs are as strong as a Gaussian one of [sigma]. */
-internal fun boxBlurRadius(sigma: Float): Int = ((sqrt(1f + 4f * sigma * sigma) - 1f) / 2f).roundToInt()
-
-/** Three box blurs of [radius] both ways, for opaque [pixels]. The edges go on past the picture, as in a clamped blur. */
-internal fun boxBlurPixels(pixels: IntArray, width: Int, height: Int, radius: Int) {
-    if (radius <= 0) return
-    val scratch = IntArray(pixels.size)
-    repeat(3) {
-        boxBlurLines(pixels, scratch, lines = height, length = width, lineStep = width, step = 1, radius = radius)
-        boxBlurLines(scratch, pixels, lines = width, length = height, lineStep = 1, step = width, radius = radius)
-    }
-}
-
-private fun boxBlurLines(
-    source: IntArray,
-    target: IntArray,
-    lines: Int,
-    length: Int,
-    lineStep: Int,
-    step: Int,
-    radius: Int,
-) {
-    val count = radius * 2 + 1
-    // Rounded rather than cut off, or each of the passes would darken the picture a little.
-    val half = count / 2
-    for (line in 0 until lines) {
-        val start = line * lineStep
-        var red = half
-        var green = half
-        var blue = half
-        for (offset in -radius..radius) {
-            val pixel = source[start + offset.coerceIn(0, length - 1) * step]
-            red += (pixel ushr 16) and 255
-            green += (pixel ushr 8) and 255
-            blue += pixel and 255
-        }
-        for (position in 0 until length) {
-            target[start + position * step] = (0xFF shl 24) or
-                ((red / count) shl 16) or ((green / count) shl 8) or (blue / count)
-            val leaving = source[start + (position - radius).coerceAtLeast(0) * step]
-            val entering = source[start + (position + radius + 1).coerceAtMost(length - 1) * step]
-            red += ((entering ushr 16) and 255) - ((leaving ushr 16) and 255)
-            green += ((entering ushr 8) and 255) - ((leaving ushr 8) and 255)
-            blue += (entering and 255) - (leaving and 255)
-        }
-    }
-}
-
-internal fun blurBackdropPixels(
-    pixels: IntArray,
-    width: Int,
-    height: Int,
-    blurDivisor: Int = BackdropBlurDivisor,
-) {
-    require(width > 0 && height > 0 && pixels.size == width * height)
-    if (blurDivisor == 0) return
-    val scratch = IntArray(pixels.size)
-     val radius = (minOf(width, height) / blurDivisor).coerceAtLeast(2)
-    repeat(3) {
-        blurBackdropPass(pixels, scratch, width, height, radius, horizontal = true)
-        blurBackdropPass(scratch, pixels, width, height, radius, horizontal = false)
-    }
-}
-
-private fun blurBackdropPass(
-    source: IntArray,
-    target: IntArray,
-    width: Int,
-    height: Int,
-    radius: Int,
-    horizontal: Boolean,
-) {
-    val length = if (horizontal) width else height
-    val lines = if (horizontal) height else width
-    val stride = if (horizontal) 1 else width
-    val count = radius * 2 + 1
-
-    repeat(lines) { line ->
-        val start = if (horizontal) line * width else line
-        var alpha = 0
-        var red = 0
-        var green = 0
-        var blue = 0
-        for (offset in -radius..radius) {
-            val pixel = source[start + offset.coerceIn(0, length - 1) * stride]
-            alpha += pixel ushr 24
-            red += (pixel ushr 16) and 255
-            green += (pixel ushr 8) and 255
-            blue += pixel and 255
-        }
-        repeat(length) { position ->
-            target[start + position * stride] = ((alpha / count) shl 24) or
-                ((red / count) shl 16) or ((green / count) shl 8) or (blue / count)
-            val leaving = source[start + (position - radius).coerceAtLeast(0) * stride]
-            val entering = source[start + (position + radius + 1).coerceAtMost(length - 1) * stride]
-            alpha += (entering ushr 24) - (leaving ushr 24)
-            red += ((entering ushr 16) and 255) - ((leaving ushr 16) and 255)
-            green += ((entering ushr 8) and 255) - ((leaving ushr 8) and 255)
-            blue += (entering and 255) - (leaving and 255)
-        }
-    }
-}

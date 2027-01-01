@@ -4,6 +4,7 @@ import com.nuvio.app.core.ui.CardRowItem
 import com.nuvio.app.core.ui.CardRowSheen
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.cardRowMotion
+import com.nuvio.app.core.ui.glass.softened
 import com.nuvio.app.core.ui.rememberCardRowMotion
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import com.nuvio.app.core.ui.releaseGlideOnTouch
@@ -62,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1034,7 +1034,7 @@ private fun EpisodeHorizontalCard(
                 contentDescription = video.title,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
+                    .then(if (shouldBlurArtwork) Modifier.softened(18.dp) else Modifier),
                 contentScale = ContentScale.Crop,
                 onError = { episodeImage.onError() },
             )
@@ -1513,7 +1513,7 @@ private fun EpisodeListCard(
                         contentDescription = video.title,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
+                            .then(if (shouldBlurArtwork) Modifier.softened(18.dp) else Modifier),
                         contentScale = ContentScale.Crop,
                         onError = { episodeImage.onError() },
                     )

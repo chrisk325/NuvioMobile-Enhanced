@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import com.nuvio.app.core.ui.NuvioMotion
-import com.nuvio.app.core.ui.blurBackdropPixels
+import com.nuvio.app.core.ui.glass.blurBackdropPixels
 import com.nuvio.app.core.ui.imageBitmapOf
 import kotlin.math.abs
 import kotlin.math.hypot

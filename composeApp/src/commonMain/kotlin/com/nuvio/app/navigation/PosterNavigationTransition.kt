@@ -14,11 +14,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -29,6 +28,8 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import com.nuvio.app.core.ui.PosterOpenMotion
+import com.nuvio.app.core.ui.glass.Softness
+import com.nuvio.app.core.ui.glass.softened
 
 internal fun posterNavigationEntry(
     key: NavKey,
@@ -73,11 +74,6 @@ private fun PosterNavigationEntry(
                     val scale = PosterOpenMotion.backgroundScale(request.elapsedMillis)
                     scaleX = scale
                     scaleY = scale
-                    alpha = PosterOpenMotion.backgroundAlpha(request.elapsedMillis)
-                    val radius = PosterOpenMotion.blurRadiusForSigma(
-                        PosterOpenMotion.backgroundBlurSigmaDp(request.elapsedMillis).dp.toPx(),
-                    )
-                    renderEffect = if (alpha > 0f && radius > 0.1f) BlurEffect(radius, radius, TileMode.Clamp) else null
                 } else if (incoming && size.width > 0f && size.height > 0f) {
                     val end = request.viewportBounds
                     val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, end, request.elapsedMillis)
@@ -90,7 +86,11 @@ private fun PosterNavigationEntry(
                     shape = PosterNavigationShape(radius / scaleX, radius / scaleY)
                     clip = true
                 }
-            }.background(MaterialTheme.colorScheme.background),
+            }
+                .softened(remember(request, outgoing) { LeavingPageSoftness(request.takeIf { outgoing }) })
+                // The page itself is not drawn again as it goes out of focus.
+                .graphicsLayer()
+                .background(MaterialTheme.colorScheme.background),
         ) {
             if (openingRequest == null || openingRequest.contentReady) {
                 content()
@@ -100,6 +100,19 @@ private fun PosterNavigationEntry(
             }
         }
     }
+}
+
+/** A page that another one opens over goes out of focus and fades. */
+private class LeavingPageSoftness(private val request: PosterNavigationRequest?) : Softness {
+    override fun DrawScope.radius(): Size {
+        if (request == null) return Size.Zero
+        val sigma = PosterOpenMotion.backgroundBlurSigmaDp(request.elapsedMillis).dp.toPx()
+        val radius = PosterOpenMotion.blurRadiusForSigma(sigma)
+        return Size(radius, radius)
+    }
+
+    override fun DrawScope.alpha(): Float =
+        if (request == null) 1f else PosterOpenMotion.backgroundAlpha(request.elapsedMillis)
 }
 
 private class PosterNavigationShape(private val radiusX: Float, private val radiusY: Float) : Shape {

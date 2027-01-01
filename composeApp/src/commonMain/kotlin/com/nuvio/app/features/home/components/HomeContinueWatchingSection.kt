@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home.components
 
 import com.nuvio.app.core.ui.CardRowSheen
+import com.nuvio.app.core.ui.glass.softened
 import com.nuvio.app.core.ui.rememberLookAheadRowState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -34,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -850,7 +850,7 @@ private fun ContinueWatchingCard(
                 contentDescription = item.title,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier)
+                    .then(if (shouldBlurArtwork) Modifier.softened(18.dp) else Modifier)
                     .drawWithCache {
                         // Built once per size, not on every frame the image draws (e.g. its crossfade).
                         val startY = size.height * 0.45f
@@ -1201,7 +1201,7 @@ private fun ContinueWatchingPosterCard(
                     contentDescription = item.title,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
+                        .then(if (shouldBlurArtwork) Modifier.softened(18.dp) else Modifier),
                     contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
                 )
             }
@@ -1314,7 +1314,7 @@ private fun ArtworkPanel(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (blurred) Modifier.blur(18.dp) else Modifier),
+                    .then(if (blurred) Modifier.softened(18.dp) else Modifier),
                 contentScale = contentScale,
             )
         }

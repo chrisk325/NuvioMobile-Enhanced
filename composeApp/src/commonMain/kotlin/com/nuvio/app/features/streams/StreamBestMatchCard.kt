@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.glass.softened
 import com.nuvio.app.core.ui.heldCard
 import com.nuvio.app.core.ui.hold
 import com.nuvio.app.core.ui.rememberHeldCard
@@ -162,7 +162,7 @@ internal fun BestMatchStreamCard(
                 contentDescription = null,
                 modifier = Modifier
                     .matchParentSize()
-                    .blur(22.dp),
+                    .softened(22.dp),
                 contentScale = ContentScale.Crop,
             )
         }

@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -44,6 +43,7 @@ import com.nuvio.app.core.ui.GlideLazyColumn
 import com.nuvio.app.core.ui.GlideLazyRow
 import com.nuvio.app.core.ui.NuvioAnimatedWatchedBadge
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.glass.softened
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.party.PartyRepository
@@ -381,7 +381,7 @@ private fun EpisodeRow(
                     contentDescription = episode.title,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (shouldBlurArtwork) Modifier.blur(NuvioTokens.Space.s18) else Modifier),
+                        .then(if (shouldBlurArtwork) Modifier.softened(NuvioTokens.Space.s18) else Modifier),
                     contentScale = ContentScale.Crop,
                 )
             }

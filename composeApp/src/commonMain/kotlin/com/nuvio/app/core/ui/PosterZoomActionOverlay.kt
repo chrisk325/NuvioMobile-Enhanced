@@ -39,7 +39,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -77,6 +76,7 @@ import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
+import com.nuvio.app.core.ui.glass.softened
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -466,7 +466,7 @@ fun NuvioPosterZoomActionOverlay(
                                         contentDescription = title,
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .then(if (blurred) Modifier.blur(NuvioTokens.Space.s18) else Modifier),
+                                            .then(if (blurred) Modifier.softened(NuvioTokens.Space.s18) else Modifier),
                                         contentScale = ContentScale.Crop,
                                     )
                                 } else {

@@ -46,7 +46,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,6 +72,7 @@ import com.nuvio.app.core.ui.glass.GlassColors
 import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
+import com.nuvio.app.core.ui.glass.softened
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.details.MetaVideo
@@ -232,7 +232,7 @@ fun EpisodeDescriptionOverlay(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (blurArtwork) Modifier.blur(NuvioTokens.Space.s18) else Modifier),
+                            .then(if (blurArtwork) Modifier.softened(NuvioTokens.Space.s18) else Modifier),
                     )
                 }
                 Box(

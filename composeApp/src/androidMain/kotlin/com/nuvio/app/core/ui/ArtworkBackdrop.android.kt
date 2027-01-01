@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import coil3.Image
 import coil3.toBitmap
+import com.nuvio.app.core.ui.glass.blurBackdropPixels
 
 internal actual fun prepareArtworkBackdrop(image: Image, blurDivisor: Int): ImageBitmap {
     val bitmap = requireNotNull(image.toBitmap().copy(Bitmap.Config.ARGB_8888, true))

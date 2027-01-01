@@ -14,8 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -36,6 +34,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.ui.glass.softened
 import kotlin.math.sqrt
 
 private const val TOP_SUBTITLE_INSET_FRACTION = 0.08f
@@ -272,10 +271,10 @@ internal fun StyledSubtitleText(
                 if (outlineBlur > 0) {
                     if (useNativeBlur) {
                         Canvas(
-                            Modifier.fillMaxSize().blur(
-                                radiusX = outlineBlurSigmaXDp,
+                            Modifier.fillMaxSize().softened(
+                                radius = outlineBlurSigmaXDp,
                                 radiusY = outlineBlurSigmaYDp,
-                                edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                                spreads = true,
                             ),
                         ) {
                             drawText(

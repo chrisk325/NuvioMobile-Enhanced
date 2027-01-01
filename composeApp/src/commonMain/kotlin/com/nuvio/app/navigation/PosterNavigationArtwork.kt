@@ -9,14 +9,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import com.nuvio.app.core.ui.PosterOpenMotion
 import com.nuvio.app.core.ui.drawLiftedPoster
+import com.nuvio.app.core.ui.glass.Softness
+import com.nuvio.app.core.ui.glass.softened
 
 @Composable
 internal fun PosterNavigationArtwork(request: PosterNavigationRequest) {
@@ -36,15 +38,18 @@ internal fun PosterNavigationArtwork(request: PosterNavigationRequest) {
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = viewport.width / size.width
                 scaleY = viewport.height / size.height
-                alpha = PosterOpenMotion.artworkAlpha(request.elapsedMillis)
-                val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, request.viewportBounds, request.elapsedMillis)
-                val radius = PosterOpenMotion.artworkBlurRadius(size, bounds.size, request.elapsedMillis)
-                renderEffect = if (alpha > 0f && radius.width > 0.1f && radius.height > 0.1f) {
-                    BlurEffect(radius.width, radius.height, TileMode.Clamp)
-                } else {
-                    null
-                }
             }
+            .softened(remember(request) { OpeningArtworkSoftness(request) })
             .drawBehind { drawLiftedPoster(source) },
     )
+}
+
+/** The picture of the pressed card dissolves as it grows into the page. */
+private class OpeningArtworkSoftness(private val request: PosterNavigationRequest) : Softness {
+    override fun DrawScope.radius(): Size {
+        val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, request.viewportBounds, request.elapsedMillis)
+        return PosterOpenMotion.artworkBlurRadius(size, bounds.size, request.elapsedMillis)
+    }
+
+    override fun DrawScope.alpha(): Float = PosterOpenMotion.artworkAlpha(request.elapsedMillis)
 }

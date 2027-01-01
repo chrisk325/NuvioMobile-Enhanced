@@ -4,7 +4,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
@@ -42,7 +41,6 @@ import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -249,21 +247,8 @@ private class GlassPaneNode(
         capture?.let { if (captured != Captured(now, look)) captureInto(it, look, now) }
     }
 
-    private fun GraphicsLayer.recordGlass(scope: DrawScope, size: IntSize, block: DrawScope.() -> Unit) {
-        val density = requireDensity()
-        with(scope) {
-            record(size) {
-                // Whatever is drawn in here has to find the density of this node, and not one that looks for it here.
-                val outer = drawContext.density
-                drawContext.density = density
-                try {
-                    block()
-                } finally {
-                    drawContext.density = outer
-                }
-            }
-        }
-    }
+    private fun GraphicsLayer.recordGlass(scope: DrawScope, size: IntSize, block: DrawScope.() -> Unit) =
+        recordGlass(scope, requireDensity(), size, block)
 
     private fun DrawScope.blurBehind(now: Blurred, own: LayoutCoordinates?) {
         val before = softFrom

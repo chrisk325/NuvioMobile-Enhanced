@@ -1,5 +1,8 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.core.ui.glass.blurBackdropPixels
+import com.nuvio.app.core.ui.glass.boxBlurPixels
+import com.nuvio.app.core.ui.glass.boxBlurRadius
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

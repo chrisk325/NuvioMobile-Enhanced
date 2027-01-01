@@ -314,6 +314,11 @@ half4 lit(half4 color, float depth, float2 edge) {
 /** Everything a pane does to what lies in its layer, in the one pass that the layer needs anyway. */
 private const val PaneMain = """
 uniform shader content;
+
+// Richer colours can come in here brighter than there is, when no blur has been done to them in between.
+half4 behind(float2 at) {
+    return clamp(content.eval(at), 0.0, 1.0);
+}
 uniform float2 origin;
 uniform float opacity;
 uniform float slack;
@@ -331,7 +336,7 @@ half4 split(float2 at, float2 apart) {
     half4 sum = half4(0.0);
     for (int i = 0; i < 7; i++) {
         float hue = 1.0 - float(i) / 3.0;
-        half4 seen = content.eval(at + apart * hue);
+        half4 seen = behind(at + apart * hue);
         half3 share = half3(
             hue > 0.2 ? 0.2857143 : (hue < -0.9 ? 0.1428571 : 0.0),
             hue > 0.9 || hue < -0.5 ? 0.0 : (hue > 0.5 ? 0.1428571 : 0.2857143),
@@ -346,7 +351,7 @@ half4 main(float2 coord) {
     float depth = depthAt(at);
     // Most of a pane is flat, and lies far from everything that there is at its edge.
     if (depth > max(bend.x, max(light.y + light.z, rim.z + 0.5)) && inner.x <= 0.0) {
-        return half4(tint) + content.eval(coord) * half(opacity * (1.0 - tint.a));
+        return half4(tint) + behind(coord) * half(opacity * (1.0 - tint.a));
     }
     half shown = half(clamp(depth + slack, 0.0, 1.0));
     if (shown <= 0.0) {
@@ -365,9 +370,9 @@ half4 main(float2 coord) {
         }
         float2 bent = bentBy(depth, way);
         float2 apart = bent * (prism * drop.x * drop.y / (drop.z * drop.w) - rainbow);
-        color = prism + rainbow > 0.0 ? split(coord + bent, apart) : content.eval(coord + bent);
+        color = prism + rainbow > 0.0 ? split(coord + bent, apart) : behind(coord + bent);
     } else {
-        color = content.eval(coord);
+        color = behind(coord);
     }
     color = half4(tint) + color * half(opacity * (1.0 - tint.a));
     if (rim.z > 0.0) {

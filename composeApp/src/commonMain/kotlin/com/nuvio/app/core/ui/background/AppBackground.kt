@@ -56,6 +56,8 @@ import coil3.request.SuccessResult
 import com.nuvio.app.core.ui.LocalNuvioThemeTokens
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioThemeTokens
+import com.nuvio.app.core.ui.glass.softenPicture
+import com.nuvio.app.core.ui.imageBitmapOf
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.components.loadedBackdropImageBitmap
 import kotlin.math.max
@@ -362,7 +364,6 @@ private fun DrawScope.drawBlurredSlice(glass: AppGlass, position: Offset) {
 
 private const val BlurWidthPx = 40
 private const val BlurRadiusPx = 2
-private const val BlurPasses = 3
 
 @Composable
 private fun rememberBlurredBackground(model: String?): ImageBitmap? {
@@ -417,49 +418,9 @@ private fun blurBitmap(
 
     val pixels = IntArray(width * height)
     small.readPixels(pixels)
-    repeat(BlurPasses) { boxBlur(pixels, width, height, BlurRadiusPx) }
-
-    val output = ImageBitmap(width, height)
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(output), size) {
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                drawRect(
-                    color = Color(pixels[y * width + x]).copy(alpha = 1f),
-                    topLeft = Offset(x.toFloat(), y.toFloat()),
-                    size = Size(1f, 1f),
-                )
-            }
-        }
-    }
-    return output
-}
-
-private fun boxBlur(pixels: IntArray, width: Int, height: Int, radius: Int) {
-    val temp = IntArray(pixels.size)
-    fun pass(src: IntArray, dst: IntArray, horizontal: Boolean) {
-        val outer = if (horizontal) height else width
-        val inner = if (horizontal) width else height
-        for (o in 0 until outer) {
-            for (i in 0 until inner) {
-                var r = 0
-                var g = 0
-                var b = 0
-                var n = 0
-                for (k in -radius..radius) {
-                    val j = (i + k).coerceIn(0, inner - 1)
-                    val c = if (horizontal) src[o * width + j] else src[j * width + o]
-                    r += (c shr 16) and 0xFF
-                    g += (c shr 8) and 0xFF
-                    b += c and 0xFF
-                    n++
-                }
-                val value = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
-                if (horizontal) dst[o * width + i] = value else dst[i * width + o] = value
-            }
-        }
-    }
-    pass(pixels, temp, horizontal = true)
-    pass(temp, pixels, horizontal = false)
+    softenPicture(pixels, width, height, BlurRadiusPx, keepsBrightness = false)
+    for (index in pixels.indices) pixels[index] = pixels[index] or (0xFF shl 24)
+    return imageBitmapOf(pixels, width, height)
 }
 
 @Composable

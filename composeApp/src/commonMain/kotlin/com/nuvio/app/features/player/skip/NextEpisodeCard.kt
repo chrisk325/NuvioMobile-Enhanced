@@ -41,7 +41,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,6 +69,7 @@ import nuvio.composeapp.generated.resources.player_still_watching_exit
 import nuvio.composeapp.generated.resources.player_still_watching_title
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.ui.glass.ambientLiquidGlass
+import com.nuvio.app.core.ui.glass.softened
 
 @Composable
 fun NextEpisodeCard(
@@ -171,7 +171,7 @@ fun NextEpisodeCard(
                     contentDescription = stringResource(Res.string.player_next_episode_thumbnail),
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (blurred) Modifier.blur(18.dp) else Modifier),
+                        .then(if (blurred) Modifier.softened(18.dp) else Modifier),
                     contentScale = ContentScale.Crop,
                 )
                 Box(
