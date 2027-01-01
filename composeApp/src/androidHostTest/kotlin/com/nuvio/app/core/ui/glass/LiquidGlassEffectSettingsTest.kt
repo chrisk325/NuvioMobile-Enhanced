@@ -44,7 +44,7 @@ class LiquidGlassEffectSettingsTest {
         assertEquals(true, bothEnabled.copy(affectFloatingBar = false).shouldCaptureTabIcons())
         assertEquals(false, bothEnabled.copy(affectFloatingBar = false).shouldCaptureFloatingBar())
 
-        // Kyant's lens is a no-op if either refraction dimension is zero.
+        // The lens does nothing if either refraction dimension is zero.
         assertEquals(false, bothEnabled.copy(refractionHeightDp = 0f).shouldCaptureTabIcons())
         assertEquals(false, bothEnabled.copy(refractionAmountDp = 0f).shouldCaptureTabIcons())
         assertEquals(false, bothEnabled.copy(refractionHeightDp = 0f).shouldCaptureFloatingBar())

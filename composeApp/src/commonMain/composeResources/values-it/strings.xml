@@ -2053,7 +2053,6 @@
     <string name="compose_player_languages">Lingue</string>
     <string name="compose_settings_page_privacy_policy">Informativa sulla privacy</string>
     <string name="compose_settings_page_tracking">Tracciamento</string>
-    <string name="settings_licenses_attributions_section_ui">LIBRERIE DELL'INTERFACCIA</string>
     <string name="settings_appearance_app_icon_arctic_blue">Blu artico</string>
     <string name="settings_appearance_app_icon_android_confirmation_title">Cambiare icona dell'app?</string>
     <string name="settings_appearance_app_icon_copper">Rame</string>
@@ -2283,9 +2282,6 @@
     <string name="compose_catalog_subtitle_simkl_library">Lista da guardare Simkl</string>
     <string name="compose_settings_root_privacy_policy_description">Scopri come Nuvio gestisce i tuoi dati.</string>
     <string name="compose_settings_root_tracking_description">Collega i servizi di tracciamento e scegli quale usare per la Libreria e Continua a guardare.</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Usato per gli effetti di sfocatura dello sfondo. Creato da Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">Distribuito con licenza Apache 2.0.</string>
     <string name="settings_licenses_attributions_simkl_title">Simkl</string>
     <string name="settings_licenses_attributions_simkl_body">Nuvio si collega a Simkl per l'autenticazione dell'account, le watchlist, la cronologia di visione, i progressi di riproduzione e lo scrobbling. Simkl fornisce dati di tracciamento per film, serie TV e anime. Nuvio non è affiliato a Simkl né approvato da Simkl.</string>
     <string name="compose_tracking_list_picker_loading">Caricamento delle liste…</string>

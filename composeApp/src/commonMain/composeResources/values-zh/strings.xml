@@ -574,10 +574,6 @@
     <string name="settings_licenses_attributions_section_app">应用许可</string>
     <string name="settings_licenses_attributions_section_data">数据与服务</string>
     <string name="settings_licenses_attributions_section_playback">播放许可</string>
-    <string name="settings_licenses_attributions_section_ui">界面库</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">用于背景模糊效果。由 Chris Banes 开发。</string>
-    <string name="settings_licenses_attributions_haze_license">基于 Apache License 2.0 授权。</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
     <string name="settings_licenses_attributions_nuvio_body">源代码与许可条款可在项目仓库中查看。</string>
     <string name="settings_licenses_attributions_nuvio_license">基于 GNU General Public License v3.0 授权。</string>

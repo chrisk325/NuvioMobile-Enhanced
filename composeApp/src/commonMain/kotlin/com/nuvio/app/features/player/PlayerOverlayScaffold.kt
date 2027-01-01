@@ -30,7 +30,7 @@ internal fun PlayerOverlayScaffold(
     modifier: Modifier = Modifier,
     overlayTint: Color = Color.Black.copy(alpha = 0.34f),
     contentPadding: PaddingValues = PaddingValues(),
-    /** Frost the whole screen with Kyant glass behind the content (the Cinematic layout's look). */
+    /** Frost the whole screen with liquid glass behind the content (the Cinematic layout's look). */
     glass: Boolean = LocalCinematicPanelGlass.current,
     content: @Composable BoxScope.() -> Unit,
 ) {

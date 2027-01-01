@@ -1581,9 +1581,6 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_licenses_attributions_exoplayer_body">Brukes for avspilling på Android.</string>
     <string name="settings_licenses_attributions_exoplayer_license">Lisensiert under Apache License, Version 2.0.</string>
     <string name="settings_licenses_attributions_exoplayer_title">AndroidX Media3 ExoPlayer 1.8.0</string>
-    <string name="settings_licenses_attributions_haze_body">Brukes for bakgrunnsuskarphet. Laget av Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">Lisensiert under Apache License, Version 2.0.</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="settings_licenses_attributions_imdb_body">Nuvio bruker IMDb Non-Commercial Datasets for vurderinger. Informasjon fra IMDb[](https://www.imdb.com). Brukt med tillatelse.</string>
     <string name="settings_licenses_attributions_imdb_title">IMDb Non-Commercial Datasets</string>
     <string name="settings_licenses_attributions_introdb_body">Nuvio bruker IntroDB API for intro-, recap-, credits- og preview-tidsstempler. Nuvio er ikke tilknyttet eller godkjent av IntroDB.</string>
@@ -1601,7 +1598,6 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_licenses_attributions_section_app">APP-LISENS</string>
     <string name="settings_licenses_attributions_section_data">DATA &amp; TJENESTER</string>
     <string name="settings_licenses_attributions_section_playback">AVSPILLINGS-LISENS</string>
-    <string name="settings_licenses_attributions_section_ui">UI-BIBLIOTEKER</string>
     <string name="settings_licenses_attributions_simkl_body">Nuvio kobler til Simkl for kontoautentisering, watchlister, seerhistorikk, avspillingsfremgang og scrobbling. Film-, TV- og anime-sporingsdata leveres av Simkl. Nuvio er ikke tilknyttet eller godkjent av Simkl.</string>
     <string name="settings_licenses_attributions_simkl_title">Simkl</string>
     <string name="settings_licenses_attributions_tmdb_body">Nuvio bruker TMDB API for metadata, bilder, trailere, rollebesetning osv. Dette produktet bruker TMDB API men er ikke godkjent eller sertifisert av TMDB.</string>

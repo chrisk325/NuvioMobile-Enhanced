@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import coil3.compose.AsyncImage
-import com.kyant.backdrop.Backdrop
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
@@ -171,7 +171,7 @@ fun NuvioPosterZoomActionOverlay(
     depthSurface: NuvioCardDepthSurface = NuvioCardDepthSurface.Posters,
     anchor: PosterZoomAnchor?,
     actions: List<PosterZoomOverlayAction>,
-    backdrop: Backdrop,
+    backdrop: GlassBackdrop,
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,

@@ -39,7 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -109,14 +109,14 @@ private val NuvioNavigationBarMaxWidth = 560.dp
 /**
  * Floating pill-shaped navigation bar with scroll-responsive labels.
  *
- * @param backdrop Optional [Backdrop] whose source is placed on the content behind this bar.
+ * @param backdrop Optional [GlassBackdrop] whose source is placed on the content behind this bar.
  *                 When provided, the pill gets a liquid glass effect.
  */
 @Composable
 fun NuvioNavigationBar(
     modifier: Modifier = Modifier,
     scrollState: NuvioNavBarScrollState? = null,
-    backdrop: Backdrop? = null,
+    backdrop: GlassBackdrop? = null,
     contentPadding: PaddingValues = floatingNavigationBarPadding(),
     compactSize: Boolean = false,
     content: @Composable NuvioNavigationBarScope.() -> Unit,

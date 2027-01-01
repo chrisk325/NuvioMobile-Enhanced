@@ -2148,10 +2148,6 @@
     <string name="settings_licenses_attributions_section_app">ΑΔΕΙΑ ΕΦΑΡΜΟΓΗΣ</string>
     <string name="settings_licenses_attributions_section_data">ΔΕΔΟΜΕΝΑ &amp; ΥΠΗΡΕΣΙΕΣ</string>
     <string name="settings_licenses_attributions_section_playback">ΑΔΕΙΑ ΑΝΑΠΑΡΑΓΩΓΗΣ</string>
-    <string name="settings_licenses_attributions_section_ui">ΒΙΒΛΙΟΘΗΚΕΣ UI</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Χρησιμοποιείται για εφέ θολώματος φόντου. Δημιουργήθηκε από τον Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">Αδειοδοτείται υπό την Apache License, Έκδοση 2.0.</string>
     <string name="settings_licenses_attributions_tmdb_body">Το Nuvio χρησιμοποιεί το API του TMDB για μεταδεδομένα ταινιών και σειρών, εικαστικό υλικό, τρέιλερ, συμμετέχοντες, λεπτομέρειες παραγωγής, συλλογές και προτάσεις. Αυτό το προϊόν χρησιμοποιεί το API του TMDB αλλά δεν είναι εγκεκριμένο ούτε πιστοποιημένο από το TMDB.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
     <string name="settings_licenses_attributions_torbox_body">Το Nuvio συνδέεται με το TorBox για ταυτοποίηση λογαριασμού, πρόσβαση σε βιβλιοθήκη Cloud, ελέγχους προσωρινής μνήμης και λειτουργίες αναπαραγωγής από το Cloud. Το Nuvio δεν σχετίζεται με το TorBox ούτε έχει την υποστήριξή του.</string>

@@ -59,13 +59,13 @@ import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.LocalNuvioTabletNavLayout
 import com.nuvio.app.core.ui.floatingNavigationBarPadding
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.features.settings.NavBarPosition
 import com.nuvio.app.core.ui.rememberNuvioNavBarScrollState
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
@@ -279,7 +279,7 @@ private fun BoxScope.FloatingProfileAvatar(
     scrollState: NuvioNavBarScrollState,
     hidesOnScroll: Boolean,
     barHeights: Pair<Dp, Dp>?,
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     glassStyle: LiquidGlassStyle,
     onClick: () -> Unit,
     onProfileSelected: (NuvioProfile) -> Unit,
@@ -368,7 +368,7 @@ private const val AvatarReturnMillis = 220
 private fun MainFloatingNavigationBar(
     modifier: Modifier,
     scrollState: NuvioNavBarScrollState?,
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     contentPadding: PaddingValues,
     items: List<FloatingNavigationItem>,
     glowEnabled: Boolean,
@@ -518,7 +518,7 @@ internal fun BoxScope.SettingsRouteNavigationBar(
     isTabletLayout: Boolean,
     showLiveTv: Boolean,
     showShorts: Boolean = false,
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     onTabSelected: (AppScreenTab) -> Unit,
     onProfileSelected: (NuvioProfile) -> Unit,
     onAddProfileRequested: () -> Unit,

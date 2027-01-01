@@ -73,7 +73,7 @@ internal fun Modifier.nuvioSheetSurface(
 }
 
 /**
- * Kyant liquid glass for an overlay (dialog, menu, popup, toast) over [backdrop] from
+ * Liquid glass for an overlay (dialog, menu, popup, toast) over [backdrop] from
  * [rememberOverlayGlassBackdrop]: blurred, refracting at the edges, tinted with
  * [containerColor]. Without a backdrop it draws [containerColor] as before.
  */

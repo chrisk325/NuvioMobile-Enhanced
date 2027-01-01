@@ -571,10 +571,6 @@
     <string name="settings_licenses_attributions_section_app">অ্যাপ লাইসেন্স</string>
     <string name="settings_licenses_attributions_section_data">ডেটা এবং পরিষেবা</string>
     <string name="settings_licenses_attributions_section_playback">প্লেব্যাক লাইসেন্স</string>
-    <string name="settings_licenses_attributions_section_ui">UI লাইব্রেরি</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">ব্যাকগ্রাউন্ড ব্লার ইফেক্টের জন্য ব্যবহার করা হয়। ক্রিস ব্যানস দ্বারা নির্মিত।</string>
-    <string name="settings_licenses_attributions_haze_license">Apache লাইসেন্সের অধীনে লাইসেন্সকৃত, সংস্করণ 2.0।</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio মোবাইল</string>
     <string name="settings_licenses_attributions_nuvio_body">সোর্স কোড এবং লাইসেন্সের শর্তাবলী প্রকল্পের রিপোজিটরিতে উপলব্ধ।</string>
     <string name="settings_licenses_attributions_nuvio_license">GNU জেনারেল পাবলিক লাইসেন্স v3.0-এর অধীনে লাইসেন্সপ্রাপ্ত।</string>

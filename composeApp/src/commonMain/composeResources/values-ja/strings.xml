@@ -578,10 +578,6 @@
     <string name="settings_licenses_attributions_section_app">アプリライセンス</string>
     <string name="settings_licenses_attributions_section_data">データとサービス</string>
     <string name="settings_licenses_attributions_section_playback">再生ライセンス</string>
-    <string name="settings_licenses_attributions_section_ui">UIライブラリ</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">背景のぼかし効果に使用。作者：Chris Banes。</string>
-    <string name="settings_licenses_attributions_haze_license">Apache License, Version 2.0のもとでライセンスされています。</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
     <string name="settings_licenses_attributions_nuvio_body">ソースコードとライセンス条件はプロジェクトリポジトリで確認できます。</string>
     <string name="settings_licenses_attributions_nuvio_license">GNU General Public License v3.0のもとでライセンスされています。</string>

@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import com.kyant.backdrop.Backdrop
 
 /** How a pane of baked glass looks. Two equal ones draw the same, so composing it again redraws nothing. */
 @Immutable
@@ -28,10 +27,9 @@ internal data class BakedGlassStyle(
 
 /**
  * A backdrop whose vibrancy and blur are worked out once for each of its pictures and then shared by all the
- * glass over it. A pane only bends its part of that picture, in a single draw without a layer of its own,
- * where Kyant's glass blurs, bends and composites for every pane and every time anything in it changes.
+ * glass over it. A pane only bends its part of that picture, in a single draw without a layer of its own.
  */
-internal interface BakedGlassBackdrop : Backdrop, LiquidGlassBackdropHost {
+internal interface BakedGlassBackdrop : GlassBackdrop, LiquidGlassBackdropHost {
     /**
      * Glass over this backdrop, its content clipped to the shape of [style]. With [still] it lies where that says,
      * and not where it is.

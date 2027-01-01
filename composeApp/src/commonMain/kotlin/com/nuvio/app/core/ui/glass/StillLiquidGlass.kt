@@ -14,22 +14,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,19 +62,18 @@ internal val LightGlassEdge = Brush.verticalGradient(
  * refraction included, instead of being made anew for every frame; it takes in its new surroundings only
  * once it has come to rest.
  */
-internal class StillBackdrop(val source: NuvioBackdrop) : Backdrop {
+internal class StillBackdrop(val source: NuvioBackdrop) : GlassBackdrop {
 
-    // Kyant's glass draws itself again on every move for a backdrop that asks for its position.
-    override val isCoordinatesDependent: Boolean = false
+    override val followsGlass: Boolean get() = false
 
     /** Where on the source the glass lies, as far as its picture shows. */
     var position by mutableStateOf(Offset.Unspecified)
 
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?,
-    ) {
+    override fun placeOf(target: LayoutCoordinates): Offset = position
+
+    override fun keyFor(target: LayoutCoordinates?): Any? = position.takeIf { it.isSpecified }
+
+    override fun DrawScope.drawBehindGlass(target: LayoutCoordinates?, zoom: ScaleFactor, size: Size) {
         val at = position
         if (at.isUnspecified) return
         translate(-at.x, -at.y) { drawLayer(source.graphicsLayer) }
@@ -119,7 +118,7 @@ internal class StillBackdropPositionNode(
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         this.coordinates = coordinates
-        val at = backdrop.source.positionOf(coordinates)
+        val at = backdrop.source.placeOf(coordinates)
         if (at.isUnspecified || at == latest) return
         latest = at
         moves++

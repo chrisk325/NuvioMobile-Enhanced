@@ -36,7 +36,7 @@ internal const val PlayerGlassBackdropOpacity = 0.55f
 /** Used when there is no live backdrop (Android < 12, protected/DRM video, glass turned off). */
 internal val PlayerGlassFallback = Color.White.copy(alpha = 0.08f)
 
-/** Hairline rim that sells the glass edge on top of Kyant's highlight. */
+/** Hairline rim that sells the glass edge on top of its own light. */
 internal val PlayerGlassRim = Color.White.copy(alpha = 0.22f)
 
 /** False when "Glass Backgrounds on Controls" is off: player buttons and pills draw no backing. */

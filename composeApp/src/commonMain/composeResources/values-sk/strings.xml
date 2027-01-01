@@ -2229,10 +2229,6 @@
     <string name="server_error_save">Nepodarilo sa uložiť konfiguráciu servera.</string>
     <string name="server_error_session_clear">Nepodarilo sa bezpečne vymazať aktuálnu reláciu. Server nebol zmenený.</string>
     <string name="server_error_restart">Server bol uložený, ale aplikáciu sa nepodarilo automaticky reštartovať. Reštartujte ju manuálne.</string>
-    <string name="settings_licenses_attributions_section_ui">KNIŽNICE UI</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Používa sa na efekty rozostrenia pozadia. Vytvoril Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">Licencované pod Apache License, Verzia 2.0.</string>
     <string name="action_support_nuvio">Podporiť Nuvio</string>
     <string name="settings_appearance_app_icon">Ikona aplikácie</string>
     <string name="settings_appearance_app_icon_arctic_blue">Arktická modrá</string>

@@ -574,10 +574,6 @@
     <string name="settings_licenses_attributions_section_app">LICENCIA DE APLICACIÓN</string>
     <string name="settings_licenses_attributions_section_data">DATOS Y SERVICIOS</string>
     <string name="settings_licenses_attributions_section_playback">LICENCIA DE REPRODUCCIÓN</string>
-    <string name="settings_licenses_attributions_section_ui">BIBLIOTECAS DE INTERFAZ</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Se utiliza para los efectos de desenfoque de fondo. Creado por Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">Licenciado bajo la Licencia Apache, Versión 2.0.</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio móvil</string>
     <string name="settings_licenses_attributions_nuvio_body">El código fuente y los términos de la licencia están disponibles en el repositorio del proyecto.</string>
     <string name="settings_licenses_attributions_nuvio_license">Licenciado bajo la Licencia Pública General GNU v3.0.</string>

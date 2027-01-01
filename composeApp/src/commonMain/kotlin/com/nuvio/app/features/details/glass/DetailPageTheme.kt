@@ -25,10 +25,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.LocalNuvioThemeTokens
 import com.nuvio.app.core.ui.LocalThemePalette
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -45,7 +45,7 @@ internal fun DetailPageTheme(
     posterUrl: String?,
     /** What the accent is taken from for a title without a poster, or with a grey one. */
     artworkUrl: String?,
-    glassBackdrop: Backdrop?,
+    glassBackdrop: GlassBackdrop?,
     /** Whether the accent may be read from the pictures now, or only taken if it is known already. */
     sampleArtwork: Boolean = true,
     /** Null where the title is only previewed, and nothing on its page can be opened or held yet. */

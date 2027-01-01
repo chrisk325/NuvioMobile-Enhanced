@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
  * The look of the Nuvio TV "Cinema" player, carried over to mobile as the Cinematic layout: the
  * same colours, sizes and motion, so both apps read as one player.
  */
-/** True while the Cinematic layout is on: the player's other panels then open in Kyant glass too. */
+/** True while the Cinematic layout is on: the player's other panels then open in liquid glass too. */
 internal val LocalCinematicPanelGlass = staticCompositionLocalOf { false }
 
 internal object CinematicTokens {

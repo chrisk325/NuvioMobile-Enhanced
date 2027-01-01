@@ -570,10 +570,6 @@
     <string name="settings_licenses_attributions_section_app">LICENCA APLIKACIJE</string>
     <string name="settings_licenses_attributions_section_data">PODACI I USLUGE</string>
     <string name="settings_licenses_attributions_section_playback">LICENCA ZA REPRODUKCIJU</string>
-    <string name="settings_licenses_attributions_section_ui">KNJIŽNICE SUČELJA</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Koristi se za efekte zamućenja pozadine. Autor: Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">Licencirano pod licencom Apache License, verzija 2.0.</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
     <string name="settings_licenses_attributions_nuvio_body">Izvorni kôd i uvjeti licenciranja dostupni su u repozitoriju projekta.</string>
     <string name="settings_licenses_attributions_nuvio_license">Licencirano pod licencom GNU General Public License v3.0.</string>

@@ -52,7 +52,6 @@ private const val XrayDbUrl = "https://github.com/xraydb/xraydb"
 private const val NuvioRepositoryUrl = "https://github.com/NuvioMedia/NuvioMobile"
 private const val MpvKitUrl = "https://github.com/mpvkit/MPVKit"
 private const val ApacheLicenseUrl = "https://www.apache.org/licenses/LICENSE-2.0"
-private const val BackdropLicenseUrl = "https://github.com/Kyant0/AndroidLiquidGlass/blob/kmp/LICENSE"
 private const val UsenetEngineUrl = "https://github.com/NuvioMedia/nuvio-usenet-engine"
 private const val SherpaOnnxUrl = "https://github.com/k2-fsa/sherpa-onnx"
 
@@ -156,21 +155,6 @@ private fun LicensesAttributionsBody(
                     isTablet = isTablet,
                 )
             }
-        }
-
-        PlainSettingsStack(
-            title = stringResource(Res.string.settings_licenses_attributions_section_ui),
-            isTablet = isTablet,
-        ) {
-            LicenseRow(
-                item = LicenseItem(
-                    titleRes = Res.string.settings_licenses_attributions_backdrop_title,
-                    bodyRes = Res.string.settings_licenses_attributions_backdrop_body,
-                    licenseRes = Res.string.settings_licenses_attributions_backdrop_license,
-                    link = BackdropLicenseUrl,
-                ),
-                isTablet = isTablet,
-            )
         }
     }
 }

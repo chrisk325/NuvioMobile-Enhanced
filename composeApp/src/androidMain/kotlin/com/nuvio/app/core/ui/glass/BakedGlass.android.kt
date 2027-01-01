@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -28,9 +27,7 @@ import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -38,11 +35,11 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.node.DrawModifierNode
@@ -58,14 +55,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.nio.IntBuffer
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** [BakedGlassBackdrop] for Android 12 and later. Everything in here but the blurring happens on the main thread. */
@@ -96,14 +91,12 @@ internal abstract class GlassPictures : BakedGlassBackdrop {
         // The clip comes with a layer, so that new glass doesn't redraw anything but the pane.
         Modifier.clip(style.shape) then BakedGlassElement(this, style, still)
 
-    override val isCoordinatesDependent: Boolean = false
+    override val followsGlass: Boolean get() = false
 
-    /** Kyant's glass is not used over this one. */
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?,
-    ) = Unit
+    /** Panes that work out their own glass have nothing to show of this one. */
+    override fun placeOf(target: LayoutCoordinates): Offset = Offset.Unspecified
+
+    override fun DrawScope.drawBehindGlass(target: LayoutCoordinates?, zoom: ScaleFactor, size: Size) = Unit
 
     class Frame(val pixels: GlassPixels, val bounds: Rect)
 
@@ -284,8 +277,9 @@ internal actual fun BakedPageGlass(
     val currentProgress by rememberUpdatedState(progress)
     val pageProgress = remember { { currentProgress() } }
     SideEffect { glass.follow(current?.key, previous?.key, pageProgress) }
-    val radiusPx = with(LocalDensity.current) { blurRadius.toPx() }
-    LaunchedEffect(glass, current, size, radiusPx) {
+    val tuning = GlassTuning.current
+    val radiusPx = with(LocalDensity.current) { blurRadius.toPx() } * tuning.blur
+    LaunchedEffect(glass, current, size, radiusPx, tuning.colour) {
         if (current == null || size.width <= 0 || size.height <= 0) return@LaunchedEffect
         val picture = withContext(Dispatchers.Default) {
             runCatching { pictureOf(paint(current, size), radiusPx) }.getOrNull()
@@ -383,7 +377,7 @@ private class BakedGlassNode(
     }
 
     private fun takeBlur() {
-        val radiusPx = with(requireDensity()) { style.blurRadius.toPx() }.roundToInt()
+        val radiusPx = with(requireDensity()) { style.blurRadius.toPx() * GlassTuning.current.blur }.roundToInt()
         blur = glass.take(radiusPx)
     }
 
@@ -412,7 +406,7 @@ private class BakedGlassNode(
 
     private fun placeOf(coordinates: LayoutCoordinates): Offset {
         if (!coordinates.isAttached) return Offset.Unspecified
-        glass.source?.let { return it.positionOf(coordinates) }
+        glass.source?.let { return it.placeOf(coordinates) }
         val onScreen = coordinates.positionOnScreen()
         return if (onScreen.isSpecified) onScreen else coordinates.positionInWindow()
     }
@@ -430,6 +424,7 @@ private class BakedGlassNode(
         val laterShare = if (later != null) progress else 0f
         val earlierShare = if (earlier != null) 1f - progress else 0f
         val picture = later ?: earlier
+        val tuning = GlassTuning.current
         when {
             picture == null -> {
                 val brush = style.fallbackBrush
@@ -438,7 +433,7 @@ private class BakedGlassNode(
             }
 
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-                GlassLens.draw(this, picture, laterShare, earlier ?: picture, earlierShare, origin, style)
+                PictureOptics.draw(this, picture, laterShare, earlier ?: picture, earlierShare, origin, style, tuning)
                 drawContent()
             }
 
@@ -448,13 +443,13 @@ private class BakedGlassNode(
                     drawPlain(earlier, if (later != null) 1f else earlierShare, origin)
                 }
                 if (later != null && laterShare > 0f) drawPlain(later, laterShare, origin)
-                if (style.tint.alpha > 0f) drawRect(style.tint)
+                if (style.tint.alpha > 0f) drawRect(tuning.tinted(style.tint))
                 drawContent()
                 if (style.highlight) {
                     drawOutline(
                         outline = style.shape.createOutline(size, layoutDirection, this),
-                        color = Color.White.copy(alpha = HighlightAlpha),
-                        style = Stroke(width = highlightWidth() * 2f),
+                        color = Color.White.copy(alpha = GlassLight * tuning.lit(1f)),
+                        style = Stroke(width = glassLightWidth(size) * 2f),
                         blendMode = BlendMode.Plus,
                     )
                 }
@@ -482,24 +477,12 @@ private class BakedGlassNode(
     }
 }
 
-// What Kyant's default highlight comes down to.
-private const val HighlightAlpha = 0.5f
-private val HighlightWidth = 0.5.dp
-private val HighlightBlur = 0.25.dp
-
-private fun DrawScope.highlightWidth(): Float =
-    ceil(HighlightWidth.toPx().coerceAtMost(size.minDimension / 2f))
-
-/**
- * Bends the picture at the rim of a pane, tints it and lights its edge, all in one draw. One shader does for
- * all the glass: a display list keeps what it was given at the time.
- */
+/** Bends the picture at the rim of a pane, tints it and lights its edge, all in one draw. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private object GlassLens {
+private object PictureOptics {
 
-    private val shader = RuntimeShader(GlassLensShader)
-    private val paint = Paint().also { it.shader = shader }
-    private val radii = FloatArray(4)
+    private val program = GlassProgram(PaneGeometry + GlassFinish + PictureMain)
+    private val paint = Paint().also { it.shader = program.platformShader }
 
     fun draw(
         scope: DrawScope,
@@ -510,29 +493,27 @@ private object GlassLens {
         earlierShare: Float,
         origin: Offset,
         style: BakedGlassStyle,
+        tuning: GlassTuning,
     ) = with(scope) {
-        val refracts = style.refractionHeight > 0.dp && style.refractionAmount > 0.dp
-        measureCorners(style)
+        val look = GlassLook(
+            shape = style.shape,
+            tint = style.tint,
+            bendDepth = style.refractionHeight,
+            bend = style.refractionAmount,
+            light = if (style.highlight) 1f else 0f,
+        ).tuned(tuning)
         val opacity = style.backdropOpacity.coerceIn(0f, 1f)
-        shader.setInputShader("picture", picture.shader)
-        shader.setFloatUniform("pictureScale", picture.scaleX, picture.scaleY)
-        shader.setFloatUniform("pictureShift", picture.shiftX(origin), picture.shiftY(origin))
-        shader.setFloatUniform("pictureOpacity", opacity * share)
-        shader.setInputShader("earlier", earlier.shader)
-        shader.setFloatUniform("earlierScale", earlier.scaleX, earlier.scaleY)
-        shader.setFloatUniform("earlierShift", earlier.shiftX(origin), earlier.shiftY(origin))
-        shader.setFloatUniform("earlierOpacity", opacity * earlierShare)
-        shader.setFloatUniform("size", size.width, size.height)
-        shader.setFloatUniform("cornerRadii", radii)
-        shader.setFloatUniform(
-            "refractionHeight",
-            if (refracts) style.refractionHeight.toPx().coerceAtMost(size.minDimension / 2f) else 0f,
-        )
-        shader.setFloatUniform("refractionAmount", if (refracts) style.refractionAmount.toPx() else 0f)
-        shader.setColorUniform("tint", style.tint.toArgb())
-        shader.setFloatUniform("highlight", if (style.highlight) HighlightAlpha else 0f)
-        shader.setFloatUniform("highlightWidth", highlightWidth())
-        shader.setFloatUniform("highlightSoftness", 1.6f * glassBlurSigma(HighlightBlur.toPx()))
+        val corners = glassCorners(style.shape, size, layoutDirection, this)
+        program.set("size", size.width, size.height)
+        program.set("corners", corners[0], corners[1], corners[2], corners[3])
+        program.setFinish(look, size, this)
+        program.platformShader.setInputShader("picture", picture.shader)
+        program.set("pictureScale", picture.scaleX, picture.scaleY)
+        program.set("pictureShift", picture.shiftX(origin), picture.shiftY(origin))
+        program.platformShader.setInputShader("earlier", earlier.shader)
+        program.set("earlierScale", earlier.scaleX, earlier.scaleY)
+        program.set("earlierShift", earlier.shiftX(origin), earlier.shiftY(origin))
+        program.set("shares", opacity * share, opacity * earlierShare)
         drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
     }
 
@@ -541,89 +522,40 @@ private object GlassLens {
 
     private fun GlassPictures.Picture.shiftY(origin: Offset): Float =
         (origin.y - frame.bounds.top) * scaleY + margin
-
-    private fun DrawScope.measureCorners(style: BakedGlassStyle) {
-        when (val outline = style.shape.createOutline(size, layoutDirection, this)) {
-            is Outline.Rectangle -> radii.fill(0f)
-            is Outline.Rounded -> {
-                radii[0] = outline.roundRect.topLeftCornerRadius.x
-                radii[1] = outline.roundRect.topRightCornerRadius.x
-                radii[2] = outline.roundRect.bottomRightCornerRadius.x
-                radii[3] = outline.roundRect.bottomLeftCornerRadius.x
-            }
-            is Outline.Generic -> radii.fill(size.minDimension / 2f)
-        }
-        val largest = size.minDimension / 2f
-        for (index in radii.indices) radii[index] = radii[index].coerceAtMost(largest)
-    }
 }
 
-/**
- * Refraction and highlight as in Kyant's backdrop (Apache License 2.0, Copyright 2025 Kyant), brought together
- * with the tint. The highlight is light added to the glass, which for a premultiplied colour is a plain sum.
- */
-private const val GlassLensShader = """
+/** The glass of a pane over one picture, or over two of them that are turning into one another. */
+private const val PictureMain = """
 uniform shader picture;
-
 uniform float2 pictureScale;
 uniform float2 pictureShift;
-uniform float pictureOpacity;
 uniform shader earlier;
 uniform float2 earlierScale;
 uniform float2 earlierShift;
-uniform float earlierOpacity;
-uniform float2 size;
-uniform float4 cornerRadii;
-uniform float refractionHeight;
-uniform float refractionAmount;
-layout(color) uniform half4 tint;
-uniform float highlight;
-uniform float highlightWidth;
-uniform float highlightSoftness;
+uniform float2 shares;
 
-float cornerRadiusAt(float2 centred) {
-    if (centred.x >= 0.0) {
-        return centred.y <= 0.0 ? cornerRadii.y : cornerRadii.z;
+half4 pictureAt(float2 at) {
+    half4 color = picture.eval(at * pictureScale + pictureShift) * half(shares.x);
+    if (shares.y > 0.0) {
+        color += earlier.eval(at * earlierScale + earlierShift) * half(shares.y);
     }
-    return centred.y <= 0.0 ? cornerRadii.x : cornerRadii.w;
+    return color;
 }
 
-float distanceToEdge(float2 centred, float2 halfSize, float radius) {
-    float2 corner = abs(centred) - (halfSize - float2(radius));
-    float outside = length(max(corner, float2(0.0))) - radius;
-    float inside = min(max(corner.x, corner.y), 0.0);
-    return outside + inside;
-}
-
-float2 directionToEdge(float2 centred, float2 halfSize, float radius) {
-    float2 corner = abs(centred) - (halfSize - float2(radius));
-    float2 side = float2(centred.x >= 0.0 ? 1.0 : -1.0, centred.y >= 0.0 ? 1.0 : -1.0);
-    if (corner.x > 0.0 || corner.y > 0.0) {
-        return side * normalize(max(corner, float2(0.0)));
+half4 main(float2 at) {
+    float depth = depthAt(at);
+    // Most of a pane is flat, and lies far from everything that there is at its edge.
+    if (depth > max(bend.x, light.y + light.z)) {
+        return half4(tint) + pictureAt(at) * half(1.0 - tint.a);
     }
-    return corner.x >= corner.y ? float2(side.x, 0.0) : float2(0.0, side.y);
-}
-
-half4 main(float2 coord) {
-    float2 halfSize = size * 0.5;
-    float2 centred = coord - halfSize;
-    float radius = cornerRadiusAt(centred);
-    float depth = max(-distanceToEdge(centred, halfSize, radius), 0.0);
-    float2 direction = directionToEdge(centred, halfSize, min(radius * 1.5, min(halfSize.x, halfSize.y)));
-
-    float2 seen = coord;
-    if (depth < refractionHeight) {
-        float rim = 1.0 - depth / refractionHeight;
-        seen -= (1.0 - sqrt(max(1.0 - rim * rim, 0.0))) * refractionAmount * direction;
+    float2 edge = edgeAt(at);
+    float2 bent = bentBy(depth, edge);
+    half4 color = pictureAt(at + bent);
+    if (rainbow > 0.0 && depth < bend.x) {
+        color.r = pictureAt(at + bent * (1.0 - rainbow)).r;
+        color.b = pictureAt(at + bent * (1.0 + rainbow)).b;
     }
-    half4 color = picture.eval(seen * pictureScale + pictureShift) * half(pictureOpacity);
-    if (earlierOpacity > 0.0) {
-        color += earlier.eval(seen * earlierScale + earlierShift) * half(earlierOpacity);
-    }
-    color = half4(tint.rgb * tint.a, tint.a) + color * (1.0 - tint.a);
-
-    float edge = 1.0 - smoothstep(highlightWidth - highlightSoftness, highlightWidth + highlightSoftness, depth);
-    float light = highlight * edge * abs(dot(direction, float2(0.70710678, 0.70710678)));
-    return min(color + half4(half(light)), half4(1.0));
+    color = half4(tint) + color * half(1.0 - tint.a);
+    return lit(color, depth, edge);
 }
 """

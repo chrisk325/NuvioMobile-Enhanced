@@ -2209,10 +2209,6 @@
     <string name="server_error_save">Nem sikerült elmenteni a szerverkonfigurációt.</string>
     <string name="server_error_session_clear">Nem sikerült biztonságosan törölni a jelenlegi munkamenetet. A szerver nem változott.</string>
     <string name="server_error_restart">A szerver elmentve, de az alkalmazást nem sikerült automatikusan újraindítani. Indítsd újra manuálisan.</string>
-    <string name="settings_licenses_attributions_section_ui">UI KÖNYVTÁRAK</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Háttérelmosási effektekhez használva. Készítette: Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">Licencelve az Apache Licenc 2.0 verziója alapján.</string>
     <string name="action_support_nuvio">Nuvio támogatása</string>
     <string name="settings_appearance_app_language_restart_title">Újraindítás szükséges</string>
     <string name="settings_appearance_app_language_restart_message">Zárd be és nyisd meg újra az alkalmazást a nyelv elrendezésének frissítéséhez.</string>

@@ -6,11 +6,14 @@ import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.ScrollHapticsPage
 import com.nuvio.app.core.ui.ThemeColors
+import com.nuvio.app.core.ui.glass.GlassTuning
 import com.nuvio.app.core.ui.glass.LiquidGlassSettings
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
 import com.nuvio.app.core.ui.glass.LiquidGlassEffectDefaults
 import com.nuvio.app.core.ui.glass.LiquidGlassEffectSettings
+import com.nuvio.app.core.ui.glass.decodeGlassTuning
 import com.nuvio.app.core.ui.glass.decodeLiquidGlassEffectSettings
+import com.nuvio.app.core.ui.glass.encodeGlassTuning
 import com.nuvio.app.core.ui.glass.encodeLiquidGlassEffectSettings
 import com.nuvio.app.core.ui.glass.migrateLegacyNavBarGlassEffects
 import com.nuvio.app.core.ui.formatHexColor
@@ -145,6 +148,7 @@ object ThemeSettingsRepository {
         _navBarStyle.value = NavBarStyle.ADAPTIVE
         _navBarPosition.value = NavBarPosition.BOTTOM
         _navBarGlass.value = LiquidGlassStyle.Default
+        GlassTuning.current = GlassTuning.Default
         LiquidGlassSettings.userChoice = null
         _liquidGlassEffectsEnabled.value = LiquidGlassSettings.enabled
     }
@@ -195,6 +199,7 @@ object ThemeSettingsRepository {
         val storedNavBarGlass = ThemeSettingsStorage.loadNavBarGlass()
         _navBarGlass.value = LiquidGlassStyle.decode(storedNavBarGlass)
         migrateLegacyNavBarGlass(storedNavBarGlass)
+        GlassTuning.current = decodeGlassTuning(ThemeSettingsStorage.loadGlassTuning())
         LiquidGlassSettings.userChoice = ThemeSettingsStorage.loadLiquidGlassEffectsEnabled()
         _liquidGlassEffectsEnabled.value = LiquidGlassSettings.enabled
     }
@@ -429,6 +434,15 @@ object ThemeSettingsRepository {
     private fun applyLiquidGlassEffectsEnabled(enabled: Boolean) {
         LiquidGlassSettings.userChoice = enabled
         _liquidGlassEffectsEnabled.value = LiquidGlassSettings.enabled
+    }
+
+    /** All of the app's glass follows at once. */
+    fun setGlassTuning(tuning: GlassTuning) {
+        ensureLoaded()
+        val next = tuning.sanitized()
+        if (GlassTuning.current == next) return
+        GlassTuning.current = next
+        ThemeSettingsStorage.saveGlassTuning(encodeGlassTuning(next))
     }
 
     fun onGlassUiActiveChanged(active: Boolean) {

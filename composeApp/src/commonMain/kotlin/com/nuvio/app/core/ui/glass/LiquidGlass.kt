@@ -7,9 +7,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -20,9 +22,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
@@ -37,32 +39,28 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.drawPlainBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.opacity
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.isRenderEffectSupported
-import com.kyant.backdrop.isRuntimeShaderSupported
-import com.kyant.backdrop.shadow.Shadow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nuvio.app.core.ui.background.appGlassBackdrop
 import com.nuvio.app.isIos
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 object LiquidGlassSettings {
     var userChoice: Boolean? by mutableStateOf(null)
@@ -72,11 +70,11 @@ object LiquidGlassSettings {
         get() = userChoice ?: !glassUiActive
 }
 
-fun isLiquidGlassAvailable(): Boolean = isRenderEffectSupported()
+fun isLiquidGlassAvailable(): Boolean = glassCanBlur
 
 fun isLiquidGlassSupported(): Boolean = LiquidGlassSettings.enabled && isLiquidGlassAvailable()
 
-fun isLiquidRefractionSupported(): Boolean = isRuntimeShaderSupported()
+fun isLiquidRefractionSupported(): Boolean = glassCanBend
 
 interface LiquidGlassBackdropHost {
     val isReady: Boolean
@@ -84,55 +82,77 @@ interface LiquidGlassBackdropHost {
     fun release() {}
 }
 
-val LocalLiquidGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+/** What glass looks through to. */
+@Stable
+interface GlassBackdrop {
+    /** Whether it depends on where a pane is what that shows. One that says no is asked to draw but once. */
+    val followsGlass: Boolean
+
+    /** Where a pane at [target] lies on this. Unspecified as long as there is nothing to lie on. */
+    fun placeOf(target: LayoutCoordinates): Offset
+
+    /** Tells one view of this from another; null while there is none. Two that are equal need no drawing in between. */
+    fun keyFor(target: LayoutCoordinates?): Any? =
+        target?.takeIf { it.isAttached }?.let(::placeOf)?.takeIf { it.isSpecified }
+
+    /**
+     * Draws what lies behind a pane of [size] at [target], from its top left. The pane is shown [zoom] times as large
+     * as it is.
+     */
+    fun DrawScope.drawBehindGlass(target: LayoutCoordinates?, zoom: ScaleFactor, size: Size)
+}
+
+val LocalLiquidGlassBackdrop = staticCompositionLocalOf<GlassBackdrop?> { null }
 
 @Stable
 class NuvioBackdrop internal constructor(
     internal val graphicsLayer: GraphicsLayer,
-) : Backdrop, LiquidGlassBackdropHost {
+    /** Whether it keeps its size behind a pane that is shown larger than it is, and doesn't grow along with that. */
+    private val steady: Boolean = false,
+) : GlassBackdrop, LiquidGlassBackdropHost {
 
-    override val isCoordinatesDependent: Boolean = true
+    override val followsGlass: Boolean get() = true
 
     internal var sourceCoordinates: LayoutCoordinates? by mutableStateOf(null)
 
     /** The same picture, blurred for all glass at once. See [BakedPageGlass]. */
     internal var baked: BakedGlassBackdrop? by mutableStateOf(null)
 
+    /** How often the source was drawn, for glass that has to take in by itself what is new on it. */
+    internal var timesDrawn: Int by mutableIntStateOf(0)
+
+    /** A window that was stopped loses its layers, and doesn't always get all of them back by itself. */
+    internal var timesStopped: Int by mutableIntStateOf(0)
+
     /** Set for a picture that is so blurred already that the blur of glass over it makes no difference to it. */
     internal var soft: Boolean = false
-
-    private val surfaces = HashMap<Any, Modifier>()
-
-    /**
-     * The glass over this that [make] gives for [look]. Kyant's glass never equals another one, so that it would be
-     * blurred anew each time it is composed, were it not the same one again.
-     */
-    internal fun surface(look: Any, make: () -> Modifier): Modifier {
-        surfaces[look]?.let { return it }
-        // Colours that are animated leave a trail of these.
-        if (surfaces.size >= MaxSurfaces) surfaces.clear()
-        return make().also { surfaces[look] = it }
-    }
 
     override val isReady: Boolean
         get() = sourceCoordinates != null
 
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?,
-    ) {
-        val target = coordinates ?: return
-        val source = sourceCoordinates ?: return
-        if (!target.isAttached || !source.isAttached) return
-        val offset = offsetBetween(source, target)
-        translate(-offset.x, -offset.y) {
-            drawLayer(graphicsLayer)
+    override fun DrawScope.drawBehindGlass(target: LayoutCoordinates?, zoom: ScaleFactor, size: Size) {
+        val at = target?.let(::placeOf) ?: return
+        if (at.isUnspecified) return
+        val scaleX = if (steady) 1f / zoom.scaleX else 1f
+        val scaleY = if (steady) 1f / zoom.scaleY else 1f
+        scale(scaleX, scaleY, Offset.Zero) {
+            translate(-at.x, -at.y) { drawLayer(graphicsLayer) }
         }
     }
 
-    /** Where [target] lies on the source, unspecified while either of them is not on the screen. */
-    internal fun positionOf(target: LayoutCoordinates): Offset {
+    /**
+     * Glass in the same window is drawn from the very layer that the source is drawn to, and so follows it. That doesn't
+     * reach another window, such as that of a dialog, where the glass has to be drawn again.
+     */
+    override fun keyFor(target: LayoutCoordinates?): Any? {
+        val at = target?.takeIf { it.isAttached }?.let(::placeOf)?.takeIf { it.isSpecified } ?: return null
+        val apart = sourceCoordinates?.findRootCoordinates() !== target.findRootCoordinates()
+        return View(at, if (apart) timesDrawn else 0, timesStopped)
+    }
+
+    private data class View(val at: Offset, val timesDrawn: Int, val timesStopped: Int)
+
+    override fun placeOf(target: LayoutCoordinates): Offset {
         val source = sourceCoordinates ?: return Offset.Unspecified
         if (!target.isAttached || !source.isAttached) return Offset.Unspecified
         return offsetBetween(source, target)
@@ -155,12 +175,59 @@ class NuvioBackdrop internal constructor(
     }
 }
 
-private const val MaxSurfaces = 24
-
 @Composable
 fun rememberNuvioBackdrop(): NuvioBackdrop {
     val graphicsLayer = rememberGraphicsLayer()
     return remember(graphicsLayer) { NuvioBackdrop(graphicsLayer) }
+}
+
+/** A [NuvioBackdrop] for a part of a pane's own surroundings, which doesn't grow when the pane does. */
+@Composable
+internal fun rememberSteadyNuvioBackdrop(): NuvioBackdrop {
+    val graphicsLayer = rememberGraphicsLayer()
+    return remember(graphicsLayer) { NuvioBackdrop(graphicsLayer, steady = true) }
+}
+
+/** [under] and, over that, [over]. Where [overCovers] says that there are no holes in that, [under] may be left out. */
+@Composable
+internal fun rememberStackedBackdrop(
+    under: GlassBackdrop,
+    over: NuvioBackdrop,
+    overCovers: () -> Boolean,
+): GlassBackdrop = remember(under, over, overCovers) { StackedBackdrop(under, over, overCovers) }
+
+private class StackedBackdrop(
+    private val under: GlassBackdrop,
+    private val over: NuvioBackdrop,
+    private val overCovers: () -> Boolean,
+) : GlassBackdrop {
+    override val followsGlass: Boolean get() = true
+
+    override fun placeOf(target: LayoutCoordinates): Offset {
+        val at = under.placeOf(target)
+        return if (at.isSpecified) at else over.placeOf(target)
+    }
+
+    override fun keyFor(target: LayoutCoordinates?): Any? {
+        val below = under.keyFor(target)
+        val above = over.keyFor(target)
+        return if (below == null && above == null) null else Triple(below, above, overCovers())
+    }
+
+    override fun DrawScope.drawBehindGlass(target: LayoutCoordinates?, zoom: ScaleFactor, size: Size) {
+        // All of a page is a lot to go through for what isn't seen.
+        if (!hides(target, zoom, size)) with(under) { drawBehindGlass(target, zoom, size) }
+        with(over) { drawBehindGlass(target, zoom, size) }
+    }
+
+    private fun hides(target: LayoutCoordinates?, zoom: ScaleFactor, size: Size): Boolean {
+        if (target == null || !overCovers()) return false
+        val at = over.placeOf(target)
+        if (at.isUnspecified) return false
+        val whole = over.graphicsLayer.size
+        return at.x >= 0f && at.y >= 0f &&
+            at.x + size.width * zoom.scaleX <= whole.width && at.y + size.height * zoom.scaleY <= whole.height
+    }
 }
 
 /** A [NuvioBackdrop] for a picture that is blurred already, more than glass over it would blur it. */
@@ -216,7 +283,21 @@ private class NuvioBackdropSourceElement(
 private class NuvioBackdropSourceNode(
     var backdrop: NuvioBackdrop,
     var drawn: Boolean,
-) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
+) : DrawModifierNode, GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode, Modifier.Node() {
+
+    override fun onAttach() {
+        val lifecycle = currentValueOf(LocalLifecycleOwner).lifecycle
+        coroutineScope.launch {
+            lifecycle.currentStateFlow
+                .map { it <= Lifecycle.State.CREATED }
+                .distinctUntilChanged()
+                .filter { it }
+                .collect {
+                    backdrop.timesStopped++
+                    invalidateDraw()
+                }
+        }
+    }
 
     override fun ContentDrawScope.draw() {
         if (drawn && !DrawsSourceFromItsLayer) drawContent()
@@ -231,6 +312,7 @@ private class NuvioBackdropSourceNode(
                 drawContext.density = previousDensity
             }
         }
+        Snapshot.withoutReadObservation { backdrop.timesDrawn++ }
         // The layer has no effect of its own, so it looks like the content drawn a second time.
         if (drawn && DrawsSourceFromItsLayer) drawLayer(backdrop.graphicsLayer)
     }
@@ -322,39 +404,8 @@ data class LiquidGlassStyle(
     }
 }
 
-/**
- * What frosted glass does to the colours behind it. A [contrast] below 1 brings the dark ones up and
- * the bright ones down, so that the glass is light over anything and text on it is still readable.
- */
-@Immutable
-internal data class GlassFrost(
-    val brightness: Float,
-    val contrast: Float,
-    val saturation: Float,
-)
-
-/** Everything that [liquidGlassSurface] and [liquidGlassBlur] are told of their glass. */
-private data class GlassSurfaceLook(
-    val shape: Shape,
-    val tint: Color,
-    val blurRadius: Dp,
-    val refractionHeight: Dp,
-    val refractionAmount: Dp,
-    val withVibrancy: Boolean,
-    val withHighlight: Boolean,
-    val withShadow: Boolean,
-    val backdropOpacity: Float,
-    val frost: GlassFrost?,
-)
-
-private data class PlainBlurLook(val radius: Dp)
-
-internal val DefaultGlassHighlight: () -> Highlight? = { Highlight.Default }
-
-internal val DefaultGlassShadow: () -> Shadow? = { Shadow.Default }
-
 internal fun Modifier.liquidGlassSurface(
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     shape: Shape,
     tint: Color,
     fallback: Color,
@@ -368,78 +419,40 @@ internal fun Modifier.liquidGlassSurface(
     backdropOpacity: Float = 1f,
     effects: Boolean = isLiquidGlassSupported(),
     /** Frosts the glass; in place of its vibrancy. */
-    frost: GlassFrost? = null,
+    frost: GlassColors? = null,
 ): Modifier =
     if (backdrop == null || !effects) {
         val staticGlass = clip(shape).composed { appGlassBackdrop(shape) }
         if (fallbackBrush != null) staticGlass.background(fallbackBrush) else staticGlass.background(fallback)
     } else {
-        val look = GlassSurfaceLook(
-            shape = shape,
-            tint = tint,
-            blurRadius = if ((backdrop as? NuvioBackdrop)?.soft == true) 0.dp else blurRadius,
-            refractionHeight = refractionHeight,
-            refractionAmount = refractionAmount,
-            withVibrancy = withVibrancy,
-            withHighlight = withHighlight,
-            withShadow = withShadow,
-            backdropOpacity = backdropOpacity,
-            frost = frost,
+        val bends = shape is CornerBasedShape && refractionHeight > 0.dp && refractionAmount > 0.dp
+        glassPane(
+            backdrop,
+            GlassLook(
+                shape = shape,
+                blurRadius = if ((backdrop as? NuvioBackdrop)?.soft == true) 0.dp else blurRadius,
+                colors = frost ?: if (withVibrancy) GlassColors.Vibrant else GlassColors.Plain,
+                opacity = backdropOpacity.coerceIn(0f, 1f),
+                tint = tint,
+                bendDepth = if (bends) refractionHeight else 0.dp,
+                bend = if (bends) refractionAmount else 0.dp,
+                light = if (withHighlight) 1f else 0f,
+                shadow = if (withShadow) 1f else 0f,
+            ),
         )
-        this then if (backdrop is NuvioBackdrop) {
-            backdrop.surface(look) { look.over(backdrop) }
-        } else {
-            look.over(backdrop)
-        }
     }
 
-private fun GlassSurfaceLook.over(backdrop: Backdrop): Modifier = Modifier.drawBackdrop(
-    backdrop = backdrop,
-    shape = { shape },
-    effects = {
-        if (frost != null) {
-            colorControls(frost.brightness, frost.contrast, frost.saturation)
-        } else if (withVibrancy) {
-            vibrancy()
-        }
-        if (blurRadius > 0.dp) blur(blurRadius.toPx())
-        if (this@over.shape is CornerBasedShape && refractionHeight > 0.dp && refractionAmount > 0.dp) {
-            lens(
-                refractionHeight = refractionHeight.toPx().coerceAtMost(size.minDimension / 2f),
-                refractionAmount = refractionAmount.toPx(),
-            )
-        }
-        if (backdropOpacity < 1f) opacity(backdropOpacity.coerceIn(0f, 1f))
-    },
-    highlight = if (withHighlight) DefaultGlassHighlight else null,
-    shadow = if (withShadow) DefaultGlassShadow else null,
-    onDrawSurface = if (tint.alpha > 0f) {
-        { drawRect(tint) }
-    } else {
-        null
-    },
-)
-
 internal fun Modifier.liquidGlassBlur(
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     radius: Dp,
     alphaProvider: () -> Float = { 1f },
 ): Modifier =
     if (backdrop == null || !isLiquidGlassAvailable()) {
         this
     } else {
-        graphicsLayer { alpha = alphaProvider() } then if (backdrop is NuvioBackdrop) {
-            backdrop.surface(PlainBlurLook(radius)) { plainBlur(backdrop, radius) }
-        } else {
-            plainBlur(backdrop, radius)
-        }
+        graphicsLayer { alpha = alphaProvider() }
+            .glassPane(backdrop, GlassLook(shape = RectangleShape, blurRadius = radius))
     }
-
-private fun plainBlur(backdrop: Backdrop, radius: Dp): Modifier = Modifier.drawPlainBackdrop(
-    backdrop = backdrop,
-    shape = { RectangleShape },
-    effects = { blur(radius.toPx()) },
-)
 
 @Composable
 internal fun isAmbientLiquidGlassActive(): Boolean {
@@ -464,7 +477,7 @@ internal fun Modifier.ambientLiquidGlass(
     staticFromBackdrop: Boolean = false,
     effects: Boolean = isLiquidGlassSupported(),
     /** Frosts the glass; in place of its vibrancy. */
-    frost: GlassFrost? = null,
+    frost: GlassColors? = null,
 ): Modifier {
     val backdrop = LocalLiquidGlassBackdrop.current
     val host = backdrop as? LiquidGlassBackdropHost
@@ -494,30 +507,22 @@ internal fun Modifier.ambientLiquidGlass(
             ),
         )
     }
-    val source = if (ready) backdrop else null
-    // See NuvioBackdrop.surface. This holds for any other backdrop too.
-    val glass = remember(
-        source, shape, tint, fallback, blurRadius, refractionHeight, refractionAmount, withVibrancy,
-        withHighlight, withShadow, fallbackBrush, backdropOpacity, effects, frost,
-    ) {
-        Modifier.liquidGlassSurface(
-            backdrop = source,
-            shape = shape,
-            tint = tint,
-            fallback = fallback,
-            blurRadius = blurRadius,
-            refractionHeight = refractionHeight,
-            refractionAmount = refractionAmount,
-            withVibrancy = withVibrancy,
-            withHighlight = withHighlight,
-            withShadow = withShadow,
-            fallbackBrush = fallbackBrush,
-            backdropOpacity = backdropOpacity,
-            effects = effects,
-            frost = frost,
-        )
-    }
-    return this then glass
+    return liquidGlassSurface(
+        backdrop = if (ready) backdrop else null,
+        shape = shape,
+        tint = tint,
+        fallback = fallback,
+        blurRadius = blurRadius,
+        refractionHeight = refractionHeight,
+        refractionAmount = refractionAmount,
+        withVibrancy = withVibrancy,
+        withHighlight = withHighlight,
+        withShadow = withShadow,
+        fallbackBrush = fallbackBrush,
+        backdropOpacity = backdropOpacity,
+        effects = effects,
+        frost = frost,
+    )
 }
 
 /** The part of [backdrop] behind this node as it is, drawn without any effect. */
@@ -615,12 +620,12 @@ private class StaticBackdropGlassNode(
                 drawBevelled(shape, target)
             }
         }
-        if (tint.alpha > 0f) drawRect(tint)
+        if (tint.alpha > 0f) drawRect(GlassTuning.current.tinted(tint))
         drawContent()
     }
 
     private fun DrawScope.drawSlice(target: LayoutCoordinates) {
-        with(backdrop) { drawBackdrop(requireDensity(), target, null) }
+        with(backdrop) { drawBehindGlass(target, ScaleFactor(1f, 1f), size) }
     }
 
     /** Each step is drawn over the one around it. */

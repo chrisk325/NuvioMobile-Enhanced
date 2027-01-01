@@ -21,7 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
@@ -31,6 +30,7 @@ import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
 import com.nuvio.app.core.ui.PosterZoomOverlayExitAnimation
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.nuvioTypeScale
@@ -126,7 +126,7 @@ internal fun DownloadActionOverlay(
     item: DownloadItem,
     watchStatus: DownloadWatchStatus,
     anchor: PosterZoomAnchor,
-    backdrop: Backdrop,
+    backdrop: GlassBackdrop,
     onDismissed: () -> Unit,
     onPlay: () -> Unit,
     onToggleTransfer: () -> Unit,

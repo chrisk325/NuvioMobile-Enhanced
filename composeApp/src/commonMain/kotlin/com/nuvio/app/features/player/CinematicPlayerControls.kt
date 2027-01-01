@@ -671,7 +671,7 @@ internal fun cinematicMenuButtonFromEnd(menu: CinematicMenu, hasAudio: Boolean):
 }
 
 /**
- * A round Kyant liquid glass button: lit while its menu is open, brighter while pressed. As the TV
+ * A round liquid glass button: lit while its menu is open, brighter while pressed. As the TV
  * buttons are while focused. [showLabel] always spells out its name; with [expandOnTap] the button
  * stays a round icon and only grows into a pill with its name once tapped (and while its menu is
  * open), as the TV buttons show their name on focus.
@@ -738,7 +738,7 @@ internal fun CinematicRoundButton(
 }
 
 /**
- * Kyant liquid glass for the Cinematic buttons, the same lens, highlight and vibrancy as the other
+ * Liquid glass for the Cinematic buttons, the same lens, highlight and vibrancy as the other
  * player layouts. Lit while its menu is open, brighter while pressed. With "Glass Backgrounds on
  * Controls" off the buttons keep a quiet solid fill so their icons stay readable.
  */

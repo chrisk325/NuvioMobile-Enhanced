@@ -575,10 +575,6 @@
     <string name="settings_licenses_attributions_section_app">ترخيص التطبيق</string>
     <string name="settings_licenses_attributions_section_data">البيانات والخدمات</string>
     <string name="settings_licenses_attributions_section_playback">ترخيص التشغيل</string>
-    <string name="settings_licenses_attributions_section_ui">مكتبات الواجهة</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">يُستخدم لتأثيرات تمويه الخلفية. من إنشاء Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">مرخص بموجب رخصة Apache، الإصدار 2.0.</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
     <string name="settings_licenses_attributions_nuvio_body">يتوفر الكود المصدري وشروط الترخيص في مستودع المشروع.</string>
     <string name="settings_licenses_attributions_nuvio_license">مرخّص بموجب رخصة GNU العامة الإصدار 3.0.</string>

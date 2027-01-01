@@ -2122,10 +2122,6 @@
     <string name="compose_settings_page_tracking">Śledzenie</string>
     <string name="compose_settings_root_privacy_policy_description">Dowiedz się, jak Nuvio obsługuje Twoje dane</string>
     <string name="compose_settings_root_tracking_description">Połącz serwisy śledzenia i wybierz, który zasila Bibliotekę i Kontynuuj oglądanie.</string>
-    <string name="settings_licenses_attributions_section_ui">BIBLIOTEKI UI</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Używane do efektów rozmycia tła. Stworzone przez Chrisa Banesa.</string>
-    <string name="settings_licenses_attributions_haze_license">Na licencji Apache License, wersja 2.0.</string>
     <string name="settings_licenses_attributions_simkl_title">Simkl</string>
     <string name="settings_licenses_attributions_simkl_body">Nuvio łączy się z Simkl w celu uwierzytelniania konta, list do obejrzenia, historii, postępu odtwarzania i scrobblingu. Dane o filmach, serialach i anime dostarczane są przez Simkl. Nuvio nie jest powiązane z Simkl ani przez Simkl wspierane.</string>
     <string name="compose_tracking_list_picker_loading">Ładowanie list…</string>

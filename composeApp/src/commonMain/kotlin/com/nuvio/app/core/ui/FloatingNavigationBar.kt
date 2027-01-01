@@ -1,9 +1,5 @@
 package com.nuvio.app.core.ui
 
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -51,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -62,19 +59,21 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.min
-import com.nuvio.app.core.ui.glass.CapturedLiquidGlassBar
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.core.ui.glass.LiquidBarShape
 import com.nuvio.app.core.ui.glass.LiquidGlassStyle
 import com.nuvio.app.core.ui.glass.SolidGlassBar
+import com.nuvio.app.core.ui.glass.hiddenBackdropSource
 import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.glass.isLiquidRefractionSupported
 import com.nuvio.app.core.ui.glass.LiquidGlassEffectDefaults
 import com.nuvio.app.core.ui.glass.LiquidGlassEffectSettings
 import com.nuvio.app.core.ui.glass.effectiveLiquidGlassCornerRadiusPercent
 import com.nuvio.app.core.ui.glass.LiquidGlassIconRefractionSurface
-import com.nuvio.app.core.ui.glass.KeyedLiquidGlassRadius
 import com.nuvio.app.core.ui.glass.LiquidGlassFrostedBar
 import com.nuvio.app.core.ui.glass.LiquidGlassSelectionSurface
+import com.nuvio.app.core.ui.glass.rememberStackedBackdrop
+import com.nuvio.app.core.ui.glass.rememberSteadyNuvioBackdrop
 import com.nuvio.app.core.ui.glass.shouldCaptureFloatingBar
 import com.nuvio.app.core.ui.glass.shouldCaptureTabIcons
 import com.nuvio.app.core.ui.jelly.JellyDetachedGap
@@ -132,7 +131,7 @@ internal fun FloatingNavigationBar(
     items: List<FloatingNavigationItem>,
     modifier: Modifier = Modifier,
     scrollState: NuvioNavBarScrollState? = null,
-    backdrop: Backdrop? = null,
+    backdrop: GlassBackdrop? = null,
     glassStyle: LiquidGlassStyle = LiquidGlassStyle.Default,
     contentPadding: PaddingValues = floatingNavigationBarPadding(),
     compactSize: Boolean = false,
@@ -227,12 +226,12 @@ internal fun FloatingNavigationBar(
         LiquidGlassEffectDefaults.selectionLensLimits,
     )
     val liquidGlassBarBackdrop = if (glassMode.selectionLens && selectionLensEffects.shouldCaptureFloatingBar()) {
-        rememberLayerBackdrop()
+        rememberSteadyNuvioBackdrop()
     } else {
         null
     }
     val liquidGlassIconsBackdrop = if (glassMode.selectionLens && selectionLensEffects.shouldCaptureTabIcons()) {
-        rememberLayerBackdrop()
+        rememberSteadyNuvioBackdrop()
     } else {
         null
     }
@@ -278,7 +277,12 @@ internal fun FloatingNavigationBar(
     val liquidGlassSelectionBackdrop = if (glassMode.selectionLens) {
         val screenBackdrop = backdrop!!
         if (liquidGlassBarBackdrop != null) {
-            rememberCombinedBackdrop(screenBackdrop, liquidGlassBarBackdrop)
+            rememberStackedBackdrop(
+                under = screenBackdrop,
+                over = liquidGlassBarBackdrop,
+                // Between the drops of a bar with a detached item there is nothing but the screen.
+                overCovers = remember(liquidBarShape) { { liquidBarShape.value == null } },
+            )
         } else {
             screenBackdrop
         }
@@ -344,8 +348,7 @@ internal fun FloatingNavigationBar(
             motion.track(trackWidth().toPx(), trackHeight().toPx(), this.density)
         }
         val moveToSelection: GraphicsLayerScope.() -> Unit = {
-            // Apply the moving lens transform inside drawBackdrop so Kyant's backdrop sampler can
-            // invert it for source mapping. The parent layer already applies panelOffset.
+            // The parent layer already applies panelOffset.
             val frame = motion.frame
             val track = selectionTrack()
             translationX = liquidGlassSelectionTranslationX(
@@ -361,6 +364,15 @@ internal fun FloatingNavigationBar(
             scaleX = (frame.pillScaleX * visibility).coerceAtLeast(0.01f)
             scaleY = (frame.pillScaleY * visibility).coerceAtLeast(0.01f)
             alpha = if (visibility > 0.01f) 1f else 0f
+        }
+        // What the bar's own glass and icons are scaled back by within the lens, to stay the size they are.
+        val selectionZoom: () -> ScaleFactor = {
+            val frame = motion.frame
+            val visibility = density.selectionTrack().visibility(frame.position)
+            ScaleFactor(
+                (frame.pillScaleX * visibility).coerceAtLeast(0.01f),
+                (frame.pillScaleY * visibility).coerceAtLeast(0.01f),
+            )
         }
         val selectionBounds = Modifier
             .deferredWidth { with(density) { selectionTrack().slotWidth(motion.frame.position).toDp() } }
@@ -402,69 +414,37 @@ internal fun FloatingNavigationBar(
                             .graphicsLayer { translationX = motion.frame.panelOffset * density.density },
                     ) {
                         Box(Modifier.matchParentSize()) {
-                            KeyedLiquidGlassRadius(
-                                cornerRadiusPercent = floatingBarCornerRadiusPercent.toFloat(),
-                            ) {
-                                // In a layer of its own, as everything around it is drawn anew on each frame of the
-                                // selection's motion, which would have the shadow and highlight blurred again.
-                                Box(Modifier.matchParentSize().then(if (isIos) Modifier else Modifier.graphicsLayer())) {
-                                    if (glassMode.bar && liquidGlassBarBackdrop != null && !isIos) {
-                                        CapturedLiquidGlassBar(
-                                            backdrop = backdrop!!,
-                                            capture = liquidGlassBarBackdrop,
-                                            glowStrength = glowStrength,
-                                            settings = floatingBarEffects,
-                                            style = glassStyle,
-                                            liquidShape = { liquidBarShape.value },
-                                        )
-                                    } else if (glassMode.bar) {
-                                        LiquidGlassFrostedBar(
-                                            backdrop = backdrop!!,
-                                            modifier = Modifier.matchParentSize(),
-                                            glowStrength = glowStrength,
-                                            settings = floatingBarEffects,
-                                            style = glassStyle,
-                                            liquidShape = { liquidBarShape.value },
-                                        )
-                                        if (liquidGlassBarBackdrop != null) {
-                                            // Capture the frosted glass surface without its own lens effect.
-                                            // The selected lens then refracts this source once, rather than
-                                            // sampling an already-refracted copy of the visible bar.
-                                            Box(
-                                                Modifier.matchParentSize()
-                                                    .graphicsLayer { alpha = 0f }
-                                                    .layerBackdrop(liquidGlassBarBackdrop),
-                                            ) {
-                                                LiquidGlassFrostedBar(
-                                                    backdrop = backdrop!!,
-                                                    modifier = Modifier.matchParentSize(),
-                                                    glowStrength = glowStrength,
-                                                    settings = floatingBarEffects,
-                                                    style = glassStyle.copy(shadow = false),
-                                                    includeRefraction = false,
-                                                    liquidShape = { liquidBarShape.value },
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        SolidGlassBar(
-                                            modifier = Modifier.matchParentSize(),
-                                            edgeHighlight = glassStyle.edgeHighlight,
-                                            liquidShape = { liquidBarShape.value },
-                                        )
-                                    }
+                            // In a layer of its own, as everything around it is drawn anew on each frame of the
+                            // selection's motion, which would have the shadow and highlight blurred again.
+                            Box(Modifier.matchParentSize().then(if (isIos) Modifier else Modifier.graphicsLayer())) {
+                                if (glassMode.bar) {
+                                    LiquidGlassFrostedBar(
+                                        backdrop = backdrop!!,
+                                        modifier = Modifier.matchParentSize(),
+                                        glowStrength = glowStrength,
+                                        settings = floatingBarEffects,
+                                        style = glassStyle,
+                                        liquidShape = { liquidBarShape.value },
+                                        capture = liquidGlassBarBackdrop,
+                                    )
+                                } else {
+                                    SolidGlassBar(
+                                        modifier = Modifier.matchParentSize(),
+                                        edgeHighlight = glassStyle.edgeHighlight,
+                                        liquidShape = { liquidBarShape.value },
+                                    )
                                 }
-                                Box(
-                                    Modifier.matchParentSize().drawBehind {
-                                        if (motion.frame.glowOpacity <= 0f) return@drawBehind
-                                        val outline = (liquidBarShape.value ?: floatingBarShape)
-                                            .createOutline(size, layoutDirection, this)
-                                        clipPath(Path().apply { addOutline(outline) }) {
-                                            drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
-                                        }
-                                    },
-                                )
                             }
+                            Box(
+                                Modifier.matchParentSize().drawBehind {
+                                    if (motion.frame.glowOpacity <= 0f) return@drawBehind
+                                    val outline = (liquidBarShape.value ?: floatingBarShape)
+                                        .createOutline(size, layoutDirection, this)
+                                    clipPath(Path().apply { addOutline(outline) }) {
+                                        drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
+                                    }
+                                },
+                            )
                             Box(
                                 Modifier.matchParentSize().drawWithContent {
                                     if (motion.selectionVisible) {
@@ -488,8 +468,7 @@ internal fun FloatingNavigationBar(
                                     Modifier
                                         .matchParentSize()
                                         .clearAndSetSemantics {}
-                                        .graphicsLayer { alpha = 0f }
-                                        .layerBackdrop(liquidGlassIconsBackdrop),
+                                        .hiddenBackdropSource(liquidGlassIconsBackdrop),
                                 ) {
                                     Box(Modifier.matchParentSize()) {
                                         // Match the visible row: inactive tabs must not remain
@@ -550,19 +529,16 @@ internal fun FloatingNavigationBar(
                         }
                         if (motion.selectionVisible) {
                             if (liquidGlassSelectionBackdrop != null) {
-                                KeyedLiquidGlassRadius(
-                                    cornerRadiusPercent = selectionLensCornerRadiusPercent.toFloat(),
-                                ) {
-                                    Box(selectionBounds) {
-                                        LiquidGlassSelectionSurface(
-                                            backdrop = liquidGlassSelectionBackdrop,
-                                            pressProgress = { ((motion.frame.contentScale - 1f) / 0.2f).coerceIn(0f, 1f) },
-                                            shape = { selectionLensShape },
-                                            modifier = Modifier.matchParentSize(),
-                                            settings = selectionLensEffects,
-                                            layerBlock = moveToSelection,
-                                        )
-                                    }
+                                Box(selectionBounds) {
+                                    LiquidGlassSelectionSurface(
+                                        backdrop = liquidGlassSelectionBackdrop,
+                                        pressProgress = { ((motion.frame.contentScale - 1f) / 0.2f).coerceIn(0f, 1f) },
+                                        shape = { selectionLensShape },
+                                        modifier = Modifier.matchParentSize(),
+                                        settings = selectionLensEffects,
+                                        layerBlock = moveToSelection,
+                                        zoom = selectionZoom,
+                                    )
                                 }
                                 Box(
                                     Modifier
@@ -594,6 +570,7 @@ internal fun FloatingNavigationBar(
                                         modifier = Modifier.matchParentSize(),
                                         settings = selectionLensEffects,
                                         layerBlock = moveToSelection,
+                                        zoom = selectionZoom,
                                     )
                                 }
                             }
@@ -671,7 +648,7 @@ internal fun FloatingNavigationBar(
 /** A piece of the bar's glass on its own, for controls that float next to it. */
 @Composable
 internal fun FloatingNavigationGlass(
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     glassStyle: LiquidGlassStyle,
     effects: LiquidGlassEffectSettings,
     modifier: Modifier,

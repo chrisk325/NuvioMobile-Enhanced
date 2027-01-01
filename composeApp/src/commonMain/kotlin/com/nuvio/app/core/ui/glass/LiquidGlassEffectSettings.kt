@@ -52,7 +52,7 @@ internal data class LiquidGlassEffectLimits(
 
 /**
  * These optional sources exist to add refraction targets to the selection lens, not to extend its
- * blur. If either refraction dimension is zero, Kyant's lens effect is a no-op and the sources
+ * blur. If either refraction dimension is zero, the lens does nothing and the sources
  * should not replace normal foreground content.
  */
 internal fun LiquidGlassEffectSettings.hasActiveRefraction(): Boolean =

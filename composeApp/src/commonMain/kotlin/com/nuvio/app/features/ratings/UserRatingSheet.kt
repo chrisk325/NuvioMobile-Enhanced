@@ -146,7 +146,7 @@ fun UserRatingPlayerOverlay(
     title: String,
     subtitle: String?,
     onDismiss: () -> Unit,
-    /** Kyant glass over the video instead of a solid card (the Cinematic player). */
+    /** Liquid glass over the video instead of a solid card (the Cinematic player). */
     glass: Boolean = false,
 ) {
     val cardShape = RoundedCornerShape(24.dp)

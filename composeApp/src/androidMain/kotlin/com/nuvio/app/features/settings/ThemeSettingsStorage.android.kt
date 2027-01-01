@@ -33,6 +33,7 @@ actual object ThemeSettingsStorage {
     private const val localNavBarPositionKey = "enhanced_local_nav_bar_position"
     private const val localNavBarGlassKey = "enhanced_local_nav_bar_glass"
     private const val localLiquidGlassEffectsKey = "enhanced_local_liquid_glass_effects"
+    private const val localGlassTuningKey = "enhanced_local_glass_tuning"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private const val navBarDefaultIconColorEnabledKey = "enhanced_local_nav_bar_default_icon_color_enabled"
     private const val navBarDefaultIconColorKey = "enhanced_local_nav_bar_default_icon_color"
@@ -251,6 +252,12 @@ actual object ThemeSettingsStorage {
 
     actual fun saveNavBarPosition(positionKey: String) {
         saveRawString(localNavBarPositionKey, positionKey)
+    }
+
+    actual fun loadGlassTuning(): String? = loadRawString(localGlassTuningKey)
+
+    actual fun saveGlassTuning(tuning: String) {
+        saveRawString(localGlassTuningKey, tuning)
     }
 
     actual fun loadNavBarGlass(): String? =

@@ -62,14 +62,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.PlatformBackHandler
-import com.nuvio.app.core.ui.glass.GlassFrost
+import com.nuvio.app.core.ui.glass.GlassBackdrop
+import com.nuvio.app.core.ui.glass.GlassColors
 import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
@@ -111,7 +111,7 @@ fun EpisodeDescriptionOverlay(
     seasonLabel: String,
     fallbackImageUrl: String?,
     blurArtwork: Boolean,
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
@@ -318,7 +318,7 @@ fun EpisodeDescriptionOverlay(
                         blurRadius = 44.dp,
                         refractionHeight = 20.dp,
                         refractionAmount = 48.dp,
-                        frost = GlassFrost(brightness = -0.06f, contrast = 0.55f, saturation = 1.9f),
+                        frost = GlassColors(brightness = -0.06f, contrast = 0.55f, saturation = 1.9f),
                     )
                     .border(
                         width = NuvioTokens.Space.hairline,

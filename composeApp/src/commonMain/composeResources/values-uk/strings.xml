@@ -578,10 +578,6 @@
     <string name="settings_licenses_attributions_section_app">ЛІЦЕНЗІЯ ДОДАТКА</string>
     <string name="settings_licenses_attributions_section_data">ДАНІ ТА СЕРВІСИ</string>
     <string name="settings_licenses_attributions_section_playback">ЛІЦЕНЗІЯ ВІДТВОРЕННЯ</string>
-    <string name="settings_licenses_attributions_section_ui">БІБЛІОТЕКИ ІНТЕРФЕЙСУ</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">Використовується для ефектів розмиття фону. Автор: Кріс Бейнс (Chris Banes).</string>
-    <string name="settings_licenses_attributions_haze_license">Ліцензовано за Apache License, версія 2.0.</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
     <string name="settings_licenses_attributions_nuvio_body">Вихідний код і умови ліцензії доступні в репозиторії проєкту.</string>
     <string name="settings_licenses_attributions_nuvio_license">Ліцензовано за GNU General Public License v3.0.</string>

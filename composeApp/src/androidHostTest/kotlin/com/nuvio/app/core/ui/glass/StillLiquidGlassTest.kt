@@ -49,8 +49,8 @@ class StillLiquidGlassTest {
         }
         compose.waitForIdle()
         assertEquals(0f, still.position.y)
-        // Kyant's glass would be drawn again for every move otherwise.
-        assertFalse(still.isCoordinatesDependent)
+        // The glass would be drawn again for every move otherwise.
+        assertFalse(still.followsGlass)
 
         compose.mainClock.autoAdvance = false
         repeat(30) {

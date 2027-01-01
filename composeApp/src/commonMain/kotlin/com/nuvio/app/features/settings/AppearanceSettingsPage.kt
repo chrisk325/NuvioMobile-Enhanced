@@ -1,6 +1,8 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -131,6 +133,10 @@ internal fun LazyListScope.appearanceSettingsContent(
                     onClick = { showLanguageSheet = true },
                 )
             }
+        }
+        if (isLiquidGlassAvailable() && liquidGlassEffectsEnabled) {
+            Spacer(modifier = Modifier.height(if (isTablet) 28.dp else 22.dp))
+            GlassTuningSettings(isTablet = isTablet)
         }
 
         if (showLanguageSheet) {

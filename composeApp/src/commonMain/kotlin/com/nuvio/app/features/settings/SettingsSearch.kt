@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
 import com.nuvio.app.core.ui.glassPanel
 import com.nuvio.app.core.ui.isOnLightGlassPage
 import com.nuvio.app.core.ui.nuvio
@@ -64,6 +65,8 @@ import nuvio.composeapp.generated.resources.settings_advanced_optimize_descripti
 import nuvio.composeapp.generated.resources.settings_advanced_section_performance
 import nuvio.composeapp.generated.resources.settings_card_scroll
 import nuvio.composeapp.generated.resources.settings_card_scroll_description
+import nuvio.composeapp.generated.resources.settings_glass_blur_description
+import nuvio.composeapp.generated.resources.settings_glass_title
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics
 import nuvio.composeapp.generated.resources.settings_layout_scroll_haptics_description
 import nuvio.composeapp.generated.resources.settings_layout_section_feel
@@ -516,6 +519,16 @@ internal fun settingsSearchEntries(
             title = stringResource(Res.string.settings_appearance_nav_bar_style),
             pageLabel = layoutPage,
             section = stringResource(Res.string.settings_appearance_nav_bar_style),
+        )
+    }
+    if (isLiquidGlassSupported()) {
+        addRow(
+            page = SettingsPage.Appearance,
+            key = "glass-and-blur",
+            title = stringResource(Res.string.settings_glass_title),
+            description = stringResource(Res.string.settings_glass_blur_description),
+            pageLabel = appearancePage,
+            section = stringResource(Res.string.settings_glass_title),
         )
     }
     addRow(

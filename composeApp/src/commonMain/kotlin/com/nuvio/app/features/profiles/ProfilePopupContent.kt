@@ -56,8 +56,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.core.ui.nuvio
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.glass.liquidGlassSurface
 import com.nuvio.app.core.ui.verticalGlideScroll
 import nuvio.composeapp.generated.resources.*
@@ -70,7 +70,7 @@ internal fun ProfilePopupContent(
     activeProfileIndex: Int?,
     hoveredProfileIndex: Int?,
     pinProfile: NuvioProfile?,
-    backdrop: Backdrop?,
+    backdrop: GlassBackdrop?,
     opensBelow: Boolean,
     availableHeight: Dp?,
     modifier: Modifier = Modifier,

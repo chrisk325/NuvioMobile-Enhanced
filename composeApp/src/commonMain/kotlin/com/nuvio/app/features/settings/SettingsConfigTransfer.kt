@@ -996,6 +996,7 @@ internal object SettingsConfigTransfer {
         ThemeSettingsStorage.loadNavBarLiquidGlassSelectionEffects()?.let { put("nav_bar_liquid_glass_selection_effects", encodeSyncString(it)) }
         ThemeSettingsStorage.loadNavBarGlass()?.let { put("nav_bar_glass", encodeSyncString(it)) }
         ThemeSettingsStorage.loadLiquidGlassEffectsEnabled()?.let { put("liquid_glass_effects_enabled", encodeSyncBoolean(it)) }
+        ThemeSettingsStorage.loadGlassTuning()?.let { put("glass_tuning", encodeSyncString(it)) }
     }
 
     private fun importThemeSettings(payload: JsonObject) {
@@ -1019,6 +1020,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncString("nav_bar_liquid_glass_selection_effects")?.let { ThemeSettingsStorage.saveNavBarLiquidGlassSelectionEffects(it) }
         payload.decodeSyncString("nav_bar_glass")?.let { ThemeSettingsStorage.saveNavBarGlass(it) }
         payload.decodeSyncBoolean("liquid_glass_effects_enabled")?.let { ThemeSettingsStorage.saveLiquidGlassEffectsEnabled(it) }
+        payload.decodeSyncString("glass_tuning")?.let { ThemeSettingsStorage.saveGlassTuning(it) }
     }
 
     private fun exportStreamBadgeSettings(): JsonObject = buildJsonObject {

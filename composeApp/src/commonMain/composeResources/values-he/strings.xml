@@ -578,10 +578,6 @@
     <string name="settings_licenses_attributions_section_app">רישיון האפליקציה</string>
     <string name="settings_licenses_attributions_section_data">מידע ושירותים</string>
     <string name="settings_licenses_attributions_section_playback">רישיון ההפעלה</string>
-    <string name="settings_licenses_attributions_section_ui">ספריות ממשק</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">משמש לאפקטי טשטוש ברקע. נוצר על ידי Chris Banes.</string>
-    <string name="settings_licenses_attributions_haze_license">ברישיון Apache License, גרסה 2.0.</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
     <string name="settings_licenses_attributions_nuvio_body">קוד המקור ותנאי הרישיון זמינים במאגר הפרויקט.</string>
     <string name="settings_licenses_attributions_nuvio_license">ברישיון GNU General Public License v3.0.</string>

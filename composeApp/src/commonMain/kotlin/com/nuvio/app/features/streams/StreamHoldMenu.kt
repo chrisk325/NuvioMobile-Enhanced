@@ -8,10 +8,10 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_copy_link
 import nuvio.composeapp.generated.resources.streams_download_file
@@ -38,7 +38,7 @@ internal val LocalOpenSourceMenu = staticCompositionLocalOf<((PinTarget) -> Unit
 internal fun StreamHoldMenuOverlay(
     menu: StreamHoldMenu,
     externalPlayerEnabled: Boolean,
-    backdrop: Backdrop,
+    backdrop: GlassBackdrop,
     onDismissed: () -> Unit,
     onCopyLink: (StreamItem) -> Unit,
     onDownload: (StreamItem) -> Unit,

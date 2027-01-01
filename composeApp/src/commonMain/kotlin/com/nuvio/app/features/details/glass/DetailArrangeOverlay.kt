@@ -63,11 +63,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioReorderableItem
 import com.nuvio.app.core.ui.NuvioReorderableLazyColumn
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.glass.GlassBackdrop
 import com.nuvio.app.core.ui.glass.liquidGlassBlur
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -87,7 +87,7 @@ private val ArrangeRowShape = RoundedCornerShape(24.dp)
 @Composable
 internal fun DetailArrangeOverlay(
     blocks: List<DetailPageBlock>,
-    backdrop: Backdrop,
+    backdrop: GlassBackdrop,
     /** Called with the blocks as they are now, each time one is dropped in another place. */
     onArranged: (List<DetailPageBlock>) -> Unit,
     /** Called when a section is switched on or off. */

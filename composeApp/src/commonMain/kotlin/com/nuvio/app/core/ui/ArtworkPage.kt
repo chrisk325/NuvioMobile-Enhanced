@@ -438,7 +438,7 @@ internal fun ArtworkPageFade(mask: Brush, modifier: Modifier = Modifier) {
 }
 
 /**
- * Kyant liquid glass over the artwork of the [ArtworkPage] around it, or plain [fallback] outside
+ * Liquid glass over the artwork of the [ArtworkPage] around it, or plain [fallback] outside
  * one. Where the device or the user's settings rule liquid glass out, it is a light translucent
  * surface with a thin edge.
  */

@@ -570,10 +570,6 @@
     <string name="settings_licenses_attributions_section_app">ایپ لائسنس</string>
     <string name="settings_licenses_attributions_section_data">ڈیٹا اور سروسز</string>
     <string name="settings_licenses_attributions_section_playback">پلے بیک لائسنس</string>
-    <string name="settings_licenses_attributions_section_ui">UI لائبریریز</string>
-    <string name="settings_licenses_attributions_haze_title">Haze 1.7.2</string>
-    <string name="settings_licenses_attributions_haze_body">پس منظر کے blur effects کے لیے استعمال ہوتا ہے۔ Chris Banes نے بنایا۔</string>
-    <string name="settings_licenses_attributions_haze_license">Apache License، Version 2.0 کے تحت لائسنس یافتہ۔</string>
     <string name="settings_licenses_attributions_nuvio_title">Nuvio Mobile</string>
     <string name="settings_licenses_attributions_nuvio_body">سورس کوڈ اور لائسنس کی شرائط project repository میں دستیاب ہیں۔</string>
     <string name="settings_licenses_attributions_nuvio_license">GNU General Public License v3.0 کے تحت لائسنس یافتہ۔</string>
