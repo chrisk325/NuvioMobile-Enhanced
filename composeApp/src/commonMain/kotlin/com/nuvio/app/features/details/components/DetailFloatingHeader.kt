@@ -22,9 +22,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,8 +69,9 @@ internal fun detailFloatingHeaderHeight(): Dp {
 fun DetailFloatingHeader(
     meta: MetaDetails,
     isSaved: Boolean,
-    progress: Float,
-    backgroundColor: Color? = null,
+    /** How far it has come in, read only where it is drawn. */
+    progress: () -> Float,
+    backgroundColor: () -> Color? = { null },
     background: (@Composable () -> Unit)? = null,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
@@ -82,8 +85,9 @@ fun DetailFloatingHeader(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     }
     val headerTopPadding = (safeAreaTop - 6.dp).coerceAtLeast(safeAreaTop * 0.8f)
-    val interactive = progress > 0.05f
-    val surfaceColor = backgroundColor ?: if (isIos) {
+    val currentProgress by rememberUpdatedState(progress)
+    val interactive by remember { derivedStateOf { currentProgress() > 0.05f } }
+    val surfaceColor = backgroundColor() ?: if (isIos) {
         MaterialTheme.colorScheme.surface.copy(alpha = 1.0f)
     } else {
         MaterialTheme.colorScheme.background
@@ -96,8 +100,9 @@ fun DetailFloatingHeader(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                alpha = progress
-                translationY = lerp((-20).dp, 0.dp, progress).toPx()
+                val shown = progress()
+                alpha = shown
+                translationY = lerp((-20).dp, 0.dp, shown).toPx()
                 shadowElevation = 4.dp.toPx()
                 shape = RectangleShape
             },
@@ -131,7 +136,7 @@ fun DetailFloatingHeader(
                     .fillMaxWidth()
                     .padding(top = headerTopPadding, start = 16.dp, end = 16.dp)
                     .height(56.dp)
-                    .graphicsLayer { alpha = progress },
+                    .graphicsLayer { alpha = progress() },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

@@ -71,6 +71,7 @@ import com.nuvio.app.features.cinema.CinemaDetailsHost
 import com.nuvio.app.features.cinema.CinemaNavigationState
 import com.nuvio.app.features.cinema.offerAgain
 import com.nuvio.app.navigation.PosterNavigationState
+import com.nuvio.app.navigation.pageLayerEntry
 import com.nuvio.app.navigation.posterNavigationEntry
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -2190,17 +2191,30 @@ internal fun MainAppContent(
                 }
                     }.let { provider ->
                         { key ->
+                            // The tabs keep their wrapper when Cinema Layout takes over: losing it would
+                            // build them anew just as the first card opens.
+                            val page = if (
+                                posterNavigationEnabled ||
+                                key is TabsRoute && cinemaEnabled && supportsPosterNavigationMotion && posterTransitionEnabled
+                            ) {
+                                posterNavigationEntry(key, provider(key), posterNavigation)
+                            } else {
+                                provider(key)
+                            }
                             routeDisposalDecorator.register(
                                 key = key,
-                                // The tabs keep their wrapper when Cinema Layout takes over: losing it would
-                                // build them anew just as the first card opens.
-                                entry = if (
-                                    posterNavigationEnabled ||
-                                    key is TabsRoute && cinemaEnabled && supportsPosterNavigationMotion && posterTransitionEnabled
-                                ) {
-                                    posterNavigationEntry(key, provider(key), posterNavigation)
+                                // The player draws its video on a surface of its own, which no layer can hold.
+                                entry = if (key is PlayerRoute) {
+                                    page
                                 } else {
-                                    provider(key)
+                                    pageLayerEntry(
+                                        key = key,
+                                        entry = page,
+                                        covered = { navBackStack.lastOrNull() != key && key in navBackStack },
+                                        opensByItself = key is DetailRoute && cinemaEnabled,
+                                        // Both pages of this one are scaled and blurred from within.
+                                        enabled = { posterNavigation.active == null },
+                                    )
                                 },
                             )
                         }

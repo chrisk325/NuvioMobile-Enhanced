@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player.skip
 
 import com.nuvio.app.core.ui.NuvioMotion
+import com.nuvio.app.core.ui.deferredFillWidth
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -153,7 +154,7 @@ fun SkipIntroButton(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(progress.value)
+                        .deferredFillWidth { progress.value }
                         .height(3.dp)
                         .background(
                             Color(0xFF1E1E1E).copy(

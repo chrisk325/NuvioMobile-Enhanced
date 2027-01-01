@@ -24,16 +24,19 @@ internal object StreamBlendTransition {
     private const val DelayMillis = 30
     private const val GestureMillis = 420
 
-    // Only within this scope can a page be kept as it is until the other one is in.
-    private fun AnimatedContentTransitionScope<*>.push(): ContentTransform =
-        fadeIn(tween(InMillis, DelayMillis)) togetherWith ExitTransition.KeepUntilTransitionsFinished
-
-    private fun pop(): ContentTransform =
-        EnterTransition.None togetherWith fadeOut(tween(OutMillis, DelayMillis))
+    private val pushEnter = fadeIn(tween(InMillis, DelayMillis))
+    private val popExit = fadeOut(tween(OutMillis, DelayMillis))
 
     // Seeked by the finger, so the curve stays linear.
-    private fun predictivePop(): ContentTransform =
-        EnterTransition.None togetherWith fadeOut(tween(GestureMillis, easing = LinearEasing))
+    private val gestureExit = fadeOut(tween(GestureMillis, easing = LinearEasing))
+
+    // Only within this scope can a page be kept as it is until the other one is in.
+    private fun AnimatedContentTransitionScope<*>.push(): ContentTransform =
+        pushEnter togetherWith ExitTransition.KeepUntilTransitionsFinished
+
+    private fun pop(): ContentTransform = EnterTransition.None togetherWith popExit
+
+    private fun predictivePop(): ContentTransform = EnterTransition.None togetherWith gestureExit
 
     val metadata: Map<String, Any> =
         NavDisplay.transitionSpec { push() } +

@@ -20,6 +20,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import com.nuvio.app.core.ui.deferredAlpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,8 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -371,7 +372,7 @@ private fun SeatDots(filled: Int, total: Int) {
                 modifier = Modifier
                     .size(width = 14.dp, height = 4.dp)
                     .clip(CircleShape)
-                    .background(color),
+                    .drawBehind { drawRect(color) },
             )
         }
     }
@@ -389,7 +390,7 @@ private fun PulsingDot() {
     Box(
         modifier = Modifier
             .size(8.dp)
-            .alpha(alpha)
+            .deferredAlpha { alpha }
             .clip(CircleShape)
             .background(tokens.colors.accent),
     )

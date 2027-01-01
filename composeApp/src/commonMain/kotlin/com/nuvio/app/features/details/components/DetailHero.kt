@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -82,7 +83,8 @@ fun DetailHero(
     heroTrailerReady: Boolean = false,
     heroTrailerPlayWhenReady: () -> Boolean = { false },
     heroTrailerMuted: Boolean = true,
-    heroGradientColor: Color? = null,
+    /** Read only where it is drawn, as it is animated. */
+    heroGradientColor: () -> Color? = { null },
     cinematicBackground: Boolean = false,
     onBackdropLoaded: (Painter, ImageBitmap?) -> Unit = { _, _ -> },
     onHeroTrailerMuteToggle: () -> Unit = {},
@@ -111,7 +113,7 @@ fun DetailHero(
                 8.dp +
                 ((40.dp - muteIconSize) / 2)
         }
-        val bottomGradientColor = heroGradientColor ?: MaterialTheme.colorScheme.background
+        val plainBackground = MaterialTheme.colorScheme.background
         var logoLoadError by remember(meta.id, meta.logo) {
             mutableStateOf(false)
         }
@@ -277,19 +279,21 @@ fun DetailHero(
                         .fillMaxWidth()
                         .height(if (isTablet) 360.dp else 320.dp)
                         .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
+                        .drawWithCache {
+                            val color = heroGradientColor() ?: plainBackground
+                            val shade = Brush.verticalGradient(
                                 colorStops = arrayOf(
                                     0.00f to Color.Transparent,
-                                    0.16f to bottomGradientColor.copy(alpha = 0.04f),
-                                    0.32f to bottomGradientColor.copy(alpha = 0.14f),
-                                    0.50f to bottomGradientColor.copy(alpha = 0.34f),
-                                    0.68f to bottomGradientColor.copy(alpha = 0.62f),
-                                    0.84f to bottomGradientColor.copy(alpha = 0.84f),
-                                    1.00f to bottomGradientColor,
+                                    0.16f to color.copy(alpha = 0.04f),
+                                    0.32f to color.copy(alpha = 0.14f),
+                                    0.50f to color.copy(alpha = 0.34f),
+                                    0.68f to color.copy(alpha = 0.62f),
+                                    0.84f to color.copy(alpha = 0.84f),
+                                    1.00f to color,
                                 ),
-                            ),
-                        ),
+                            )
+                            onDrawBehind { drawRect(shade) }
+                        },
                 )
 
                 Column(

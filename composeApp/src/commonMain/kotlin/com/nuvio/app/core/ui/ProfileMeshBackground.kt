@@ -25,14 +25,16 @@ fun ProfileMeshBackground(
         label = "profileMeshBackgroundColor",
     )
     val baseColor = Color.Black
-    val primaryMeshColor = lerp(baseColor, animatedProfileColor, 0.58f)
-    val secondaryMeshColor = lerp(animatedProfileColor, MaterialTheme.colorScheme.secondary, 0.32f)
-    val tertiaryMeshColor = lerp(animatedProfileColor, MaterialTheme.colorScheme.tertiary, 0.28f)
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
+                val primaryMeshColor = lerp(baseColor, animatedProfileColor, 0.58f)
+                val secondaryMeshColor = lerp(animatedProfileColor, secondaryColor, 0.32f)
+                val tertiaryMeshColor = lerp(animatedProfileColor, tertiaryColor, 0.28f)
                 val maxDimension = maxOf(size.width, size.height)
 
                 drawRect(color = baseColor, size = size)

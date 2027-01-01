@@ -59,7 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -444,7 +443,6 @@ internal fun LazyListScope.detailEpisodeListItems(
     firstItemIndex: Int,
     horizontalPadding: Dp,
     contentMaxWidth: Dp,
-    stickyBackground: Color,
     preferredSeasonNumber: Int?,
     progressByVideoId: Map<String, WatchProgressEntry>,
     watchedKeys: Set<String>,
@@ -523,7 +521,6 @@ internal fun LazyListScope.detailEpisodeListItems(
                 shownCount = shown.size,
                 firstEpisodeIndex = firstEpisodeIndex,
                 isWatched = isWatched,
-                background = stickyBackground,
                 horizontalPadding = horizontalPadding,
                 contentMaxWidth = contentMaxWidth,
             )
@@ -665,7 +662,6 @@ private fun EpisodeNavigatorStickyBar(
     shownCount: Int,
     firstEpisodeIndex: Int,
     isWatched: (MetaVideo) -> Boolean,
-    background: Color,
     horizontalPadding: Dp,
     contentMaxWidth: Dp,
 ) {

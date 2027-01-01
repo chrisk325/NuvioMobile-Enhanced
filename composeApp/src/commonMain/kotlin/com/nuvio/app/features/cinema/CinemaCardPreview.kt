@@ -154,7 +154,7 @@ internal fun CinemaCardPreview(preview: MetaPreview, modifier: Modifier = Modifi
                     meta = meta,
                     isTablet = isTablet,
                     contentMaxWidth = contentMaxWidth,
-                    heroGradientColor = heroGradientColor,
+                    heroGradientColor = { heroGradientColor },
                     cinematicBackground = cinematic,
                     panEnabled = false,
                 )
@@ -339,7 +339,7 @@ private fun TabletCardPreview(
                 heroTrailerReady = false,
                 heroTrailerPlayWhenReady = { false },
                 heroTrailerMuted = true,
-                heroGradientColor = heroGradientColor,
+                heroGradientColor = { heroGradientColor },
                 onBackdropLoaded = { _, _ -> backdropLoaded = true },
                 onHeroTrailerReady = {},
                 onHeroTrailerFinished = {},

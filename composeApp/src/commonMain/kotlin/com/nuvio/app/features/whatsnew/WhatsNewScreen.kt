@@ -36,7 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
@@ -709,7 +709,7 @@ private fun ReleaseHistoryRow(
                     contentDescription = null,
                     modifier = Modifier
                         .size(NuvioTokens.Icon.md)
-                        .rotate(chevronRotation),
+                        .graphicsLayer { rotationZ = chevronRotation },
                     tint = MaterialTheme.nuvio.colors.textMuted,
                 )
             }

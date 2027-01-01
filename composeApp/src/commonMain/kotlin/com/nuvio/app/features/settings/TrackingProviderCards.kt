@@ -48,7 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -489,7 +489,7 @@ internal fun TrackingProviderCard(
                     imageVector = Icons.Rounded.ExpandMore,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.84f),
-                    modifier = Modifier.size(24.dp).rotate(chevronRotation),
+                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = chevronRotation },
                 )
             }
 

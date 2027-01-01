@@ -15,6 +15,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import com.nuvio.app.core.ui.deferredAlpha
+import com.nuvio.app.core.ui.deferredHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,8 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -170,9 +172,9 @@ private fun CodeSlot(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(lineHeight)
+                .deferredHeight { lineHeight }
                 .clip(CircleShape)
-                .background(lineColor),
+                .drawBehind { drawRect(lineColor) },
         )
     }
 }
@@ -190,7 +192,7 @@ private fun Caret() {
         modifier = Modifier
             .width(2.dp)
             .height(26.dp)
-            .alpha(alpha)
+            .deferredAlpha { alpha }
             .background(tokens.colors.accent),
     )
 }

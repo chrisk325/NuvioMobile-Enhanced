@@ -61,6 +61,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -437,8 +439,8 @@ private fun ShortsPage(
             }
         }
 
-        val heart = heartScale.value
-        if (heart > 0.01f) {
+        val heartShown by remember { derivedStateOf { heartScale.value > 0.01f } }
+        if (heartShown) {
             val density = LocalDensity.current
             val half = with(density) { 48.dp.roundToPx() }
             Icon(
@@ -449,6 +451,7 @@ private fun ShortsPage(
                     .offset { IntOffset(heartPosition.x.toInt() - half, heartPosition.y.toInt() - half) }
                     .size(96.dp)
                     .graphicsLayer {
+                        val heart = heartScale.value
                         scaleX = heart
                         scaleY = heart
                         alpha = heart.coerceIn(0f, 1f)
@@ -1069,13 +1072,13 @@ private fun ShortsLoading() {
                 .fillMaxSize()
                 .padding(top = topInset + 12.dp, bottom = nuvioSafeBottomPadding(12.dp)),
         ) {
-            val skeleton = Color.White.copy(alpha = 0.06f + shimmer.value * 0.06f)
+            val skeleton = Modifier.drawBehind { drawRect(Color.White.copy(alpha = 0.06f + shimmer.value * 0.06f)) }
             Box(
                 Modifier
                     .padding(horizontal = 20.dp)
                     .size(width = 200.dp, height = 32.dp)
                     .clip(PillShape)
-                    .background(skeleton),
+                    .then(skeleton),
             )
             Spacer(Modifier.height(14.dp))
             Box(
@@ -1084,17 +1087,17 @@ private fun ShortsLoading() {
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .clip(HeroShape)
-                    .background(skeleton),
+                    .then(skeleton),
             )
             Spacer(Modifier.weight(1f))
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(Modifier.size(width = 220.dp, height = 44.dp).clip(RoundedCornerShape(12.dp)).background(skeleton))
-                Box(Modifier.size(width = 160.dp, height = 14.dp).clip(PillShape).background(skeleton))
-                Box(Modifier.fillMaxWidth(0.8f).height(14.dp).clip(PillShape).background(skeleton))
-                Box(Modifier.fillMaxWidth(0.6f).height(14.dp).clip(PillShape).background(skeleton))
+                Box(Modifier.size(width = 220.dp, height = 44.dp).clip(RoundedCornerShape(12.dp)).then(skeleton))
+                Box(Modifier.size(width = 160.dp, height = 14.dp).clip(PillShape).then(skeleton))
+                Box(Modifier.fillMaxWidth(0.8f).height(14.dp).clip(PillShape).then(skeleton))
+                Box(Modifier.fillMaxWidth(0.6f).height(14.dp).clip(PillShape).then(skeleton))
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = stringResource(Res.string.shorts_loading),

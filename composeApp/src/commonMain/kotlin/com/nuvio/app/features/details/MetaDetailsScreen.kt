@@ -78,6 +78,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -1357,12 +1359,15 @@ fun MetaDetailsScreen(
                     } else {
                         colorScheme.background
                     }
-                    val dominantBackdropColor by animateColorAsState(
+                    // Read only where it is drawn: the whole page would be composed for each frame of it.
+                    val dominantBackdropColor = animateColorAsState(
                         targetValue = dominantBackdropTargetColor,
                         animationSpec = NuvioMotion.emphasized(),
                         label = "detail_dominant_backdrop_color",
                     )
-                    val heroGradientColor = dominantBackdropColor.takeIf { dominantColorEnabled }
+                    val heroGradientColor: () -> Color? = remember(dominantBackdropColor, dominantColorEnabled) {
+                        { dominantBackdropColor.value.takeIf { dominantColorEnabled } }
+                    }
                     val heroTrailerPlayWhenReady = {
                         heroTrailerSourceUrl != null &&
                             selectedTrailer == null &&
@@ -1446,7 +1451,7 @@ fun MetaDetailsScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .background(dominantBackdropColor),
+                                                .drawBehind { drawRect(dominantBackdropColor.value) },
                                         )
                                     }
                                 }
@@ -1636,7 +1641,6 @@ fun MetaDetailsScreen(
                                         episodeNavigator = episodeNavigator,
                                         listState = listState,
                                         leadingItemCount = 1,
-                                        stickyBackground = heroGradientColor ?: colorScheme.background,
                                     )
 
                                     if (
@@ -1681,17 +1685,9 @@ fun MetaDetailsScreen(
                                 }
 
                                 if (!useTabletLayout && backgroundMode.usesBackdropBackground && heroHeightPx.intValue > 0) {
-                                    val blendColor = dominantBackdropColor.takeIf { dominantColorEnabled }
-                                        ?: colorScheme.background
                                     val blendFadeInPx = heroHeightPx.intValue * DETAIL_HERO_BLEND_FADE_IN_FRACTION
                                     val blendFadeOutPx = with(density) { DETAIL_HERO_BLEND_FADE_OUT.toPx() }
                                     val blendBandHeight = with(density) { (blendFadeInPx + blendFadeOutPx).toDp() }
-                                    val blendBrush = remember(blendColor, blendFadeInPx, blendFadeOutPx) {
-                                        detailHeroBlendBrush(
-                                            color = blendColor,
-                                            peakFraction = blendFadeInPx / (blendFadeInPx + blendFadeOutPx),
-                                        )
-                                    }
                                     Box(
                                         modifier = Modifier
                                             .zIndex(0.5f)
@@ -1702,7 +1698,13 @@ fun MetaDetailsScreen(
                                                     blendFadeInPx -
                                                     detailScrollOffsetPx()
                                             }
-                                            .background(blendBrush),
+                                            .drawWithCache {
+                                                val blendBrush = detailHeroBlendBrush(
+                                                    color = heroGradientColor() ?: colorScheme.background,
+                                                    peakFraction = blendFadeInPx / (blendFadeInPx + blendFadeOutPx),
+                                                )
+                                                onDrawBehind { drawRect(blendBrush) }
+                                            },
                                     )
                                 }
                             }
@@ -1712,7 +1714,7 @@ fun MetaDetailsScreen(
                             meta = meta,
                             isSaved = isSaved,
                             isHeroCollapsed = isHeroCollapsed,
-                            backgroundColor = dominantBackdropColor.takeIf { dominantColorEnabled },
+                            backgroundColor = heroGradientColor,
                             headerBackground = null,
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
@@ -2396,7 +2398,7 @@ private fun DetailHeaderOverlay(
     meta: MetaDetails,
     isSaved: Boolean,
     isHeroCollapsed: State<Boolean>,
-    backgroundColor: Color?,
+    backgroundColor: () -> Color?,
     headerBackground: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
@@ -2405,7 +2407,7 @@ private fun DetailHeaderOverlay(
 ) {
     val fullScreen = cinemaCard == null || cinemaCard.isFullScreen
     val headerTarget = if (fullScreen && isHeroCollapsed.value) 1f else 0f
-    val headerProgress by animateFloatAsState(
+    val headerProgress = animateFloatAsState(
         targetValue = headerTarget,
         animationSpec = tween(
             durationMillis = if (headerTarget > 0f) 150 else 100,
@@ -2418,7 +2420,8 @@ private fun DetailHeaderOverlay(
     val backButtonShown by remember(cinemaCard) {
         derivedStateOf { cinemaCard == null || cinemaCard.expansion > CARD_BACK_BUTTON_FADE_START }
     }
-    if (headerProgress <= 0.05f && backButtonShown) {
+    val headerHidden by remember { derivedStateOf { headerProgress.value <= 0.05f } }
+    if (headerHidden && backButtonShown) {
         NuvioBackButton(
             onClick = onBack,
             modifier = Modifier
@@ -2447,7 +2450,7 @@ private fun DetailHeaderOverlay(
         DetailFloatingHeader(
             meta = meta,
             isSaved = isSaved,
-            progress = headerProgress,
+            progress = { headerProgress.value },
             backgroundColor = backgroundColor,
             background = headerBackground,
             onBack = onBack,
@@ -2583,7 +2586,6 @@ private fun LazyListScope.configuredMetaSectionItems(
     episodeNavigator: EpisodeNavigatorState? = null,
     listState: LazyListState? = null,
     leadingItemCount: Int = 0,
-    stickyBackground: Color = Color.Unspecified,
 ) {
     val enabledItems = settings.items.filter { it.enabled }
     var emittedItemCount = 0
@@ -2688,7 +2690,6 @@ private fun LazyListScope.configuredMetaSectionItems(
             firstItemIndex = leadingItemCount + emittedItemCount,
             horizontalPadding = contentHorizontalPadding,
             contentMaxWidth = contentMaxWidth,
-            stickyBackground = stickyBackground,
             preferredSeasonNumber = preferredEpisodeSeasonNumber,
             progressByVideoId = progressByVideoId,
             watchedKeys = watchedKeys,
