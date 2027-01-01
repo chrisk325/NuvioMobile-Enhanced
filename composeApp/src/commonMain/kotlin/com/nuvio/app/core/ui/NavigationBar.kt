@@ -3,7 +3,6 @@ package com.nuvio.app.core.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -23,13 +21,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -121,7 +121,9 @@ fun NuvioNavigationBar(
     compactSize: Boolean = false,
     content: @Composable NuvioNavigationBarScope.() -> Unit,
 ) {
-    val labelFraction by animateFloatAsState(
+    // Read only while laying out and drawing: it runs while the user scrolls, and read here it would
+    // compose the whole bar and its glass for each frame.
+    val labelFractionState = animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
         animationSpec = tween(
             durationMillis = NuvioTokens.Motion.sheetEnterMillis,
@@ -130,10 +132,14 @@ fun NuvioNavigationBar(
         label = "nav_label_alpha",
     )
 
+    val labelFraction: () -> Float = remember(labelFractionState) { { labelFractionState.value } }
+
     // Dynamic horizontal padding: pill shrinks when labels are hidden — driven by same labelFraction
     val expandedHorizontalPadding = 28.dp
     val collapsedHorizontalPadding = 58.dp
-    val horizontalPadding = expandedHorizontalPadding + (collapsedHorizontalPadding - expandedHorizontalPadding) * (1f - labelFraction)
+    val horizontalPadding = {
+        expandedHorizontalPadding + (collapsedHorizontalPadding - expandedHorizontalPadding) * (1f - labelFraction())
+    }
 
     // Outer container — no background, just safe padding
     Box(
@@ -144,7 +150,7 @@ fun NuvioNavigationBar(
     ) {
         // The floating pill
         val pillModifier = Modifier
-            .padding(horizontal = horizontalPadding)
+            .deferredHorizontalPadding(horizontalPadding)
             // On a phone the horizontal padding alone shapes the pill, but on a tablet or in
             // landscape it would stretch to nearly the full width and stop reading as a pill.
             .widthIn(max = NuvioNavigationBarMaxWidth)
@@ -213,7 +219,7 @@ interface NuvioNavigationBarScope {
 
 private class NuvioNavigationBarScopeImpl(
     private val rowScope: androidx.compose.foundation.layout.RowScope,
-    private val labelFraction: Float,
+    private val labelFraction: () -> Float,
     private val compactSize: Boolean,
 ) : NuvioNavigationBarScope {
     private val iconSize = if (compactSize) 24.dp else 28.dp
@@ -246,7 +252,7 @@ private class NuvioNavigationBarScopeImpl(
                 modifier = modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(NuvioTokens.Radius.full))
-                    .background(selectedBgColor)
+                    .drawBehind { drawRect(selectedBgColor) }
                     .selectable(
                         selected = selected,
                         enabled = true,
@@ -295,7 +301,7 @@ private class NuvioNavigationBarScopeImpl(
                 modifier = modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(NuvioTokens.Radius.full))
-                    .background(selectedBgColor)
+                    .drawBehind { drawRect(selectedBgColor) }
                     .selectable(
                         selected = selected,
                         enabled = true,
@@ -342,7 +348,7 @@ private class NuvioNavigationBarScopeImpl(
                 modifier = modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(NuvioTokens.Radius.full))
-                    .background(selectedBgColor)
+                    .drawBehind { drawRect(selectedBgColor) }
                     .selectable(
                         selected = selected,
                         enabled = true,
@@ -366,17 +372,19 @@ private class NuvioNavigationBarScopeImpl(
 @Composable
 private fun NavItemLabel(
     label: String?,
-    labelFraction: Float,
+    labelFraction: () -> Float,
     iconColor: Color,
     selected: Boolean,
     compactSize: Boolean,
 ) {
-    if (label == null || labelFraction <= 0f) return
-    Spacer(modifier = Modifier.height((if (compactSize) 2.dp else NuvioTokens.Space.s3) * labelFraction))
+    val hidden by remember(labelFraction) { derivedStateOf { labelFraction() <= 0f } }
+    if (label == null || hidden) return
+    val gap = if (compactSize) 2.dp else NuvioTokens.Space.s3
+    Spacer(modifier = Modifier.deferredHeight { gap * labelFraction() })
     Box(
         modifier = Modifier
-            .height(NuvioTokens.Space.s14 * labelFraction)
-            .alpha(labelFraction),
+            .deferredHeight { NuvioTokens.Space.s14 * labelFraction() }
+            .deferredAlpha(labelFraction),
     ) {
         Text(
             text = label,

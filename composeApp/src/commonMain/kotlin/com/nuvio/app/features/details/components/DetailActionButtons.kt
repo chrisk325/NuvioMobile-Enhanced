@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.backdropControlColor
+import com.nuvio.app.core.ui.deferredWidth
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.details_download_action
@@ -118,11 +120,13 @@ fun DetailActionButtons(
     val playShape = RoundedCornerShape(40.dp)
     val hapticFeedback = LocalHapticFeedback.current
     var actionsExpanded by remember { mutableStateOf(false) }
-    val menuProgress by animateFloatAsState(
+    // Read only while laying out and drawing, so that the buttons are not composed for each frame of it.
+    val menuProgress = animateFloatAsState(
         targetValue = if (actionsExpanded) 1f else 0f,
         animationSpec = NuvioMotion.standard(),
         label = "detail_action_menu_progress",
     )
+    val menuPresent by remember { derivedStateOf { menuProgress.value > 0.01f } }
     val hasSecondaryActions = secondaryActions.isNotEmpty()
 
     Column(
@@ -191,7 +195,7 @@ fun DetailActionButtons(
                     label = pinnedAction.label,
                     icon = pinnedAction.icon,
                     active = pinnedAction.isActive,
-                    progress = 1f,
+                    progress = { 1f },
                     size = iconButtonSize,
                     onClick = {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -205,20 +209,20 @@ fun DetailActionButtons(
                 secondaryActions.forEachIndexed { index, action ->
                     Box(
                         modifier = Modifier
-                            .width(iconButtonSize * menuProgress)
+                            .deferredWidth { iconButtonSize * menuProgress.value }
                             .height(iconButtonSize)
                             .graphicsLayer {
                                 clip = true
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (actionsExpanded || menuProgress > 0.01f) {
+                        if (actionsExpanded || menuPresent) {
                             DetailIconAction(
                                 label = action.label,
                                 icon = action.icon,
                                 drawable = action.drawable,
                                 active = action.isActive,
-                                progress = menuProgress,
+                                progress = { menuProgress.value },
                                 size = iconButtonSize,
                                 onClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -235,10 +239,10 @@ fun DetailActionButtons(
                     }
 
                     if (index != secondaryActions.lastIndex) {
-                        Spacer(modifier = Modifier.width(12.dp * menuProgress))
+                        Spacer(modifier = Modifier.deferredWidth { 12.dp * menuProgress.value })
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp * menuProgress))
+                Spacer(modifier = Modifier.deferredWidth { 12.dp * menuProgress.value })
             }
 
             if (hasSecondaryActions) {
@@ -286,7 +290,7 @@ fun DetailActionButtons(
                             modifier = Modifier
                                 .size(24.dp)
                                 .graphicsLayer {
-                                    rotationZ = 90f * menuProgress
+                                    rotationZ = 90f * menuProgress.value
                                 },
                         )
                     }
@@ -632,7 +636,7 @@ private fun DetailIconActionRow(
                     icon = action.icon,
                     drawable = action.drawable,
                     active = action.isActive,
-                    progress = 1f,
+                    progress = { 1f },
                     size = layout.size,
                     onClick = action.onClick,
                     onLongClick = action.onLongClick,
@@ -648,7 +652,7 @@ internal fun DetailIconAction(
     label: String,
     icon: ImageVector,
     active: Boolean,
-    progress: Float,
+    progress: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp,
@@ -659,9 +663,10 @@ internal fun DetailIconAction(
     Surface(
         modifier = modifier
             .graphicsLayer {
-                alpha = progress
-                scaleX = 0.86f + (0.14f * progress)
-                scaleY = 0.86f + (0.14f * progress)
+                val shown = progress()
+                alpha = shown
+                scaleX = 0.86f + (0.14f * shown)
+                scaleY = 0.86f + (0.14f * shown)
             }
             .then(
                 if (glassActive) {

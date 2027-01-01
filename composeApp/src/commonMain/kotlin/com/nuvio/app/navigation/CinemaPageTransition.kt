@@ -30,42 +30,39 @@ internal object CinemaPageTransition {
 
     private val easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-    // The covered page keeps its opacity: the new one fades in over it, so nothing shows through.
-    private fun push(): ContentTransform =
-        (fadeIn(tween(PushFadeMillis, easing = easing)) + scaleIn(tween(PushMillis, easing = easing), NearScale)) togetherWith
-            scaleOut(tween(PushMillis, easing = easing), FarScale)
+    // Made once and used for every page. Only a ContentTransform is built anew each time, as that one
+    // carries mutable fields.
+    private val pushEnter =
+        fadeIn(tween(PushFadeMillis, easing = easing)) + scaleIn(tween(PushMillis, easing = easing), NearScale)
 
-    private fun pop(): ContentTransform =
-        scaleIn(tween(PopMillis, easing = easing), FarScale) togetherWith
-            (fadeOut(tween(PopFadeMillis, easing = easing)) + scaleOut(tween(PopMillis, easing = easing), NearScale))
+    // The covered page keeps its opacity: the new one fades in over it, so nothing shows through.
+    private val pushExit = scaleOut(tween(PushMillis, easing = easing), FarScale)
+    private val popEnter = scaleIn(tween(PopMillis, easing = easing), FarScale)
+    private val popExit =
+        fadeOut(tween(PopFadeMillis, easing = easing)) + scaleOut(tween(PopMillis, easing = easing), NearScale)
 
     // Seeked by the finger, so the curves stay linear.
-    private fun predictivePop(): ContentTransform =
-        scaleIn(tween(GestureMillis, easing = LinearEasing), FarScale) togetherWith
-            (fadeOut(tween(GestureMillis, easing = LinearEasing)) +
-                scaleOut(tween(GestureMillis, easing = LinearEasing), 0.88f))
+    private val gestureEnter = scaleIn(tween(GestureMillis, easing = LinearEasing), FarScale)
+    private val gestureExit = fadeOut(tween(GestureMillis, easing = LinearEasing)) +
+        scaleOut(tween(GestureMillis, easing = LinearEasing), 0.88f)
+
+    private val seeThroughPushExit = pushExit + fadeOut(tween(PushFadeMillis, easing = easing))
+    private val seeThroughPopEnter = popEnter + fadeIn(tween(PopFadeMillis, easing = easing))
+    private val seeThroughGestureEnter = gestureEnter + fadeIn(tween(GestureMillis, easing = LinearEasing))
 
     val metadata: Map<String, Any> =
-        NavDisplay.transitionSpec { push() } +
-            NavDisplay.popTransitionSpec { pop() } +
-            NavDisplay.predictivePopTransitionSpec { _ -> predictivePop() }
+        NavDisplay.transitionSpec { pushEnter togetherWith pushExit } +
+            NavDisplay.popTransitionSpec { popEnter togetherWith popExit } +
+            NavDisplay.predictivePopTransitionSpec { _ -> gestureEnter togetherWith gestureExit }
 
     /**
      * For pages that show the app's background image through: with nothing opaque between them, the
      * page below has to dissolve too.
      */
     val seeThroughMetadata: Map<String, Any> =
-        NavDisplay.transitionSpec {
-            push().let { it.targetContentEnter togetherWith (it.initialContentExit + fadeOut(tween(PushFadeMillis, easing = easing))) }
-        } +
-            NavDisplay.popTransitionSpec {
-                pop().let { (it.targetContentEnter + fadeIn(tween(PopFadeMillis, easing = easing))) togetherWith it.initialContentExit }
-            } +
-            NavDisplay.predictivePopTransitionSpec { _ ->
-                predictivePop().let {
-                    (it.targetContentEnter + fadeIn(tween(GestureMillis, easing = LinearEasing))) togetherWith it.initialContentExit
-                }
-            }
+        NavDisplay.transitionSpec { pushEnter togetherWith seeThroughPushExit } +
+            NavDisplay.popTransitionSpec { seeThroughPopEnter togetherWith popExit } +
+            NavDisplay.predictivePopTransitionSpec { _ -> seeThroughGestureEnter togetherWith gestureExit }
 
     /**
      * Details cards animate themselves (see CinemaDetailsHost); the page around them only has to

@@ -92,7 +92,8 @@ fun DetailHero(
     heroTrailerReady: Boolean = false,
     heroTrailerPlayWhenReady: () -> Boolean = { false },
     heroTrailerMuted: Boolean = true,
-    heroGradientColor: Color? = null,
+    /** Read only where it is drawn, as it is animated. */
+    heroGradientColor: () -> Color? = { null },
     cinematicBackground: Boolean = false,
     /** For a page without the overview, which tells them otherwise. */
     showGenres: Boolean = false,
@@ -121,7 +122,7 @@ fun DetailHero(
         } else {
             WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
         }
-        val bottomGradientColor = heroGradientColor ?: MaterialTheme.colorScheme.background
+        val plainBackground = MaterialTheme.colorScheme.background
         var logoLoadError by remember(meta.id, meta.logo) {
             mutableStateOf(false)
         }
@@ -158,7 +159,7 @@ fun DetailHero(
                         heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
                         heroTrailerMuted = heroTrailerMuted,
                         trailerAlpha = { trailerAlpha },
-                        bottomColor = bottomGradientColor,
+                        bottomColor = { heroGradientColor() ?: plainBackground },
                         dissolves = false,
                         panEnabled = panEnabled,
                         onBackdropLoaded = onBackdropLoaded,
@@ -294,6 +295,7 @@ internal fun DetailHeroArtwork(
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val width = maxWidth
         val height = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet) + HeroArtworkOverlap
+        val plainBackground = MaterialTheme.colorScheme.background
         val trailerAlpha = animateFloatAsState(
             targetValue = if (heroTrailerReady) 1f else 0f,
             animationSpec = NuvioMotion.standard(),
@@ -323,7 +325,7 @@ internal fun DetailHeroArtwork(
                 heroTrailerPlayWhenReady = heroTrailerPlayWhenReady,
                 heroTrailerMuted = heroTrailerMuted,
                 trailerAlpha = { trailerAlpha.value },
-                bottomColor = MaterialTheme.colorScheme.background,
+                bottomColor = { plainBackground },
                 dissolves = true,
                 panEnabled = panEnabled,
                 panRunning = visible,
@@ -356,7 +358,7 @@ private fun HeroArtworkLayers(
     heroTrailerMuted: Boolean,
     trailerAlpha: () -> Float,
     /** What a page without blurred artwork, and a trailer, end in at the lower edge. */
-    bottomColor: Color,
+    bottomColor: () -> Color,
     dissolves: Boolean,
     panEnabled: Boolean,
     panRunning: () -> Boolean = { true },
@@ -480,19 +482,21 @@ private fun HeroArtworkLayers(
                     // The trailer has a hard edge, which needs the shade at its full strength.
                     alpha = if (dissolves) trailerAlpha() else 1f
                 }
-                .background(
-                    Brush.verticalGradient(
+                .drawWithCache {
+                    val color = bottomColor()
+                    val shade = Brush.verticalGradient(
                         colorStops = arrayOf(
                             0.00f to Color.Transparent,
-                            0.16f to bottomColor.copy(alpha = 0.04f),
-                            0.32f to bottomColor.copy(alpha = 0.14f),
-                            0.50f to bottomColor.copy(alpha = 0.34f),
-                            0.68f to bottomColor.copy(alpha = 0.62f),
-                            0.84f to bottomColor.copy(alpha = 0.84f),
-                            1.00f to bottomColor,
+                            0.16f to color.copy(alpha = 0.04f),
+                            0.32f to color.copy(alpha = 0.14f),
+                            0.50f to color.copy(alpha = 0.34f),
+                            0.68f to color.copy(alpha = 0.62f),
+                            0.84f to color.copy(alpha = 0.84f),
+                            1.00f to color,
                         ),
-                    ),
-                ),
+                    )
+                    onDrawBehind { drawRect(shade) }
+                },
         )
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import com.nuvio.app.core.ui.deferredFillWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -261,7 +262,7 @@ internal fun OpeningOverlay(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth(animatedProgress)
+                                    .deferredFillWidth { animatedProgress }
                                     .height(4.dp)
                                     .background(
                                         color = Color.White.copy(alpha = 0.85f),
