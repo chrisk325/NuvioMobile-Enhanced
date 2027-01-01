@@ -29,5 +29,5 @@ HPLcom/nuvio/app/features/watching/**->**(**)**
 HPLcom/nuvio/app/features/watchprogress/**->**(**)**
 HPLcom/nuvio/app/features/whatsnew/**->**(**)**
 HPLcom/nuvio/app/*->**(**)**
-HPLcom/kyant/**->**(**)**
+HPLcom/nuvio/app/core/ui/glass/**->**(**)**
 HPLcoil3/compose/**->**(**)**

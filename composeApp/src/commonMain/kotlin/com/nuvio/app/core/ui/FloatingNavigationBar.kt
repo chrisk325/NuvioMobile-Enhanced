@@ -120,7 +120,7 @@ internal fun floatingNavigationBarPadding(): PaddingValues = PaddingValues(
 
 /**
  * Shared by Android and iOS (the iPad pill and iPhone before iOS 26): the jelly pill with
- * drag-to-select, spring motion and haze glass. Only the glass backdrop is per platform.
+ * drag-to-select, spring motion and glass. Only the glass backdrop is per platform.
  *
  * @param foldsWhenCollapsed what a collapsed [scrollState] does to a bar with a detached item.
  * Folding closes the pill into a circle around its current tab at one end of the bar and leaves the
