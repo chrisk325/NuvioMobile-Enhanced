@@ -64,4 +64,19 @@ class ArtworkBackdropTest {
 
         assertEquals(color, pixels.single())
     }
+
+    @Test
+    fun aBlurBakedIntoArtworkLeavesItsBrightnessAndItsEdges() {
+        val grey = (0xFF shl 24) or (0x65 shl 16) or (0x65 shl 8) or 0x65
+        val pixels = IntArray(64 * 36) { grey }
+        boxBlurPixels(pixels, 64, 36, radius = 5)
+        assertTrue(pixels.all { it == grey })
+    }
+
+    @Test
+    fun threeBoxBlursAreAsStrongAsTheGaussianOne() {
+        assertEquals(0, boxBlurRadius(0f))
+        assertEquals(5, boxBlurRadius(5.48f))
+        assertEquals(12, boxBlurRadius(12.5f))
+    }
 }

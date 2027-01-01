@@ -3,6 +3,8 @@ package com.nuvio.app.features.streams
 import com.nuvio.app.core.ui.rememberLookAheadLazyListState
 import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -79,6 +81,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.ArtworkBackdrop
+import com.nuvio.app.core.ui.ArtworkBackdropGlass
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.nuvio
@@ -581,12 +584,25 @@ private fun MobileStreamsLayout(
     val cinematic = backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null
     Box(modifier = modifier.fillMaxSize()) {
         if (cinematic) {
+            // An episode's own still takes over from the title's artwork once it has loaded.
+            val artwork = rememberArtworkBackdrop(heroArtwork) ?:
+                rememberArtworkBackdrop(titleArtwork.takeIf { it != heroArtwork })
+            val scrim = Color.Black.copy(alpha = if (isEpisode) 0.48f else 0.36f)
+            var backdropSize by remember { mutableStateOf(IntSize.Zero) }
             ArtworkBackdrop(
-                // An episode's own still takes over from the title's artwork once it has loaded.
-                image = rememberArtworkBackdrop(heroArtwork) ?:
-                    rememberArtworkBackdrop(titleArtwork.takeIf { it != heroArtwork }),
-                modifier = Modifier.nuvioBackdropSource(streamsGlassBackdrop),
-                scrim = SolidColor(Color.Black.copy(alpha = if (isEpisode) 0.48f else 0.36f)),
+                image = artwork,
+                modifier = Modifier
+                    .onSizeChanged { backdropSize = it }
+                    .nuvioBackdropSource(streamsGlassBackdrop),
+                scrim = SolidColor(scrim),
+            )
+            // A list full of glass cards, which would otherwise all be blurred anew for every frame of scrolling.
+            ArtworkBackdropGlass(
+                source = streamsGlassBackdrop,
+                size = backdropSize,
+                image = artwork,
+                scrim = scrim,
+                blurRadius = 16.dp,
             )
         }
 

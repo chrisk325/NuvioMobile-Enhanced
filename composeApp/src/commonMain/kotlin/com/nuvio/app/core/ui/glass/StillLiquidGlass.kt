@@ -169,13 +169,30 @@ internal fun Modifier.liquidGlassButton(
     val source = backdrop?.takeIf { isLiquidGlassSupported() && it.isReady }
         ?: return lightGlassPane(shape, tint)
     val still = remember(source) { StillBackdrop(source) }
-    val glass = remember(still, shape, tint, blurRadius, refractionHeight, refractionAmount) {
+    val baked = source.baked
+    val glass = remember(still, baked, shape, tint, blurRadius, refractionHeight, refractionAmount) {
+        if (baked != null) {
+            return@remember StillBackdropPositionElement(still) then baked.glass(
+                style = BakedGlassStyle(
+                    shape = shape,
+                    tint = tint,
+                    fallback = tint,
+                    fallbackBrush = null,
+                    blurRadius = blurRadius,
+                    refractionHeight = refractionHeight,
+                    refractionAmount = refractionAmount,
+                    highlight = true,
+                    backdropOpacity = 1f,
+                ),
+                still = still,
+            )
+        }
         StillBackdropPositionElement(still).liquidGlassSurface(
             backdrop = still,
             shape = shape,
             tint = tint,
             fallback = tint,
-            blurRadius = blurRadius,
+            blurRadius = if (source.soft) 0.dp else blurRadius,
             refractionHeight = refractionHeight,
             refractionAmount = refractionAmount,
             effects = true,

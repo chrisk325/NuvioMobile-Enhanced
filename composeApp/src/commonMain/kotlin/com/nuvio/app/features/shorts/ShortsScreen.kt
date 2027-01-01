@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -72,7 +73,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
@@ -105,10 +105,13 @@ import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.cardRowMotion
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
+import com.nuvio.app.core.ui.glass.isLiquidGlassAvailable
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
-import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import com.nuvio.app.core.ui.glass.rememberSoftNuvioBackdrop
 import com.nuvio.app.core.ui.nuvioOverlayGlass
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.rememberArtworkBackdrop
+import com.nuvio.app.core.ui.rememberArtworkBlur
 import com.nuvio.app.core.ui.rememberCardRowMotion
 import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.details.HeroTrailerAudioState
@@ -318,7 +321,7 @@ private fun ShortsPage(
         ?: preview.landscapePoster?.takeIf { it.isNotBlank() }
         ?: meta?.poster
         ?: preview.poster
-    val glass = rememberNuvioBackdrop()
+    val glass = rememberSoftNuvioBackdrop()
     var revealed by remember(item.key) { mutableStateOf(false) }
     LaunchedEffect(isCurrent) { if (isCurrent) revealed = true }
 
@@ -480,23 +483,41 @@ private fun ShortsBackground(
         }
     }
     val accent = MaterialTheme.colorScheme.primary
+    val placement = Modifier
+        .fillMaxSize()
+        .graphicsLayer {
+            val offset = pageOffset()
+            val scale = 1.35f + drift.value * 0.12f
+            scaleX = scale
+            scaleY = scale
+            translationY = offset * size.height * 0.35f
+            translationX = (drift.value - 0.5f) * size.width * 0.06f
+        }
     Box(modifier = modifier.clipToBounds().background(Color.Black)) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val offset = pageOffset()
-                    val scale = 1.35f + drift.value * 0.12f
-                    scaleX = scale
-                    scaleY = scale
-                    translationY = offset * size.height * 0.35f
-                    translationX = (drift.value - 0.5f) * size.width * 0.06f
-                }
-                .blur(56.dp),
-        )
+        if (isLiquidGlassAvailable()) {
+            // Blurred once: it never stops drifting, and a blur on it would be made anew for every frame.
+            val blur = rememberArtworkBlur(56.dp)
+            val sharp = rememberArtworkBackdrop(imageUrl, blurDivisor = 0)
+            var art by remember(sharp, blur) { mutableStateOf(sharp?.let(blur::cached)) }
+            LaunchedEffect(sharp, blur) {
+                if (art == null && sharp != null) art = blur.of(sharp)
+            }
+            art?.let {
+                Image(
+                    bitmap = it,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = placement,
+                )
+            }
+        } else {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = placement,
+            )
+        }
         Box(
             Modifier
                 .fillMaxSize()

@@ -41,27 +41,28 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
 import com.nuvio.app.core.ui.background.appBackgroundCover
 import com.nuvio.app.core.ui.background.withTextShadow
+import com.nuvio.app.core.ui.glass.BakedPageGlass
+import com.nuvio.app.core.ui.glass.GlassPainting
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.backdropSlice
 import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
-import com.nuvio.app.core.ui.glass.liquidGlassBlur
+import com.nuvio.app.core.ui.glass.hiddenBackdropSource
 import com.nuvio.app.core.ui.glass.liquidGlassButton
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
-import kotlin.math.max
-import kotlin.math.roundToInt
+import com.nuvio.app.core.ui.glass.rememberSoftNuvioBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -70,8 +71,10 @@ import kotlinx.coroutines.withContext
 @Immutable
 internal data class ArtworkPageBackdrop(
     val backdrop: NuvioBackdrop,
+    /** The page as it is seen, to cover with. */
+    val cover: NuvioBackdrop,
     val showsArtwork: Boolean,
-    /** Blurred for good, so that nothing on the page has to blur it again. See [SoftArtworkPage]. */
+    /** For a [SoftArtworkPage]. */
     val soft: Boolean = false,
 )
 
@@ -83,6 +86,7 @@ internal const val ArtworkPageMaxTitles = 20
 private const val ArtworkCycleMs = 9_000L
 private const val ArtworkFadeMs = 1_600
 private val ArtworkPageBlur = 40.dp
+private val ArtworkGlassBlur = 10.dp
 
 /** The brightness every artwork is brought to: light enough for glass, dark enough for white text. */
 private const val ArtworkMinLuma = 0.26f
@@ -94,7 +98,26 @@ private val ArtworkGlassSelectedTint = Color.White.copy(alpha = 0.30f)
 private val ArtworkGlassEdge = Color.White.copy(alpha = 0.18f)
 
 /** A backdrop with the colour that evens out its brightness. */
-private class TonedArtwork(val image: ImageBitmap, val tone: Color)
+private class TonedArtwork(
+    val image: ImageBitmap,
+    val tone: Color,
+    /** The [image] as the page shows it, blurred further than what its glass is made from. */
+    val page: ImageBitmap = image,
+)
+
+/** All of a page over [artwork], for the glass on it. */
+@Composable
+private fun rememberPagePainting(artwork: TonedArtwork?): GlassPainting? {
+    val background = MaterialTheme.colorScheme.background
+    return remember(artwork, background) {
+        artwork?.takeIf { background.alpha >= 1f }?.let {
+            GlassPainting(key = it) {
+                drawRect(background)
+                drawArtwork(it, 1f)
+            }
+        }
+    }
+}
 
 /**
  * A page over the blurred artwork of its own titles, fading from one of [artworkUrls] to the next.
@@ -110,17 +133,22 @@ internal fun ArtworkPage(
     onArtworkShown: (String) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    val backdrop = rememberNuvioBackdrop()
+    val backdrop = rememberSoftNuvioBackdrop()
+    val cover = rememberNuvioBackdrop()
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val blur = rememberArtworkBlur(ArtworkPageBlur)
     val loaded = rememberCyclingArtwork(artworkUrls, isScrolling, onArtworkShown)
     // Artwork that is still cached is there from the first frame, so returning to a page does not flash dark.
-    var shown by remember { mutableStateOf(loaded?.let { image -> TonedArtwork(image, image.pageTone()) }) }
+    var shown by remember {
+        mutableStateOf(loaded?.let { image -> TonedArtwork(image, image.pageTone(), blur.now(image)) })
+    }
     var previous by remember { mutableStateOf<TonedArtwork?>(null) }
     val fade = remember { Animatable(1f) }
 
     LaunchedEffect(loaded) {
         if (loaded === shown?.image) return@LaunchedEffect
         val next = loaded?.let { image ->
-            TonedArtwork(image, withContext(Dispatchers.Default) { image.pageTone() })
+            TonedArtwork(image, withContext(Dispatchers.Default) { image.pageTone() }, blur.of(image))
         }
         fade.snapTo(0f)
         previous = shown
@@ -130,24 +158,41 @@ internal fun ArtworkPage(
     }
 
     val showsArtwork = shown != null
-    val page = remember(backdrop, showsArtwork) { ArtworkPageBackdrop(backdrop, showsArtwork) }
+    val page = remember(backdrop, cover, showsArtwork) { ArtworkPageBackdrop(backdrop, cover, showsArtwork) }
+    BakedPageGlass(
+        source = backdrop,
+        size = size,
+        current = rememberPagePainting(shown),
+        previous = rememberPagePainting(previous),
+        blurRadius = ArtworkGlassBlur,
+        progress = { fade.value },
+    )
+
+    fun DrawScope.drawPage(picture: (TonedArtwork) -> ImageBitmap) {
+        val progress = fade.value
+        val next = shown
+        previous?.let { drawArtwork(it, if (next == null) 1f - progress else 1f, picture(it)) }
+        next?.let { drawArtwork(it, progress, picture(it)) }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
+        // What the page's glass is made from, which shows more of the artwork than the page does.
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .nuvioBackdropSource(backdrop)
+                .onSizeChanged { size = it }
+                .hiddenBackdropSource(backdrop)
                 .background(MaterialTheme.colorScheme.background)
-                .drawBehind {
-                    val progress = fade.value
-                    val next = shown
-                    previous?.let { drawArtwork(it, if (next == null) 1f - progress else 1f) }
-                    next?.let { drawArtwork(it, progress) }
-                },
+                .drawBehind { drawPage { it.image } },
         )
-        if (showsArtwork) {
-            Box(Modifier.matchParentSize().liquidGlassBlur(backdrop, ArtworkPageBlur))
-        }
+        // Two pictures blurred beforehand and then faded look just as their fade does when that is blurred.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .nuvioBackdropSource(cover)
+                .background(MaterialTheme.colorScheme.background)
+                .drawBehind { drawPage { it.page } },
+        )
         CompositionLocalProvider(
             LocalArtworkPage provides page,
             // The artwork is the page's background, so its lists leave theirs out.
@@ -174,7 +219,8 @@ internal fun SoftArtworkPage(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val backdrop = rememberNuvioBackdrop()
+    val backdrop = rememberSoftNuvioBackdrop()
+    var size by remember { mutableStateOf(IntSize.Zero) }
     val image = rememberArtworkBackdrop(imageUrl = artworkUrl, blurDivisor = SoftArtworkBlurDivisor)
     val artwork = remember(image) { image?.let { TonedArtwork(it, it.pageTone(SoftArtworkMaxLuma)) } }
     // Artwork that is known already is there from the first frame, as every settings page has its own.
@@ -184,12 +230,21 @@ internal fun SoftArtworkPage(
     }
 
     val page = remember(backdrop, artwork != null) {
-        ArtworkPageBackdrop(backdrop, showsArtwork = artwork != null, soft = true)
+        ArtworkPageBackdrop(backdrop, cover = backdrop, showsArtwork = artwork != null, soft = true)
     }
+    BakedPageGlass(
+        source = backdrop,
+        size = size,
+        current = rememberPagePainting(artwork),
+        previous = null,
+        blurRadius = ArtworkGlassBlur,
+        progress = { fade.value },
+    )
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .onSizeChanged { size = it }
                 .nuvioBackdropSource(backdrop)
                 .background(MaterialTheme.colorScheme.background)
                 .drawBehind { artwork?.let { drawArtwork(it, fade.value) } },
@@ -332,20 +387,9 @@ private fun ImageBitmap.pageTone(maxLuma: Float = ArtworkMaxLuma): Color {
 }
 
 /** Fills the area with the middle of the artwork, then evens out its brightness. */
-private fun DrawScope.drawArtwork(artwork: TonedArtwork, alpha: Float) {
-    val image = artwork.image
+private fun DrawScope.drawArtwork(artwork: TonedArtwork, alpha: Float, picture: ImageBitmap = artwork.image) {
     if (size.width <= 0f || size.height <= 0f) return
-    val scale = max(size.width / image.width, size.height / image.height)
-    val sourceWidth = (size.width / scale).roundToInt().coerceIn(1, image.width)
-    val sourceHeight = (size.height / scale).roundToInt().coerceIn(1, image.height)
-    drawImage(
-        image = image,
-        srcOffset = IntOffset((image.width - sourceWidth) / 2, (image.height - sourceHeight) / 2),
-        srcSize = IntSize(sourceWidth, sourceHeight),
-        dstOffset = IntOffset.Zero,
-        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-        alpha = alpha,
-    )
+    drawCropped(picture, alpha)
     drawRect(artwork.tone, alpha = alpha)
 }
 
@@ -356,9 +400,8 @@ private fun DrawScope.drawArtwork(artwork: TonedArtwork, alpha: Float) {
 @Composable
 internal fun Modifier.artworkPageCover(fallback: Color): Modifier {
     val page = LocalArtworkPage.current
-    if (page == null || !page.showsArtwork || !page.backdrop.isReady) return appBackgroundCover(fallback)
-    if (page.soft) return backdropSlice(page.backdrop)
-    return backdropSlice(page.backdrop).liquidGlassBlur(page.backdrop, ArtworkPageBlur)
+    if (page == null || !page.showsArtwork || !page.cover.isReady) return appBackgroundCover(fallback)
+    return backdropSlice(page.cover)
 }
 
 /**
@@ -412,7 +455,7 @@ internal fun Modifier.artworkGlass(
             backdrop = page.backdrop,
             shape = shape,
             tint = tint,
-            blurRadius = 10.dp,
+            blurRadius = ArtworkGlassBlur,
             refractionAmount = 24.dp,
         )
     }

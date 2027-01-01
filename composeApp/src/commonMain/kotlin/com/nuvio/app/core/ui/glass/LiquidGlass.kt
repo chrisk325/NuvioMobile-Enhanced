@@ -95,6 +95,25 @@ class NuvioBackdrop internal constructor(
 
     internal var sourceCoordinates: LayoutCoordinates? by mutableStateOf(null)
 
+    /** The same picture, blurred for all glass at once. See [BakedPageGlass]. */
+    internal var baked: BakedGlassBackdrop? by mutableStateOf(null)
+
+    /** Set for a picture that is so blurred already that the blur of glass over it makes no difference to it. */
+    internal var soft: Boolean = false
+
+    private val surfaces = HashMap<Any, Modifier>()
+
+    /**
+     * The glass over this that [make] gives for [look]. Kyant's glass never equals another one, so that it would be
+     * blurred anew each time it is composed, were it not the same one again.
+     */
+    internal fun surface(look: Any, make: () -> Modifier): Modifier {
+        surfaces[look]?.let { return it }
+        // Colours that are animated leave a trail of these.
+        if (surfaces.size >= MaxSurfaces) surfaces.clear()
+        return make().also { surfaces[look] = it }
+    }
+
     override val isReady: Boolean
         get() = sourceCoordinates != null
 
@@ -136,10 +155,19 @@ class NuvioBackdrop internal constructor(
     }
 }
 
+private const val MaxSurfaces = 24
+
 @Composable
 fun rememberNuvioBackdrop(): NuvioBackdrop {
     val graphicsLayer = rememberGraphicsLayer()
     return remember(graphicsLayer) { NuvioBackdrop(graphicsLayer) }
+}
+
+/** A [NuvioBackdrop] for a picture that is blurred already, more than glass over it would blur it. */
+@Composable
+internal fun rememberSoftNuvioBackdrop(): NuvioBackdrop {
+    val backdrop = rememberNuvioBackdrop()
+    return remember(backdrop) { backdrop.also { it.soft = true } }
 }
 
 fun Modifier.nuvioBackdropSource(backdrop: NuvioBackdrop): Modifier =
@@ -305,6 +333,22 @@ internal data class GlassFrost(
     val saturation: Float,
 )
 
+/** Everything that [liquidGlassSurface] and [liquidGlassBlur] are told of their glass. */
+private data class GlassSurfaceLook(
+    val shape: Shape,
+    val tint: Color,
+    val blurRadius: Dp,
+    val refractionHeight: Dp,
+    val refractionAmount: Dp,
+    val withVibrancy: Boolean,
+    val withHighlight: Boolean,
+    val withShadow: Boolean,
+    val backdropOpacity: Float,
+    val frost: GlassFrost?,
+)
+
+private data class PlainBlurLook(val radius: Dp)
+
 internal val DefaultGlassHighlight: () -> Highlight? = { Highlight.Default }
 
 internal val DefaultGlassShadow: () -> Shadow? = { Shadow.Default }
@@ -330,33 +374,51 @@ internal fun Modifier.liquidGlassSurface(
         val staticGlass = clip(shape).composed { appGlassBackdrop(shape) }
         if (fallbackBrush != null) staticGlass.background(fallbackBrush) else staticGlass.background(fallback)
     } else {
-        drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                if (frost != null) {
-                    colorControls(frost.brightness, frost.contrast, frost.saturation)
-                } else if (withVibrancy) {
-                    vibrancy()
-                }
-                if (blurRadius > 0.dp) blur(blurRadius.toPx())
-                if (shape is CornerBasedShape && refractionHeight > 0.dp && refractionAmount > 0.dp) {
-                    lens(
-                        refractionHeight = refractionHeight.toPx().coerceAtMost(size.minDimension / 2f),
-                        refractionAmount = refractionAmount.toPx(),
-                    )
-                }
-                if (backdropOpacity < 1f) opacity(backdropOpacity.coerceIn(0f, 1f))
-            },
-            highlight = if (withHighlight) DefaultGlassHighlight else null,
-            shadow = if (withShadow) DefaultGlassShadow else null,
-            onDrawSurface = if (tint.alpha > 0f) {
-                { drawRect(tint) }
-            } else {
-                null
-            },
+        val look = GlassSurfaceLook(
+            shape = shape,
+            tint = tint,
+            blurRadius = if ((backdrop as? NuvioBackdrop)?.soft == true) 0.dp else blurRadius,
+            refractionHeight = refractionHeight,
+            refractionAmount = refractionAmount,
+            withVibrancy = withVibrancy,
+            withHighlight = withHighlight,
+            withShadow = withShadow,
+            backdropOpacity = backdropOpacity,
+            frost = frost,
         )
+        this then if (backdrop is NuvioBackdrop) {
+            backdrop.surface(look) { look.over(backdrop) }
+        } else {
+            look.over(backdrop)
+        }
     }
+
+private fun GlassSurfaceLook.over(backdrop: Backdrop): Modifier = Modifier.drawBackdrop(
+    backdrop = backdrop,
+    shape = { shape },
+    effects = {
+        if (frost != null) {
+            colorControls(frost.brightness, frost.contrast, frost.saturation)
+        } else if (withVibrancy) {
+            vibrancy()
+        }
+        if (blurRadius > 0.dp) blur(blurRadius.toPx())
+        if (this@over.shape is CornerBasedShape && refractionHeight > 0.dp && refractionAmount > 0.dp) {
+            lens(
+                refractionHeight = refractionHeight.toPx().coerceAtMost(size.minDimension / 2f),
+                refractionAmount = refractionAmount.toPx(),
+            )
+        }
+        if (backdropOpacity < 1f) opacity(backdropOpacity.coerceIn(0f, 1f))
+    },
+    highlight = if (withHighlight) DefaultGlassHighlight else null,
+    shadow = if (withShadow) DefaultGlassShadow else null,
+    onDrawSurface = if (tint.alpha > 0f) {
+        { drawRect(tint) }
+    } else {
+        null
+    },
+)
 
 internal fun Modifier.liquidGlassBlur(
     backdrop: Backdrop?,
@@ -366,13 +428,18 @@ internal fun Modifier.liquidGlassBlur(
     if (backdrop == null || !isLiquidGlassAvailable()) {
         this
     } else {
-        graphicsLayer { alpha = alphaProvider() }
-            .drawPlainBackdrop(
-                backdrop = backdrop,
-                shape = { RectangleShape },
-                effects = { blur(radius.toPx()) },
-            )
+        graphicsLayer { alpha = alphaProvider() } then if (backdrop is NuvioBackdrop) {
+            backdrop.surface(PlainBlurLook(radius)) { plainBlur(backdrop, radius) }
+        } else {
+            plainBlur(backdrop, radius)
+        }
     }
+
+private fun plainBlur(backdrop: Backdrop, radius: Dp): Modifier = Modifier.drawPlainBackdrop(
+    backdrop = backdrop,
+    shape = { RectangleShape },
+    effects = { blur(radius.toPx()) },
+)
 
 @Composable
 internal fun isAmbientLiquidGlassActive(): Boolean {
@@ -411,8 +478,9 @@ internal fun Modifier.ambientLiquidGlass(
     if (staticFromBackdrop && ready && backdrop is NuvioBackdrop && !effects) {
         return clip(shape) then StaticBackdropGlassElement(backdrop, tint)
     }
-    if (backdrop is BakedGlassBackdrop && effects && frost == null) {
-        return this then backdrop.glass(
+    val baked = backdrop as? BakedGlassBackdrop ?: (backdrop as? NuvioBackdrop)?.baked
+    if (baked != null && effects && frost == null && !withShadow) {
+        return this then baked.glass(
             BakedGlassStyle(
                 shape = shape,
                 tint = tint,
@@ -427,7 +495,7 @@ internal fun Modifier.ambientLiquidGlass(
         )
     }
     val source = if (ready) backdrop else null
-    // Kyant's glass never equals another one, so a new one for every recomposition would be blurred anew for it.
+    // See NuvioBackdrop.surface. This holds for any other backdrop too.
     val glass = remember(
         source, shape, tint, fallback, blurRadius, refractionHeight, refractionAmount, withVibrancy,
         withHighlight, withShadow, fallbackBrush, backdropOpacity, effects, frost,

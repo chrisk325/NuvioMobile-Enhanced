@@ -26,7 +26,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.nuvioBackdropSource
-import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
+import com.nuvio.app.core.ui.glass.rememberSoftNuvioBackdrop
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 
 val LocalDynamicArtworkBackgroundActive = staticCompositionLocalOf { false }
@@ -151,7 +151,7 @@ fun DynamicArtworkBackground(
         label = "dynamic_artwork_wash_bottom",
     )
     val wash = remember { DynamicArtworkWash() }
-    val washBackdrop = rememberNuvioBackdrop()
+    val washBackdrop = rememberSoftNuvioBackdrop()
     wash.bind(topColor, middleColor, bottomColor)
 
     Box(
