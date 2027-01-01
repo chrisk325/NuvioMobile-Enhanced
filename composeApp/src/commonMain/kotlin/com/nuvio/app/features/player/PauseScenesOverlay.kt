@@ -39,20 +39,25 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -145,7 +150,14 @@ internal fun PauseScenesOverlay(
     val stills = remember(scenes, fallbackBackdrop) {
         scenes.ifEmpty { listOfNotNull(fallbackBackdrop?.takeIf { it.isNotBlank() }) }
     }
-    BoxWithConstraints(modifier = modifier) {
+    val imageLoader = if (stills.isEmpty()) null else rememberBackgroundImageLoader()
+    var stillOnScreen by remember(stills) { mutableStateOf(stills.firstOrNull()) }
+    var boundsOnScreen by remember { mutableStateOf(Rect.Zero) }
+    BoxWithConstraints(
+        modifier = modifier.onGloballyPositioned {
+            boundsOnScreen = Rect(it.positionOnScreen(), it.size.toSize())
+        },
+    ) {
         // 1 on a phone, up to 1.5 on a tablet.
         val scale = (minOf(maxWidth, maxHeight) / 360.dp).coerceIn(1f, 1.5f)
         val isWide = maxWidth >= PauseScenesWideMinWidth
@@ -153,7 +165,12 @@ internal fun PauseScenesOverlay(
         // Beside the cards the resume button moves up, out of their way.
         val resumeOnTop = showSceneCast && isWide
         val resumeScale = if (resumeOnTop) scale * 0.8f else scale
-        if (stills.isEmpty()) {
+        val sceneGlass = if (showSceneCast && imageLoader != null) {
+            rememberSceneGlassBackdrop(stillOnScreen, boundsOnScreen, imageLoader)
+        } else {
+            null
+        }
+        if (imageLoader == null) {
             // Nothing to show: dim the paused frame so the details still read.
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
         } else {
@@ -161,17 +178,17 @@ internal fun PauseScenesOverlay(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (showSceneCast) Modifier.nuvioBackdropSource(sceneBackdrop) else Modifier)
+                    .then(if (showSceneCast && sceneGlass == null) Modifier.nuvioBackdropSource(sceneBackdrop) else Modifier)
                     .background(Color.Black),
             ) {
-                SceneReel(stills = stills)
+                SceneReel(stills = stills, imageLoader = imageLoader, onScene = { stillOnScreen = it })
             }
         }
         PauseScenesScrims()
         details(showSceneCast)
         CompositionLocalProvider(
             LocalLiquidGlassBackdrop provides
-                if (stills.isEmpty()) LocalLiquidGlassBackdrop.current else sceneBackdrop,
+                if (stills.isEmpty()) LocalLiquidGlassBackdrop.current else sceneGlass ?: sceneBackdrop,
         ) {
             PauseSceneCast(
                 state = sceneCast,
@@ -215,12 +232,12 @@ internal fun PauseScenesOverlay(
 
 /**
  * Plays [stills] one after another. The next still is fetched before it fades in, so a slow
- * network never fades a scene into black.
+ * network never fades a scene into black. [onScene] is told of each scene halfway through its fade.
  */
 @Composable
-private fun SceneReel(stills: List<String>) {
+private fun SceneReel(stills: List<String>, imageLoader: ImageLoader, onScene: (String) -> Unit) {
     val context = LocalPlatformContext.current
-    val imageLoader = rememberBackgroundImageLoader()
+    val currentOnScene by rememberUpdatedState(onScene)
     // The scene on screen and the one it fades in over, each keyed by its place in the reel.
     var front by remember(stills) { mutableIntStateOf(0) }
     var back by remember(stills) { mutableStateOf<Int?>(null) }
@@ -247,6 +264,13 @@ private fun SceneReel(stills: List<String>) {
             front = index
             frontAlpha.animateTo(1f, tween(SceneFadeMs, easing = LinearEasing))
             back = null
+        }
+    }
+
+    LaunchedEffect(stills, front) {
+        if (front > 0) {
+            delay(SceneFadeMs / 2L)
+            currentOnScene(stills[front % stills.size])
         }
     }
 

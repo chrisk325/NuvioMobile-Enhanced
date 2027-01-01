@@ -1,6 +1,8 @@
 package com.nuvio.app.features.player
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -8,113 +10,224 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.RequiresApi
 import androidx.media3.ui.PlayerView
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalView
-import kotlinx.coroutines.currentCoroutineContext
+import coil3.ImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import com.nuvio.app.core.ui.glass.BakedGlass
+import com.nuvio.app.core.ui.glass.BakedGlassBackdrop
+import com.nuvio.app.core.ui.glass.GlassPixels
+import com.nuvio.app.core.ui.glass.glassGrid
+import com.nuvio.app.core.ui.glass.isLiquidGlassSupported
+import com.nuvio.app.core.ui.glass.looksDifferentThroughGlass
+import com.nuvio.app.core.ui.glass.vibrantGlassPixels
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.nio.IntBuffer
+import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
-// 480px wide keeps the glass crisp enough for a "light blur" look; ~30fps keeps it in step with the video.
+// 480px wide keeps the glass crisp enough for a "light blur" look.
 private const val VideoFrameCaptureWidth = 480
-private const val VideoFrameCaptureIntervalMs = 125L
+
+/** How often glass on the screen looks whether the video behind it still is what it shows. */
+private const val VideoFrameCheckMs = 500L
+
+/** The same once the picture has not changed for [VideoFrameQuietChecks] in a row: paused, or a still shot. */
+private const val VideoFrameQuietCheckMs = 1_000L
+private const val VideoFrameQuietChecks = 4
+
+/** After a capture that is of no use. */
+private const val VideoFrameRetryMs = 125L
 private const val VideoFrameMaxLumaDrop = 0.45f
 private const val VideoFrameMaxRejectedInRow = 6
-private const val VideoFrameBufferCount = 3
 
-/** About half a second of all-black captures means PixelCopy can't read this video (DRM/tunneling/device). */
+/** About two seconds of all-black captures means PixelCopy can't read this video (DRM/tunneling/device). */
 private const val BlackFrameLimit = 15
 
 /** View tag carried by SurfaceViews that sit over the video (e.g. the libass subtitle layer). */
 internal const val PlayerOverlaySurfaceTag = "nuvio:player-overlay-surface"
 
+/** Up to Android 13 PixelCopy holds up the thread that asks for it until the copy is there. */
+private val captureDispatcher by lazy {
+    Executors.newSingleThreadExecutor { Thread(it, "nuvio-glass").apply { isDaemon = true } }.asCoroutineDispatcher()
+}
+
 @Composable
-internal actual fun rememberVideoFrameBackdrop(enabled: Boolean): VideoFrameBackdrop? {
+internal actual fun rememberVideoFrameBackdrop(enabled: Boolean): BakedGlassBackdrop? {
     if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val view = LocalView.current
-    val backdrop = remember { VideoFrameBackdrop() }
-    LaunchedEffect(backdrop, view) {
-        val handler = Handler(Looper.getMainLooper())
-        val buffers = arrayOfNulls<Bitmap>(VideoFrameBufferCount)
-        var nextBuffer = 0
-        var blackFrames = 0
-        var lastLuma = -1f
-        var rejectedInRow = 0
-        var shownFrame: Bitmap? = null
-        var shownBounds: Rect? = null
-        snapshotFlow { backdrop.consumers > 0 }
+    val glass = remember { BakedGlass() }
+    LaunchedEffect(glass) { glass.bakeOnRequest() }
+    LaunchedEffect(glass, view) {
+        val watcher = VideoGlassWatcher(glass, view)
+        snapshotFlow { glass.consumers > 0 }
             .distinctUntilChanged()
-            .collectLatest { active ->
-                if (!active) {
-                    return@collectLatest
-                }
-                while (currentCoroutineContext().isActive) {
-                    val surfaceView = view.rootView.findVideoSurfaceView()
-                    if (surfaceView != null) {
-                        val width = VideoFrameCaptureWidth
-                        val height = (width * surfaceView.height / surfaceView.width.toFloat())
-                            .roundToInt()
-                            .coerceIn(1, width * 4)
-                        val bitmap = buffers[nextBuffer]?.takeIf { it.width == width && it.height == height }
-                            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-                                buffers[nextBuffer] = it
-                            }
-                        val copied = surfaceView.copyFrameInto(bitmap, handler)
-                        if (copied && bitmap.isBlankCapture()) {
-                            // Never paint a failed (black) capture into the glass; after a run of them fall
-                            // back to the clear fallback style instead of showing a dark blob.
-                            blackFrames += 1
-                            if (blackFrames >= BlackFrameLimit) {
-                                backdrop.clearFrame()
-                                shownFrame = null
-                            }
-                        } else if (copied) {
-                            blackFrames = 0
-                            val luma = bitmap.averageLuma()
-                            val suddenDrop = lastLuma > 0f && luma < lastLuma * (1f - VideoFrameMaxLumaDrop)
-                            if (suddenDrop && rejectedInRow < VideoFrameMaxRejectedInRow) {
-                                rejectedInRow += 1
-                                delay(VideoFrameCaptureIntervalMs)
-                                continue
-                            }
-                            rejectedInRow = 0
-                            lastLuma = luma
-                            val location = IntArray(2)
-                            surfaceView.getLocationOnScreen(location)
-                            val bounds = Rect(
-                                left = location[0].toFloat(),
-                                top = location[1].toFloat(),
-                                right = (location[0] + surfaceView.width).toFloat(),
-                                bottom = (location[1] + surfaceView.height).toFloat(),
-                            )
-                            // A paused video gives the same frame again: leave the glass as it is.
-                            if (bounds != shownBounds || shownFrame?.sameAs(bitmap) != true) {
-                                backdrop.publishFrame(image = bitmap.asImageBitmap(), boundsOnScreen = bounds)
-                                shownFrame = bitmap
-                                shownBounds = bounds
-                                nextBuffer = (nextBuffer + 1) % buffers.size
-                            }
-                        }
-                    }
-                    delay(VideoFrameCaptureIntervalMs)
-                }
+            .collectLatest { onScreen -> if (onScreen) watcher.watch() }
+    }
+    return glass
+}
+
+/** The stills of the pause screen, at this size and around the middle of their slow push in. */
+private const val SceneGlassZoom = 1.11f
+
+@Composable
+internal actual fun rememberSceneGlassBackdrop(
+    still: String?,
+    boundsOnScreen: Rect,
+    imageLoader: ImageLoader,
+): BakedGlassBackdrop? {
+    if (still == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !isLiquidGlassSupported()) return null
+    val context = LocalPlatformContext.current
+    val glass = remember { BakedGlass() }
+    LaunchedEffect(glass) { glass.bakeOnRequest() }
+    LaunchedEffect(glass, still, boundsOnScreen, imageLoader) {
+        if (boundsOnScreen.isEmpty) return@LaunchedEffect
+        val request = ImageRequest.Builder(context)
+            .data(still)
+            .size(VideoFrameCaptureWidth)
+            .allowHardware(false)
+            .build()
+        val image = (imageLoader.execute(request) as? SuccessResult)?.image ?: return@LaunchedEffect
+        val pixels = withContext(Dispatchers.Default) {
+            runCatching { vibrantGlassPixels(image.toBitmap().toGlassPixels(VideoFrameCaptureWidth)) }.getOrNull()
+        } ?: return@LaunchedEffect
+        // Cropped to the screen as the still is, which overhangs it by its zoom.
+        val scale = SceneGlassZoom *
+            maxOf(boundsOnScreen.width / pixels.width, boundsOnScreen.height / pixels.height)
+        val width = pixels.width * scale
+        val height = pixels.height * scale
+        val center = boundsOnScreen.center
+        glass.show(
+            pixels = pixels,
+            boundsOnScreen = Rect(Offset(center.x - width / 2f, center.y - height / 2f), Size(width, height)),
+        )
+    }
+    return glass
+}
+
+private fun Bitmap.toGlassPixels(targetWidth: Int): GlassPixels {
+    val targetHeight = (height * targetWidth / width.toFloat()).roundToInt().coerceAtLeast(1)
+    val scaled = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+    Canvas(scaled).drawBitmap(
+        this,
+        null,
+        android.graphics.Rect(0, 0, targetWidth, targetHeight),
+        Paint(Paint.FILTER_BITMAP_FLAG),
+    )
+    return GlassPixels(targetWidth, targetHeight, IntArray(targetWidth * targetHeight))
+        .also { scaled.copyPixelsToBuffer(IntBuffer.wrap(it.pixels)) }
+}
+
+/**
+ * Keeps [glass] over the video in [view] up to date, and no more than that: a capture that would look the
+ * same through the glass is dropped, so that nothing on the screen is drawn again for it.
+ */
+@RequiresApi(Build.VERSION_CODES.S)
+private class VideoGlassWatcher(
+    private val glass: BakedGlass,
+    private val view: View,
+) {
+    private class Capture(val pixels: GlassPixels, val grid: IntArray, val luma: Float, val isBlank: Boolean)
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Only touched on [captureDispatcher]. */
+    private var bitmap: Bitmap? = null
+    private var buffer: IntArray? = null
+
+    private var shownGrid: IntArray? = null
+    private var shownBounds: Rect? = null
+    private var blankInRow = 0
+    private var rejectedInRow = 0
+    private var unchangedInRow = 0
+    private var lastLuma = -1f
+
+    suspend fun watch() {
+        // Glass that just came up has to catch up with the video first.
+        unchangedInRow = 0
+        while (true) delay(check())
+    }
+
+    /** Looks at the video once. Returns how long to wait before the next time. */
+    private suspend fun check(): Long {
+        val surface = view.rootView.findVideoSurfaceView() ?: return VideoFrameCheckMs
+        val width = VideoFrameCaptureWidth
+        val height = (width * surface.height / surface.width.toFloat()).roundToInt().coerceIn(1, width * 4)
+        val capture = withContext(captureDispatcher) { surface.capture(width, height) } ?: return VideoFrameRetryMs
+        if (capture.isBlank) {
+            // Never paint a failed (black) capture into the glass; after a run of them fall
+            // back to the clear fallback style instead of showing a dark blob.
+            blankInRow += 1
+            if (blankInRow < BlackFrameLimit) return VideoFrameRetryMs
+            if (shownGrid != null) {
+                glass.clear()
+                shownGrid = null
             }
+            return VideoFrameCheckMs
+        }
+        blankInRow = 0
+        val suddenDrop = lastLuma > 0f && capture.luma < lastLuma * (1f - VideoFrameMaxLumaDrop)
+        if (suddenDrop && rejectedInRow < VideoFrameMaxRejectedInRow) {
+            rejectedInRow += 1
+            return VideoFrameRetryMs
+        }
+        rejectedInRow = 0
+        lastLuma = capture.luma
+
+        val location = IntArray(2)
+        surface.getLocationOnScreen(location)
+        val bounds = Rect(
+            left = location[0].toFloat(),
+            top = location[1].toFloat(),
+            right = (location[0] + surface.width).toFloat(),
+            bottom = (location[1] + surface.height).toFloat(),
+        )
+        val shown = shownGrid
+        if (shown != null && bounds == shownBounds && !looksDifferentThroughGlass(shown, capture.grid)) {
+            unchangedInRow += 1
+            return if (unchangedInRow >= VideoFrameQuietChecks) VideoFrameQuietCheckMs else VideoFrameCheckMs
+        }
+        unchangedInRow = 0
+        val pixels = withContext(captureDispatcher) { vibrantGlassPixels(capture.pixels) }
+        glass.show(pixels, bounds)
+        shownGrid = capture.grid
+        shownBounds = bounds
+        return VideoFrameCheckMs
     }
-    DisposableEffect(backdrop) {
-        onDispose { backdrop.clearFrame() }
+
+    private suspend fun SurfaceView.capture(width: Int, height: Int): Capture? {
+        val target = bitmap?.takeIf { it.width == width && it.height == height }
+            ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap = it }
+        if (!copyFrameInto(target, handler)) return null
+        val into = buffer?.takeIf { it.size == width * height } ?: IntArray(width * height).also { buffer = it }
+        target.copyPixelsToBuffer(IntBuffer.wrap(into))
+        val pixels = GlassPixels(width, height, into)
+        return Capture(
+            pixels = pixels,
+            grid = glassGrid(pixels),
+            luma = target.averageLuma(),
+            isBlank = target.isBlankCapture(),
+        )
     }
-    return backdrop
 }
 
 /**
@@ -209,6 +322,9 @@ internal suspend fun SurfaceView.copyFrameInto(bitmap: Bitmap, handler: Handler)
                 handler,
             )
         } catch (_: IllegalArgumentException) {
+            if (continuation.isActive) continuation.resume(false)
+        } catch (_: IllegalStateException) {
+            // The surface went away in between.
             if (continuation.isActive) continuation.resume(false)
         }
     }

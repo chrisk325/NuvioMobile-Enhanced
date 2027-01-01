@@ -411,22 +411,45 @@ internal fun Modifier.ambientLiquidGlass(
     if (staticFromBackdrop && ready && backdrop is NuvioBackdrop && !effects) {
         return clip(shape) then StaticBackdropGlassElement(backdrop, tint)
     }
-    return liquidGlassSurface(
-        backdrop = if (ready) backdrop else null,
-        shape = shape,
-        tint = tint,
-        fallback = fallback,
-        blurRadius = blurRadius,
-        refractionHeight = refractionHeight,
-        refractionAmount = refractionAmount,
-        withVibrancy = withVibrancy,
-        withHighlight = withHighlight,
-        withShadow = withShadow,
-        fallbackBrush = fallbackBrush,
-        backdropOpacity = backdropOpacity,
-        effects = effects,
-        frost = frost,
-    )
+    if (backdrop is BakedGlassBackdrop && effects && frost == null) {
+        return this then backdrop.glass(
+            BakedGlassStyle(
+                shape = shape,
+                tint = tint,
+                fallback = fallback,
+                fallbackBrush = fallbackBrush,
+                blurRadius = blurRadius,
+                refractionHeight = refractionHeight,
+                refractionAmount = refractionAmount,
+                highlight = withHighlight,
+                backdropOpacity = backdropOpacity,
+            ),
+        )
+    }
+    val source = if (ready) backdrop else null
+    // Kyant's glass never equals another one, so a new one for every recomposition would be blurred anew for it.
+    val glass = remember(
+        source, shape, tint, fallback, blurRadius, refractionHeight, refractionAmount, withVibrancy,
+        withHighlight, withShadow, fallbackBrush, backdropOpacity, effects, frost,
+    ) {
+        Modifier.liquidGlassSurface(
+            backdrop = source,
+            shape = shape,
+            tint = tint,
+            fallback = fallback,
+            blurRadius = blurRadius,
+            refractionHeight = refractionHeight,
+            refractionAmount = refractionAmount,
+            withVibrancy = withVibrancy,
+            withHighlight = withHighlight,
+            withShadow = withShadow,
+            fallbackBrush = fallbackBrush,
+            backdropOpacity = backdropOpacity,
+            effects = effects,
+            frost = frost,
+        )
+    }
+    return this then glass
 }
 
 /** The part of [backdrop] behind this node as it is, drawn without any effect. */

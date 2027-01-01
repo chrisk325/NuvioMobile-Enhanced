@@ -1,37 +1,19 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.neverEqualPolicy
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.layout.positionOnScreen
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.nuvio.app.core.ui.glass.LiquidGlassBackdropHost
+import coil3.ImageLoader
+import com.nuvio.app.core.ui.glass.BakedGlassBackdrop
+import com.nuvio.app.core.ui.glass.LocalLiquidGlassBackdrop
 import com.nuvio.app.core.ui.glass.ambientLiquidGlass
-import kotlin.math.roundToInt
 
 internal val PlayerGlassTint = Color(0xFF101014).copy(alpha = 0.52f)
 
@@ -61,9 +43,8 @@ internal val PlayerGlassRim = Color.White.copy(alpha = 0.22f)
 internal val LocalPlayerControlGlassEnabled = staticCompositionLocalOf { true }
 
 /**
- * The one glass recipe every player control uses: Kyant backdrop with vibrancy, a light blur, lens
- * refraction and edge highlight, sampled from the live video frame provided by
- * [rememberVideoFrameBackdrop]. Falls back to a translucent fill when the backdrop isn't available.
+ * The one glass recipe every player control uses: vibrancy, a light blur, lens refraction and edge highlight
+ * over the video, from [rememberVideoFrameBackdrop]. Falls back to a translucent fill when that isn't available.
  */
 @Composable
 internal fun Modifier.playerLiquidGlass(
@@ -80,7 +61,9 @@ internal fun Modifier.playerLiquidGlass(
     isControl: Boolean = true,
 ): Modifier {
     if (isControl && !LocalPlayerControlGlassEnabled.current) return this
-    val glass = clip(shape).ambientLiquidGlass(
+    // Baked glass brings its own clip.
+    val pane = if (LocalLiquidGlassBackdrop.current is BakedGlassBackdrop) this else clip(shape)
+    val glass = pane.ambientLiquidGlass(
         shape = shape,
         tint = tint,
         fallback = fallback,
@@ -95,72 +78,20 @@ internal fun Modifier.playerLiquidGlass(
     return if (rim) glass.border(0.75.dp, PlayerGlassRim, shape) else glass
 }
 
-// Keep the captured frame identical to the real picture so the glass reads as transparent (no dimming).
-private val VideoFrameColorFilter: ColorFilter? = null
-
-@Stable
-class VideoFrameBackdrop : Backdrop, LiquidGlassBackdropHost {
-
-    override val isCoordinatesDependent: Boolean = true
-
-    private var frame: ImageBitmap? by mutableStateOf(null, neverEqualPolicy())
-
-    private var frameBounds: Rect = Rect.Zero
-
-    private var ready: Boolean by mutableStateOf(false)
-
-    override val isReady: Boolean
-        get() = ready
-
-    internal var consumers by mutableIntStateOf(0)
-        private set
-
-    override fun acquire() {
-        consumers += 1
-    }
-
-    override fun release() {
-        consumers = (consumers - 1).coerceAtLeast(0)
-    }
-
-    internal fun publishFrame(image: ImageBitmap, boundsOnScreen: Rect) {
-        frameBounds = boundsOnScreen
-        frame = image
-        if (!ready) ready = true
-    }
-
-    internal fun clearFrame() {
-        frame = null
-        frameBounds = Rect.Zero
-        if (ready) ready = false
-    }
-
-    override fun DrawScope.drawBackdrop(
-        density: Density,
-        coordinates: LayoutCoordinates?,
-        layerBlock: (GraphicsLayerScope.() -> Unit)?,
-    ) {
-        val target = coordinates ?: return
-        if (!target.isAttached) return
-        val image = frame ?: return
-        val bounds = frameBounds
-        if (bounds.isEmpty) return
-        val onScreen = target.positionOnScreen()
-        val origin = if (onScreen.isSpecified) onScreen else target.positionInWindow()
-        drawImage(
-            image = image,
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(image.width, image.height),
-            dstOffset = IntOffset(
-                (bounds.left - origin.x).roundToInt(),
-                (bounds.top - origin.y).roundToInt(),
-            ),
-            dstSize = IntSize(bounds.width.roundToInt(), bounds.height.roundToInt()),
-            colorFilter = VideoFrameColorFilter,
-            filterQuality = FilterQuality.Medium,
-        )
-    }
-}
-
+/**
+ * Glass over the playing video, null where it can't be read. The glass is a still picture that is renewed
+ * only when the video behind it has come to look different.
+ */
 @Composable
-internal expect fun rememberVideoFrameBackdrop(enabled: Boolean): VideoFrameBackdrop?
+internal expect fun rememberVideoFrameBackdrop(enabled: Boolean): BakedGlassBackdrop?
+
+/**
+ * Glass over the [still] that fills [boundsOnScreen] on the pause screen, drawn once for each still however
+ * long that drifts. Null where the glass has to follow what is drawn behind it instead.
+ */
+@Composable
+internal expect fun rememberSceneGlassBackdrop(
+    still: String?,
+    boundsOnScreen: Rect,
+    imageLoader: ImageLoader,
+): BakedGlassBackdrop?
