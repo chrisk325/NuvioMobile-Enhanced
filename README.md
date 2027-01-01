@@ -160,6 +160,7 @@ Upstream Nuvio has no Live TV. This fork adds the whole feature.
 | **Blurred bottom sheets** *(Android)* — bottom sheets blur the screen behind them, as on iOS. | — | Always on |
 | **Animated splash** *(Android)* — the Nuvio logo animates in when the app opens, while the app loads behind it. | — | Always on |
 | **Nav bar at the top** — move the floating nav bar to the top of the screen. | Settings → Layout → navigation bar → **Position** | Bottom |
+| **Glass & blur controls** — one engine draws all of the app's glass, and its blur, edge bend, edge width, rainbow edge, colour, tint, edge light, shadow and quality can each be set, with a live preview (Android 12 or newer). | Settings → Appearance → **Glass & blur** | As designed (100%) |
 | **DNS over HTTPS** — pick an encrypted DNS provider for all of Nuvio's connections (addons, metadata, images, sync, trackers and the ExoPlayer engine). The rest of the device keeps its own DNS. libmpv and web sign-in pages still use the system DNS. | Settings → Advanced → **DNS** | System default |
 | **Discord Rich Presence** — show what you're watching on your Discord profile, on Android and iOS. | Settings → Integrations → **Discord** | Off |
 
@@ -167,7 +168,6 @@ Upstream Nuvio has no Live TV. This fork adds the whole feature.
 
 | Feature | Where | Default |
 |---|---|---|
-| **Glass & blur controls** — one engine draws all of the app's glass, and its blur, edge bend, edge width, rainbow edge, colour, tint, edge light, shadow and quality can each be set, with a live preview (Android 12 or newer). | Settings → Appearance → **Glass & blur** | As designed (100%) |
 | **Morphed Liquid Glass tab bar** — shrinks to a compact pill, with native drag-across-tabs and the system glass highlight (requires an **iPhone on iOS 26 or newer**). | Settings → Layout → **Liquid Glass tab bar** | Morphed |
 | **Skia graphics engine** — rebuild graphics engine for animated artwork rendering with shared codecs and bounded memory. Fixed crash on large animated collection, support animated avatar and badge | — | — |
 | **Bundle CJK Font** — fixed Chinese subtitle rendering | — | — |
