@@ -76,6 +76,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -105,6 +107,7 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import androidx.compose.ui.graphics.SolidColor
 import com.nuvio.app.core.ui.ArtworkBackdrop
+import com.nuvio.app.core.ui.ArtworkBackdropGlass
 import com.nuvio.app.core.ui.ArtworkBackdropWarmUp
 import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
@@ -1441,10 +1444,22 @@ fun MetaDetailsScreen(
                                 } else when (backgroundMode) {
                                     MetaScreenBackgroundMode.Normal -> Unit
                                     MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
+                                        val scrim = colorScheme.background.copy(alpha = 0.36f)
+                                        var backdropSize by remember { mutableStateOf(IntSize.Zero) }
                                         ArtworkBackdrop(
                                             image = cinematicBackdrop,
-                                            modifier = Modifier.nuvioBackdropSource(cinematicArtworkBackdrop),
-                                            scrim = SolidColor(colorScheme.background.copy(alpha = 0.36f)),
+                                            modifier = Modifier
+                                                .onSizeChanged { backdropSize = it }
+                                                .nuvioBackdropSource(cinematicArtworkBackdrop),
+                                            scrim = SolidColor(scrim),
+                                        )
+                                        // For the page's glass cards not to be blurred anew while it scrolls.
+                                        ArtworkBackdropGlass(
+                                            source = cinematicArtworkBackdrop,
+                                            size = backdropSize,
+                                            image = cinematicBackdrop,
+                                            scrim = scrim,
+                                            blurRadius = 18.dp,
                                         )
                                     }
                                     MetaScreenBackgroundMode.DominantColor -> {
