@@ -25,7 +25,7 @@ import com.nuvio.app.isIos
  * Android only: Skia on iOS keeps no such layer between frames, so there it would be extra work.
  *
  * @param covered whether another page is on top of this one, which stays in the back stack.
- * @param opensByItself the page grows out of a poster by an animation of its own. All of it changes
+ * @param opensByItself the page grows out of a poster or a button by an animation of its own. All of it changes
  * on each of those frames, so it gets the layer only once it has been on screen.
  * @param enabled read for each frame; false while something else animates this page from within.
  */

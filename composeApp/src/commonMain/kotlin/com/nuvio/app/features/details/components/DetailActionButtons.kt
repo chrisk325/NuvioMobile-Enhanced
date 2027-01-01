@@ -54,6 +54,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.rounded.Download
 import com.nuvio.app.core.ui.AppIconResource
+import com.nuvio.app.core.ui.PlayAnchorHolder
+import com.nuvio.app.core.ui.heldCard
+import com.nuvio.app.core.ui.rememberPlayButtonSource
 import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
@@ -731,8 +734,10 @@ private fun PlayButton(
     onPlayLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+        val source = rememberPlayButtonSource()
         Surface(
             modifier = modifier
+                .heldCard(source)
                 .height(buttonHeight)
                 .then(
                     if (playEnabled) {
@@ -757,6 +762,7 @@ private fun PlayButton(
                     .combinedClickable(
                         enabled = playEnabled,
                         onClick = {
+                            PlayAnchorHolder.offer(source, cornerRadius = null)
                             onPlayClick()
                         },
                         onLongClick = onPlayLongClick,

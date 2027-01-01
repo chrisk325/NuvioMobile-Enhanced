@@ -62,9 +62,9 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 @Composable
 internal fun TabletStreamsLayout(
-    /** False while the page blends in, when it is only its artwork. */
+    /** False while the page opens, when it is only its artwork. */
     arrived: Boolean,
-    rise: () -> Float,
+    appeared: () -> Float,
     isEpisode: Boolean,
     showSearchField: Boolean,
     searchQuery: String,
@@ -165,7 +165,7 @@ internal fun TabletStreamsLayout(
         val verticalBar = LocalVerticalBarPadding.current
         val layoutDirection = LocalLayoutDirection.current
         CompositionLocalProvider(LocalLiquidGlassBackdrop provides if (cinematic) streamsPanelBackdrop else null) {
-            if (arrived) Row(modifier = Modifier.fillMaxSize().streamsRise(rise)) {
+            if (arrived) Row(modifier = Modifier.fillMaxSize().streamsAppear(appeared)) {
                 Box(
                     modifier = Modifier
                         .weight(0.4f)

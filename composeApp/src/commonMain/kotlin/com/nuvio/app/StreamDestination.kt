@@ -1,6 +1,5 @@
 package com.nuvio.app
 
-import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,14 +17,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PlatformBackHandler
@@ -92,6 +88,8 @@ internal fun StreamDestination(
     openExternalPlayback: suspend (PlayerLaunch) -> Boolean,
     openExternalStreamUrl: (String) -> Boolean,
     onLandscapeLoadingChanged: (Boolean) -> Unit,
+    /** Whether the page has finished opening. */
+    settled: () -> Boolean,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val launch = remember(route.launchId) {
@@ -115,6 +113,7 @@ internal fun StreamDestination(
             openExternalPlayback = openExternalPlayback,
             openExternalStreamUrl = openExternalStreamUrl,
             onLandscapeLoadingChanged = onLandscapeLoadingChanged,
+            settled = settled,
             onBack = onBack,
             onCancelLoading = {
                 if (navController.currentRoute == route) {
@@ -135,6 +134,7 @@ private fun StreamDestinationContent(
     openExternalPlayback: suspend (PlayerLaunch) -> Boolean,
     openExternalStreamUrl: (String) -> Boolean,
     onLandscapeLoadingChanged: (Boolean) -> Unit,
+    settled: () -> Boolean,
     onBack: () -> Unit,
     onCancelLoading: () -> Unit,
 ) {
@@ -1045,17 +1045,10 @@ private fun StreamDestinationContent(
             ?.let { SharedStream(label = sharedLabel, stream = it.toStreamItem()) }
     }
 
-    val pageTransition = LocalNavAnimatedContentScope.current.transition
     Box(
         modifier = Modifier
             .fillMaxSize()
-            // Leaving, the whole page fades as one picture.
-            .graphicsLayer {
-                if (pageTransition.targetState == EnterExitState.PostExit) {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
-            }
-            // The page below stays on screen during the blend: a second tap must not reach its Play button.
+            // The page below stays on screen while this one opens: a second tap must not reach its Play button.
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
     ) {
         CompositionLocalProvider(
@@ -1063,7 +1056,7 @@ private fun StreamDestinationContent(
             LocalSharedStream provides sharedStream,
         ) {
             StreamsScreen(
-                settled = { pageTransition.currentState == EnterExitState.Visible },
+                settled = settled,
                 showLoadingScreen = showLoadingScreen,
                 type = launch.type,
                 videoId = effectiveVideoId,

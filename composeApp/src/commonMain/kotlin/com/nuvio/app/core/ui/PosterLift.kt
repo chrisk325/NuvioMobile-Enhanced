@@ -220,6 +220,8 @@ internal fun Modifier.posterCardClickable(
             indication = if (onPosterClickAnchor == null) LocalIndication.current else null,
             onClick = {
                 if (onClick != null) {
+                    // For a card that plays, such as an episode.
+                    PlayAnchorHolder.offer(source, zoomCornerRadius)
                     source.bounds?.let { bounds ->
                         onPosterClickAnchor?.invoke(
                             PosterZoomAnchor(bounds, zoomImageUrl, zoomCornerRadius).also { it.source = source },
