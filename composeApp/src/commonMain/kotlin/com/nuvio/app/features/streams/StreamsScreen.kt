@@ -5,6 +5,7 @@ import com.nuvio.app.core.ui.releaseGlideOnTouch
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,7 +55,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +83,7 @@ import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.heldCard
@@ -110,6 +114,7 @@ import com.nuvio.app.navigation.LocalUseNativeNavigation
 import com.nuvio.app.navigation.LocalNativeNavigationBarHidden
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -147,6 +152,8 @@ fun StreamsScreen(
     manualSelection: Boolean = false,
     startFromBeginning: Boolean = false,
     showLoadingScreen: Boolean = false,
+    /** Whether the page has finished blending in over the one before it. */
+    settled: () -> Boolean = { true },
     downloadMode: Boolean = false,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit = { _, _, _ -> },
     onStreamActionOpen: (
@@ -351,6 +358,22 @@ fun StreamsScreen(
             }
     }
 
+    // The results are heavy to build, so only the artwork is there while the page blends in. They are
+    // built in front of a picture that stands still, and then rise into place.
+    var arrived by rememberSaveable { mutableStateOf(settled()) }
+    val rise = remember { Animatable(if (arrived) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (arrived) return@LaunchedEffect
+        withTimeoutOrNull(StreamsSettleTimeoutMillis) { snapshotFlow { settled() }.first { it } }
+        arrived = true
+    }
+    LaunchedEffect(arrived, showLoadingScreen) {
+        if (!arrived || showLoadingScreen || rise.value >= 1f) return@LaunchedEffect
+        // The frames the results are built in come first, so none of them falls in the animation.
+        repeat(2) { withFrameNanos { } }
+        rise.animateTo(1f, tween(StreamsRiseMillis, easing = NuvioMotion.EmphasizedEasing))
+    }
+
     if (showLoadingScreen) return
 
     BoxWithConstraints(
@@ -381,6 +404,8 @@ fun StreamsScreen(
         ) {
         if (isTabletLayout) {
             TabletStreamsLayout(
+                arrived = arrived,
+                rise = { rise.value },
                 isEpisode = isEpisode,
                 showSearchField = streamDisplaySettings.showStreamSearch,
                 searchQuery = streamSearchQuery,
@@ -412,6 +437,9 @@ fun StreamsScreen(
             )
         } else {
             MobileStreamsLayout(
+                arrived = arrived,
+                rise = { rise.value },
+                titleArtwork = background?.takeIf { it.isNotBlank() } ?: poster?.takeIf { it.isNotBlank() },
                 isEpisode = isEpisode,
                 showSearchField = streamDisplaySettings.showStreamSearch,
                 searchQuery = streamSearchQuery,
@@ -522,6 +550,11 @@ fun StreamsScreen(
 
 @Composable
 private fun MobileStreamsLayout(
+    /** False while the page blends in, when it is only its artwork. */
+    arrived: Boolean,
+    rise: () -> Float,
+    /** The artwork of the details page, there already when coming from it. */
+    titleArtwork: String?,
     isEpisode: Boolean,
     showSearchField: Boolean,
     searchQuery: String,
@@ -550,7 +583,9 @@ private fun MobileStreamsLayout(
     Box(modifier = modifier.fillMaxSize()) {
         if (cinematic) {
             ArtworkBackdrop(
-                image = rememberArtworkBackdrop(heroArtwork),
+                // An episode's own still takes over from the title's artwork once it has loaded.
+                image = rememberArtworkBackdrop(heroArtwork) ?:
+                    rememberArtworkBackdrop(titleArtwork.takeIf { it != heroArtwork }),
                 modifier = Modifier.nuvioBackdropSource(streamsGlassBackdrop),
                 scrim = SolidColor(Color.Black.copy(alpha = if (isEpisode) 0.48f else 0.36f)),
             )
@@ -559,7 +594,7 @@ private fun MobileStreamsLayout(
         CompositionLocalProvider(
             LocalLiquidGlassBackdrop provides if (cinematic) streamsGlassBackdrop else null,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            if (arrived) Column(modifier = Modifier.fillMaxSize().streamsRise(rise)) {
                 if (isEpisode && seasonNumber != null && episodeNumber != null) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         EpisodeHeaderArtwork(

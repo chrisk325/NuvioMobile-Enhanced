@@ -89,6 +89,15 @@ internal fun rememberArtworkBackdrop(
     return image
 }
 
+/**
+ * Makes the blurred copy of [imageUrl] ahead of the page that shows it. A composable of its own, so
+ * that the one calling it is not composed again when the copy is there.
+ */
+@Composable
+internal fun ArtworkBackdropWarmUp(imageUrl: String?, enabled: Boolean) {
+    rememberArtworkBackdrop(imageUrl, enabled)
+}
+
 @Composable
 internal fun ArtworkBackdrop(
     image: ImageBitmap?,

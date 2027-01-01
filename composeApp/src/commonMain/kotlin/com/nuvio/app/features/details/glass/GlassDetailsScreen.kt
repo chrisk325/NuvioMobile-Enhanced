@@ -88,6 +88,7 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.ui.ArtworkBackdropWarmUp
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
@@ -1366,6 +1367,8 @@ fun GlassDetailsScreen(
                         url = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
                     )
+                    // The streams page blends in with it when Play is pressed.
+                    ArtworkBackdropWarmUp(backdropUrl, enabled = deferredMetaWorkAllowed)
                     val pageScene = rememberPageScene(
                         url = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
