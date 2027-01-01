@@ -1,5 +1,6 @@
 package com.nuvio.app.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -23,7 +24,8 @@ internal object StreamBlendTransition {
     private const val DelayMillis = 30
     private const val GestureMillis = 420
 
-    private fun push(): ContentTransform =
+    // Only within this scope can a page be kept as it is until the other one is in.
+    private fun AnimatedContentTransitionScope<*>.push(): ContentTransform =
         fadeIn(tween(InMillis, DelayMillis)) togetherWith ExitTransition.KeepUntilTransitionsFinished
 
     private fun pop(): ContentTransform =
