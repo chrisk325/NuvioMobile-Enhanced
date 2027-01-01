@@ -83,7 +83,6 @@ import com.nuvio.app.core.ui.LocalOnBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.NuvioInputField
-import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.heldCard
@@ -152,7 +151,7 @@ fun StreamsScreen(
     manualSelection: Boolean = false,
     startFromBeginning: Boolean = false,
     showLoadingScreen: Boolean = false,
-    /** Whether the page has finished blending in over the one before it. */
+    /** Whether the page has finished opening over the one before it. */
     settled: () -> Boolean = { true },
     downloadMode: Boolean = false,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit = { _, _, _ -> },
@@ -358,20 +357,20 @@ fun StreamsScreen(
             }
     }
 
-    // The results are heavy to build, so only the artwork is there while the page blends in. They are
-    // built in front of a picture that stands still, and then rise into place.
+    // The results are heavy to build, so only the artwork is there while the page opens. They are
+    // built in front of a picture that stands still, and then fade in.
     var arrived by rememberSaveable { mutableStateOf(settled()) }
-    val rise = remember { Animatable(if (arrived) 1f else 0f) }
+    val appeared = remember { Animatable(if (arrived) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (arrived) return@LaunchedEffect
         withTimeoutOrNull(StreamsSettleTimeoutMillis) { snapshotFlow { settled() }.first { it } }
         arrived = true
     }
     LaunchedEffect(arrived, showLoadingScreen) {
-        if (!arrived || showLoadingScreen || rise.value >= 1f) return@LaunchedEffect
+        if (!arrived || showLoadingScreen || appeared.value >= 1f) return@LaunchedEffect
         // The frames the results are built in come first, so none of them falls in the animation.
         repeat(2) { withFrameNanos { } }
-        rise.animateTo(1f, tween(StreamsRiseMillis, easing = NuvioMotion.EmphasizedEasing))
+        appeared.animateTo(1f, tween(StreamsAppearMillis))
     }
 
     if (showLoadingScreen) return
@@ -405,7 +404,7 @@ fun StreamsScreen(
         if (isTabletLayout) {
             TabletStreamsLayout(
                 arrived = arrived,
-                rise = { rise.value },
+                appeared = { appeared.value },
                 isEpisode = isEpisode,
                 showSearchField = streamDisplaySettings.showStreamSearch,
                 searchQuery = streamSearchQuery,
@@ -438,7 +437,7 @@ fun StreamsScreen(
         } else {
             MobileStreamsLayout(
                 arrived = arrived,
-                rise = { rise.value },
+                appeared = { appeared.value },
                 titleArtwork = background?.takeIf { it.isNotBlank() } ?: poster?.takeIf { it.isNotBlank() },
                 isEpisode = isEpisode,
                 showSearchField = streamDisplaySettings.showStreamSearch,
@@ -550,9 +549,9 @@ fun StreamsScreen(
 
 @Composable
 private fun MobileStreamsLayout(
-    /** False while the page blends in, when it is only its artwork. */
+    /** False while the page opens, when it is only its artwork. */
     arrived: Boolean,
-    rise: () -> Float,
+    appeared: () -> Float,
     /** The artwork of the details page, there already when coming from it. */
     titleArtwork: String?,
     isEpisode: Boolean,
@@ -594,7 +593,7 @@ private fun MobileStreamsLayout(
         CompositionLocalProvider(
             LocalLiquidGlassBackdrop provides if (cinematic) streamsGlassBackdrop else null,
         ) {
-            if (arrived) Column(modifier = Modifier.fillMaxSize().streamsRise(rise)) {
+            if (arrived) Column(modifier = Modifier.fillMaxSize().streamsAppear(appeared)) {
                 if (isEpisode && seasonNumber != null && episodeNumber != null) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         EpisodeHeaderArtwork(
