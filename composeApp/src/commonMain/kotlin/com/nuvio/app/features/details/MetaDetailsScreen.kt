@@ -289,6 +289,16 @@ fun MetaDetailsScreen(
     val listedPreview = remember(type, id) { MetaDetailsRepository.listedPreview(type, id) }
     var listedPlaceholderShown by remember(type, id) { mutableStateOf(false) }
     val cinemaCard = LocalCinemaCard.current
+    // A card has landed by the time it builds its page; any other page is made while it comes in.
+    val pageTransition = animatedVisibilityScope.takeIf { cinemaCard == null }
+    val detailsHeldBack = rememberDetailsHeldBack(type, id, ready = displayedMeta != null, scope = pageTransition)
+    val pageBuild = rememberDetailPageBuild(
+        type = type,
+        id = id,
+        ready = displayedMeta != null && !detailsHeldBack,
+        sectionsAhead = 2,
+        scope = pageTransition,
+    )
     val overscanBottom = cinemaCard?.overscanBottom ?: 0.dp
     // In a card the page is see-through until its hero has artwork to show, then fades in over the
     // stand-in the card draws below it. Saved, so that a page returned to is there at once.
@@ -436,6 +446,7 @@ fun MetaDetailsScreen(
         deferredMetaWorkAllowed = false
         if (displayedMeta != null) {
             delay(250)
+            snapshotFlow { pageBuild.isComplete }.first { it }
             deferredMetaWorkAllowed = true
         }
     }
@@ -531,6 +542,7 @@ fun MetaDetailsScreen(
                         snapshotFlow { cardHeroLoaded }.first { it }
                         // The hero frames its artwork just after loading it.
                         delay(CARD_HERO_FRAMING_MS)
+                        snapshotFlow { pageBuild.isComplete }.first { it }
                     }
                     cardReveal.animateTo(1f, NuvioMotion.standard())
                     cardPageFading = false
@@ -576,7 +588,7 @@ fun MetaDetailsScreen(
             // The card shows its stand-in through the empty page.
             displayedMeta == null && uiState.isLoading && cinemaCard != null -> Unit
 
-            displayedMeta == null && uiState.isLoading -> {
+            detailsHeldBack || displayedMeta == null && uiState.isLoading -> {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     // Tablets lay their hero out differently, so they keep the plain indicator.
                     val useTabletLayout = minOf(maxWidth, maxHeight) >= 600.dp
@@ -1558,6 +1570,7 @@ fun MetaDetailsScreen(
                                     }
 
                                     configuredMetaSectionItems(
+                                        build = pageBuild,
                                         settings = if (useTabletLayout) {
                                             metaScreenSettingsUiState.copy(
                                                 items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys },
@@ -2063,7 +2076,7 @@ fun MetaDetailsScreen(
             }
         }
 
-        if (displayedMeta == null && (cinemaCard == null || cinemaCard.isFullScreen || detailsFailed)) {
+        if ((displayedMeta == null || detailsHeldBack) && (cinemaCard == null || cinemaCard.isFullScreen || detailsFailed)) {
             NuvioBackButton(
                 onClick = onBack,
                 modifier = Modifier.padding(
@@ -2543,6 +2556,7 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
     )
 
 private fun LazyListScope.configuredMetaSectionItems(
+    build: DetailPageBuild,
     settings: MetaScreenSettingsUiState,
     isMdbListActive: Boolean,
     meta: MetaDetails,
@@ -2625,71 +2639,74 @@ private fun LazyListScope.configuredMetaSectionItems(
         sectionItems: List<MetaScreenSectionItem>,
         forceTabLayout: Boolean = settings.tabLayout,
     ) {
+        val section = emittedItemCount
         emittedItemCount += 1
         item(key = key) {
-            DetailSectionContainer(
-                horizontalPadding = contentHorizontalPadding,
-                contentMaxWidth = contentMaxWidth,
-            ) {
-                ConfiguredMetaSections(
-                    settings = settings.copy(
-                        items = sectionItems,
-                        tabLayout = forceTabLayout,
-                    ),
-                    isMdbListActive = isMdbListActive,
-                    meta = meta,
-                    isTablet = isTablet,
-                    horizontalScrollPadding = contentHorizontalPadding,
-                    playButtonLabel = playButtonLabel,
-                    isPrimaryPlayEnabled = isPrimaryPlayEnabled,
-                    isSaved = isSaved,
-                    isWatched = isWatched,
-                    onPrimaryPlayClick = onPrimaryPlayClick,
-                    onDownloadClick = onDownloadClick,
-                    onPlayFromStartClick = onPlayFromStartClick,
-                    onPlayExternallyClick = onPlayExternallyClick,
-                    onShuffleClick = onShuffleClick,
-                    shuffleEnabled = shuffleEnabled,
-                    onPrimaryPlayLongClick = onPrimaryPlayLongClick,
-                    onSaveClick = onSaveClick,
-                    onSaveLongClick = onSaveLongClick,
-                    onWatchedClick = onWatchedClick,
-                    userRating = userRating,
-                    onRateClick = onRateClick,
-                    showManualPlayOption = showManualPlayOption,
-                    preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
-                    preferredEpisodeNumber = preferredEpisodeNumber,
-                    hasProductionSection = hasProductionSection,
-                    hasTrailersSection = hasTrailersSection,
-                    hasEpisodes = hasEpisodes,
-                    hasAdditionalInfoSection = hasAdditionalInfoSection,
-                    hasCollectionSection = hasCollectionSection,
-                    hasMoreLikeThisSection = hasMoreLikeThisSection,
-                    shouldShowComments = shouldShowComments,
-                    comments = comments,
-                    isCommentsLoading = isCommentsLoading,
-                    isCommentsLoadingMore = isCommentsLoadingMore,
-                    commentsCurrentPage = commentsCurrentPage,
-                    commentsPageCount = commentsPageCount,
-                    commentsError = commentsError,
-                    onRetryComments = onRetryComments,
-                    onLoadMoreComments = onLoadMoreComments,
-                    onCommentClick = onCommentClick,
-                    onTrailerClick = onTrailerClick,
-                    progressByVideoId = progressByVideoId,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                    onEpisodeClick = onEpisodeClick,
-                    onEpisodeLongPress = onEpisodeLongPress,
-                    onSeasonLongPress = onSeasonLongPress,
-                    onOpenMeta = onOpenMeta,
-                    onOpenMoreLikeThis = onOpenMoreLikeThis,
-                    onCastClick = onCastClick,
-                    onCompanyClick = onCompanyClick,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                )
+            DetailPageSection(build, section) {
+                DetailSectionContainer(
+                    horizontalPadding = contentHorizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                ) {
+                    ConfiguredMetaSections(
+                        settings = settings.copy(
+                            items = sectionItems,
+                            tabLayout = forceTabLayout,
+                        ),
+                        isMdbListActive = isMdbListActive,
+                        meta = meta,
+                        isTablet = isTablet,
+                        horizontalScrollPadding = contentHorizontalPadding,
+                        playButtonLabel = playButtonLabel,
+                        isPrimaryPlayEnabled = isPrimaryPlayEnabled,
+                        isSaved = isSaved,
+                        isWatched = isWatched,
+                        onPrimaryPlayClick = onPrimaryPlayClick,
+                        onDownloadClick = onDownloadClick,
+                        onPlayFromStartClick = onPlayFromStartClick,
+                        onPlayExternallyClick = onPlayExternallyClick,
+                        onShuffleClick = onShuffleClick,
+                        shuffleEnabled = shuffleEnabled,
+                        onPrimaryPlayLongClick = onPrimaryPlayLongClick,
+                        onSaveClick = onSaveClick,
+                        onSaveLongClick = onSaveLongClick,
+                        onWatchedClick = onWatchedClick,
+                        userRating = userRating,
+                        onRateClick = onRateClick,
+                        showManualPlayOption = showManualPlayOption,
+                        preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
+                        preferredEpisodeNumber = preferredEpisodeNumber,
+                        hasProductionSection = hasProductionSection,
+                        hasTrailersSection = hasTrailersSection,
+                        hasEpisodes = hasEpisodes,
+                        hasAdditionalInfoSection = hasAdditionalInfoSection,
+                        hasCollectionSection = hasCollectionSection,
+                        hasMoreLikeThisSection = hasMoreLikeThisSection,
+                        shouldShowComments = shouldShowComments,
+                        comments = comments,
+                        isCommentsLoading = isCommentsLoading,
+                        isCommentsLoadingMore = isCommentsLoadingMore,
+                        commentsCurrentPage = commentsCurrentPage,
+                        commentsPageCount = commentsPageCount,
+                        commentsError = commentsError,
+                        onRetryComments = onRetryComments,
+                        onLoadMoreComments = onLoadMoreComments,
+                        onCommentClick = onCommentClick,
+                        onTrailerClick = onTrailerClick,
+                        progressByVideoId = progressByVideoId,
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                        onEpisodeClick = onEpisodeClick,
+                        onEpisodeLongPress = onEpisodeLongPress,
+                        onSeasonLongPress = onSeasonLongPress,
+                        onOpenMeta = onOpenMeta,
+                        onOpenMoreLikeThis = onOpenMoreLikeThis,
+                        onCastClick = onCastClick,
+                        onCompanyClick = onCompanyClick,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    )
+                }
             }
         }
     }
@@ -2703,6 +2720,8 @@ private fun LazyListScope.configuredMetaSectionItems(
             navigator = navigator,
             listState = state,
             firstItemIndex = leadingItemCount + emittedItemCount,
+            build = build,
+            section = emittedItemCount,
             horizontalPadding = contentHorizontalPadding,
             contentMaxWidth = contentMaxWidth,
             preferredSeasonNumber = preferredEpisodeSeasonNumber,

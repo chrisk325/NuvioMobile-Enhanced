@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -77,6 +77,8 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.verticalGlideScroll
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
+import com.nuvio.app.features.details.DetailPageBuild
+import com.nuvio.app.features.details.DetailPageSection
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.components.DetailModalBottomSheet
@@ -441,6 +443,9 @@ internal fun LazyListScope.detailEpisodeListItems(
     navigator: EpisodeNavigatorState,
     listState: LazyListState,
     firstItemIndex: Int,
+    build: DetailPageBuild,
+    /** The place of the first of these among the sections of [build]. */
+    section: Int,
     horizontalPadding: Dp,
     contentMaxWidth: Dp,
     preferredSeasonNumber: Int?,
@@ -470,17 +475,19 @@ internal fun LazyListScope.detailEpisodeListItems(
     var emitted = 0
 
     item(key = "detail-episodes-header") {
-        EpisodeSectionContainer(horizontalPadding, contentMaxWidth, bottom = 0.dp) {
-            DetailGlassPanel {
-                DetailSeriesListHeader(
-                    meta = meta,
-                    groupedEpisodes = grouped,
-                    seasons = seasons,
-                    currentSeason = season,
-                    horizontalScrollPadding = DetailPanelPadding,
-                    onSeasonSelect = navigator::selectSeason,
-                    onSeasonLongPress = onSeasonLongPress,
-                )
+        DetailPageSection(build, section) {
+            EpisodeSectionContainer(horizontalPadding, contentMaxWidth, bottom = 0.dp) {
+                DetailGlassPanel {
+                    DetailSeriesListHeader(
+                        meta = meta,
+                        groupedEpisodes = grouped,
+                        seasons = seasons,
+                        currentSeason = season,
+                        horizontalScrollPadding = DetailPanelPadding,
+                        onSeasonSelect = navigator::selectSeason,
+                        onSeasonLongPress = onSeasonLongPress,
+                    )
+                }
             }
         }
     }
@@ -488,23 +495,25 @@ internal fun LazyListScope.detailEpisodeListItems(
 
     if (horizontal) {
         item(key = "detail-episodes-carousel") {
-            EpisodeCarouselItem(
-                meta = meta,
-                seasons = seasons,
-                season = season,
-                grouped = grouped,
-                navigator = navigator,
-                horizontalPadding = horizontalPadding,
-                contentMaxWidth = contentMaxWidth,
-                preferredSeasonNumber = preferredSeasonNumber,
-                preferredEpisodeNumber = preferredEpisodeNumber,
-                progressByVideoId = progressByVideoId,
-                watchedKeys = watchedKeys,
-                episodeRatingsVisibility = episodeRatingsVisibility,
-                blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                onEpisodeClick = onEpisodeClick,
-                onEpisodeLongPress = onEpisodeLongPress,
-            )
+            DetailPageSection(build, section + 1) {
+                EpisodeCarouselItem(
+                    meta = meta,
+                    seasons = seasons,
+                    season = season,
+                    grouped = grouped,
+                    navigator = navigator,
+                    horizontalPadding = horizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                    preferredSeasonNumber = preferredSeasonNumber,
+                    preferredEpisodeNumber = preferredEpisodeNumber,
+                    progressByVideoId = progressByVideoId,
+                    watchedKeys = watchedKeys,
+                    episodeRatingsVisibility = episodeRatingsVisibility,
+                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                    onEpisodeClick = onEpisodeClick,
+                    onEpisodeLongPress = onEpisodeLongPress,
+                )
+            }
         }
         return emitted + 1
     }
@@ -512,45 +521,51 @@ internal fun LazyListScope.detailEpisodeListItems(
     val firstEpisodeIndex = firstItemIndex + emitted + 1
     run {
         stickyHeader(key = STICKY_BAR_KEY) {
-            EpisodeNavigatorStickyBar(
-                meta = meta,
-                season = season,
-                navigator = navigator,
-                listState = listState,
-                seasonEpisodes = seasonEpisodes,
-                shownCount = shown.size,
-                firstEpisodeIndex = firstEpisodeIndex,
-                isWatched = isWatched,
-                horizontalPadding = horizontalPadding,
-                contentMaxWidth = contentMaxWidth,
-            )
+            DetailPageSection(build, section + 1) {
+                EpisodeNavigatorStickyBar(
+                    meta = meta,
+                    season = season,
+                    navigator = navigator,
+                    listState = listState,
+                    seasonEpisodes = seasonEpisodes,
+                    shownCount = shown.size,
+                    firstEpisodeIndex = firstEpisodeIndex,
+                    isWatched = isWatched,
+                    horizontalPadding = horizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                )
+            }
         }
         emitted += 1
     }
 
     if (shown.isEmpty()) {
         item(key = "detail-episodes-empty") {
-            EpisodeSectionContainer(horizontalPadding, contentMaxWidth, bottom = 20.dp) {
-                EpisodeNavigatorEmptyState(query = query, onClear = { navigator.query = "" })
+            DetailPageSection(build, section + 2) {
+                EpisodeSectionContainer(horizontalPadding, contentMaxWidth, bottom = 20.dp) {
+                    EpisodeNavigatorEmptyState(query = query, onClear = { navigator.query = "" })
+                }
             }
         }
         emitted += 1
     } else {
-        items(shown, key = { episode -> "detail-episode-${episode.navigatorKey()}" }) { episode ->
-            EpisodeSectionContainer(horizontalPadding, contentMaxWidth, bottom = 12.dp) {
-                DetailSeriesListEpisode(
-                    meta = meta,
-                    episode = episode,
-                    progressByVideoId = progressByVideoId,
-                    watchedKeys = watchedKeys,
-                    episodeRatings = emptyMap(),
-                    episodeRatingsVisibility = episodeRatingsVisibility,
-                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                    onEpisodeClick = onEpisodeClick,
-                    onEpisodeLongPress = onEpisodeLongPress,
-                    highlightQuery = query,
-                    jumpHighlighted = navigator.highlightedEpisodeKey == episode.navigatorKey(),
-                )
+        itemsIndexed(shown, key = { _, episode -> "detail-episode-${episode.navigatorKey()}" }) { index, episode ->
+            DetailPageSection(build, section + 2 + index) {
+                EpisodeSectionContainer(horizontalPadding, contentMaxWidth, bottom = 12.dp) {
+                    DetailSeriesListEpisode(
+                        meta = meta,
+                        episode = episode,
+                        progressByVideoId = progressByVideoId,
+                        watchedKeys = watchedKeys,
+                        episodeRatings = emptyMap(),
+                        episodeRatingsVisibility = episodeRatingsVisibility,
+                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                        onEpisodeClick = onEpisodeClick,
+                        onEpisodeLongPress = onEpisodeLongPress,
+                        highlightQuery = query,
+                        jumpHighlighted = navigator.highlightedEpisodeKey == episode.navigatorKey(),
+                    )
+                }
             }
         }
         emitted += shown.size
