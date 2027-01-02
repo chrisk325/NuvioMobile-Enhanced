@@ -14,7 +14,6 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -60,7 +59,6 @@ class PlayerSurfaceGesturesTest {
                 Modifier.size(320.dp, 180.dp)
                     .testTag("surface")
                     .playerSurfaceTapGestures(
-                        layoutSize = IntSize(320, 180),
                         playbackGesturesEnabled = playbackReady.value,
                         playerControlsLockedState = locked,
                         onSurfaceTap = rememberUpdatedState { _: Offset -> taps++ },
@@ -72,7 +70,6 @@ class PlayerSurfaceGesturesTest {
                     .playerSurfaceDragGestures(
                         gestureController = gestureController,
                         playerController = null,
-                        layoutSize = IntSize(320, 180),
                         playbackGesturesEnabled = playbackReady.value,
                         sideGestureSystemEdgeExclusionPx = 0f,
                         horizontalSeekSystemEdgeExclusionPx = backGestureEdgePx,

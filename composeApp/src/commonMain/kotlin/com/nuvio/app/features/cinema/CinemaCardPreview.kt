@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -98,7 +100,8 @@ internal fun CinemaCardPreview(preview: MetaPreview, modifier: Modifier = Modifi
     val cinematicBackdrop = rememberArtworkBackdrop(backdropUrl.takeIf { cinematic })
     val dominantColorEnabled = settings.backgroundMode == MetaScreenBackgroundMode.DominantColor && backdropUrl != null
     val extractedColor = rememberArtworkDominantColor(url = backdropUrl, enabled = dominantColorEnabled)
-    val pageColor by animateColorAsState(
+    // Read only where it is drawn: it runs while the card is still moving.
+    val pageColor = animateColorAsState(
         targetValue = if (dominantColorEnabled && extractedColor != null) {
             dominantBackdropBlendColor(extractedColor, backgroundColor)
         } else {
@@ -107,13 +110,15 @@ internal fun CinemaCardPreview(preview: MetaPreview, modifier: Modifier = Modifi
         animationSpec = NuvioMotion.emphasized(),
         label = "cinema_preview_color",
     )
-    val heroGradientColor = pageColor.takeIf { dominantColorEnabled }
+    val heroGradientColor: () -> Color? = remember(pageColor, dominantColorEnabled) {
+        { pageColor.value.takeIf { dominantColorEnabled } }
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(pageColor),
+            .drawBehind { drawRect(pageColor.value) },
     ) {
         // The same measures as the page takes.
         val screenHeight = maxHeight - overscanBottom
@@ -140,7 +145,7 @@ internal fun CinemaCardPreview(preview: MetaPreview, modifier: Modifier = Modifi
                 ArtworkBackdrop(image = cinematicBackdrop, scrim = scrim)
             }
             if (settings.backgroundMode.usesBackdropBackground) {
-                HeroBlendBand(color = pageColor, heroHeight = heroHeight)
+                HeroBlendBand(color = { pageColor.value }, heroHeight = heroHeight)
             }
             // Under the hero, whose own backdrop is transparent until it has loaded.
             PosterStandIn(
@@ -154,7 +159,7 @@ internal fun CinemaCardPreview(preview: MetaPreview, modifier: Modifier = Modifi
                     meta = meta,
                     isTablet = isTablet,
                     contentMaxWidth = contentMaxWidth,
-                    heroGradientColor = { heroGradientColor },
+                    heroGradientColor = heroGradientColor,
                     cinematicBackground = cinematic,
                     panEnabled = false,
                 )
@@ -206,18 +211,18 @@ private fun PosterStandIn(poster: String?, modifier: Modifier) {
 
 /** Melts the hero's lower edge into a page background that isn't plain, as the page does. */
 @Composable
-private fun HeroBlendBand(color: Color, heroHeight: Dp) {
+private fun HeroBlendBand(color: () -> Color, heroHeight: Dp) {
     val fadeIn = heroHeight * DETAIL_HERO_BLEND_FADE_IN_FRACTION
     val bandHeight = fadeIn + DETAIL_HERO_BLEND_FADE_OUT
-    val brush = remember(color, fadeIn, bandHeight) {
-        detailHeroBlendBrush(color = color, peakFraction = fadeIn / bandHeight)
-    }
     Box(
         modifier = Modifier
             .offset(y = heroHeight - fadeIn)
             .fillMaxWidth()
             .height(bandHeight)
-            .background(brush),
+            .drawWithCache {
+                val brush = detailHeroBlendBrush(color = color(), peakFraction = fadeIn / bandHeight)
+                onDrawBehind { drawRect(brush) }
+            },
     )
 }
 
@@ -304,12 +309,13 @@ private fun TabletCardPreview(
     isMdbListActive: Boolean,
     cinematic: Boolean,
     cinematicBackdrop: ImageBitmap?,
-    heroGradientColor: Color?,
+    heroGradientColor: () -> Color?,
     viewportHeight: Dp,
     landscape: Boolean,
     canRate: Boolean,
 ) {
     val hasArtwork = meta.background != null || meta.poster != null
+    val plainColor = MaterialTheme.colorScheme.background
     var backdropLoaded by remember(meta.background, meta.poster) { mutableStateOf(!hasArtwork) }
     val backdropAlpha = animateFloatAsState(
         targetValue = if (backdropLoaded) 1f else 0f,
@@ -325,7 +331,7 @@ private fun TabletCardPreview(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background((heroGradientColor ?: MaterialTheme.colorScheme.background).copy(alpha = 0.6f)),
+                .drawBehind { drawRect((heroGradientColor() ?: plainColor).copy(alpha = 0.6f)) },
         )
         Box(modifier = Modifier.graphicsLayer { alpha = backdropAlpha.value }) {
             TabletDetailBackdrop(
@@ -339,7 +345,7 @@ private fun TabletCardPreview(
                 heroTrailerReady = false,
                 heroTrailerPlayWhenReady = { false },
                 heroTrailerMuted = true,
-                heroGradientColor = { heroGradientColor },
+                heroGradientColor = heroGradientColor,
                 onBackdropLoaded = { _, _ -> backdropLoaded = true },
                 onHeroTrailerReady = {},
                 onHeroTrailerFinished = {},

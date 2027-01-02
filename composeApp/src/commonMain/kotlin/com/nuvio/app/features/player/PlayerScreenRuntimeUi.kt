@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.ui.deferredEndPadding
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.features.p2p.P2pStreamingState
@@ -75,10 +76,11 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     partyPanelWidth: Dp,
-    partyPanelInset: Dp,
+    partyPanelInset: () -> Dp,
     dockPartyPanel: Boolean,
 ) {
     val runtime = this
+    val besidePartyPanel by remember(partyPanelInset) { derivedStateOf { partyPanelInset() > 0.dp } }
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
     val currentGestureFeedback = liveGestureFeedback ?: gestureFeedback
     val isP2pPlaybackActive = activeTorrentInfoHash != null
@@ -271,7 +273,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(end = partyPanelInset)
+            .deferredEndPadding(partyPanelInset)
             .clipToBounds()
             .onSizeChanged { layoutSize = it }
             .playerKeyboardShortcuts(
@@ -280,7 +282,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 onShortcutState = onKeyboardShortcut,
             )
             .playerSurfaceTapGestures(
-                layoutSize = layoutSize,
                 playbackGesturesEnabled = playbackGesturesEnabled,
                 playerControlsLockedState = gestureCallbacks.playerControlsLocked,
                 onSurfaceTap = gestureCallbacks.onSurfaceTap,
@@ -292,7 +293,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .playerSurfaceDragGestures(
                 gestureController = gestureController,
                 playerController = playerController,
-                layoutSize = layoutSize,
                 playbackGesturesEnabled = playbackGesturesEnabled,
                 sideGestureSystemEdgeExclusionPx = sideGestureSystemEdgeExclusionPx,
                 horizontalSeekSystemEdgeExclusionPx = horizontalSeekSystemEdgeExclusionPx,
@@ -359,7 +359,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     playWhenReady = shouldPlay,
                     initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                     initialPositionRequestKey = initialPositionRequestKey,
-                    resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
+                    resizeMode = if (besidePartyPanel) PlayerResizeMode.Fit else resizeMode,
                     playbackEngine = playbackEngineOverride ?: resolvedAutoEngine,
                     animeContent = animeContentState.value,
                     discPlaybackEnabled = !isLiveTvPlayback && !parentMetaType.equals("live", ignoreCase = true),

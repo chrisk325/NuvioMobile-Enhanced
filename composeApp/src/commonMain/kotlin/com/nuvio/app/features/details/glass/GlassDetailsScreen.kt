@@ -121,6 +121,8 @@ import com.nuvio.app.features.cinema.LocalCinemaCard
 import com.nuvio.app.features.cinema.cinemaCardList
 import com.nuvio.app.features.details.DETAIL_HERO_BLEND_FADE_IN_FRACTION
 import com.nuvio.app.features.details.DETAIL_HERO_BLEND_FADE_OUT
+import com.nuvio.app.features.details.DetailPageBuild
+import com.nuvio.app.features.details.DetailPageSection
 import com.nuvio.app.features.details.DetailsLoadingPlaceholder
 import com.nuvio.app.features.details.HeroTrailerAudioState
 import com.nuvio.app.features.details.HeroTrailerSurface
@@ -154,6 +156,8 @@ import com.nuvio.app.features.details.detailsContentReveal
 import com.nuvio.app.features.details.dominantBackdropBlendColor
 import com.nuvio.app.features.details.playLabel
 import com.nuvio.app.features.details.playsInApp
+import com.nuvio.app.features.details.rememberDetailPageBuild
+import com.nuvio.app.features.details.rememberDetailsHeldBack
 import com.nuvio.app.features.details.resolvePlaybackSource
 import com.nuvio.app.features.details.selectHeroTrailer
 import com.nuvio.app.features.details.seriesPrimaryAction
@@ -272,6 +276,16 @@ fun GlassDetailsScreen(
     val listedPreview = remember(type, id) { MetaDetailsRepository.listedPreview(type, id) }
     var listedPlaceholderShown by remember(type, id) { mutableStateOf(false) }
     val cinemaCard = LocalCinemaCard.current
+    // A card has landed by the time it builds its page; any other page is made while it comes in.
+    val pageTransition = animatedVisibilityScope.takeIf { cinemaCard == null }
+    val detailsHeldBack = rememberDetailsHeldBack(type, id, ready = displayedMeta != null, scope = pageTransition)
+    val pageBuild = rememberDetailPageBuild(
+        type = type,
+        id = id,
+        ready = displayedMeta != null && !detailsHeldBack,
+        sectionsAhead = 1,
+        scope = pageTransition,
+    )
     val overscanBottom = cinemaCard?.overscanBottom ?: 0.dp
     // In a card the page is see-through until its hero has artwork to show, then fades in over the
     // stand-in the card draws below it. Saved, so that a page returned to is there at once.
@@ -424,6 +438,7 @@ fun GlassDetailsScreen(
         deferredMetaWorkAllowed = false
         if (displayedMeta != null) {
             delay(250)
+            snapshotFlow { pageBuild.isComplete }.first { it }
             deferredMetaWorkAllowed = true
         }
     }
@@ -519,6 +534,7 @@ fun GlassDetailsScreen(
                         snapshotFlow { cardHeroLoaded }.first { it }
                         // The hero frames its artwork just after loading it.
                         delay(CARD_HERO_FRAMING_MS)
+                        snapshotFlow { pageBuild.isComplete }.first { it }
                     }
                     cardReveal.animateTo(1f, NuvioMotion.standard())
                     cardPageFading = false
@@ -566,7 +582,7 @@ fun GlassDetailsScreen(
             // The card shows its stand-in through the empty page.
             displayedMeta == null && uiState.isLoading && cinemaCard != null -> Unit
 
-            displayedMeta == null && uiState.isLoading -> {
+            detailsHeldBack || displayedMeta == null && uiState.isLoading -> {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     // Tablets lay their hero out differently, so they keep the plain indicator.
                     val useTabletLayout = minOf(maxWidth, maxHeight) >= 600.dp
@@ -1694,6 +1710,7 @@ fun GlassDetailsScreen(
                                     }
 
                                     configuredMetaSectionItems(
+                                        build = pageBuild,
                                         settings = pageSettings,
                                         blocks = pageBlocks,
                                         isRatingMapEpisodeWatched = isRatingMapEpisodeWatched,
@@ -2158,7 +2175,7 @@ fun GlassDetailsScreen(
             }
         }
 
-        if (displayedMeta == null && (cinemaCard == null || cinemaCard.isFullScreen || detailsFailed)) {
+        if ((displayedMeta == null || detailsHeldBack) && (cinemaCard == null || cinemaCard.isFullScreen || detailsFailed)) {
             NuvioBackButton(
                 onClick = onBack,
                 modifier = Modifier.padding(
@@ -2675,6 +2692,7 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
     )
 
 private fun LazyListScope.configuredMetaSectionItems(
+    build: DetailPageBuild,
     settings: MetaScreenSettingsUiState,
     blocks: List<DetailPageBlock>,
     isRatingMapEpisodeWatched: (MetaVideo) -> Boolean,
@@ -2716,49 +2734,52 @@ private fun LazyListScope.configuredMetaSectionItems(
     var emittedItemCount = 0
 
     fun addBlockItem(block: DetailPageBlock) {
+        val section = emittedItemCount
         emittedItemCount += 1
         // Sections have little in common: one is only made from what is left of another of its kind.
         item(key = block.itemKey, contentType = block.itemKey) {
-            DetailSectionContainer(
-                horizontalPadding = contentHorizontalPadding,
-                contentMaxWidth = contentMaxWidth,
-                panel = true,
-            ) {
-                DetailBlockContent(
-                    settings = settings,
-                    sections = block.sections,
-                    isRatingMapEpisodeWatched = isRatingMapEpisodeWatched,
-                    meta = meta,
-                    ratings = ratings,
-                    isTablet = isTablet,
-                    horizontalScrollPadding = DetailPanelPadding,
-                    preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
-                    preferredEpisodeNumber = preferredEpisodeNumber,
-                    comments = comments,
-                    isCommentsLoading = isCommentsLoading,
-                    isCommentsLoadingMore = isCommentsLoadingMore,
-                    commentsCurrentPage = commentsCurrentPage,
-                    commentsPageCount = commentsPageCount,
-                    commentsError = commentsError,
-                    onRetryComments = onRetryComments,
-                    onLoadMoreComments = onLoadMoreComments,
-                    onCommentClick = onCommentClick,
-                    onTrailerClick = onTrailerClick,
-                    progressByVideoId = progressByVideoId,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                    onEpisodeClick = onEpisodeClick,
-                    onEpisodeLongPress = onEpisodeLongPress,
-                    onSeasonLongPress = onSeasonLongPress,
-                    onOpenMeta = onOpenMeta,
-                    onOpenMoreLikeThis = onOpenMoreLikeThis,
-                    onPosterLongClick = onPosterLongClick,
-                    onCastClick = onCastClick,
-                    onCompanyClick = onCompanyClick,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                )
+            DetailPageSection(build, section) {
+                DetailSectionContainer(
+                    horizontalPadding = contentHorizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                    panel = true,
+                ) {
+                    DetailBlockContent(
+                        settings = settings,
+                        sections = block.sections,
+                        isRatingMapEpisodeWatched = isRatingMapEpisodeWatched,
+                        meta = meta,
+                        ratings = ratings,
+                        isTablet = isTablet,
+                        horizontalScrollPadding = DetailPanelPadding,
+                        preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
+                        preferredEpisodeNumber = preferredEpisodeNumber,
+                        comments = comments,
+                        isCommentsLoading = isCommentsLoading,
+                        isCommentsLoadingMore = isCommentsLoadingMore,
+                        commentsCurrentPage = commentsCurrentPage,
+                        commentsPageCount = commentsPageCount,
+                        commentsError = commentsError,
+                        onRetryComments = onRetryComments,
+                        onLoadMoreComments = onLoadMoreComments,
+                        onCommentClick = onCommentClick,
+                        onTrailerClick = onTrailerClick,
+                        progressByVideoId = progressByVideoId,
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                        onEpisodeClick = onEpisodeClick,
+                        onEpisodeLongPress = onEpisodeLongPress,
+                        onSeasonLongPress = onSeasonLongPress,
+                        onOpenMeta = onOpenMeta,
+                        onOpenMoreLikeThis = onOpenMoreLikeThis,
+                        onPosterLongClick = onPosterLongClick,
+                        onCastClick = onCastClick,
+                        onCompanyClick = onCompanyClick,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    )
+                }
             }
         }
     }
@@ -2771,6 +2792,8 @@ private fun LazyListScope.configuredMetaSectionItems(
             navigator = navigator,
             listState = state,
             firstItemIndex = leadingItemCount + emittedItemCount,
+            build = build,
+            section = emittedItemCount,
             horizontalPadding = contentHorizontalPadding,
             contentMaxWidth = contentMaxWidth,
             preferredSeasonNumber = preferredEpisodeSeasonNumber,

@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.ui.graphics.RectangleShape
+import com.nuvio.app.core.ui.deferredShadow
 import com.nuvio.app.core.ui.GlideLazyColumn
 import nuvio.composeapp.generated.resources.settings_meta_glass_design_description
 import nuvio.composeapp.generated.resources.settings_meta_glass_design
@@ -334,9 +336,9 @@ private fun MetaSectionReorderableList(
     ) {
         itemsIndexed(items, key = { _, item -> item.key.name }) { index, item ->
             ReorderableItem(reorderableLazyListState, key = item.key.name) { isDragging ->
-                val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
+                val elevation = animateDpAsState(if (isDragging) 4.dp else 0.dp)
 
-                Surface(shadowElevation = elevation) {
+                Surface(modifier = Modifier.deferredShadow(RectangleShape) { elevation.value }) {
                     Column {
                         if (index > 0) {
                             SettingsGroupDivider(isTablet = isTablet)

@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -118,6 +119,8 @@ fun NuvioScreen(
     autoHidesNativeTabBar: Boolean = false,
     flingBehavior: FlingBehavior = rememberGlideFlingBehavior(),
     onReorder: ((fromKey: Any, toKey: Any) -> Boolean)? = null,
+    /** In place of [topPadding] for one that is being animated: it is read as the list is laid out, not composed. */
+    liveTopPadding: (() -> Dp)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     NativeTabBarScrollEffect(listState = listState, enabled = autoHidesNativeTabBar)
@@ -135,6 +138,15 @@ fun NuvioScreen(
         tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
     }
     val pageScrolling = remember(listState) { { listState.isScrollInProgress } }
+    val restingPadding = PaddingValues(
+        start = horizontalPadding,
+        top = resolvedTopPadding,
+        end = horizontalPadding,
+        bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom),
+    ).withVerticalBar()
+    val contentPadding = remember(restingPadding, liveTopPadding) {
+        if (liveTopPadding == null) restingPadding else LiveTopPadding(restingPadding, liveTopPadding)
+    }
     CompositionLocalProvider(
         LocalNuvioScreenMetrics provides metrics,
         LocalPageScrolling provides pageScrolling,
@@ -146,12 +158,7 @@ fun NuvioScreen(
             modifier = modifier
                 .fillMaxSize()
                 .background(screenBackground),
-            contentPadding = PaddingValues(
-                start = horizontalPadding,
-                top = resolvedTopPadding,
-                end = horizontalPadding,
-                bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom),
-            ).withVerticalBar(),
+            contentPadding = contentPadding,
             scrollThresholdPadding = PaddingValues(
                 top = statusBarTop + nuvioPlatformExtraTopPadding + NuvioTokens.Space.s64,
                 bottom = nuvioSafeBottomPadding(0.dp),
@@ -160,6 +167,17 @@ fun NuvioScreen(
             content = content,
         )
     }
+}
+
+/** [rest] with a top that is read each time it is asked for. */
+private class LiveTopPadding(
+    private val rest: PaddingValues,
+    private val top: () -> Dp,
+) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = rest.calculateLeftPadding(layoutDirection)
+    override fun calculateTopPadding(): Dp = top().coerceAtLeast(0.dp)
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = rest.calculateRightPadding(layoutDirection)
+    override fun calculateBottomPadding(): Dp = rest.calculateBottomPadding()
 }
 
 internal fun Modifier.nuvioConsumePointerEvents(): Modifier =

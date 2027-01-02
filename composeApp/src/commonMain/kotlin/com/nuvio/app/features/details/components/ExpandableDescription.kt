@@ -34,6 +34,8 @@ internal fun ExpandableDescription(
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: Color = MaterialTheme.colorScheme.onSurface,
     onLongClick: (() -> Unit)? = null,
+    /** Told when it starts and stops to grow or shrink, for what is around it not to animate its size as well. */
+    onResizing: (Boolean) -> Unit = {},
 ) {
     var expanded by remember(text) { mutableStateOf(false) }
     var canExpand by remember(text) { mutableStateOf(false) }
@@ -41,14 +43,19 @@ internal fun ExpandableDescription(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize()
+            .animateContentSize { _, _ -> onResizing(false) }
             .combinedClickable(
                 enabled = canExpand || onLongClick != null,
                 // Text that is all there doesn't react to a tap, only to being held.
                 interactionSource = null,
                 indication = LocalIndication.current.takeIf { canExpand },
                 onLongClick = onLongClick,
-                onClick = { if (canExpand) expanded = !expanded },
+                onClick = {
+                    if (canExpand) {
+                        expanded = !expanded
+                        onResizing(true)
+                    }
+                },
             ),
     ) {
         Text(
