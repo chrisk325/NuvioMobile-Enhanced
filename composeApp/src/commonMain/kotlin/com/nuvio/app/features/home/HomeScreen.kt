@@ -74,6 +74,7 @@ import com.nuvio.app.features.details.seriesPrimaryAction
 import com.nuvio.app.features.details.sortedPlayableEpisodes
 import com.nuvio.app.features.cinema.CinemaDeckFeed
 import com.nuvio.app.features.cinema.offerCinemaDeck
+import com.nuvio.app.features.home.components.hasOwnEpisodeThumbnail
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -825,6 +826,13 @@ fun HomeScreen(
                 if (!hasUsableHomeNextUpMetadata(item)) {
                     return@mapNotNull null
                 }
+                // An upcoming episode's picture often comes out after the episode was first listed.
+                if (
+                    !item.hasOwnEpisodeThumbnail() &&
+                    (parseReleaseDateToEpochMs(item.released) ?: 0L) > WatchProgressClock.nowEpochMs()
+                ) {
+                    return@mapNotNull null
+                }
                 candidate.content.id to cached
             }.toMap()
             val candidatesToResolve = completedSeriesCandidates.filter { candidate ->
@@ -1527,7 +1535,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 dataSourceKey = dataSourceKey,
                 deckSource = HOME_UPCOMING_SECTION_KEY,
                 style = preferences.style,
-                useEpisodeThumbnails = preferences.useEpisodeThumbnails,
+                isUpcomingRow = true,
                 blurNextUp = preferences.blurNextUp,
                 modifier = nuvioAnimateItem().padding(bottom = HomeContinueWatchingSectionBottomPadding),
                 title = stringResource(Res.string.upcoming_section_title),

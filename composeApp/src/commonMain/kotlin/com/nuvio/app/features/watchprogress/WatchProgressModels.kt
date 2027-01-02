@@ -338,7 +338,11 @@ internal fun WatchProgressEntry.toUpNextContinueWatchingItem(
     val resolvedPoster = poster.nonBlankOrNull()
     val resolvedBackground = background.nonBlankOrNull()
     val resolvedCurrentEpisodeThumbnail = episodeThumbnail.nonBlankOrNull()
-    val resolvedNextEpisodeThumbnail = nextEpisode.thumbnail.nonBlankOrNull()
+    // An upcoming episode shows the addon's picture of it.
+    val isUpcoming = parseReleaseDateToEpochMs(nextEpisode.released)
+        ?.let { epochMs -> epochMs > WatchProgressClock.nowEpochMs() } == true
+    val resolvedNextEpisodeThumbnail = nextEpisode.addonThumbnail.nonBlankOrNull()?.takeIf { isUpcoming }
+        ?: nextEpisode.thumbnail.nonBlankOrNull()
     return ContinueWatchingItem(
         parentMetaId = parentMetaId,
         parentMetaType = parentMetaType,

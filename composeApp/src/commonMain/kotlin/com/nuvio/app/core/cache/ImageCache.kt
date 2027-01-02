@@ -189,6 +189,29 @@ object ImageCache {
         SingletonImageLoader.get(context).memoryCache?.clear()
     }
 
+    /** Deletes the images at [urls] from every image cache, on disk and in memory. */
+    suspend fun remove(urls: Collection<String>, context: PlatformContext) {
+        if (urls.isEmpty()) return
+        val removed = urls.toSet()
+        val appLoader = SingletonImageLoader.get(context)
+        withContext(Dispatchers.Default) {
+            val caches = listOfNotNull(
+                runCatching { appLoader.diskCache }.getOrNull(),
+                runCatching { diskCache(CacheType.Posters) }.getOrNull(),
+                runCatching { diskCache(CacheType.Backgrounds) }.getOrNull(),
+            )
+            caches.forEach { cache -> removed.forEach { url -> runCatching { cache.remove(url) } } }
+            appLoader.memoryCache?.let { memory ->
+                memory.keys.filter { it.key in removed }.forEach { key -> memory.remove(key) }
+            }
+        }
+        // Let them be downloaded ahead again.
+        synchronized(prefetchLock) {
+            prefetchedAt.keys.removeAll { key -> key.substringAfter("${CacheType.Posters.name}|") in removed ||
+                key.substringAfter("${CacheType.Backgrounds.name}|") in removed }
+        }
+    }
+
     internal fun resetPrefetchHistory() {
         synchronized(prefetchLock) { prefetchedAt.clear() }
     }

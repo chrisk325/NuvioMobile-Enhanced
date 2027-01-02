@@ -598,6 +598,15 @@ internal fun settingsSearchEntries(
     )
     addRow(
         page = SettingsPage.Advanced,
+        key = "clear-upcoming-cache",
+        title = stringResource(Res.string.settings_advanced_clear_upcoming_cache),
+        description = stringResource(Res.string.settings_advanced_clear_upcoming_cache_subtitle),
+        pageLabel = advancedPage,
+        section = stringResource(Res.string.settings_advanced_section_cache),
+        category = advancedCategory,
+    )
+    addRow(
+        page = SettingsPage.Advanced,
         key = "clear-metadata-cache",
         title = stringResource(Res.string.settings_advanced_clear_metadata_cache),
         description = stringResource(Res.string.settings_advanced_clear_metadata_cache_subtitle),

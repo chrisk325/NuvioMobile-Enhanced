@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home
 
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaNextEpisode
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.watchprogress.parseReleaseDateToEpochMs
@@ -35,6 +36,40 @@ class HomeLibraryUpcomingTest {
 
         assertEquals(listOf("tt-show:4:1", "tt-show:4:2"), show.map { it.videoId })
         assertEquals(listOf("2027-03-01"), movie.map { it.released })
+    }
+
+    @Test
+    fun theAddonsEpisodeThumbnailIsUsed() {
+        fun thumbnailOf(video: MetaVideo, next: MetaNextEpisode? = null) = upcomingReleasesOf(
+            item("tt-show", "series"),
+            MetaDetails(
+                id = "tt-show",
+                type = "series",
+                name = "Show",
+                background = "background.jpg",
+                videos = listOf(video),
+                nextEpisodeToAir = next,
+            ),
+            now,
+        ).single().thumbnail
+        val video = MetaVideo(
+            id = "tt-show:1:1",
+            title = "One",
+            released = "2027-06-01",
+            season = 1,
+            episode = 1,
+            thumbnail = "tmdb.jpg",
+            addonThumbnail = "addon.jpg",
+        )
+
+        assertEquals("addon.jpg", thumbnailOf(video))
+        assertEquals("tmdb.jpg", thumbnailOf(video.copy(addonThumbnail = null)))
+        assertEquals(null, thumbnailOf(video.copy(addonThumbnail = null, thumbnail = "background.jpg")))
+        // Listed without a date, which only the title's next episode tells.
+        assertEquals(
+            "addon.jpg",
+            thumbnailOf(video.copy(released = null), MetaNextEpisode(season = 1, episode = 1, airDate = "2027-06-01")),
+        )
     }
 
     @Test

@@ -63,6 +63,15 @@ class HomeContinueWatchingArtworkTest {
         assertEquals("landscape.jpg", item.continueWatchingCardArtworkUrl(useEpisodeThumbnails = true, isUnaired = true))
     }
 
+    @Test
+    fun upcomingCardsShowTheEpisodeBeforeThePoster() {
+        val item = item(progressFraction = 0f).copy(isNextUp = true)
+
+        assertEquals("thumb.jpg", item.upcomingArtworkUrl("poster.jpg"))
+        assertEquals("poster.jpg", item.copy(episodeThumbnail = null).upcomingArtworkUrl("poster.jpg"))
+        assertEquals("poster.jpg", item.copy(episodeThumbnail = "backdrop.jpg").upcomingArtworkUrl("poster.jpg"))
+    }
+
     private fun item(progressFraction: Float) = ContinueWatchingItem(
         parentMetaId = "show",
         parentMetaType = "series",

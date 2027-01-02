@@ -148,6 +148,8 @@ data class MetaVideo(
     val imdbId: String? = null,
     val imdbSeason: Int? = null,
     val imdbEpisode: Int? = null,
+    /** The addon's own [thumbnail], once TMDB enrichment may have put another in its place. */
+    val addonThumbnail: String? = null,
 )
 
 data class MetaDetailsUiState(

@@ -159,6 +159,26 @@ internal object ContinueWatchingEnrichmentCache {
         advanceGeneration()
     }
 
+    /** Forgets [profileId]'s next episodes that haven't aired yet, and returns them. */
+    fun removeUpcoming(profileId: Int): List<CachedNextUpItem> = synchronized(cacheLock) {
+        val removed = WatchProgressSource.entries.flatMap { source ->
+            val payload = loadPayload(profileId = profileId, source = source) ?: return@flatMap emptyList<CachedNextUpItem>()
+            val (aired, upcoming) = payload.nextUp.partition { it.hasAired }
+            if (upcoming.isNotEmpty()) {
+                val kept = payload.copy(nextUp = aired)
+                ContinueWatchingEnrichmentStorage.savePayload(
+                    continueWatchingEnrichmentStorageKey(profileId = profileId, source = source),
+                    json.encodeToString(kept),
+                )
+                cachedPayloads[CacheScope(profileId = profileId, source = source)] = kept
+            }
+            upcoming
+        }
+        // Also makes Home look the next episodes up again.
+        advanceGeneration()
+        removed
+    }
+
     fun clearLocalState() = synchronized(cacheLock) {
         cachedPayloads.clear()
         advanceGeneration()
