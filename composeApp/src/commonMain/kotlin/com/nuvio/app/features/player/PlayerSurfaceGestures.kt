@@ -8,13 +8,11 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntSize
 import com.nuvio.app.core.logging.InAppLogger
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
 internal fun Modifier.playerSurfaceTapGestures(
-    layoutSize: IntSize,
     playbackGesturesEnabled: Boolean,
     playerControlsLockedState: State<Boolean>,
     onSurfaceTap: State<(Offset) -> Unit>,
@@ -23,7 +21,7 @@ internal fun Modifier.playerSurfaceTapGestures(
     deactivateHoldToSpeedState: State<() -> Unit>,
     revealLockedOverlayState: State<() -> Unit>,
 ): Modifier =
-    pointerInput(layoutSize, playbackGesturesEnabled) {
+    pointerInput(playbackGesturesEnabled) {
         detectTapGestures(
             onPress = {
                 tryAwaitRelease()
@@ -48,7 +46,6 @@ internal fun Modifier.playerSurfaceTapGestures(
 internal fun Modifier.playerSurfaceDragGestures(
     gestureController: PlayerGestureController?,
     playerController: PlayerEngineController?,
-    layoutSize: IntSize,
     playbackGesturesEnabled: Boolean,
     sideGestureSystemEdgeExclusionPx: Float,
     horizontalSeekSystemEdgeExclusionPx: Float = 0f,
@@ -69,7 +66,6 @@ internal fun Modifier.playerSurfaceDragGestures(
     pointerInput(
         gestureController,
         playerController,
-        layoutSize,
         sideGestureSystemEdgeExclusionPx,
         horizontalSeekSystemEdgeExclusionPx,
         playbackGesturesEnabled,

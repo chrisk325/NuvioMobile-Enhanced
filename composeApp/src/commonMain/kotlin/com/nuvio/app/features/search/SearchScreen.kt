@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkCondition
@@ -69,6 +70,7 @@ import com.nuvio.app.core.ui.ArtworkGlassIconButton
 import com.nuvio.app.core.ui.ArtworkPage
 import com.nuvio.app.core.ui.ArtworkPageMaxTitles
 import com.nuvio.app.core.ui.artworkGlass
+import com.nuvio.app.core.ui.deferredHeight
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.rememberGlideFlingBehavior
@@ -345,7 +347,8 @@ fun SearchScreen(
         )
         // Room above the headline for the poster wall. Searching, and screens too short to
         // spare it, give it back to the list.
-        val wallRoom by animateDpAsState(
+        // It and the header's height change for each frame of it, so both are read only where they are laid out.
+        val wallRoom = animateDpAsState(
             targetValue = if (searchShown || maxHeight < 480.dp || (wallPosters.isEmpty() && !discoverLoading)) {
                 0.dp
             } else {
@@ -354,8 +357,9 @@ fun SearchScreen(
             label = "discoverWallRoom",
         )
         var headerHeightPx by remember { mutableIntStateOf(0) }
-        val listTopPadding = with(LocalDensity.current) {
-            (headerHeightPx.toDp() - PosterWallHeaderFade / 4).coerceAtLeast(0.dp)
+        val density = LocalDensity.current
+        val listTopPadding: () -> Dp = remember(density) {
+            { with(density) { headerHeightPx.toDp() } - PosterWallHeaderFade / 4 }
         }
         val searchAction: @Composable () -> Unit = {
             ArtworkGlassIconButton(
@@ -397,7 +401,7 @@ fun SearchScreen(
             NuvioScreen(
                 horizontalPadding = 0.dp,
                 // The list runs under the pinned header and fades out beneath its lower edge.
-                topPadding = listTopPadding,
+                liveTopPadding = listTopPadding,
                 listState = listState,
                 autoHidesNativeTabBar = true,
                 flingBehavior = rememberGlideFlingBehavior(),
@@ -549,7 +553,7 @@ fun SearchScreen(
                         .fillMaxWidth()
                         .padding(bottom = PosterWallHeaderFade),
                 ) {
-                    Spacer(modifier = Modifier.height(wallRoom))
+                    Spacer(modifier = Modifier.deferredHeight { wallRoom.value })
                     if (searchShown) {
                         NuvioScreenHeader(
                             title = stringResource(Res.string.compose_nav_search),

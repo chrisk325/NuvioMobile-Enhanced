@@ -85,6 +85,15 @@ internal fun Modifier.deferredHorizontalPadding(horizontal: () -> Dp): Modifier 
     }
 }
 
+/** Deferred [androidx.compose.foundation.layout.padding] at the end. */
+internal fun Modifier.deferredEndPadding(end: () -> Dp): Modifier = layout { measurable, constraints ->
+    val endPx = end().roundToPx().coerceAtLeast(0)
+    val placeable = measurable.measure(constraints.offset(horizontal = -endPx))
+    layout(constraints.constrainWidth(placeable.width + endPx), placeable.height) {
+        placeable.placeRelative(0, 0)
+    }
+}
+
 /** Deferred [androidx.compose.ui.draw.alpha]: same clip-while-translucent behaviour, draw-phase read. */
 internal fun Modifier.deferredAlpha(alphaProvider: () -> Float): Modifier = graphicsLayer {
     val value = alphaProvider()

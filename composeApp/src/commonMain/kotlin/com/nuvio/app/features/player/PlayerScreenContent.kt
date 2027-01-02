@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalFold
@@ -120,13 +121,17 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         val isInPip = rememberIsInPictureInPicture()
         val dockPartyPanel = LocalFold.current == null && !isInPip && maxWidth > maxHeight
         val partyPanelWidth = if (dockPartyPanel) minOf(420.dp, maxWidth * 0.45f) else 420.dp
-        val animatedPartyPanelInset by animateDpAsState(
+        val animatedPartyPanelInset = animateDpAsState(
             targetValue = if (runtime.showPartyPanel && dockPartyPanel) partyPanelWidth else 0.dp,
             animationSpec = tween(if (runtime.showPartyPanel) 250 else 200),
             label = "partyPanelInset",
         )
-        val partyPanelInset = if (dockPartyPanel) animatedPartyPanelInset else 0.dp
-        val playerWidth = maxWidth - partyPanelInset
+        // Read only where it is laid out: the whole player would be composed for each frame of it.
+        val partyPanelInset: () -> Dp = remember(animatedPartyPanelInset, dockPartyPanel) {
+            { if (dockPartyPanel) animatedPartyPanelInset.value else 0.dp }
+        }
+        // By the width it is going to have.
+        val playerWidth = if (runtime.showPartyPanel && dockPartyPanel) maxWidth - partyPanelWidth else maxWidth
         val metrics = remember(playerWidth) { PlayerLayoutMetrics.fromWidth(playerWidth) }
 
         runtime.scope = rememberCoroutineScope()

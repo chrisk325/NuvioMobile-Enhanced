@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +42,7 @@ import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.NuvioMotion
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.appIconPainter
+import com.nuvio.app.core.ui.glass.NuvioBackdrop
 import com.nuvio.app.core.ui.glass.rememberNuvioBackdrop
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
@@ -95,7 +98,8 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
     val pageScene = rememberPageScene(backdropUrl.takeIf { cinematic })
     val dominantColorEnabled = settings.backgroundMode == MetaScreenBackgroundMode.DominantColor && backdropUrl != null
     val extractedColor = rememberArtworkDominantColor(url = backdropUrl, enabled = dominantColorEnabled)
-    val pageColor by animateColorAsState(
+    // Read only where it is drawn: it runs while the card is still moving.
+    val pageColor = animateColorAsState(
         targetValue = if (dominantColorEnabled && extractedColor != null) {
             dominantBackdropBlendColor(extractedColor, backgroundColor)
         } else {
@@ -104,7 +108,9 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
         animationSpec = NuvioMotion.emphasized(),
         label = "cinema_preview_color",
     )
-    val heroGradientColor = pageColor.takeIf { dominantColorEnabled }
+    val heroGradientColor: () -> Color? = remember(pageColor, dominantColorEnabled) {
+        { pageColor.value.takeIf { dominantColorEnabled } }
+    }
     val ratings = overallRatings(
         meta = meta,
         showOverallRatings = settings.showOverallRatings,
@@ -122,13 +128,13 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
             modifier = modifier
                 .fillMaxSize()
                 .clipToBounds()
-                .background(pageColor),
+                .drawBehind { drawRect(pageColor.value) },
         ) {
             // The same measures as the page takes.
             val screenHeight = maxHeight - overscanBottom
             if (minOf(maxWidth, screenHeight) >= 600.dp) {
                 if (glassBackdrop != null) {
-                    DetailFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = pageColor)
+                    PreviewFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = { pageColor.value })
                 }
                 TabletCardPreview(
                     meta = meta,
@@ -147,7 +153,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                 val heroHeight = detailHeroHeight(maxWidth - verticalBarWidth(), isTablet)
                 val contentMaxWidth = detailTabletContentMaxWidth(maxWidth, isTablet)
                 if (glassBackdrop != null) {
-                    DetailFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = pageColor)
+                    PreviewFrostSource(backdrop = glassBackdrop, artwork = pageArtwork, background = { pageColor.value })
                 }
 
                 var heroLoaded by remember(backdropUrl) { mutableStateOf(false) }
@@ -180,7 +186,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                     }
                 }
                 if (settings.backgroundMode.usesBackdropBackground && !cinematic) {
-                    HeroBlendBand(color = pageColor, heroHeight = heroHeight)
+                    HeroBlendBand(color = { pageColor.value }, heroHeight = heroHeight)
                 }
                 if (!cinematic) {
                     PosterStandIn(
@@ -196,7 +202,7 @@ internal fun GlassCardPreview(preview: MetaPreview, modifier: Modifier = Modifie
                         meta = meta,
                         isTablet = isTablet,
                         contentMaxWidth = contentMaxWidth,
-                        heroGradientColor = { heroGradientColor },
+                        heroGradientColor = heroGradientColor,
                         cinematicBackground = cinematic,
                         onBackdropLoaded = { _, _ -> heroLoaded = true },
                         panEnabled = false,
@@ -245,23 +251,26 @@ private fun PosterStandIn(poster: String?, modifier: Modifier) {
     )
 }
 
+/** [DetailFrostSource] on a colour that is being animated, which only this is composed for. */
+@Composable
+private fun PreviewFrostSource(backdrop: NuvioBackdrop, artwork: ImageBitmap?, background: () -> Color) {
+    DetailFrostSource(backdrop = backdrop, artwork = artwork, background = background())
+}
+
 /** Melts the hero's lower edge into a page background that isn't plain, as the page does. */
 @Composable
-private fun HeroBlendBand(color: Color, heroHeight: Dp) {
+private fun HeroBlendBand(color: () -> Color, heroHeight: Dp) {
     val fadeIn = heroHeight * DETAIL_HERO_BLEND_FADE_IN_FRACTION
     val bandHeight = fadeIn + DETAIL_HERO_BLEND_FADE_OUT
-    val brush = remember(color, fadeIn, bandHeight) {
-        detailHeroBlendBrush(
-            color = color,
-            peakFraction = fadeIn / bandHeight,
-        )
-    }
     Box(
         modifier = Modifier
             .offset(y = heroHeight - fadeIn)
             .fillMaxWidth()
             .height(bandHeight)
-            .background(brush),
+            .drawWithCache {
+                val brush = detailHeroBlendBrush(color = color(), peakFraction = fadeIn / bandHeight)
+                onDrawBehind { drawRect(brush) }
+            },
     )
 }
 
@@ -385,12 +394,13 @@ private fun TabletCardPreview(
     ratings: List<MetaExternalRating>,
     cinematic: Boolean,
     pageScene: ImageBitmap?,
-    heroGradientColor: Color?,
+    heroGradientColor: () -> Color?,
     viewportHeight: Dp,
     landscape: Boolean,
     canRate: Boolean,
 ) {
     val hasArtwork = meta.background != null || meta.poster != null
+    val plainColor = MaterialTheme.colorScheme.background
     var backdropLoaded by remember(meta.background, meta.poster) { mutableStateOf(!hasArtwork) }
     val backdropAlpha = animateFloatAsState(
         targetValue = if (backdropLoaded) 1f else 0f,
@@ -407,7 +417,7 @@ private fun TabletCardPreview(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background((heroGradientColor ?: MaterialTheme.colorScheme.background).copy(alpha = 0.6f)),
+                    .drawBehind { drawRect((heroGradientColor() ?: plainColor).copy(alpha = 0.6f)) },
             )
             Box(modifier = Modifier.graphicsLayer { alpha = backdropAlpha.value }) {
                 TabletDetailBackdrop(
@@ -421,7 +431,7 @@ private fun TabletCardPreview(
                     heroTrailerReady = false,
                     heroTrailerPlayWhenReady = { false },
                     heroTrailerMuted = true,
-                    heroGradientColor = { heroGradientColor },
+                    heroGradientColor = heroGradientColor,
                     onBackdropLoaded = { _, _ -> backdropLoaded = true },
                     onHeroTrailerReady = {},
                     onHeroTrailerFinished = {},
