@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.LocalPlatformContext
 import com.nuvio.app.core.network.AppUserAgentRepository
 import com.nuvio.app.core.network.DnsProvider
 import com.nuvio.app.core.network.isValidAppUserAgent
@@ -34,6 +35,7 @@ import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.home.UpcomingRowCache
 import com.nuvio.app.features.library.clearLibraryReleaseScheduleCache
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.updater.AppUpdaterPlatform
@@ -64,6 +66,8 @@ import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_sub
 import nuvio.composeapp.generated.resources.settings_advanced_clear_metadata_cache
 import nuvio.composeapp.generated.resources.settings_advanced_clear_metadata_cache_done
 import nuvio.composeapp.generated.resources.settings_advanced_clear_metadata_cache_subtitle
+import nuvio.composeapp.generated.resources.settings_advanced_clear_upcoming_cache
+import nuvio.composeapp.generated.resources.settings_advanced_clear_upcoming_cache_subtitle
 import nuvio.composeapp.generated.resources.settings_advanced_debug_logs
 import nuvio.composeapp.generated.resources.settings_advanced_debug_logs_description
 import nuvio.composeapp.generated.resources.settings_advanced_remember_last_profile
@@ -231,6 +235,23 @@ internal fun LazyListScope.advancedSettingsContent(
                                     ProfileRepository.activeProfileId,
                                 )
                             }
+                        }
+                    },
+                )
+                val platformContext = LocalPlatformContext.current
+                var upcomingCleared by rememberSaveable { mutableStateOf(false) }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_advanced_clear_upcoming_cache),
+                    description = if (upcomingCleared) {
+                        stringResource(Res.string.settings_advanced_clear_metadata_cache_done)
+                    } else {
+                        stringResource(Res.string.settings_advanced_clear_upcoming_cache_subtitle)
+                    },
+                    isTablet = isTablet,
+                    onClick = {
+                        if (!upcomingCleared) {
+                            upcomingCleared = true
+                            UpcomingRowCache.clear(platformContext)
                         }
                     },
                 )

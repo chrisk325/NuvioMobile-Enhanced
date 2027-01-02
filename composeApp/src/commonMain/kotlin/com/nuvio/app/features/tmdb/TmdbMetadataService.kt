@@ -1140,6 +1140,8 @@ object TmdbMetadataService {
                             } else {
                                 video.thumbnail
                             },
+                            // Addons repeat the title's background for an episode without a picture of its own.
+                            addonThumbnail = video.thumbnail?.takeUnless { it.isBlank() || it == meta.background },
                             seasonPoster = if (settings.useSeasonPosters) {
                                 addonSeasonPosters[video.season] ?: enrichmentForEpisode.seasonPoster
                             } else {

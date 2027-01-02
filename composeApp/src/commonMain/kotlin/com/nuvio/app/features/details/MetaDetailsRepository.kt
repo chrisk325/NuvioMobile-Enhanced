@@ -44,10 +44,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.nuvio.app.features.aiometadata.AioMetadataAddon
 import com.nuvio.app.features.aiometadata.AioMetadataIntegration
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -65,6 +67,9 @@ object MetaDetailsRepository {
     val uiState: StateFlow<MetaDetailsUiState> = _uiState.asStateFlow()
     private var activeRequestKey: String? = null
     private val cachedMetaByRequestKey = mutableMapOf<String, CachedMetaEntry>()
+
+    /** Titles whose next [fetch] goes past the metadata cache. */
+    private val refetchIds = MutableStateFlow<Set<String>>(emptySet())
 
     /** The cards titles were last opened from, newest last, so a page can show its card while it loads. */
     private val listedPreviews = LinkedHashMap<String, MetaPreview>()
@@ -337,6 +342,12 @@ object MetaDetailsRepository {
         cachedMetaByRequestKey.clear()
     }
 
+    /** Forgets [ids], and has their next [fetch] ask the addon itself. Call on the main thread. */
+    internal fun refetch(ids: Set<String>) {
+        cachedMetaByRequestKey.keys.removeAll { key -> key.substringAfter(':') in ids }
+        refetchIds.update { it + ids }
+    }
+
     fun clear() {
         activeRequestKey = null
         cachedMetaByRequestKey.clear()
@@ -370,13 +381,15 @@ object MetaDetailsRepository {
 
         val metaLookupId = resolveMetaLookupId(itemId = id, itemType = type)
         val manifests = findReadyMetaManifests(type = type, id = metaLookupId)
+        val forceRefresh = id in refetchIds.value
 
         for (manifest in manifests) {
             // Same allowance as the details screen: slow addons such as AIOMetadata take longer than a few seconds
             // on their first requests after a cold start. Enrichment has its own timeouts, so it isn't counted here.
             val meta = withTimeoutOrNull(AioMetadataIntegration.metaTimeoutMs(manifest, ADDON_META_TIMEOUT_MS)) {
-                fetchAddonMeta(manifest, type, metaLookupId)
+                fetchAddonMeta(manifest, type, metaLookupId, forceRefresh)
             } ?: continue
+            if (forceRefresh) refetchIds.update { it - id }
             val result = enrichFetchedMeta(manifest, meta, metaLookupId, includeMdbList = false)
             keep(result)
             return result
@@ -608,6 +621,7 @@ object MetaDetailsRepository {
         manifest: AddonManifest,
         type: String,
         id: String,
+        forceRefresh: Boolean = false,
     ): MetaDetails? {
         val url = buildAddonResourceUrl(
             manifestUrl = manifest.transportUrl,
@@ -619,7 +633,10 @@ object MetaDetailsRepository {
         return try {
             log.d { "Fetching meta from: $url" }
             InAppLogger.info("Metadata/AddonFetch", "Fetching meta type=$type id=$id url=${InAppLogger.redactUrl(url)}")
-            val payload = com.nuvio.app.core.cache.MetadataCache.fetch(url) { fetchAddonResponseText(url) }
+            val payload = com.nuvio.app.core.cache.MetadataCache.fetch(url, forceRefresh = forceRefresh) {
+                // The built-in addon would drop every response it keeps for each title asked for.
+                fetchAddonResponseText(url, forceRefresh = forceRefresh && !AioMetadataAddon.isBuiltInUrl(url))
+            }
             log.d { "Raw payload length=${payload.length}, first 500 chars: ${payload.take(500)}" }
             InAppLogger.debug("Metadata/AddonFetch", "Meta payload length=${payload.length} type=$type id=$id")
             withContext(Dispatchers.Default) { MetaDetailsParser.parse(payload) }

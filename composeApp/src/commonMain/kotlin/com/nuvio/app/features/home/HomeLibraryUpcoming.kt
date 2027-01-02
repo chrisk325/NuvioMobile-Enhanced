@@ -13,6 +13,7 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -56,7 +57,7 @@ private const val UPCOMING_FETCH_BATCH = 4
 private const val UPCOMING_MAX_RELEASES = 12
 
 /** Raised when titles looked up by an older version are missing something; those are looked up again. */
-private const val UPCOMING_LOOKUP_VERSION = 1
+private const val UPCOMING_LOOKUP_VERSION = 2
 
 private val UpcomingYearPattern = Regex("\\d{4}")
 private val UpcomingSeriesTypes = setOf("series", "tv", "show", "tvshow", "anime")
@@ -133,6 +134,13 @@ internal fun upcomingReleasesOf(item: LibraryItem, meta: MetaDetails, nowEpochMs
         return listOf(LibraryUpcomingRelease(videoId = meta.defaultVideoId ?: item.id, released = released))
     }
 
+    // Providers repeat the title's background for an episode without a picture of its own.
+    fun MetaVideo.ownThumbnail(): String? = listOf(addonThumbnail, thumbnail)
+        .firstOrNull { url -> !url.isNullOrBlank() && url != meta.background }
+
+    fun listedEpisode(season: Int, episode: Int): MetaVideo? =
+        meta.videos.firstOrNull { video -> video.season == season && video.episode == episode }
+
     val episodes = meta.videos.mapNotNull { video ->
         val season = video.season?.takeIf { it > 0 } ?: return@mapNotNull null
         val episode = video.episode ?: return@mapNotNull null
@@ -143,8 +151,7 @@ internal fun upcomingReleasesOf(item: LibraryItem, meta: MetaDetails, nowEpochMs
             season = season,
             episode = episode,
             title = video.title.takeIf(String::isNotBlank),
-            // Providers repeat the title's background for an episode without a picture of its own.
-            thumbnail = video.thumbnail?.takeUnless { it.isBlank() || it == meta.background },
+            thumbnail = video.ownThumbnail(),
             overview = video.overview,
         )
     }
@@ -160,6 +167,8 @@ internal fun upcomingReleasesOf(item: LibraryItem, meta: MetaDetails, nowEpochMs
             .take(UPCOMING_MAX_RELEASES)
     }
     meta.nextEpisodeToAir?.takeIf { next -> next.season > 0 && isAhead(next.airDate) }?.let { next ->
+        // The addon may list the episode without its date.
+        val listed = listedEpisode(next.season, next.episode)
         return listOf(
             LibraryUpcomingRelease(
                 videoId = "${item.id}:${next.season}:${next.episode}",
@@ -167,13 +176,21 @@ internal fun upcomingReleasesOf(item: LibraryItem, meta: MetaDetails, nowEpochMs
                 season = next.season,
                 episode = next.episode,
                 title = next.title,
+                thumbnail = listed?.ownThumbnail(),
+                overview = listed?.overview,
             ),
         )
     }
     // An announced show without an episode list yet: its first air date is its first episode's.
     val firstAired = meta.releaseDate?.takeIf(::isAhead) ?: return emptyList()
     return listOf(
-        LibraryUpcomingRelease(videoId = "${item.id}:1:1", released = firstAired, season = 1, episode = 1),
+        LibraryUpcomingRelease(
+            videoId = "${item.id}:1:1",
+            released = firstAired,
+            season = 1,
+            episode = 1,
+            thumbnail = listedEpisode(1, 1)?.ownThumbnail(),
+        ),
     )
 }
 
@@ -255,6 +272,7 @@ internal object LibraryUpcomingRepository {
         if (loadedProfileId != profileId) {
             job?.cancel()
             job = null
+            jobItems = emptyList()
             failedAtEpochMs.clear()
             _titles.value = load()
             loadedProfileId = profileId
@@ -270,6 +288,19 @@ internal object LibraryUpcomingRepository {
             }
             check(profileId, candidates)
         }
+    }
+
+    /** Forgets everything found for [profileId], and looks it up again. Call on the main thread. */
+    fun clear(profileId: Int) {
+        val candidates = if (loadedProfileId == profileId) jobItems else emptyList()
+        job?.cancel()
+        job = null
+        jobItems = emptyList()
+        failedAtEpochMs.clear()
+        LibraryUpcomingStorage.savePayload("")
+        _titles.value = emptyMap()
+        loadedProfileId = profileId
+        refresh(profileId, candidates)
     }
 
     private suspend fun check(profileId: Int, candidates: List<LibraryItem>) {

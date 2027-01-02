@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.nuvio.app.features.shuffle.ShuffleBadge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -79,6 +80,7 @@ import com.nuvio.app.features.cinema.offerCinemaDeck
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.home.UpcomingRowCache
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
@@ -232,6 +234,13 @@ private fun ContinueWatchingItem.continueWatchingPosterArtworkUrl(
 private fun ContinueWatchingItem.ownEpisodeThumbnail(): String? =
     episodeThumbnail?.takeUnless { it == background || it == rawBackgroundUrl }
 
+/** What an Upcoming card shows: the episode's own picture, and [showArtworkUrl] only when it has none. */
+internal fun ContinueWatchingItem.upcomingArtworkUrl(showArtworkUrl: String?): String? =
+    firstNonBlank(ownEpisodeThumbnail(), showArtworkUrl)
+
+/** Whether an upcoming episode's own picture is known. */
+internal fun ContinueWatchingItem.hasOwnEpisodeThumbnail(): Boolean = !ownEpisodeThumbnail().isNullOrBlank()
+
 internal fun ContinueWatchingItem.continueWatchingCardArtworkUrl(
     useEpisodeThumbnails: Boolean,
     isUnaired: Boolean,
@@ -331,6 +340,8 @@ internal fun HomeContinueWatchingSection(
     /** Names the row, for a details card that was swiped to another of its titles. */
     deckSource: String,
     useEpisodeThumbnails: Boolean = true,
+    /** The Upcoming row, whose cards show their episode's picture in every style. */
+    isUpcomingRow: Boolean = false,
     blurNextUp: Boolean = false,
     modifier: Modifier = Modifier,
     title: String? = null,
@@ -348,7 +359,8 @@ internal fun HomeContinueWatchingSection(
             items = items,
             dataSourceKey = dataSourceKey,
             style = style,
-            useEpisodeThumbnails = useEpisodeThumbnails,
+            useEpisodeThumbnails = useEpisodeThumbnails || isUpcomingRow,
+            isUpcomingRow = isUpcomingRow,
             blurNextUp = blurNextUp,
             modifier = modifier.fillMaxWidth(),
             title = title,
@@ -366,7 +378,8 @@ internal fun HomeContinueWatchingSection(
                 items = items,
                 dataSourceKey = dataSourceKey,
                 style = style,
-                useEpisodeThumbnails = useEpisodeThumbnails,
+                useEpisodeThumbnails = useEpisodeThumbnails || isUpcomingRow,
+                isUpcomingRow = isUpcomingRow,
                 blurNextUp = blurNextUp,
                 modifier = Modifier.fillMaxWidth(),
                 title = title,
@@ -388,6 +401,7 @@ private fun HomeContinueWatchingSectionContent(
     dataSourceKey: WatchProgressSource,
     style: ContinueWatchingSectionStyle,
     useEpisodeThumbnails: Boolean,
+    isUpcomingRow: Boolean,
     blurNextUp: Boolean,
     modifier: Modifier,
     title: String?,
@@ -413,6 +427,16 @@ private fun HomeContinueWatchingSectionContent(
             entry.item.addonArtworkTarget()
         }.distinct()
         val addonArtworks = rememberAddonArtworksFor(artworkTargets)
+        if (isUpcomingRow) {
+            // Keeps track of the artwork for clearing the row's cache.
+            LaunchedEffect(displayEntries, addonArtworks) {
+                UpcomingRowCache.onShown(
+                    displayEntries.map { entry ->
+                        entry.item.withAddonArtwork(entry.item.addonArtworkTarget()?.let { addonArtworks[it.key] })
+                    },
+                )
+            }
+        }
         CinemaReturnScrollEffect(source = deckSource, state = listState) { posterKey ->
             displayEntries.indexOfFirst { it.item.posterKey() == posterKey }
         }
@@ -484,6 +508,7 @@ private fun HomeContinueWatchingSectionContent(
                         cardMetrics = cardMetrics,
                         todayIsoDate = todayIsoDate,
                         useEpisodeThumbnails = useEpisodeThumbnails,
+                        isUpcomingRow = isUpcomingRow,
                         blurNextUp = blurNextUp,
                         onClick = onClick,
                         onLongClick = onLongClick,
@@ -493,6 +518,7 @@ private fun HomeContinueWatchingSectionContent(
                         onClickAnchor = wideCardAnchor,
                         layout = layout,
                         useEpisodeThumbnails = useEpisodeThumbnails,
+                        isUpcomingRow = isUpcomingRow,
                         blurNextUp = blurNextUp,
                         onClick = onClick,
                         onLongClick = onLongClick,
@@ -501,6 +527,7 @@ private fun HomeContinueWatchingSectionContent(
                         item = item,
                         layout = layout,
                         useEpisodeThumbnails = useEpisodeThumbnails,
+                        isUpcomingRow = isUpcomingRow,
                         blurNextUp = blurNextUp,
                         onClick = onClick,
                         onLongClick = onLongClick,
@@ -792,6 +819,7 @@ private fun ContinueWatchingCard(
     cardMetrics: ContinueWatchingLandscapeCardMetrics,
     todayIsoDate: String,
     useEpisodeThumbnails: Boolean,
+    isUpcomingRow: Boolean,
     blurNextUp: Boolean,
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
@@ -801,7 +829,7 @@ private fun ContinueWatchingCard(
     } else {
         null
     }
-    val isUnaired = item.isNextUp && airDateText != null && !item.isReleaseAlert
+    val isUnaired = isUpcomingRow || item.isNextUp && airDateText != null && !item.isReleaseAlert
     val imageUrl = item.continueWatchingCardArtworkUrl(
         useEpisodeThumbnails = useEpisodeThumbnails,
         isUnaired = isUnaired,
@@ -1005,6 +1033,7 @@ private fun ContinueWatchingWideCard(
     onClickAnchor: ((PosterZoomAnchor) -> Unit)?,
     layout: ContinueWatchingLayout,
     useEpisodeThumbnails: Boolean,
+    isUpcomingRow: Boolean,
     blurNextUp: Boolean,
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
@@ -1045,7 +1074,11 @@ private fun ContinueWatchingWideCard(
                 onLongClick = onLongClick,
             ),
     ) {
-        val artworkUrl = item.continueWatchingArtworkUrl(useEpisodeThumbnails)
+        val artworkUrl = if (isUpcomingRow) {
+            item.upcomingArtworkUrl(item.continueWatchingArtworkUrl(useEpisodeThumbnails = false))
+        } else {
+            item.continueWatchingArtworkUrl(useEpisodeThumbnails)
+        }
         val shouldBlurArtwork = item.shouldBlurContinueWatchingArtwork(
             blurUnwatchedEpisodes = blurNextUp,
             useEpisodeThumbnails = useEpisodeThumbnails,
@@ -1157,12 +1190,17 @@ private fun ContinueWatchingPosterCard(
     item: ContinueWatchingItem,
     layout: ContinueWatchingLayout,
     useEpisodeThumbnails: Boolean,
+    isUpcomingRow: Boolean,
     blurNextUp: Boolean,
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
-    val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
+    val imageUrl = if (isUpcomingRow) {
+        item.upcomingArtworkUrl(item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails = false))
+    } else {
+        item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
+    }
     Column(
         modifier = Modifier.width(layout.posterCardWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
