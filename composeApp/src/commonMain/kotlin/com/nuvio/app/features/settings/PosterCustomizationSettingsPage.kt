@@ -1,5 +1,11 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import com.nuvio.app.core.ui.deferredHeight
+import com.nuvio.app.core.ui.deferredWidth
 import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -1240,22 +1246,29 @@ private fun PosterCardLivePreview(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
+            val fill = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            val outline = MaterialTheme.colorScheme.outlineVariant
             Box(
                 modifier = Modifier
-                    .width(maxOf(previewFrameMinWidth, animatedWidth.value))
-                    .height(maxOf(previewFrameMinHeight, animatedHeight.value)),
+                    .deferredWidth { maxOf(previewFrameMinWidth, animatedWidth.value) }
+                    .deferredHeight { maxOf(previewFrameMinHeight, animatedHeight.value) },
             ) {
                 Box(
                     modifier = Modifier
-                        .width(animatedWidth.value)
-                        .height(animatedHeight.value)
-                        .clip(RoundedCornerShape(animatedCornerRadius.value))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                            shape = RoundedCornerShape(animatedCornerRadius.value),
-                        ),
+                        .deferredWidth { animatedWidth.value }
+                        .deferredHeight { animatedHeight.value }
+                        .drawBehind {
+                            val radius = animatedCornerRadius.value.toPx()
+                            val stroke = 1.dp.toPx()
+                            drawRoundRect(color = fill, cornerRadius = CornerRadius(radius))
+                            drawRoundRect(
+                                color = outline,
+                                topLeft = Offset(stroke / 2f, stroke / 2f),
+                                size = Size(size.width - stroke, size.height - stroke),
+                                cornerRadius = CornerRadius((radius - stroke / 2f).coerceAtLeast(0f)),
+                                style = Stroke(stroke),
+                            )
+                        },
                 )
             }
 

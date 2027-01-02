@@ -1,5 +1,6 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.core.ui.deferredShadow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -532,13 +533,16 @@ private fun FolderReorderableList(
     ) {
         itemsIndexed(folders, key = { _, folder -> folder.id }) { _, folder ->
             ReorderableItem(reorderableLazyListState, key = folder.id) { isDragging ->
-                val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
+                val elevation = animateDpAsState(if (isDragging) 4.dp else 0.dp)
+                val castsShadow = !isOnLightGlassPage()
 
                 Surface(
                     // On glass the card inside is all there is to see; a shadow would show through it.
+                    modifier = Modifier.deferredShadow(MaterialTheme.shapes.extraLarge) {
+                        if (castsShadow) elevation.value else 0.dp
+                    },
                     color = panelColor(MaterialTheme.colorScheme.surface),
                     shape = MaterialTheme.shapes.extraLarge,
-                    shadowElevation = if (isOnLightGlassPage()) 0.dp else elevation,
                 ) {
                     FolderListItem(
                         folder = folder,

@@ -2,6 +2,7 @@ package com.nuvio.app.features.details.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -80,10 +84,15 @@ fun DetailMetaInfo(
     showOverallRatings: Boolean = true,
     isMdbListActive: Boolean = false,
 ) {
+    val ratingsIn = remember { MutableTransitionState(isMdbListActive && meta.externalRatings.isNotEmpty()) }
+    ratingsIn.targetState = isMdbListActive && meta.externalRatings.isNotEmpty()
+    var descriptionResizing by remember { mutableStateOf(false) }
+    // These animate their own size. Following that with another animation would start it again for each frame.
+    val contentResizing = descriptionResizing || !ratingsIn.isIdle
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .then(if (contentResizing) Modifier else Modifier.animateContentSize()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val releaseLine = formatMetaReleaseLineForDetails(meta)
@@ -145,7 +154,7 @@ fun DetailMetaInfo(
         }
 
         AnimatedVisibility(
-            visible = isMdbListActive && meta.externalRatings.isNotEmpty(),
+            visibleState = ratingsIn,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -176,6 +185,7 @@ fun DetailMetaInfo(
                 text = meta.description,
                 collapsedMaxLines = 3,
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                onResizing = { descriptionResizing = it },
             )
         }
     }

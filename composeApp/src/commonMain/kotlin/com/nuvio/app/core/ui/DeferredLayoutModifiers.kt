@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -92,6 +93,13 @@ internal fun Modifier.deferredEndPadding(end: () -> Dp): Modifier = layout { mea
     layout(constraints.constrainWidth(placeable.width + endPx), placeable.height) {
         placeable.placeRelative(0, 0)
     }
+}
+
+/** The shadow of a Surface's `shadowElevation`, for one that is being animated. */
+internal fun Modifier.deferredShadow(shape: Shape, elevation: () -> Dp): Modifier = graphicsLayer {
+    shadowElevation = elevation().toPx()
+    this.shape = shape
+    clip = false
 }
 
 /** Deferred [androidx.compose.ui.draw.alpha]: same clip-while-translucent behaviour, draw-phase read. */

@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import com.nuvio.app.core.ui.NuvioMotion
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import com.nuvio.app.features.party.OwnSeek
 import com.nuvio.app.features.party.PartyMember
 import com.nuvio.app.features.party.AvatarStack
@@ -9,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
@@ -639,7 +641,9 @@ private fun PartyStatusPill(
                 targetState = message,
                 transitionSpec = {
                     (fadeIn(NuvioMotion.standard()) + slideInVertically(NuvioMotion.standard()) { it / 2 }) togetherWith
-                        (fadeOut(NuvioMotion.exit()) + slideOutVertically(NuvioMotion.exit()) { -it / 2 })
+                        (fadeOut(NuvioMotion.exit()) + slideOutVertically(NuvioMotion.exit()) { -it / 2 }) using
+                        // The pill around it animates the size.
+                        SizeTransform(clip = false) { _, _ -> snap() }
                 },
             ) { text ->
                 if (text != null) {

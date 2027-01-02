@@ -85,10 +85,12 @@ internal fun DetailMetaInfo(
     ratings: List<MetaExternalRating> = emptyList(),
 ) {
     val ordered = remember(ratings) { orderedRatings(ratings) }
+    // That animates its own size. Following it with another animation would start that again for each frame.
+    var descriptionResizing by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(),
+            .then(if (descriptionResizing) Modifier else Modifier.animateContentSize()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (ordered.isEmpty()) {
@@ -117,6 +119,7 @@ internal fun DetailMetaInfo(
                 collapsedMaxLines = 4,
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                 onLongClick = { copy(meta.description) },
+                onResizing = { descriptionResizing = it },
             )
         }
 
