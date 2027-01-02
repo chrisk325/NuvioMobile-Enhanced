@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.473",
+          "buildVersion": "443",
+          "date": "2027-01-02T03:09:26Z",
+          "localizedDescription": "- 574d3b763 Remove the last traces of Haze and Kyant0 @claude  \n- f8e00e6a1 Blur everything with the app's own engine @claude  \n- db08ebc5e Describe the glass settings where the other app-wide ones are @claude  \n- 7607c0e8c Draw all glass and blur with the app's own engine @claude  \n- [Show the episode's own thumbnail on upcoming cards (#331)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/331) @chrisk325  \n- [perf (#330)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/330) @chrisk325  \n- [Stop the player's liquid glass from redrawing all the time on Android (#329)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/329) @chrisk325  \n- [Make transitions and animations lighter without changing them (#328)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/328) @chrisk325  \n- [Grow the streams page out of the Play button and back into it (#327)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/327) @chrisk325  \n- [Fix the build: keep the page under the streams from within (#326)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/326) @chrisk325  \n- [Blend from Play and Resume into the streams page (#325)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/325) @chrisk325  \n- [Only send XrayDB the picture that is really on screen (#324)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/324) @chrisk325  \n- [fix(discord): log in after approving on Discord (#323)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/323) @chrisk325  \n- [fix(discord): stop the crash after choosing a profile (#322)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/322) @chrisk325  \n- [feat: make graphite the default icon and logo (#321)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/321) @chrisk325  \n- [renaming (#320)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/320) @chrisk325  \n- [feat(discord): log in with OAuth and show a browsing presence (#319)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/319) @chrisk325  \n- [Compile the whole app on install, and add Optimize for this device (#318)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/318) @chrisk325  \n- [Show who is in the scene over the player as soon as it is paused (#317)](https://github.com/chrisk325/NuvioMobile-Enhanced/pull/317) @chrisk325  \n",
+          "downloadURL": "https://github.com/chrisk325/NuvioMobile-Enhanced/releases/download/1.1.473-beta/nuvio-1.1.473-enhanced-release.ipa",
+          "size": 113498826,
+          "sha256": "c6bc7d731dd0b363728db9d8d4340523dfdbdfb8077742f9f5b25360ccaa17d9",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.454",
           "buildVersion": "425",
           "date": "2026-12-30T10:24:01Z",
